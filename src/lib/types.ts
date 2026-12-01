@@ -229,6 +229,32 @@ export interface LedgerData {
 	bookmarks: Bookmark[];
 	// ---- added in data version 4 (see #lib/server/migrations) ----
 	themes: CampaignTheme[];
+	// ---- added in data version 6 ----
+	relations: Relation[];
+}
+
+// ---------- relations between entries ----------
+
+/** How the two sides feel about each other. Drawn as line style and colour in the web. */
+export type RelationTone = 'ally' | 'neutral' | 'rival';
+
+/**
+ * A typed link between two entries of one campaign, read "from <label> to".
+ * When reverseLabel is set the link also reads the other way ("to <reverseLabel> from").
+ * A player sees a relation only when it is shared AND they can see both ends.
+ */
+export interface Relation {
+	id: string;
+	campaignId: string;
+	fromId: string;
+	toId: string;
+	label: string;
+	reverseLabel: string | null;
+	tone: RelationTone;
+	visibility: Visibility;
+	createdAt: string;
+	updatedAt: string;
+	updatedBy: string;
 }
 
 // ---------- campaign themes ----------
@@ -359,6 +385,20 @@ export type Paragraph = Segment[];
 
 /** A link the viewer may follow, 'unknown' for one they can't see (same rule as rich text), or null when unset. */
 export type LeftOpenLink = EntryRef | 'unknown' | null;
+
+/** A relation as one viewer may see it. Both ends are entries the viewer can open. */
+export interface RelationView {
+	id: string;
+	from: EntryRef;
+	to: EntryRef;
+	label: string;
+	reverseLabel: string | null;
+	tone: RelationTone;
+	gmOnly: boolean;
+	/** false when the relation, or either end, is GM only: players don't see it */
+	playersSee: boolean;
+	updatedAt: string;
+}
 
 /** A session's Left open line as one viewer may see it. */
 export interface LeftOpenView {

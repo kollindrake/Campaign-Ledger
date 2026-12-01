@@ -121,7 +121,7 @@ describe('data migrations', () => {
 		// no stored theme = the Ledger default, which renders like before
 		expect(publishedTheme(out.data, 'c-glass-prairie')).toEqual(defaultTheme());
 	});
-	it('v4 -> v5 adds "Previously on" switched off, without touching anything else', async () => {
+	it('v4 -> v5 adds "Previously on" switched off, without touching anything else (then v6 adds relations)', async () => {
 		const { migrate } = await import('./migrations');
 		const seed = createSeed(Date.parse('2026-12-01T00:00:00Z'));
 		const v4 = {
@@ -130,7 +130,7 @@ describe('data migrations', () => {
 			campaigns: seed.campaigns.map((c) => ({ ...structuredClone(c), sections: c.sections.filter((x) => x.type !== 'last-session') }))
 		};
 		const out = migrate(v4 as never)!;
-		expect(out.data.version).toBe(5);
+		expect(out.data.version).toBe(6);
 		for (const [i, c] of out.data.campaigns.entries()) {
 			expect(c.sections.slice(0, -1)).toEqual(v4.campaigns[i].sections);
 			expect(c.sections.at(-1)).toEqual({ id: 's-last-session', type: 'last-session', title: 'Previously on', enabled: false });

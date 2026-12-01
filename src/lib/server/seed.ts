@@ -15,6 +15,7 @@ import type {
 	Visibility
 } from '#lib/types';
 import { COVER_PRESETS } from '#lib/covers';
+import { seedRelations } from './seed-relations';
 
 // Demo content for three original campaigns. All names, lore and artwork are
 // invented for this project. Timestamps are relative to the moment the demo
@@ -558,6 +559,7 @@ export function createSeed(now = Date.now()): LedgerData {
 		entryPlaces: parts.flatMap((p) => p.places),
 		gmNotes: parts.flatMap((p) => p.notes),
 		bookmarks: [],
-		themes: []
+		themes: [],
+		relations: seedRelations(parts.flatMap((p) => p.entries), now)
 	};
 }

@@ -1,4 +1,5 @@
-import type { Campaign, LedgerData } from '#lib/types';
+import type { Campaign, Entry, LedgerData } from '#lib/types';
+import { seedRelations } from './seed-relations';
 
 // Versioned migrations for the ledger store. Each step takes the data at
 // version N and returns it at N + 1, keeping every existing campaign, entry,
@@ -8,7 +9,7 @@ import type { Campaign, LedgerData } from '#lib/types';
 // (themes: campaign_themes with a jsonb column), so the steps can be replayed
 // as SQL when the store moves to Postgres.
 
-export const CURRENT_VERSION = 5;
+export const CURRENT_VERSION = 6;
 
 type Raw = Record<string, unknown> & { version: number };
 
@@ -27,7 +28,11 @@ const steps: Record<number, (d: Raw) => Raw> = {
 				? c
 				: { ...c, sections: [...c.sections, { id: 's-last-session', type: 'last-session', title: 'Previously on', enabled: false }] }
 		)
-	})
+	}),
+	// v5 -> v6: relations between entries. The sample relations are added
+	// only where both ends are demo entries that still exist, so a ledger with
+	// its own entries starts with an empty Relations page.
+	5: (d) => ({ ...d, version: 6, relations: seedRelations((d.entries as Entry[]).filter((e) => !e.deletedAt)) })
 };
 
 export class MigrationError extends Error {}

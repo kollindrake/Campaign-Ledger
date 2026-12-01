@@ -1,4 +1,4 @@
-import type { Campaign, Entry, LedgerData, Role, User } from '#lib/types';
+import type { Campaign, Entry, LedgerData, Relation, Role, User } from '#lib/types';
 
 // The one visibility rule (engineering brief, "visibleEntries"):
 //   same campaign AND not deleted AND viewer is a member AND (role = gm OR visibility = members)
@@ -31,4 +31,19 @@ export function campaignsFor(data: LedgerData, viewer: User): Campaign[] {
 export function gmNoteFor(data: LedgerData, viewer: User, campaign: Campaign, entry: Entry): string | null {
 	if (roleIn(campaign, viewer) !== 'gm' || !canView(viewer, campaign, entry)) return null;
 	return data.gmNotes.find((n) => n.entryId === entry.id)?.text ?? null;
+}
+
+/**
+ * Relations follow the same rule, plus their own flag: a viewer sees a
+ * relation only when they can see BOTH ends, and players only when it is shared.
+ * A shared relation to a GM-only entry stays hidden from players, so a line in
+ * the web never reveals that a hidden entry exists.
+ */
+export function canViewRelation(data: LedgerData, viewer: User, campaign: Campaign, r: Relation): boolean {
+	if (r.campaignId !== campaign.id) return false;
+	const role = roleIn(campaign, viewer);
+	if (!role || (role !== 'gm' && r.visibility !== 'members')) return false;
+	const from = data.entries.find((e) => e.id === r.fromId);
+	const to = data.entries.find((e) => e.id === r.toId);
+	return !!from && !!to && canView(viewer, campaign, from) && canView(viewer, campaign, to);
 }

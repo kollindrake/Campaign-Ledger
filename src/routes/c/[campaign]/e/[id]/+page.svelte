@@ -161,6 +161,27 @@
 		</div>
 
 		<div class="side">
+			{#if data.relations.length}
+				<section aria-labelledby="rel-h">
+					<SectionHeading id="rel-h" level={3} title="Relations" count={data.relations.length} />
+					<ul class="mini rels">
+						{#each data.relations as r (r.id)}
+							{@const out = r.from.id === e.ref.id}
+							<li class="tone-{r.tone}">
+								{#if out || r.reverseLabel}
+									<span class="rel-text">{out ? r.label : r.reverseLabel}</span>
+									<EntryLink ref={out ? r.to : r.from} thumb />
+								{:else}
+									<EntryLink ref={r.from} thumb />
+									<span class="rel-text">{r.label} {e.ref.name}</span>
+								{/if}
+								{#if !r.playersSee}<span class="chip gm" title="Players don’t see this relation">GM only</span>{/if}
+							</li>
+						{/each}
+					</ul>
+					<a class="web-link" href="/c/{data.campaign.slug}/relations/web?focus={e.ref.id}"><Icon name="web" size={16} /> See in the relations web</a>
+				</section>
+			{/if}
 			{#if e.people.length}
 				<section aria-labelledby="people-h">
 					<SectionHeading id="people-h" level={3} title={e.ref.kind === 'faction' ? 'Members' : 'People here'} count={e.people.length} />
@@ -199,6 +220,34 @@
 </article>
 
 <style>
+	.rels li {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.1rem;
+		padding-left: 0.6rem;
+		border-left: 2px solid var(--tone-neutral);
+	}
+	.rels li.tone-ally {
+		border-left: 3.5px solid var(--tone-ally);
+	}
+	.rels li.tone-rival {
+		border-left: 2.5px dashed var(--tone-rival);
+	}
+	.rel-text {
+		font-family: var(--font-lore);
+		font-style: italic;
+		font-size: 0.9rem;
+		color: var(--ink-2);
+	}
+	.web-link {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		margin-top: 0.5rem;
+		font-size: 0.9rem;
+		font-weight: 700;
+	}
 	.crumbs {
 		display: flex;
 		gap: 0.5rem;

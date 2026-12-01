@@ -18,6 +18,7 @@
 		campaigns,
 		nav,
 		bookmarks,
+		relationCount = 0,
 		role,
 		hasCharacter = false,
 		collapsed = false,
@@ -31,6 +32,7 @@
 		campaigns: { slug: string; name: string; tagline: string; cover: SceneArt; layout: LayoutId }[];
 		nav: NavGroup[];
 		bookmarks: EntryRef[];
+		relationCount?: number;
 		role: 'gm' | 'player';
 		hasCharacter?: boolean;
 		collapsed?: boolean;
@@ -106,6 +108,12 @@
 						{/each}
 					</ul>
 				{/if}
+			</li>
+			<li>
+				<a class="ledger-nav-link" href="{base}/relations" aria-current={path.startsWith(`${base}/relations`) ? 'page' : undefined} title={rail ? 'Relations' : undefined}>
+					<Icon name="web" /><span class="label">Relations</span>
+					{#if relationCount}<span class="count label">{relationCount}</span>{/if}
+				</a>
 			</li>
 		</ul>
 

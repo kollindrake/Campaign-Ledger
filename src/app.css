@@ -53,6 +53,9 @@
 	--focus: #0b57d0;
 	--hidden: #8a3a2a;
 	--accent-l: #1f6a85;
+	--tone-ally: #2e7a4c;
+	--tone-neutral: #7d7466;
+	--tone-rival: #b0382a;
 	--accent-d: #6fb7d3;
 
 	--radius: 10px;
@@ -86,6 +89,9 @@
 		--shadow: 0 1px 0 rgb(0 0 0 / 0.3), 0 8px 24px -14px rgb(0 0 0 / 0.8);
 		--focus: #8ab4ff;
 		--hidden: #e59a86;
+		--tone-ally: #6cc28f;
+		--tone-neutral: #8f877b;
+		--tone-rival: #f08a76;
 		color-scheme: dark;
 	}
 }

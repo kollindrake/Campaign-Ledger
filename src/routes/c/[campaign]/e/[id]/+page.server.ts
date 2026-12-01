@@ -3,6 +3,7 @@ import { canView, roleIn, visibleEntries } from '#lib/server/access';
 import type { Campaign, Entry, LedgerData, User } from '#lib/types';
 import { db, mutate } from '#lib/server/store';
 import { entryDetail } from '#lib/server/views';
+import { relationsOf } from '#lib/server/relations';
 import { timeAgo } from '#lib/time';
 
 function context(slug: string, viewerId: string) {
@@ -17,7 +18,11 @@ export const load = ({ params, locals }) => {
 	const { data, campaign, viewer } = context(params.campaign, locals.viewer.id);
 	const detail = entryDetail(data, viewer, campaign, params.id);
 	if (!detail) error(404, 'Not found');
-	return { entry: { ...detail, updatedLabel: timeAgo(detail.updatedAt) }, leftOpenForm: leftOpenForm(data, campaign, viewer, params.id) };
+	return {
+		entry: { ...detail, updatedLabel: timeAgo(detail.updatedAt) },
+		relations: relationsOf(data, viewer, campaign, params.id),
+		leftOpenForm: leftOpenForm(data, campaign, viewer, params.id)
+	};
 };
 
 /** What the GM's "Left open" form needs: the stored values and the characters and places to pick from. */

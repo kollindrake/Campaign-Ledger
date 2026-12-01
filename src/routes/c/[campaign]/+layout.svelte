@@ -98,6 +98,7 @@
 		campaigns: data.campaigns,
 		nav: data.nav,
 		bookmarks: data.bookmarks,
+		relationCount: data.relationCount,
 		role: data.role,
 		hasCharacter: data.role === 'player',
 		shortcut,

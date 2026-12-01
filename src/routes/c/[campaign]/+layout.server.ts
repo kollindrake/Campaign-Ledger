@@ -5,6 +5,7 @@ import { bookmarksFor, navFor } from '#lib/server/views';
 import { timeAgo } from '#lib/time';
 import { draftFor, publishedTheme, stylesheetFor } from '#lib/server/themes';
 import { hasMockWorld } from '#lib/server/foundry-mock';
+import { relationsFor } from '#lib/server/relations';
 
 export const load = ({ params, locals, cookies, url }) => {
 	const data = db();
@@ -43,6 +44,7 @@ export const load = ({ params, locals, cookies, url }) => {
 		campaigns: campaignsFor(data, viewer).map((c) => ({ slug: c.slug, name: c.name, tagline: c.tagline, cover: c.cover, layout: c.layout })),
 		nav: navFor(data, viewer, campaign),
 		bookmarks: bookmarksFor(data, viewer, campaign),
+		relationCount: relationsFor(data, viewer, campaign).length,
 		navCollapsed: cookies.get('ledger_nav') === 'collapsed',
 		theme: { css, banner: theme.banner, preview },
 		foundry: { connected: hasMockWorld(campaign) }

@@ -48,7 +48,7 @@ npm start            # http://localhost:3000 (set PORT / ORIGIN to change)
 
 There is no database yet. The engineering brief targets PostgreSQL; until then the whole ledger is a JSON file on the server, `data/ledger.json`, created from `src/lib/server/seed.ts` on first start. Bookmarks, dashboard settings and themes are written back to it, so they survive refreshes and restarts. It is git-ignored. Uploaded banner images go in `data/uploads/`.
 
-The file carries a version number. An older file is migrated in place on start (`src/lib/server/migrations.ts`) after a copy is saved as `ledger.json.v<N>.bak`; your campaigns, bookmarks and settings are kept. Version 4 adds per-campaign themes. Version 5 adds the "Previously on" dashboard section, switched off, to each campaign. A file from a newer build is never overwritten.
+The file carries a version number. An older file is migrated in place on start (`src/lib/server/migrations.ts`) after a copy is saved as `ledger.json.v<N>.bak`; your campaigns, bookmarks and settings are kept. Version 4 adds per-campaign themes. Version 5 adds the "Previously on" dashboard section, switched off, to each campaign. Version 6 adds relations between entries. A file from a newer build is never overwritten.
 
 - Reset: `npm run reset-demo`, then restart the server.
 - Use another file: `LEDGER_DATA=/path/to/file.json npm run dev`.
@@ -70,6 +70,15 @@ Other routes: `/c/:slug/e/:id` (entry), `/c/:slug/k/:kind` (list by kind), `/c/:
 - **Previously on.** A dashboard section showing the last session already played (by play date, so next week's prep entry doesn't jump ahead), its summary and its Left open line. It is on in The Ninefold Tide; turn it on elsewhere in Settings.
 
 All three use only the Ledger's own entries, so they work with Foundry offline.
+
+### Relations
+
+- **Relations page** (`/c/:slug/relations`, in the sidebar). Every relation between two entries, for example "Captain Hollis Marr *hunts* Mags Holloway". Each has a description, an optional description for the other direction, a tone (friendly, neutral or hostile) and a "Show this relation to players" switch. Filter by name or tone. GMs add and edit relations, and can tick several to show them to players, make them GM only, or delete them.
+- **Relations web** (`/c/:slug/relations/web`, "Open the web"). The same relations drawn as a graph: click an entry for a preview beside the web, click a line to read it (GMs edit it there), drag to pan, scroll or pinch to zoom, drag entries to rearrange. GMs use **Add** to create a new entry (optionally connected to the selected one) or connect two existing entries. **Download** saves the whole web as a PNG image or an A4 PDF. Entry pages list their relations with a link that opens the web on that entry.
+- **Visibility.** Players see a relation only when it is shared *and* they can see both entries, so a shared line never reveals a GM-only entry (`canViewRelation` in `src/lib/server/access.ts`).
+- Everything runs in the Ledger itself: the layout is a small force simulation (`src/lib/web-layout.ts`) and the PDF is written by hand (`src/lib/pdf.ts`), so there are no new dependencies and it works with Foundry offline.
+
+Data version 6 adds the `relations` list. Existing demo data gets the sample relations on migration (only between demo entries that still exist); a ledger with its own entries starts empty.
 
 ### Appearance
 

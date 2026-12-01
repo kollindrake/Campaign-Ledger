@@ -35,7 +35,16 @@ export type IconName =
 	| 'refresh'
 	| 'bag'
 	| 'alert'
-	| 'check';
+	| 'check'
+	| 'web'
+	| 'plus'
+	| 'download'
+	| 'fit'
+	| 'image'
+	| 'file'
+	| 'trash'
+	| 'edit'
+	| 'list';
 
 export const KINDS: Record<EntryKind, KindInfo> = {
 	character: { kind: 'character', label: 'Characters', singular: 'Character', icon: 'user' },

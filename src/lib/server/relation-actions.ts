@@ -1,0 +1,127 @@
+import { fail, type RequestEvent } from '@sveltejs/kit';
+import { campaignContext } from './context';
+import { canView } from './access';
+import { mutate } from './store';
+import { isGm, LABEL_MAX, makeRelation, newId, readRelationForm } from './relations';
+import { CREATABLE } from '#lib/relations';
+import type { Entry, EntryKind, Visibility } from '#lib/types';
+
+type Ev = RequestEvent<{ campaign: string }>;
+
+const NAME_MAX = 80;
+const SUMMARY_MAX = 240;
+
+// Form actions shared by the Relations page and the web, so both post to
+// themselves and stay on the page after saving.
+// Every write is GM-only, checks that each end is an entry the GM can see in
+// this campaign, and answers 404 for anything else (same as a missing page).
+export const relationActions = {
+	create: async ({ params, locals, request }: Ev) => {
+		const { data, campaign, viewer } = campaignContext(params.campaign, locals.viewer);
+		if (!isGm(campaign, viewer)) return fail(404);
+		const input = readRelationForm(data, viewer, campaign, await request.formData());
+		if ('error' in input) return fail(400, { relationError: input.error });
+		const r = makeRelation(campaign, viewer, input);
+		mutate((d) => d.relations.push(r));
+		return { relationSaved: r.id };
+	},
+
+	update: async ({ params, locals, request }: Ev) => {
+		const { data, campaign, viewer } = campaignContext(params.campaign, locals.viewer);
+		if (!isGm(campaign, viewer)) return fail(404);
+		const form = await request.formData();
+		const id = String(form.get('id') ?? '');
+		const existing = data.relations.find((r) => r.id === id && r.campaignId === campaign.id);
+		if (!existing) return fail(404);
+		const input = readRelationForm(data, viewer, campaign, form);
+		if ('error' in input) return fail(400, { relationError: input.error });
+		mutate((d) => {
+			const r = d.relations.find((x) => x.id === id)!;
+			Object.assign(r, input, { updatedAt: new Date().toISOString(), updatedBy: viewer.id });
+		});
+		return { relationSaved: id };
+	},
+
+	remove: async ({ params, locals, request }: Ev) => {
+		const { data, campaign, viewer } = campaignContext(params.campaign, locals.viewer);
+		if (!isGm(campaign, viewer)) return fail(404);
+		const id = String((await request.formData()).get('id') ?? '');
+		if (!data.relations.some((r) => r.id === id && r.campaignId === campaign.id)) return fail(404);
+		mutate((d) => (d.relations = d.relations.filter((r) => r.id !== id)));
+		return { relationRemoved: 1 };
+	},
+
+	bulk: async ({ params, locals, request }: Ev) => {
+		const { data, campaign, viewer } = campaignContext(params.campaign, locals.viewer);
+		if (!isGm(campaign, viewer)) return fail(404);
+		const form = await request.formData();
+		const op = String(form.get('op') ?? '');
+		const ids = new Set(form.getAll('ids').map(String));
+		const targets = data.relations.filter((r) => ids.has(r.id) && r.campaignId === campaign.id);
+		if (!targets.length) return fail(400, { bulkError: 'Tick at least one relation first.' });
+		if (!['share', 'hide', 'remove'].includes(op)) return fail(400, { bulkError: 'Choose what to do with the ticked relations.' });
+		const now = new Date().toISOString();
+		mutate((d) => {
+			if (op === 'remove') d.relations = d.relations.filter((r) => !targets.includes(r));
+			else
+				for (const r of targets) {
+					r.visibility = op === 'share' ? 'members' : 'gm';
+					r.updatedAt = now;
+					r.updatedBy = viewer.id;
+				}
+		});
+		return { bulkDone: op, bulkCount: targets.length };
+	},
+
+	/** A new entry with just a name, kind and summary, optionally related to an existing entry in the same step. */
+	createEntry: async ({ params, locals, request }: Ev) => {
+		const { data, campaign, viewer } = campaignContext(params.campaign, locals.viewer);
+		if (!isGm(campaign, viewer)) return fail(404);
+		const form = await request.formData();
+		const name = String(form.get('name') ?? '').trim().replace(/\s+/g, ' ');
+		const summary = String(form.get('summary') ?? '').trim().replace(/\s+/g, ' ');
+		const kind = String(form.get('kind') ?? '') as EntryKind;
+		const visibility: Visibility = form.get('shared') === 'on' ? 'members' : 'gm';
+		if (!name) return fail(400, { entryError: 'Give the new entry a name.' });
+		if (name.length > NAME_MAX || summary.length > SUMMARY_MAX) return fail(400, { entryError: `Keep the name under ${NAME_MAX} and the summary under ${SUMMARY_MAX} characters.` });
+		if (!CREATABLE.includes(kind)) return fail(400, { entryError: 'Pick a kind for the new entry.' });
+
+		const otherId = String(form.get('relateTo') ?? '');
+		const other = otherId ? data.entries.find((e) => e.id === otherId) : undefined;
+		const label = String(form.get('label') ?? '').trim().replace(/\s+/g, ' ');
+		if (otherId && (!other || !canView(viewer, campaign, other))) return fail(400, { entryError: 'That entry is no longer available.' });
+		if (other && !label) return fail(400, { entryError: 'Describe how the new entry relates, or choose “Don’t connect it yet”.' });
+		if (label.length > LABEL_MAX) return fail(400, { entryError: `Keep the description under ${LABEL_MAX} characters.` });
+
+		const now = new Date().toISOString();
+		const entry: Entry = {
+			id: newId(campaign.slug.slice(0, 2)),
+			campaignId: campaign.id,
+			kind,
+			name,
+			summary,
+			body: { type: 'doc', content: summary ? [{ type: 'paragraph', content: [{ type: 'text', text: summary }] }] : [] },
+			visibility,
+			...(kind === 'character' ? { character: { role: 'npc' as const } } : {}),
+			createdAt: now,
+			updatedAt: now,
+			updatedBy: viewer.id
+		};
+		mutate((d) => {
+			d.entries.push(entry);
+			if (other)
+				d.relations.push(
+					makeRelation(campaign, viewer, {
+						fromId: entry.id,
+						toId: other.id,
+						label,
+						reverseLabel: null,
+						tone: 'neutral',
+						// a relation is never more visible than the new entry
+						visibility
+					})
+				);
+		});
+		return { entryCreated: entry.id, entryName: entry.name };
+	}
+};
