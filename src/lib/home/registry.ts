@@ -6,9 +6,10 @@ import type { CardVariant, DocNode, EntryKind, HomeBlock, HomeBlockType } from '
 // The same definitions validate stored and submitted settings on the server
 // (normalizeSettings), so the builder can only ever save what a block reads.
 
-export type BlockGroup = 'text' | 'presentation' | 'entries' | 'media' | 'campaign';
+export type BlockGroup = 'layout' | 'text' | 'presentation' | 'entries' | 'media' | 'campaign';
 
 export const GROUPS: { id: BlockGroup; label: string }[] = [
+	{ id: 'layout', label: 'Layout' },
 	{ id: 'presentation', label: 'Banner and header' },
 	{ id: 'text', label: 'Text' },
 	{ id: 'entries', label: 'Entries' },
@@ -16,7 +17,7 @@ export const GROUPS: { id: BlockGroup; label: string }[] = [
 	{ id: 'campaign', label: 'Campaign' }
 ];
 
-export const ALL_KINDS: EntryKind[] = ['character', 'location', 'faction', 'article', 'calendar', 'event', 'session'];
+export const ALL_KINDS: EntryKind[] = ['character', 'location', 'faction', 'article', 'calendar', 'event', 'session', 'timeline'];
 export const CARD_VARIANTS: { value: CardVariant; label: string }[] = [
 	{ value: 'standard', label: 'Standard (image above text)' },
 	{ value: 'featured', label: 'Featured (large image)' },
@@ -236,6 +237,16 @@ export const BLOCKS: BlockDef[] = [
 			{ key: 'heading', label: 'Heading', kind: 'text', default: 'Table rule', max: 120 },
 			{ key: 'doc', label: 'Text', kind: 'rich', default: 'Write the callout here.', hint: RICH_HINT }
 		]
+	},
+	{
+		type: 'columns',
+		label: 'Columns',
+		group: 'layout',
+		icon: 'columns',
+		description: 'Two to four columns inside this column, each with its own blocks. Use it to nest layouts.',
+		title: 'Columns',
+		showTitle: false,
+		fields: [{ key: 'gap', label: 'Gap between columns', kind: 'select', default: 'medium', options: opt(['none', 'None'], ['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']) }]
 	},
 	{
 		type: 'divider',
@@ -551,14 +562,16 @@ export const BLOCKS: BlockDef[] = [
 		label: 'Timeline',
 		group: 'campaign',
 		icon: 'hourglass',
-		description: 'Important events in order, from one calendar and optionally one era (tag).',
+		description: 'Events in order: dated events from a calendar, or one of your timeline entries with its eras.',
 		title: 'Timeline',
 		showTitle: true,
 		fields: [
-			{ key: 'calendarId', label: 'Calendar for the dates', kind: 'calendar', default: '' },
-			{ key: 'era', label: 'Era name shown above the timeline', kind: 'text', default: '', max: 80 },
-			{ key: 'tags', label: 'Only events with these tags', kind: 'tags', default: [] },
-			{ key: 'range', label: 'Events', kind: 'select', default: 'all', options: opt(['all', 'All'], ['past', 'Already happened'], ['future', 'Still to come']) },
+			{ key: 'source', label: 'Show', kind: 'select', default: 'events', options: opt(['events', 'Dated events from a calendar'], ['timeline', 'A timeline entry']) },
+			{ key: 'timelineId', label: 'Timeline', kind: 'entry', default: '', kinds: ['timeline'], when: (s) => s.source === 'timeline' },
+			{ key: 'calendarId', label: 'Calendar for the dates', kind: 'calendar', default: '', when: (s) => s.source !== 'timeline' },
+			{ key: 'era', label: 'Era name shown above the timeline', kind: 'text', default: '', max: 80, when: (s) => s.source !== 'timeline' },
+			{ key: 'tags', label: 'Only events with these tags', kind: 'tags', default: [], when: (s) => s.source !== 'timeline' },
+			{ key: 'range', label: 'Events', kind: 'select', default: 'all', options: opt(['all', 'All'], ['past', 'Already happened'], ['future', 'Still to come']), when: (s) => s.source !== 'timeline' },
 			{ key: 'orientation', label: 'Layout', kind: 'select', default: 'vertical', options: opt(['vertical', 'Vertical'], ['horizontal', 'Horizontal strip']) },
 			{ key: 'limit', label: 'How many', kind: 'number', default: 8, min: 2, max: 40 }
 		]
@@ -810,6 +823,12 @@ export function newBlock(type: HomeBlockType, overrides: Partial<HomeBlock> & { 
 		showOn: overrides.showOn ?? 'all',
 		collapsible: overrides.collapsible ?? false,
 		startCollapsed: overrides.startCollapsed ?? false,
-		settings: normalizeSettings(type, overrides.settings ?? {})
+		settings: normalizeSettings(type, overrides.settings ?? {}),
+		...(type === 'columns'
+			? {
+					widths: overrides.widths ?? [1, 1],
+					columns: overrides.columns ?? (overrides.widths ?? [1, 1]).map(() => ({ id: newId('c'), blocks: [] }))
+				}
+			: {})
 	};
 }

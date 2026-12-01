@@ -42,11 +42,18 @@ export interface DirectoryNode {
 }
 
 export interface TimelineItem {
-	ref: EntryRef;
+	key: string;
+	/** the entry it links to, if any (a timeline element can stand alone) */
+	ref: EntryRef | null;
+	name: string;
 	day: number;
 	date: string;
 	summary: string;
-	past: boolean;
+	/** null when the item has no position relative to today (timeline entries) */
+	past: boolean | null;
+	/** era heading shown before this item (timeline entries) */
+	era?: string;
+	gmOnly?: boolean;
 }
 
 export interface CalendarWidgetView {
@@ -89,7 +96,8 @@ export type BlockView =
 	| { type: 'previouslyOn'; session: { ref: EntryRef; number: number; playedOn: string; summary: string; leftOpen: LeftOpenView | null } | null }
 	| { type: 'statistics'; stats: { label: string; count: number; icon: string; href: string | null }[]; style: string }
 	| { type: 'quickLinks'; links: ResolvedLink[]; style: string }
-	| { type: 'tableOfContents'; items: { id: string; title: string }[]; style: string };
+	| { type: 'tableOfContents'; items: { id: string; title: string }[]; style: string }
+	| { type: 'columns'; gap: string; widths: number[]; columns: { id: string; blocks: ResolvedBlock[] }[] };
 
 export interface ResolvedBlock {
 	id: string;

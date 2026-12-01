@@ -6,6 +6,16 @@ import { BLOCK_MAP, newBlock, newId, normalizeSettings } from './registry';
 
 export const MAX_ROWS = 40;
 export const MAX_BLOCKS_PER_COLUMN = 12;
+export const MAX_NESTED_BLOCKS = 8;
+
+/** Nested column templates for a 'columns' block (always two or more). */
+export const NESTED_TEMPLATES: { id: string; label: string; widths: number[] }[] = [
+	{ id: '1-1', label: 'Two equal columns', widths: [1, 1] },
+	{ id: '2-1', label: 'Wide and narrow', widths: [2, 1] },
+	{ id: '1-2', label: 'Narrow and wide', widths: [1, 2] },
+	{ id: '1-1-1', label: 'Three equal columns', widths: [1, 1, 1] },
+	{ id: '1-1-1-1', label: 'Four equal columns', widths: [1, 1, 1, 1] }
+];
 
 export const ROW_TEMPLATES: { id: string; label: string; widths: number[] }[] = [
 	{ id: '1', label: 'One column', widths: [1] },
@@ -21,9 +31,28 @@ export const ROW_TEMPLATES: { id: string; label: string; widths: number[] }[] = 
 const pick = <T extends string>(v: unknown, opts: readonly T[], fb: T): T => (opts.includes(v as T) ? (v as T) : fb);
 const ID = /^[a-z0-9-]{1,80}$/i;
 
-export function normalizeBlock(raw: unknown): HomeBlock | null {
+const widthOf = (v: unknown) => {
+	const w = Number(v);
+	return Number.isFinite(w) ? Math.min(6, Math.max(1, Math.round(w))) : 1;
+};
+
+/** Nested columns of a 'columns' block: 2-4 columns, no further nesting. */
+function nestedColumns(b: Partial<HomeBlock>): { widths: number[]; columns: HomeColumn[] } {
+	const raw: Partial<HomeColumn>[] = Array.isArray(b.columns) && b.columns.length >= 2 ? b.columns.slice(0, 4) : [{}, {}];
+	const columns: HomeColumn[] = raw.map((c) => ({
+		id: typeof c?.id === 'string' && ID.test(c.id) ? c.id : newId('c'),
+		blocks: (Array.isArray(c?.blocks) ? c.blocks : [])
+			.slice(0, MAX_NESTED_BLOCKS)
+			.map((x) => normalizeBlock(x, true))
+			.filter((x): x is HomeBlock => !!x)
+	}));
+	return { widths: columns.map((_, i) => widthOf(b.widths?.[i])), columns };
+}
+
+export function normalizeBlock(raw: unknown, nested = false): HomeBlock | null {
 	const b = raw as Partial<HomeBlock> | null;
 	if (!b || typeof b !== 'object' || !b.type || !(b.type in BLOCK_MAP)) return null;
+	if (nested && b.type === 'columns') return null;
 	const def = BLOCK_MAP[b.type];
 	return {
 		id: typeof b.id === 'string' && ID.test(b.id) ? b.id : newId('b'),
@@ -34,8 +63,19 @@ export function normalizeBlock(raw: unknown): HomeBlock | null {
 		showOn: pick(b.showOn, ['all', 'desktop', 'mobile'] as const, 'all'),
 		collapsible: b.collapsible === true,
 		startCollapsed: b.startCollapsed === true,
-		settings: normalizeSettings(b.type, b.settings)
+		settings: normalizeSettings(b.type, b.settings),
+		...(b.type === 'columns' ? nestedColumns(b) : {})
 	};
+}
+
+/** Every block in a layout, nested ones included, with the row it sits in. */
+export function* allBlocks(layout: HomepageLayout): Generator<{ block: HomeBlock; row: HomeRow; parent: HomeBlock | null }> {
+	for (const row of layout.rows)
+		for (const c of row.columns)
+			for (const block of c.blocks) {
+				yield { block, row, parent: null };
+				for (const nc of block.columns ?? []) for (const child of nc.blocks) yield { block: child, row, parent: block };
+			}
 }
 
 export function normalizeRow(raw: unknown): HomeRow | null {
@@ -45,13 +85,10 @@ export function normalizeRow(raw: unknown): HomeRow | null {
 		id: typeof c?.id === 'string' && ID.test(c.id) ? c.id : newId('c'),
 		blocks: (Array.isArray(c?.blocks) ? c.blocks : [])
 			.slice(0, MAX_BLOCKS_PER_COLUMN)
-			.map(normalizeBlock)
+			.map((b) => normalizeBlock(b))
 			.filter((b): b is HomeBlock => !!b)
 	}));
-	const widths = columns.map((_, i) => {
-		const w = Number(r.widths?.[i]);
-		return Number.isFinite(w) ? Math.min(6, Math.max(1, Math.round(w))) : 1;
-	});
+	const widths = columns.map((_, i) => widthOf(r.widths?.[i]));
 	return {
 		id: typeof r.id === 'string' && ID.test(r.id) ? r.id : newId('r'),
 		widths,
@@ -72,13 +109,22 @@ export function normalizeLayout(raw: unknown): HomepageLayout {
 		.map(normalizeRow)
 		.filter((r): r is HomeRow => !!r);
 	const seen = new Set<string>();
+	const unique = (x: { id: string }, prefix: string) => {
+		if (seen.has(x.id)) x.id = newId(prefix);
+		seen.add(x.id);
+	};
 	for (const r of rows) {
-		for (const id of [r.id, ...r.columns.map((c) => c.id)]) seen.add(id);
-		for (const c of r.columns)
+		unique(r, 'r');
+		for (const c of r.columns) {
+			unique(c, 'c');
 			for (const b of c.blocks) {
-				if (seen.has(b.id)) b.id = newId('b');
-				seen.add(b.id);
+				unique(b, 'b');
+				for (const nc of b.columns ?? []) {
+					unique(nc, 'c');
+					for (const x of nc.blocks) unique(x, 'b');
+				}
 			}
+		}
 	}
 	return {
 		rows,
@@ -180,7 +226,18 @@ export function presetLayout(id: HomePresetId): HomepageLayout {
 
 /** Deep copy of a block with fresh ids (Duplicate). */
 export function cloneBlock(b: HomeBlock): HomeBlock {
-	return { ...structuredClone(b), id: newId('b') };
+	const copy = { ...structuredClone(b), id: newId('b') };
+	if (copy.columns) copy.columns = copy.columns.map((c) => ({ id: newId('c'), blocks: c.blocks.map(cloneBlock) }));
+	return copy;
+}
+
+/** Change a 'columns' block's nested columns, keeping every block. */
+export function setNestedColumns(b: HomeBlock, widths: number[]): void {
+	const cols = b.columns ?? [];
+	const next = widths.map((_, i) => cols[i] ?? { id: newId('c'), blocks: [] });
+	for (const extra of cols.slice(widths.length)) next[next.length - 1].blocks.push(...extra.blocks);
+	b.widths = [...widths];
+	b.columns = next;
 }
 
 export function cloneRow(r: HomeRow): HomeRow {

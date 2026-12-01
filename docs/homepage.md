@@ -20,17 +20,18 @@ Until a GM publishes, the World presentation layout shows the World Encyclopedia
 - **Blocks** are dragged between columns or moved with the arrow buttons. **Add block** opens the block library with search. The settings panel shows only the fields that apply to that block (for example, *Tags* appears only when the source is "By tag"). Every block has a title, a show-title switch, visibility (everyone or GM only), show on (all, desktop only, phone only) and an optional collapse toggle.
 - **Preview** at desktop, tablet and phone widths. Hover a block in the preview and press **Edit** to jump to its settings.
 
-Nesting: a column holds a stack of blocks, and the *Columns* text-layout inside rich text (see below) gives columns within a block.
+**Nesting**: add a **Columns** block (Layout group) to any column to split it into 2 to 4 columns of its own, with their own widths and gap. Drag blocks in and out, or use the arrow buttons: ↑ at the top of a nested column moves a block out above the Columns block, ↓ at the bottom moves it out below. Columns can't be nested inside columns, and nested columns stack on narrow screens. Duplicating or removing a Columns block includes everything inside it. Rich text has its own `:::columns` layout too (see below).
 
 ## Blocks
 
 | Group | Blocks |
 | --- | --- |
+| Layout | Columns (nested columns inside a column) |
 | Presentation | Banner (title, subtitle, author, in-world date, logo, up to four buttons), Campaign header |
 | Text | Welcome (campaign intro, drop cap), Notes (rich text), Heading, Quote, Callout, Divider, Spoiler, More detail (collapsible) |
 | Entries | World primer, Featured, Explore (card gallery), Entries (list), Characters (portraits), Directory (by kind), World encyclopedia, Recently updated, New in the world, Wander the world (random entry), Related |
 | Media | Image, Gallery (with lightbox), Map (uploaded image, markers, zoom, full screen), Listen (https audio link), Watch (YouTube or Vimeo, loaded only on click, privacy-enhanced domains), Logo |
-| Campaign | Calendar (month grid and upcoming), Timeline, Coming up, Recent sessions, Previously on, The world so far (statistics), Quick links, On this page (table of contents) |
+| Campaign | Calendar (month grid and upcoming), Timeline (dated events from a calendar, or one of your timeline entries with its eras), Coming up, Recent sessions, Previously on, The world so far (statistics), Quick links, On this page (table of contents) |
 
 Entry collections pick entries by hand, by kind, by tag or from a directory category, sort them, and page them with **Show more**. Cards come in seven styles: standard, compact, featured, horizontal, overlay, portrait and text only.
 

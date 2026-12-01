@@ -36,6 +36,54 @@
 	const hasTitle = $derived(home.rows.some((r) => r.columns.some((c) => c.blocks.some((b) => b.type === 'banner' || b.type === 'campaignHeader'))));
 </script>
 
+{#snippet blockSection(b: ResolvedBlock, bleed: boolean)}
+	{@const bare = (BARE.has(b.type) || b.type === 'columns') && !b.collapsible}
+	{@const closed = isCollapsed(b)}
+	<section
+		id={b.id}
+		class="ledger-home-block block on-{b.showOn}"
+		class:panel={!bare}
+		class:ledger-card={!bare}
+		class:bare
+		class:editable
+		data-block={b.type}
+		aria-labelledby={b.showTitle || b.collapsible ? `${b.id}-h` : undefined}
+		aria-label={b.showTitle || b.collapsible ? undefined : b.title}
+	>
+		{#if editable}
+			<button class="edit-btn" onclick={() => select(b.id)} aria-label="Edit {b.title}"><Icon name="edit" size={16} /> Edit</button>
+		{/if}
+		{#if b.showTitle || b.collapsible}
+			<div class="block-head">
+				<h2 id="{b.id}-h" class="ledger-section-title block-title">
+					{#if b.collapsible}
+						<button class="collapse" aria-expanded={!closed} aria-controls="{b.id}-body" onclick={() => toggle(b)}>
+							<span class="chev" class:open={!closed}><Icon name="chevron" size={18} /></span>{b.title}
+						</button>
+					{:else}{b.title}{/if}
+				</h2>
+				{#if b.gmOnly}<span class="chip gm gm-marker">GM only</span>{/if}
+			</div>
+		{:else if b.gmOnly}
+			<span class="chip gm gm-marker floating">GM only</span>
+		{/if}
+		<div class="block-body" id="{b.id}-body" hidden={closed}>
+			{#if b.view.type === 'columns'}
+			<div class="nest-wrap"><div class="nested gap-{b.view.gap}" data-columns={b.view.widths.length} style="--cols:{b.view.widths.map((w) => `minmax(0, ${w}fr)`).join(' ')}">
+				{#each b.view.columns as nc (nc.id)}
+					<div class="col">
+						{#each nc.blocks as child (child.id)}{@render blockSection(child, false)}{/each}
+						{#if !nc.blocks.length && editable}<p class="empty-col">Empty column</p>{/if}
+					</div>
+				{/each}
+			</div></div>
+		{:else}
+			<HomeBlock block={b} {cover} {bleed} />
+		{/if}
+		</div>
+	</section>
+{/snippet}
+
 {#if !hasTitle}<h1 class="visually-hidden">Campaign home</h1>{/if}
 
 <div class="ledger-home home w-{home.width} sp-{home.spacing}" class:first-bleed={firstIsBleed}>
@@ -49,42 +97,7 @@
 			{#if row.gmOnly}<span class="chip gm gm-marker row-flag">GM-only row</span>{/if}
 			{#each row.columns as col (col.id)}
 				<div class="col">
-					{#each col.blocks as b (b.id)}
-						{@const bare = BARE.has(b.type) && !b.collapsible}
-						{@const closed = isCollapsed(b)}
-						<section
-							id={b.id}
-							class="ledger-home-block block on-{b.showOn}"
-							class:panel={!bare}
-							class:ledger-card={!bare}
-							class:bare
-							class:editable
-							data-block={b.type}
-							aria-labelledby={b.showTitle || b.collapsible ? `${b.id}-h` : undefined}
-							aria-label={b.showTitle || b.collapsible ? undefined : b.title}
-						>
-							{#if editable}
-								<button class="edit-btn" onclick={() => select(b.id)} aria-label="Edit {b.title}"><Icon name="edit" size={16} /> Edit</button>
-							{/if}
-							{#if b.showTitle || b.collapsible}
-								<div class="block-head">
-									<h2 id="{b.id}-h" class="ledger-section-title block-title">
-										{#if b.collapsible}
-											<button class="collapse" aria-expanded={!closed} aria-controls="{b.id}-body" onclick={() => toggle(b)}>
-												<span class="chev" class:open={!closed}><Icon name="chevron" size={18} /></span>{b.title}
-											</button>
-										{:else}{b.title}{/if}
-									</h2>
-									{#if b.gmOnly}<span class="chip gm gm-marker">GM only</span>{/if}
-								</div>
-							{:else if b.gmOnly}
-								<span class="chip gm gm-marker floating">GM only</span>
-							{/if}
-							<div class="block-body" id="{b.id}-body" hidden={closed}>
-								<HomeBlock block={b} {cover} bleed={row.bleed && row.columns.length === 1} />
-							</div>
-						</section>
-					{/each}
+					{#each col.blocks as b (b.id)}{@render blockSection(b, row.bleed && row.columns.length === 1)}{/each}
 					{#if !col.blocks.length && editable}<p class="empty-col">Empty column</p>{/if}
 				</div>
 			{/each}
@@ -135,6 +148,26 @@
 	}
 	.space-large {
 		margin-top: calc(var(--row-space) * 1.6);
+	}
+	/* Nested columns stack when the column holding them gets narrow. */
+	.nest-wrap {
+		container-type: inline-size;
+	}
+	.nested {
+		display: grid;
+		grid-template-columns: var(--cols);
+		gap: calc(1.5rem * var(--space, 1));
+	}
+	@container (max-width: 620px) {
+		.nested[data-columns='3'],
+		.nested[data-columns='4'] {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+	@container (max-width: 420px) {
+		.nested {
+			grid-template-columns: minmax(0, 1fr);
+		}
 	}
 	.gap-none {
 		gap: 0;

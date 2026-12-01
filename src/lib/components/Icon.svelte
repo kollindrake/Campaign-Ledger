@@ -5,6 +5,7 @@
 
 	const paths: Record<string, string> = {
 		home: 'M4 11l8-7 8 7M6 9.5V20h4.5v-5h3v5H18V9.5',
+		columns: 'M4 5h16v14H4zM9.5 5v14M14.5 5v14',
 		bookmark: 'M7 4h10v16l-5-3.5L7 20z',
 		'bookmark-fill': 'M7 4h10v16l-5-3.5L7 20z',
 		search: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20',

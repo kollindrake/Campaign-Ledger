@@ -1,7 +1,7 @@
 import { dateFor, relativeDays } from '#lib/calendar';
-import { normalizeLayout, presetLayout } from '#lib/home/layout';
+import { allBlocks, normalizeLayout, presetLayout } from '#lib/home/layout';
 import { BLOCK_MAP, type LinkItem, type MapMarker, type PrimerItem, type GalleryImage, videoEmbed } from '#lib/home/registry';
-import type { BlockView, CardData, CardPage, HomepageView, ResolvedBlock, ResolvedLink, ResolvedRow } from '#lib/home/view';
+import type { BlockView, CardData, CardPage, HomepageView, ResolvedBlock, ResolvedLink, ResolvedRow, TimelineItem } from '#lib/home/view';
 import { KINDS } from '#lib/nav';
 import { doc, refIds } from '#lib/richtext';
 import type { Campaign, CardVariant, DocNode, Entry, EntryKind, HomeBlock, HomepageLayout, LedgerData, User } from '#lib/types';
@@ -10,7 +10,8 @@ import { categoryEntries, directoryOf, directoryTree, visibleCategories } from '
 import { presentDay } from './calendars';
 import { relationsFor } from './relations';
 import { mutate } from './store';
-import { lastSession, renderDoc, sessionRows, toRef, userName } from './views';
+import { lastSession, renderDoc, segmentsOf, sessionRows, toRef, userName } from './views';
+import { timelineView } from './timelines';
 
 // The World Presentation homepage: storage (published layout plus one private
 // draft per GM) and the resolver that turns a layout into what one viewer may
@@ -25,7 +26,13 @@ function stableIds(layout: HomepageLayout): HomepageLayout {
 		r.id = `r${i + 1}`;
 		r.columns.forEach((c, j) => {
 			c.id = `r${i + 1}c${j + 1}`;
-			c.blocks.forEach((b, k) => (b.id = `r${i + 1}c${j + 1}b${k + 1}`));
+			c.blocks.forEach((b, k) => {
+				b.id = `r${i + 1}c${j + 1}b${k + 1}`;
+				b.columns?.forEach((nc, m) => {
+					nc.id = `${b.id}n${m + 1}`;
+					nc.blocks.forEach((x, q) => (x.id = `${b.id}n${m + 1}b${q + 1}`));
+				});
+			});
 		});
 	});
 	return layout;
@@ -448,6 +455,35 @@ function resolveBlock(ctx: Ctx, b: HomeBlock): BlockView {
 			};
 		}
 		case 'timeline': {
+			if (s.source === 'timeline') {
+				const tv = asStr(s.timelineId) ? timelineView(ctx.data, ctx.viewer, c, asStr(s.timelineId)) : null;
+				const items: TimelineItem[] = [];
+				for (const g of tv?.groups ?? [])
+					g.elements.forEach((el, i) =>
+						items.push({
+							key: el.id,
+							ref: el.ref && el.ref !== 'removed' ? el.ref : null,
+							name: el.name,
+							day: items.length,
+							date: [el.yearLabel, el.calendarLabel].filter(Boolean).join(' · '),
+							summary: segmentsOf(el.description)
+								.map((x) => (x.t === 'text' ? x.text : x.t === 'link' ? x.label : (x.label ?? 'Unknown')))
+								.join('')
+								.slice(0, 220),
+							past: null,
+							era: i === 0 && tv!.groups.length > 1 ? g.name + (g.range ? ` (${g.range})` : '') : undefined,
+							gmOnly: el.gmOnly
+						})
+					);
+				return {
+					type: 'timeline',
+					era: '',
+					calendarName: null,
+					orientation: asStr(s.orientation),
+					href: tv ? `${ctx.base}/e/${tv.ref.id}` : `${ctx.base}/k/timeline`,
+					items: items.slice(0, asNum(s.limit, 8))
+				};
+			}
 			const cal = calendarFor(ctx, asStr(s.calendarId));
 			const today = cal?.calendar ? presentDay(c, cal.calendar) : (c.currentDay ?? 0);
 			const tags = asList<string>(s.tags);
@@ -469,7 +505,9 @@ function resolveBlock(ctx: Ctx, b: HomeBlock): BlockView {
 				orientation: asStr(s.orientation),
 				href: `${ctx.base}/k/event`,
 				items: evs.map((e) => ({
+					key: e.id,
 					ref: toRef(e),
+					name: e.name,
 					day: e.event!.day,
 					date: cal?.calendar ? dateFor(cal.calendar, e.event!.day).label : relativeDays(e.event!.day - today),
 					summary: e.summary,
@@ -509,7 +547,46 @@ function resolveBlock(ctx: Ctx, b: HomeBlock): BlockView {
 			};
 		case 'tableOfContents':
 			return { type: 'tableOfContents', items: [], style: asStr(s.style) };
+		case 'columns':
+			return {
+				type: 'columns',
+				gap: asStr(s.gap),
+				widths: b.widths ?? [1, 1],
+				columns: (b.columns ?? []).map((c) => ({ id: c.id, blocks: resolveBlocks(ctx, c.blocks) }))
+			};
 	}
+}
+
+/** Resolve a column's blocks for this viewer: GM-only blocks are dropped for players. */
+function resolveBlocks(ctx: Ctx, blocks: HomeBlock[]): ResolvedBlock[] {
+	return blocks
+		.filter((b) => b.visibility === 'members' || ctx.isGm)
+		.map(
+			(b): ResolvedBlock => ({
+				id: b.id,
+				type: b.type,
+				title: b.title,
+				showTitle: b.showTitle,
+				gmOnly: b.visibility === 'gm',
+				showOn: b.showOn,
+				collapsible: b.collapsible,
+				startCollapsed: b.startCollapsed,
+				view: resolveBlock(ctx, b)
+			})
+		);
+}
+
+/** Resolved blocks in reading order, nested ones included. */
+function flatResolved(rows: ResolvedRow[]): ResolvedBlock[] {
+	const out: ResolvedBlock[] = [];
+	const walk = (bs: ResolvedBlock[]) => {
+		for (const b of bs) {
+			out.push(b);
+			if (b.view.type === 'columns') for (const c of b.view.columns) walk(c.blocks);
+		}
+	};
+	for (const r of rows) for (const c of r.columns) walk(c.blocks);
+	return out;
 }
 
 /** Resolve a layout for one viewer. GM-only rows and blocks are dropped for players. */
@@ -520,42 +597,27 @@ export function resolveHomepage(data: LedgerData, viewer: User, campaign: Campai
 		.map((r) => ({
 			...r,
 			gmOnly: r.visibility === 'gm',
-			columns: r.columns.map((col) => ({
-				id: col.id,
-				blocks: col.blocks
-					.filter((b) => b.visibility === 'members' || ctx.isGm)
-					.map(
-						(b): ResolvedBlock => ({
-							id: b.id,
-							type: b.type,
-							title: b.title,
-							showTitle: b.showTitle,
-							gmOnly: b.visibility === 'gm',
-							showOn: b.showOn,
-							collapsible: b.collapsible,
-							startCollapsed: b.startCollapsed,
-							view: resolveBlock(ctx, b)
-						})
-					)
-			}))
+			columns: r.columns.map((col) => ({ id: col.id, blocks: resolveBlocks(ctx, col.blocks) }))
 		}));
 	// Table of contents: every titled block on the page, in reading order.
-	const titled = rows.flatMap((r) => r.columns.flatMap((c) => c.blocks)).filter((b) => b.showTitle && b.title && b.type !== 'tableOfContents');
-	for (const r of rows) for (const c of r.columns) for (const b of c.blocks) if (b.view.type === 'tableOfContents') b.view.items = titled.map((t) => ({ id: t.id, title: t.title }));
+	const all = flatResolved(rows);
+	const titled = all.filter((b) => b.showTitle && b.title && b.type !== 'tableOfContents' && b.type !== 'columns');
+	for (const b of all) if (b.view.type === 'tableOfContents') b.view.items = titled.map((t) => ({ id: t.id, title: t.title }));
 	return { rows, spacing: layout.spacing, width: layout.width };
 }
 
-/** Find a block by id in a layout. */
+/** Find a block by id in a layout, nested blocks included. */
 export function findBlock(layout: HomepageLayout, id: string): HomeBlock | null {
-	for (const r of layout.rows) for (const c of r.columns) for (const b of c.blocks) if (b.id === id) return b;
+	for (const { block } of allBlocks(layout)) if (block.id === id) return block;
 	return null;
 }
 
-/** Find a block only if this viewer may see it (its row and itself). */
+/** Find a block only if this viewer may see it: its row, any containing block, and itself. */
 export function findVisibleBlock(layout: HomepageLayout, id: string, isGm: boolean): HomeBlock | null {
-	for (const r of layout.rows) {
-		if (r.visibility === 'gm' && !isGm) continue;
-		for (const c of r.columns) for (const b of c.blocks) if (b.id === id && (b.visibility === 'members' || isGm)) return b;
+	for (const { block, row, parent } of allBlocks(layout)) {
+		if (block.id !== id) continue;
+		const ok = isGm || (row.visibility === 'members' && block.visibility === 'members' && (!parent || parent.visibility === 'members'));
+		return ok ? block : null;
 	}
 	return null;
 }

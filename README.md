@@ -99,7 +99,7 @@ Full details, the data model and limits are in [docs/worldbuilding.md](docs/worl
 - GMs create, edit and delete any entry ("New …" on each list, "Edit" on each entry). Deleted entries can be restored from their list.
 ### World presentation
 
-A fourth dashboard layout presents the campaign as a world: a homepage built from rows, columns and 36 kinds of block (banner, world primer, entry cards, calendar, timeline, image map, galleries, callouts and more), a nested world directory over existing entries, and Present and As player viewing modes. GMs build it at **Campaign settings → Homepage builder** with a live preview at desktop, tablet and phone widths. Rich text gains tables, callouts, spoilers, collapsible sections, columns and images. See [docs/homepage.md](docs/homepage.md).
+A fourth dashboard layout presents the campaign as a world: a homepage built from rows, columns and 37 kinds of block (banner, world primer, entry cards, calendar, timeline, image map, galleries, callouts and more), a nested world directory over existing entries, and Present and As player viewing modes. GMs build it at **Campaign settings → Homepage builder** with a live preview at desktop, tablet and phone widths. Rich text gains tables, callouts, spoilers, collapsible sections, columns and images. See [docs/homepage.md](docs/homepage.md).
 
 ### Appearance
 

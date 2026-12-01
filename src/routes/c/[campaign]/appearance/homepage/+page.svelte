@@ -5,7 +5,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import FieldEditor from '#lib/components/builder/FieldEditor.svelte';
 	import { BLOCKS, BLOCK_MAP, GROUPS, newBlock, visibleFields } from '#lib/home/registry';
-	import { PRESETS, ROW_TEMPLATES, cloneBlock, cloneRow, normalizeLayout, presetLayout, setRowColumns } from '#lib/home/layout';
+	import { NESTED_TEMPLATES, PRESETS, ROW_TEMPLATES, cloneBlock, cloneRow, normalizeLayout, presetLayout, setNestedColumns, setRowColumns } from '#lib/home/layout';
 	import { LAYOUT_LABELS } from '#lib/nav';
 	import { timeAgo } from '#lib/time';
 	import type { HomeBlock, HomeBlockType, HomepageLayout, HomePresetId, HomeRow } from '#lib/types';
@@ -33,19 +33,36 @@
 	const dirty = $derived(json !== lastSaved);
 
 	// ---------- lookups ----------
-	function locate(id: string): { r: number; c: number; i: number } | null {
+	// A column is either a row's column (r, c) or, inside a Columns block in
+	// that column, one of its nested columns (box = that block's id, n).
+	type ColRef = { r: number; c: number; box?: string; n?: number };
+	const sameCol = (a: ColRef, b: ColRef) => a.r === b.r && a.c === b.c && a.box === b.box && a.n === b.n;
+	function colAt(ref: ColRef): HomeBlock[] {
+		const top = layout.rows[ref.r].columns[ref.c].blocks;
+		if (!ref.box) return top;
+		return top.find((x) => x.id === ref.box)?.columns?.[ref.n ?? 0]?.blocks ?? [];
+	}
+	function locate(id: string): { ref: ColRef; i: number } | null {
 		for (let r = 0; r < layout.rows.length; r++)
 			for (let c = 0; c < layout.rows[r].columns.length; c++) {
-				const i = layout.rows[r].columns[c].blocks.findIndex((b) => b.id === id);
-				if (i >= 0) return { r, c, i };
+				const top = layout.rows[r].columns[c].blocks;
+				for (let i = 0; i < top.length; i++) {
+					if (top[i].id === id) return { ref: { r, c }, i };
+					const nested = top[i].columns ?? [];
+					for (let n = 0; n < nested.length; n++) {
+						const j = nested[n].blocks.findIndex((b) => b.id === id);
+						if (j >= 0) return { ref: { r, c, box: top[i].id, n }, i: j };
+					}
+				}
 			}
 		return null;
 	}
 	const selected = $derived.by(() => {
 		if (!selectedId) return null;
 		const p = locate(selectedId);
-		return p ? layout.rows[p.r].columns[p.c].blocks[p.i] : null;
+		return p ? colAt(p.ref)[p.i] : null;
 	});
+	const selectedNested = $derived(selectedId ? !!locate(selectedId)?.ref.box : false);
 	const templateLabel = (w: number[]) => ROW_TEMPLATES.find((t) => t.widths.join('-') === w.join('-'))?.label ?? `Custom (${w.join(' : ')})`;
 
 	// ---------- autosave draft and refresh the preview ----------
@@ -173,21 +190,22 @@
 	}
 
 	// ---------- blocks ----------
-	let palette = $state<{ r: number; c: number } | null>(null);
+	let palette = $state<ColRef | null>(null);
 	let paletteDialog = $state<HTMLDialogElement>();
 	let paletteQuery = $state('');
 	const paletteBlocks = $derived(
-		BLOCKS.filter((b) => !paletteQuery || (b.label + ' ' + b.description).toLocaleLowerCase().includes(paletteQuery.toLocaleLowerCase()))
+		BLOCKS.filter((b) => !(palette?.box && b.type === 'columns')).filter((b) => !paletteQuery || (b.label + ' ' + b.description).toLocaleLowerCase().includes(paletteQuery.toLocaleLowerCase()))
 	);
-	function openPalette(r: number, c: number) {
-		palette = { r, c };
+	function openPalette(ref: ColRef) {
+		palette = ref;
 		paletteQuery = '';
 		paletteDialog?.showModal();
 	}
 	function addBlock(type: HomeBlockType) {
 		if (!palette) return;
+		if (palette.box && type === 'columns') return;
 		const b = newBlock(type);
-		layout.rows[palette.r].columns[palette.c].blocks.push(b);
+		colAt(palette).push(b);
 		paletteDialog?.close();
 		palette = null;
 		selectBlock(b.id);
@@ -195,38 +213,60 @@
 	function removeBlock(id: string) {
 		const p = locate(id);
 		if (!p) return;
-		layout.rows[p.r].columns[p.c].blocks.splice(p.i, 1);
+		const b = colAt(p.ref)[p.i];
+		const inner = (b.columns ?? []).reduce((t, c) => t + c.blocks.length, 0);
+		if (inner && !confirm(`Remove these columns and the ${inner} block${inner === 1 ? '' : 's'} inside them?`)) return;
+		colAt(p.ref).splice(p.i, 1);
 		if (selectedId === id) selectedId = null;
 	}
 	function duplicateBlock(id: string) {
 		const p = locate(id);
 		if (!p) return;
-		const copy = cloneBlock(layout.rows[p.r].columns[p.c].blocks[p.i]);
+		const copy = cloneBlock(colAt(p.ref)[p.i]);
 		copy.title = `${copy.title} (copy)`;
-		layout.rows[p.r].columns[p.c].blocks.splice(p.i + 1, 0, copy);
+		colAt(p.ref).splice(p.i + 1, 0, copy);
 		selectBlock(copy.id);
 	}
-	function moveBlockTo(id: string, r: number, c: number, index: number) {
+	function moveBlockTo(id: string, to: ColRef, index: number) {
 		const p = locate(id);
 		if (!p) return;
-		const [b] = layout.rows[p.r].columns[p.c].blocks.splice(p.i, 1);
-		const target = layout.rows[r].columns[c].blocks;
-		const at = p.r === r && p.c === c && p.i < index ? index - 1 : index;
+		const b = colAt(p.ref)[p.i];
+		// Columns can't go inside columns (or inside themselves).
+		if (to.box && (b.type === 'columns' || to.box === id)) return;
+		colAt(p.ref).splice(p.i, 1);
+		const target = colAt(to);
+		const at = sameCol(p.ref, to) && p.i < index ? index - 1 : index;
 		target.splice(Math.max(0, Math.min(at, target.length)), 0, b);
 	}
 	function nudge(id: string, d: number) {
 		const p = locate(id);
 		if (!p) return;
-		const col = layout.rows[p.r].columns[p.c].blocks;
-		if (p.i + d >= 0 && p.i + d < col.length) moveBlockTo(id, p.r, p.c, p.i + (d > 0 ? 2 : -1));
-		else if (d < 0 && p.r > 0) moveBlockTo(id, p.r - 1, Math.min(p.c, layout.rows[p.r - 1].columns.length - 1), 999);
-		else if (d > 0 && p.r < layout.rows.length - 1) moveBlockTo(id, p.r + 1, Math.min(p.c, layout.rows[p.r + 1].columns.length - 1), 0);
+		const col = colAt(p.ref);
+		const { r, c, box } = p.ref;
+		if (p.i + d >= 0 && p.i + d < col.length) moveBlockTo(id, p.ref, p.i + (d > 0 ? 2 : -1));
+		else if (box) {
+			// Out of a nested column: just before or after the Columns block.
+			const at = layout.rows[r].columns[c].blocks.findIndex((x) => x.id === box);
+			moveBlockTo(id, { r, c }, d < 0 ? at : at + 1);
+		} else if (d < 0 && r > 0) moveBlockTo(id, { r: r - 1, c: Math.min(c, layout.rows[r - 1].columns.length - 1) }, 999);
+		else if (d > 0 && r < layout.rows.length - 1) moveBlockTo(id, { r: r + 1, c: Math.min(c, layout.rows[r + 1].columns.length - 1) }, 0);
 	}
 	function sideways(id: string, d: number) {
 		const p = locate(id);
 		if (!p) return;
-		const c = p.c + d;
-		if (c >= 0 && c < layout.rows[p.r].columns.length) moveBlockTo(id, p.r, c, layout.rows[p.r].columns[c].blocks.length);
+		const { r, c, box, n } = p.ref;
+		if (box) {
+			const count = layout.rows[r].columns[c].blocks.find((x) => x.id === box)?.columns?.length ?? 0;
+			const m = (n ?? 0) + d;
+			if (m >= 0 && m < count) moveBlockTo(id, { r, c, box, n: m }, colAt({ r, c, box, n: m }).length);
+			return;
+		}
+		const to = c + d;
+		if (to >= 0 && to < layout.rows[r].columns.length) moveBlockTo(id, { r, c: to }, layout.rows[r].columns[to].blocks.length);
+	}
+	function setNestedTemplate(b: HomeBlock, id: string) {
+		const t = NESTED_TEMPLATES.find((x) => x.id === id);
+		if (t) setNestedColumns(b, t.widths);
 	}
 
 	// ---------- drag and drop ----------
@@ -246,9 +286,9 @@
 		e.preventDefault();
 		over = key;
 	}
-	function dropBlock(e: DragEvent, r: number, c: number, index: number) {
+	function dropBlock(e: DragEvent, to: ColRef, index: number) {
 		e.preventDefault();
-		if (drag?.type === 'block') moveBlockTo(drag.id, r, c, index);
+		if (drag?.type === 'block') moveBlockTo(drag.id, to, index);
 		dragEnd();
 	}
 	function dropRow(e: DragEvent, index: number) {
@@ -330,6 +370,25 @@
 						<label class="check"><input type="checkbox" bind:checked={selected.collapsible} /> Readers can collapse it</label>
 						{#if selected.collapsible}<label class="check"><input type="checkbox" bind:checked={selected.startCollapsed} /> Start collapsed</label>{/if}
 					</div>
+					{#if selected.type === 'columns' && selected.columns}
+						{@const box = selected}
+						<h3>Columns</h3>
+						<label class="field">
+							<span class="label">Layout</span>
+							<select value={NESTED_TEMPLATES.find((t) => t.widths.join('-') === (box.widths ?? []).join('-'))?.id ?? ''} onchange={(e) => setNestedTemplate(box, e.currentTarget.value)}>
+								{#if !NESTED_TEMPLATES.some((t) => t.widths.join('-') === (box.widths ?? []).join('-'))}<option value="">Custom</option>{/if}
+								{#each NESTED_TEMPLATES as t (t.id)}<option value={t.id}>{t.label}</option>{/each}
+							</select>
+						</label>
+						<fieldset class="widths">
+							<legend class="label">Column widths (relative)</legend>
+							{#each box.widths ?? [] as _, wi (wi)}
+								<label>Col {wi + 1} <input type="number" min="1" max="6" bind:value={box.widths![wi]} /></label>
+							{/each}
+						</fieldset>
+						<p class="hint">Add blocks to each column in the row list on the left. Columns can't be put inside columns. On narrow screens they stack.</p>
+					{/if}
+					{#if selectedNested}<p class="hint">This block sits inside a Columns block.</p>{/if}
 					{#if def.fields.length}
 						<h3>Options</h3>
 						<div class="fields">
@@ -407,42 +466,7 @@
 							{/if}
 							<div class="cols" style="grid-template-columns:{row.widths.map((w) => `${w}fr`).join(' ')}">
 								{#each row.columns as col, ci (col.id)}
-									<div class="col" class:drop-end={over === `col:${row.id}:${ci}`} ondragover={(e) => allow(e, 'block', `col:${row.id}:${ci}`)} ondrop={(e) => dropBlock(e, ri, ci, col.blocks.length)} role="list" aria-label="Column {ci + 1}">
-										{#each col.blocks as b, bi (b.id)}
-											<div
-												class="chip-block"
-												role="listitem"
-												class:sel={selectedId === b.id}
-												class:drop-before={over === `blk:${b.id}`}
-												class:gm={b.visibility === 'gm'}
-												draggable="true"
-												ondragstart={(e) => dragStart(e, 'block', b.id)}
-												ondragend={dragEnd}
-												ondragover={(e) => {
-													e.stopPropagation();
-													allow(e, 'block', `blk:${b.id}`);
-												}}
-												ondrop={(e) => {
-													e.stopPropagation();
-													dropBlock(e, ri, ci, bi);
-												}}
-											>
-												<button class="pick" onclick={() => selectBlock(b.id)} aria-label="Edit {b.title} ({BLOCK_MAP[b.type].label})">
-													<Icon name={blockIcon(b)} size={15} />
-													<span class="t">{b.title || BLOCK_MAP[b.type].label}</span>
-												</button>
-												<span class="mini-actions">
-													<button class="tiny" onclick={() => nudge(b.id, -1)} aria-label="Move {b.title} up">↑</button>
-													<button class="tiny" onclick={() => nudge(b.id, 1)} aria-label="Move {b.title} down">↓</button>
-													{#if row.columns.length > 1}
-														<button class="tiny" onclick={() => sideways(b.id, -1)} disabled={ci === 0} aria-label="Move {b.title} to the previous column">←</button>
-														<button class="tiny" onclick={() => sideways(b.id, 1)} disabled={ci === row.columns.length - 1} aria-label="Move {b.title} to the next column">→</button>
-													{/if}
-												</span>
-											</div>
-										{/each}
-										<button class="add" onclick={() => openPalette(ri, ci)}><Icon name="plus" size={14} /> Add block</button>
-									</div>
+									{@render blockColumn(col.blocks, { r: ri, c: ci }, `col:${row.id}:${ci}`, `Column ${ci + 1}`, row.columns.length)}
 								{/each}
 							</div>
 						</li>
@@ -507,6 +531,54 @@
 		{/each}
 	</div>
 </dialog>
+
+{#snippet blockColumn(blocks: HomeBlock[], ref: ColRef, key: string, label: string, siblings: number)}
+	<div class="col" class:nested-col={!!ref.box} class:drop-end={over === key} ondragover={(e) => { e.stopPropagation(); allow(e, 'block', key); }} ondrop={(e) => { e.stopPropagation(); dropBlock(e, ref, blocks.length); }} role="list" aria-label={label}>
+		{#each blocks as b, bi (b.id)}
+			{@render chip(b, ref, bi, siblings)}
+		{/each}
+		<button class="add" onclick={() => openPalette(ref)}><Icon name="plus" size={14} /> Add block</button>
+	</div>
+{/snippet}
+
+{#snippet chip(b: HomeBlock, ref: ColRef, bi: number, siblings: number)}
+	{@const col = ref.box ? ref.n ?? 0 : ref.c}
+	<div
+		class="chip-block"
+		role="listitem"
+		class:sel={selectedId === b.id}
+		class:drop-before={over === `blk:${b.id}`}
+		class:gm={b.visibility === 'gm'}
+		class:box={b.type === 'columns'}
+		draggable="true"
+		ondragstart={(e) => { e.stopPropagation(); dragStart(e, 'block', b.id); }}
+		ondragend={dragEnd}
+		ondragover={(e) => { e.stopPropagation(); allow(e, 'block', `blk:${b.id}`); }}
+		ondrop={(e) => { e.stopPropagation(); dropBlock(e, ref, bi); }}
+	>
+		<div class="chip-row">
+			<button class="pick" onclick={() => selectBlock(b.id)} aria-label="Edit {b.title} ({BLOCK_MAP[b.type].label})">
+				<Icon name={blockIcon(b)} size={15} />
+				<span class="t">{b.title || BLOCK_MAP[b.type].label}</span>
+			</button>
+			<span class="mini-actions">
+				<button class="tiny" onclick={() => nudge(b.id, -1)} aria-label="Move {b.title} up">↑</button>
+				<button class="tiny" onclick={() => nudge(b.id, 1)} aria-label="Move {b.title} down">↓</button>
+				{#if siblings > 1}
+					<button class="tiny" onclick={() => sideways(b.id, -1)} disabled={col === 0} aria-label="Move {b.title} to the previous column">←</button>
+					<button class="tiny" onclick={() => sideways(b.id, 1)} disabled={col === siblings - 1} aria-label="Move {b.title} to the next column">→</button>
+				{/if}
+			</span>
+		</div>
+		{#if b.type === 'columns' && b.columns}
+			<div class="cols inner" style="grid-template-columns:{(b.widths ?? [1, 1]).map((w) => `${w}fr`).join(' ')}">
+				{#each b.columns as nc, ni (nc.id)}
+					{@render blockColumn(nc.blocks, { r: ref.r, c: ref.c, box: b.id, n: ni }, `col:${b.id}:${ni}`, `${b.title || 'Columns'}, column ${ni + 1}`, b.columns.length)}
+				{/each}
+			</div>
+		{/if}
+	</div>
+{/snippet}
 
 <style>
 	.builder {
@@ -792,13 +864,29 @@
 	}
 	.chip-block {
 		display: flex;
-		align-items: center;
-		gap: 0.2rem;
+		flex-direction: column;
 		border-radius: 6px;
 		background: var(--surface);
 		border: 1px solid var(--rule);
 		cursor: grab;
 		min-width: 0;
+	}
+	.chip-row {
+		display: flex;
+		align-items: center;
+		gap: 0.2rem;
+		min-width: 0;
+	}
+	.chip-block.box {
+		background: var(--paper);
+		border-style: dashed;
+	}
+	.cols.inner {
+		padding: 0 0.4rem 0.4rem;
+		gap: 0.4rem;
+	}
+	.nested-col {
+		background: var(--surface);
 	}
 	.chip-block.sel {
 		border-color: var(--accent);

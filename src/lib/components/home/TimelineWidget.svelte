@@ -12,16 +12,17 @@
 	{#if kicker}<p class="kicker">{kicker}</p>{/if}
 	{#if items.length}
 		<ol>
-			{#each items as it (it.ref.id)}
-				<li class:past={it.past}>
+			{#each items as it (it.key)}
+				{#if it.era}<li class="era-head"><p>{it.era}</p></li>{/if}
+				<li class:past={it.past !== false}>
 					<span class="dot" aria-hidden="true"></span>
-					<p class="when">{it.date}{#if !it.past}<span class="chip accent">To come</span>{/if}</p>
-					<p class="what"><a href="{base}/e/{it.ref.id}">{it.ref.name}</a>{#if it.ref.visibility === 'gm'}<span class="chip gm gm-marker">GM only</span>{/if}</p>
+					{#if it.date || it.past === false}<p class="when">{it.date}{#if it.past === false}<span class="chip accent">To come</span>{/if}</p>{/if}
+					<p class="what">{#if it.ref}<a href="{base}/e/{it.ref.id}">{it.name}</a>{:else}{it.name}{/if}{#if it.gmOnly || it.ref?.visibility === 'gm'}<span class="chip gm gm-marker">GM only</span>{/if}</p>
 					{#if it.summary}<p class="sum">{it.summary}</p>{/if}
 				</li>
 			{/each}
 		</ol>
-		<a class="full" {href}>See every event →</a>
+		<a class="full" {href}>{items.some((i) => i.past === null) ? 'Open the full timeline' : 'See every event'} →</a>
 	{:else}
 		<p class="empty">No events on this timeline yet.</p>
 	{/if}
@@ -44,6 +45,13 @@
 	}
 	li {
 		position: relative;
+	}
+	.era-head p {
+		margin: 0.4rem 0 -0.3rem;
+		font: 700 0.75rem/1.3 var(--font-ui, inherit);
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--ink-3);
 	}
 	.dot {
 		position: absolute;

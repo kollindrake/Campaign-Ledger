@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { doc, normalizeDoc, plainText, toShorthand } from '#lib/richtext';
 import { newBlock, normalizeSettings, safeUrl, videoEmbed, visibleFields } from '#lib/home/registry';
-import { PRESETS, normalizeLayout, presetLayout, setRowColumns } from '#lib/home/layout';
+import { PRESETS, cloneBlock, normalizeLayout, presetLayout, setNestedColumns, setRowColumns } from '#lib/home/layout';
 import { normalizeDirectory, starterDirectory } from '#lib/home/directory';
 import { applyPreset, exportTheme, importTheme, THEME_PRESETS } from '#lib/theme-presets';
 import { defaultTheme, normalizeTheme, themeStylesheet } from '#lib/theme';
@@ -188,6 +188,105 @@ describe('homepage visibility', () => {
 		expect(text).not.toContain('Hollow Hand');
 		expect(text).not.toContain('swaps a page');
 		expect(v.rows.length).toBeGreaterThan(4);
+	});
+});
+
+describe('nested columns', () => {
+	const nestedLayout = (): HomepageLayout =>
+		normalizeLayout({
+			rows: [
+				{
+					id: 'r1',
+					widths: [1],
+					columns: [
+						{
+							id: 'c1',
+							blocks: [
+								{
+									id: 'box',
+									type: 'columns',
+									widths: [2, 1],
+									columns: [
+										{ id: 'n1', blocks: [{ id: 'inner-text', type: 'richText' }, { id: 'inner-box', type: 'columns' }] },
+										{ id: 'n2', blocks: [{ id: 'inner-gm', type: 'callout', visibility: 'gm' }, { id: 'inner-feat', type: 'featuredEntry', settings: { entryId: 'ca-hollow-hand' } }] }
+									]
+								},
+								{ id: 'gm-box', type: 'columns', visibility: 'gm', columns: [{ id: 'g1', blocks: [{ id: 'under-gm', type: 'richText' }] }, { id: 'g2', blocks: [] }] }
+							]
+						}
+					]
+				}
+			]
+		});
+
+	it('keeps one level of nesting and drops columns inside columns', () => {
+		const box = nestedLayout().rows[0].columns[0].blocks[0];
+		expect(box.widths).toEqual([2, 1]);
+		expect(box.columns![0].blocks.map((b) => b.id)).toEqual(['inner-text']);
+	});
+	it('gives a new block two empty columns', () => {
+		const b = newBlock('columns');
+		expect(b.columns).toHaveLength(2);
+		expect(normalizeLayout({ rows: [{ columns: [{ blocks: [{ type: 'columns' }] }] }] }).rows[0].columns[0].blocks[0].columns).toHaveLength(2);
+	});
+	it('keeps ids unique across nested blocks', () => {
+		const l = normalizeLayout({ rows: [{ id: 'x', columns: [{ id: 'x', blocks: [{ id: 'x', type: 'columns', columns: [{ id: 'x', blocks: [{ id: 'x', type: 'richText' }] }, { id: 'y', blocks: [] }] }] }] }] });
+		const box = l.rows[0].columns[0].blocks[0];
+		const ids = [l.rows[0].id, l.rows[0].columns[0].id, box.id, ...box.columns!.map((c) => c.id), box.columns![0].blocks[0].id];
+		expect(new Set(ids).size).toBe(ids.length);
+	});
+	it('keeps every block when the nested column count changes, and copies with fresh ids', () => {
+		const box = nestedLayout().rows[0].columns[0].blocks[0];
+		setNestedColumns(box, [1, 1, 1]);
+		expect(box.columns).toHaveLength(3);
+		setNestedColumns(box, [1, 1]);
+		expect(box.columns!.flatMap((c) => c.blocks)).toHaveLength(3);
+		const copy = cloneBlock(box);
+		expect(copy.columns![0].blocks[0].id).not.toBe(box.columns![0].blocks[0].id);
+	});
+	it('drops GM-only nested blocks, GM-only containers and hidden entries for players', () => {
+		const c = camp('cinder-atlas');
+		const v = resolveHomepage(data, user('u-sam'), c, nestedLayout(), '2026-12-01');
+		const blocks = v.rows[0].columns[0].blocks;
+		expect(blocks.map((b) => b.id)).toEqual(['box']);
+		const box = blocks[0].view;
+		expect(box.type === 'columns' && box.columns.map((col) => col.blocks.map((b) => b.id))).toEqual([['inner-text'], ['inner-feat']]);
+		expect(JSON.stringify(v)).not.toContain('ca-hollow-hand');
+		const gm = resolveHomepage(data, user('u-ines'), c, nestedLayout(), '2026-12-01');
+		expect(gm.rows[0].columns[0].blocks.map((b) => b.id)).toEqual(['box', 'gm-box']);
+	});
+	it('finds nested blocks only when the viewer may see them and their container', () => {
+		const l = nestedLayout();
+		expect(findVisibleBlock(l, 'inner-text', false)?.id).toBe('inner-text');
+		expect(findVisibleBlock(l, 'inner-gm', false)).toBeNull();
+		expect(findVisibleBlock(l, 'under-gm', false)).toBeNull();
+		expect(findVisibleBlock(l, 'under-gm', true)?.id).toBe('under-gm');
+	});
+});
+
+describe('timeline block from a timeline entry', () => {
+	const withTimeline = (): HomepageLayout => ({
+		spacing: 'comfortable',
+		width: 'wide',
+		preset: null,
+		rows: [{ id: 'r1', widths: [1], bleed: false, gap: 'medium', space: 'medium', align: 'start', visibility: 'members', columns: [{ id: 'c1', blocks: [newBlock('timeline', { id: 'tl', settings: { source: 'timeline', timelineId: 'nt-tl-chronicle', limit: 40 } })] }] }]
+	});
+	const names = (slug: string, viewer: string) => {
+		const v = resolveHomepage(data, user(viewer), camp(slug), withTimeline(), '2026-12-01').rows[0].columns[0].blocks[0].view;
+		if (v.type !== 'timeline') throw new Error('not a timeline');
+		return v;
+	};
+	it('lists the elements by era, with GM-only ones only for the GM', () => {
+		const gm = names('ninefold-tide', 'u-ines');
+		const player = names('ninefold-tide', 'u-dana');
+		expect(gm.items.map((i) => i.name)).toContain('The Drowned Vault found');
+		expect(player.items.map((i) => i.name)).not.toContain('The Drowned Vault found');
+		expect(player.items[0].era).toBeTruthy();
+		expect(player.href).toBe('/c/ninefold-tide/e/nt-tl-chronicle');
+		expect(JSON.stringify(player)).not.toContain('nt-vault');
+	});
+	it('shows nothing for a timeline from another campaign', () => {
+		expect(names('long-spring', 'u-ines').items).toEqual([]);
 	});
 });
 

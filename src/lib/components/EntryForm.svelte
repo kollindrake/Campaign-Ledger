@@ -288,6 +288,24 @@
 	<div class="field">
 		<label for="ef-body">Text <span class="hint">blank line between paragraphs; type @ to link an entry; **bold**, _italic_</span></label>
 		<MentionInput id="ef-body" name="body" bind:value={body} entries={options.entries} rows={10} />
+		<details class="fmt">
+			<summary>Formatting: headings, lists, tables, callouts, spoilers…</summary>
+			<table>
+				<tbody>
+					<tr><td><code>## Heading</code></td><td>Heading (<code>###</code> for a smaller one)</td></tr>
+					<tr><td><code>**bold** _italic_ ++underline++ ~~strike~~</code></td><td>Text styles</td></tr>
+					<tr><td><code>- item</code> or <code>1. item</code></td><td>Lists</td></tr>
+					<tr><td><code>&gt; quote</code> then <code>&gt; — Author</code></td><td>Quotation with attribution</td></tr>
+					<tr><td><code>| a | b |</code> rows, with <code>| --- | --- |</code> after the first</td><td>Table with a header row</td></tr>
+					<tr><td><code>:::callout lore Title</code> … <code>:::</code></td><td>Callout box (note, lore, warning, danger, success)</td></tr>
+					<tr><td><code>:::spoiler Label</code> … <code>:::</code></td><td>Hidden until the reader clicks</td></tr>
+					<tr><td><code>:::details Summary</code> … <code>:::</code></td><td>Collapsible section</td></tr>
+					<tr><td><code>:::columns</code> … <code>+++</code> … <code>:::</code></td><td>Side-by-side columns</td></tr>
+					<tr><td><code>---</code></td><td>Divider</td></tr>
+					<tr><td>add <code>{'{center}'}</code> at the end of a paragraph</td><td>Centre it</td></tr>
+				</tbody>
+			</table>
+		</details>
 	</div>
 	<div class="row">
 		<div class="field">
@@ -324,6 +342,28 @@
 	}
 	.label-like {
 		font-weight: 700;
+	}
+	.fmt {
+		margin-top: 0.4rem;
+		font-size: 0.85rem;
+	}
+	.fmt summary {
+		cursor: pointer;
+		color: var(--ink-3);
+	}
+	.fmt table {
+		margin-top: 0.4rem;
+		border-collapse: collapse;
+		width: 100%;
+	}
+	.fmt td {
+		padding: 0.25rem 0.5rem 0.25rem 0;
+		border-top: 1px solid var(--rule);
+		vertical-align: top;
+	}
+	.fmt code {
+		font-size: 0.8rem;
+		overflow-wrap: anywhere;
 	}
 	legend .hint {
 		margin-left: 0.3rem;

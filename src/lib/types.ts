@@ -788,7 +788,9 @@ export type HomeBlockType =
 	| 'previouslyOn'
 	| 'statistics'
 	| 'quickLinks'
-	| 'tableOfContents';
+	| 'tableOfContents'
+	// layout
+	| 'columns';
 
 export type CardVariant = 'standard' | 'featured' | 'overlay' | 'compact' | 'portrait' | 'horizontal' | 'text';
 
@@ -803,6 +805,9 @@ export interface HomeBlock {
 	startCollapsed: boolean;
 	/** per-type options, validated by the block registry */
 	settings: Record<string, unknown>;
+	/** Only on a 'columns' block: nested columns (one level deep; they never hold another 'columns' block). */
+	widths?: number[];
+	columns?: HomeColumn[];
 }
 
 export interface HomeColumn {
