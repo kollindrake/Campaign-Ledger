@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { dateFor } from '#lib/calendar';
 import { canView, campaignsFor, gmNoteFor } from './access';
 import { createSeed } from './seed';
-import { activity, calendarViews, entryDetail, lastSession, renderDoc, search } from './views';
+import { activity, calendarViews, entryDetail, lastSession, renderDoc, search, segmentsOf } from './views';
 import type { LedgerData } from '#lib/types';
 
 let data: LedgerData;
@@ -23,7 +23,7 @@ describe('visibility predicate', () => {
 		const mags = data.entries.find((e) => e.id === 'nt-mags')!;
 		expect(canView(user('u-sam'), camp('ninefold-tide'), mags)).toBe(false);
 		expect(canView(user('u-ines'), camp('glass-prairie'), mags)).toBe(false);
-		expect(campaignsFor(data, user('u-sam')).map((c) => c.slug)).toEqual(['glass-prairie']);
+		expect(campaignsFor(data, user('u-sam')).map((c) => c.slug)).toEqual(['glass-prairie', 'cinder-atlas']);
 	});
 	it('hides deleted entries', () => {
 		const mags = data.entries.find((e) => e.id === 'nt-mags')!;
@@ -40,10 +40,10 @@ describe('visibility predicate', () => {
 	it('strips the id from references a viewer cannot see', () => {
 		const c = camp('ninefold-tide');
 		const shoals = data.entries.find((e) => e.id === 'nt-shoals')!;
-		const asPlayer = renderDoc(data, user('u-dana'), c, shoals.body).flat();
+		const asPlayer = segmentsOf(renderDoc(data, user('u-dana'), c, shoals.body));
 		expect(asPlayer.some((s) => s.t === 'hidden')).toBe(true);
 		expect(JSON.stringify(asPlayer)).not.toContain('nt-vault');
-		const asGm = renderDoc(data, user('u-ines'), c, shoals.body).flat();
+		const asGm = segmentsOf(renderDoc(data, user('u-ines'), c, shoals.body));
 		expect(asGm.some((s) => s.t === 'link' && s.ref.id === 'nt-vault')).toBe(true);
 	});
 });

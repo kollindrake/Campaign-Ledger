@@ -1,6 +1,8 @@
 import type { Handle } from '@sveltejs/kit/hooks';
 import { db } from '#lib/server/store';
 import { DEFAULT_VIEWER, VIEWER_COOKIE } from '#lib/server/viewer';
+import { realRoleIn } from '#lib/server/access';
+import { readMode, withPlayerPreview } from '#lib/server/view-mode';
 import { autoAdvanceTick } from '#lib/server/calendars';
 import { startWebhookWorker } from '#lib/server/webhooks';
 
@@ -17,5 +19,10 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const data = db();
 	const id = event.cookies.get(VIEWER_COOKIE) ?? DEFAULT_VIEWER;
 	event.locals.viewer = data.users.find((u) => u.id === id) ?? data.users.find((u) => u.id === DEFAULT_VIEWER)!;
-	return resolve(event);
+	// Player preview: GMs who switched a campaign to "Player preview" are
+	// treated as players there for this whole request (see #lib/server/view-mode).
+	const asPlayer = data.campaigns
+		.filter((c) => readMode(event.cookies, c.id) === 'player' && realRoleIn(c, event.locals.viewer) === 'gm')
+		.map((c) => c.id);
+	return asPlayer.length ? withPlayerPreview(asPlayer, () => resolve(event)) : resolve(event);
 };

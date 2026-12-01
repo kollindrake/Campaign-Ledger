@@ -2,7 +2,7 @@ import { dateFor, toCampaignDay, validateDate } from '#lib/calendar';
 import { KINDS, MARKER_ICONS } from '#lib/nav';
 import { doc } from '#lib/richtext';
 import { eraForYear, sortElements, sortEras } from '#lib/timeline';
-import type { Campaign, Entry, EntryKind, EntryRef, LedgerData, Paragraph, TimelineElement, TimelineEra, User, Visibility } from '#lib/types';
+import type { Campaign, Entry, EntryKind, EntryRef, LedgerData, RichBlock, TimelineElement, TimelineEra, User, Visibility } from '#lib/types';
 import { canView, roleIn } from './access';
 import { entryPath } from './entries';
 import { newId } from './relations';
@@ -26,7 +26,7 @@ function timelineEntry(data: LedgerData, viewer: User, campaign: Campaign, id: s
 export interface TimelineElementView {
 	id: string;
 	name: string;
-	description: Paragraph[];
+	description: RichBlock[];
 	descriptionSource: string | null;
 	year: number | null;
 	yearLabel: string;
@@ -46,7 +46,7 @@ export interface TimelineEraView {
 	id: string | null;
 	name: string;
 	abbreviation: string;
-	description: Paragraph[];
+	description: RichBlock[];
 	descriptionSource: string | null;
 	startYear: number | null;
 	endYear: number | null;

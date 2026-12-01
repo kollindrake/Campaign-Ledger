@@ -91,5 +91,6 @@ export const NAV_GROUPS: { id: NavGroupId; label: string; icon: IconName; kinds:
 export const LAYOUT_LABELS = {
 	explore: 'Exploration',
 	session: 'Session',
-	directory: 'Directory'
+	directory: 'Directory',
+	world: 'World presentation'
 } as const;

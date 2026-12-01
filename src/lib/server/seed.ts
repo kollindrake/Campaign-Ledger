@@ -17,8 +17,9 @@ import type {
 import { COVER_PRESETS } from '#lib/covers';
 import { seedRelations } from './seed-relations';
 import { seedWorldbuilding } from './seed-worldbuilding';
+import { cinderAtlas } from './seed-world';
 
-// Demo content for three original campaigns. All names, lore and artwork are
+// Demo content for four original campaigns (the fourth is in seed-world.ts). All names, lore and artwork are
 // invented for this project. Timestamps are relative to the moment the demo
 // data is first written, so "edited 40 minutes ago" reads true on first run.
 
@@ -551,9 +552,10 @@ function glassPrairie(now: number) {
 }
 
 export function createSeed(now = Date.now()): LedgerData {
-	const parts = [longSpring(now), ninefoldTide(now), glassPrairie(now)];
+	const world = cinderAtlas(now);
+	const parts = [longSpring(now), ninefoldTide(now), glassPrairie(now), world];
 	const campaigns = parts.map((p) => p.campaign);
-	for (const c of campaigns) c.navGroups = [...c.navGroups, 'config'];
+	for (const c of campaigns) if (!c.navGroups.includes('config')) c.navGroups = [...c.navGroups, 'config'];
 	const base = parts.flatMap((p) => p.entries);
 	const wb = seedWorldbuilding(base, now);
 	const entries = [...base.map((e) => (e.calendar && wb.calendarPatches[e.id] ? { ...e, calendar: { ...e.calendar, ...wb.calendarPatches[e.id] } } : e)), ...wb.entries];
@@ -565,7 +567,7 @@ export function createSeed(now = Date.now()): LedgerData {
 		entryPlaces: parts.flatMap((p) => p.places),
 		gmNotes: parts.flatMap((p) => p.notes),
 		bookmarks: [],
-		themes: [],
+		themes: [world.theme],
 		relations: seedRelations(base, now),
 		properties: wb.properties,
 		propertyKits: wb.propertyKits,

@@ -2,7 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { MARKER_ICONS } from '#lib/nav';
 	import { moveId } from '#lib/timeline';
-	import type { CalendarDateParts, EntryKind, EntryRef, Paragraph } from '#lib/types';
+	import type { CalendarDateParts, EntryKind, EntryRef, RichBlock } from '#lib/types';
 	import EntryLink from '../EntryLink.svelte';
 	import Icon from '../Icon.svelte';
 	import MentionInput from '../MentionInput.svelte';
@@ -16,7 +16,7 @@
 	interface El {
 		id: string;
 		name: string;
-		description: Paragraph[];
+		description: RichBlock[];
 		descriptionSource: string | null;
 		year: number | null;
 		yearLabel: string;
@@ -35,7 +35,7 @@
 		id: string | null;
 		name: string;
 		abbreviation: string;
-		description: Paragraph[];
+		description: RichBlock[];
 		descriptionSource: string | null;
 		startYear: number | null;
 		endYear: number | null;
@@ -256,7 +256,7 @@
 											{#if e.calendarLabel}<p class="cal"><Icon name="calendar" size={14} /> {e.calendarLabel}</p>{/if}
 											{#if e.description.length}
 												<div class="desc" class:clamped={!openDesc[e.id]} id="el-desc-{e.id}"><RichText body={e.description} /></div>
-												{#if e.description.length > 1 || e.description.some((p) => p.reduce((n, sg) => n + ('text' in sg ? sg.text.length : 12), 0) > 160)}
+												{#if e.description.length > 1 || e.description.some((b) => b.t !== 'p' || b.segs.reduce((n, sg) => n + ('text' in sg ? sg.text.length : 12), 0) > 160)}
 													<button class="more" aria-expanded={!!openDesc[e.id]} aria-controls="el-desc-{e.id}" onclick={() => (openDesc[e.id] = !openDesc[e.id])}>{openDesc[e.id] ? 'Show less' : 'Read more'}</button>
 												{/if}
 											{/if}

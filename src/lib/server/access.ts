@@ -1,4 +1,5 @@
 import type { Campaign, Entry, LedgerData, Relation, Role, User } from '#lib/types';
+import { previewingAsPlayer } from './view-mode';
 
 // The one visibility rule (engineering brief, "visibleEntries"):
 //   same campaign AND not deleted AND viewer is a member AND (role = gm OR visibility = members)
@@ -7,6 +8,13 @@ import type { Campaign, Entry, LedgerData, Relation, Role, User } from '#lib/typ
 // Hidden, deleted, other-campaign and non-member all look the same: not found.
 
 export function roleIn(campaign: Campaign, viewer: User): Role | null {
+	const role = realRoleIn(campaign, viewer);
+	// Player preview (see ./view-mode): a GM reads as a player for this request.
+	return role === 'gm' && previewingAsPlayer(campaign) ? 'player' : role;
+}
+
+/** The viewer's actual role, ignoring Player preview. Only for showing the mode switch. */
+export function realRoleIn(campaign: Campaign, viewer: User): Role | null {
 	return campaign.members.find((m) => m.userId === viewer.id)?.role ?? null;
 }
 

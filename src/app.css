@@ -137,7 +137,7 @@ h3 {
 	font-weight: var(--heading-weight);
 	line-height: var(--heading-lh);
 	color: var(--heading, inherit);
-	letter-spacing: -0.01em;
+	letter-spacing: var(--heading-tracking, -0.01em);
 	margin: 0;
 }
 
@@ -204,6 +204,7 @@ svg {
 	font-size: var(--text-size);
 	font-weight: var(--text-weight);
 	line-height: var(--text-lh);
+	letter-spacing: var(--text-tracking, normal);
 	color: var(--ink);
 }
 

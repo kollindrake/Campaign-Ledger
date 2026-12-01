@@ -1,4 +1,4 @@
-import type { EntryRef, Paragraph, PropertyType, PropertyValue } from '#lib/types';
+import type { EntryRef, RichBlock, PropertyType, PropertyValue } from '#lib/types';
 
 /** A property as the entry page receives it (see propertyViews on the server). */
 export interface PropView {
@@ -11,7 +11,7 @@ export interface PropView {
 	display: string;
 	value: PropertyValue;
 	ref: EntryRef | 'unknown' | null;
-	paragraph: Paragraph[] | null;
+	paragraph: RichBlock[] | null;
 	error: { code: string; message: string } | null;
 	min: number | null;
 	max: number | null;

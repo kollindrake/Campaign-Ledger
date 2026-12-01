@@ -1,7 +1,7 @@
 import { FormulaError, parseFormula } from '#lib/formula';
 import { applyKit, clampForSave, coerceValue, displayValue, emptyConfig, evaluateProperties, groupBySection, NAME_MAX, parseRangeSyntax, PROPERTY_TYPES, rollRandom, validateRandomSpec } from '#lib/properties';
 import { doc } from '#lib/richtext';
-import type { Campaign, Entry, EntryKind, EntryProperty, EntryRef, LedgerData, Paragraph, PropertyConfig, PropertyKit, PropertyType, PropertyValue, User, Visibility } from '#lib/types';
+import type { Campaign, Entry, EntryKind, EntryProperty, EntryRef, LedgerData, RichBlock, PropertyConfig, PropertyKit, PropertyType, PropertyValue, User, Visibility } from '#lib/types';
 import { KINDS, MARKER_ICONS } from '#lib/nav';
 import { canView, roleIn } from './access';
 import { entryPath } from './entries';
@@ -41,7 +41,7 @@ export interface PropertyView {
 	/** stored value, for editing (null for formulas) */
 	value: PropertyValue;
 	ref: EntryRef | 'unknown' | null;
-	paragraph: Paragraph[] | null;
+	paragraph: RichBlock[] | null;
 	error: { code: string; message: string } | null;
 	min: number | null;
 	max: number | null;

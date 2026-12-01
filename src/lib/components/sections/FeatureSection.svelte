@@ -2,9 +2,9 @@
 	import Art from '#lib/components/Art.svelte';
 	import RichText from '#lib/components/RichText.svelte';
 	import { page } from '$app/state';
-	import type { EntryRef, Paragraph } from '#lib/types';
+	import type { EntryRef, RichBlock } from '#lib/types';
 
-	let { id, title, feature }: { id: string; title: string; feature: { ref: EntryRef; summary: string; body: Paragraph[] } | null } = $props();
+	let { id, title, feature }: { id: string; title: string; feature: { ref: EntryRef; summary: string; body: RichBlock[] } | null } = $props();
 
 	let expanded = $state(false);
 	const PREVIEW = 2;
