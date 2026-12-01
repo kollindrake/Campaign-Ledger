@@ -1,0 +1,137 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { connect, migrateSchema, pendingMigrations, redact, waitForDb, type Db } from '#lib/server/db/connect';
+import { importLedger, upgradeStoredData, type ImportReport } from '#lib/server/db/import';
+import { getMeta, loadLedger, tableCounts, DATA_VERSION_KEY } from '#lib/server/db/ledger';
+import { CURRENT_VERSION } from '#lib/server/migrations';
+import { WRITER_LOCK } from '#lib/server/store';
+import { sql } from 'kysely';
+
+// Operations command line, bundled to build-cli/ledger.js (npm run build).
+//
+//   node build-cli/ledger.js migrate                  schema + data migrations (stop the web service first)
+//   node build-cli/ledger.js status                   schema, data version and row counts
+//   node build-cli/ledger.js import-json FILE [--dry-run]
+//   node build-cli/ledger.js export-json FILE         database -> JSON data file (rollback path)
+//
+// DATABASE_URL selects the database. Nothing here prints it.
+
+const USAGE = `Usage: ledger <migrate|status|import-json FILE [--dry-run]|export-json FILE>`;
+
+function database(): Db {
+	const url = process.env.DATABASE_URL;
+	if (!url) throw new Error('DATABASE_URL is not set.');
+	return connect(url, { max: 2, applicationName: 'campaign-ledger-cli' });
+}
+
+/** Hold the web process's writer lock for the duration, so the data can't change underneath. */
+async function withWriterLock<T>(db: Db, fn: () => Promise<T>): Promise<T> {
+	return db.connection().execute(async (conn) => {
+		const r = await sql<{ ok: boolean }>`select pg_try_advisory_lock(${WRITER_LOCK}) as ok`.execute(conn);
+		if (!r.rows[0].ok) throw new Error('A Campaign Ledger web process is running against this database. Stop it first (docker compose stop campaign-ledger).');
+		try {
+			return await fn();
+		} finally {
+			await sql`select pg_advisory_unlock(${WRITER_LOCK})`.execute(conn);
+		}
+	});
+}
+
+function printReport(r: ImportReport) {
+	console.log(`Source data version: ${r.sourceVersion ?? 'unknown'} -> ${r.dataVersion}`);
+	console.log(`Source SHA-256:      ${r.sha256}`);
+	console.log('Rows:');
+	for (const [t, n] of Object.entries(r.counts)) console.log(`  ${t.padEnd(20)} ${String(n).padStart(6)}${r.verified ? `  (in database: ${r.verified.counts[t]})` : ''}`);
+	if (r.issues.length) {
+		console.log(`Problems (${r.issues.length}):`);
+		for (const i of r.issues.slice(0, 200)) console.log(`  ${i.table} ${i.id}: ${i.problem}`);
+		if (r.issues.length > 200) console.log(`  … and ${r.issues.length - 200} more`);
+	}
+	if (r.verified?.mismatches.length) for (const m of r.verified.mismatches) console.log(`  mismatch: ${m}`);
+	console.log(r.ok ? (r.dryRun ? 'Dry run OK: nothing was written.' : 'Import OK: every row read back identically.') : `Import FAILED: ${r.error}`);
+}
+
+async function main(argv: string[]) {
+	const [cmd, ...rest] = argv;
+	const flags = new Set(rest.filter((a) => a.startsWith('--')));
+	const args = rest.filter((a) => !a.startsWith('--'));
+	if (!cmd || cmd === 'help' || cmd === '--help') {
+		console.log(USAGE);
+		return 0;
+	}
+	const db = database();
+	try {
+		await waitForDb(db);
+		switch (cmd) {
+			case 'migrate': {
+				// Nothing to do: succeed without the lock, so a plain restart
+				// works while the web container is still up.
+				if (!(await pendingMigrations(db)).length) {
+					const version = await getMeta<number>(db, DATA_VERSION_KEY);
+					if (version === null || version === CURRENT_VERSION) {
+						console.log(`Schema is up to date. Data version: ${version ?? 'no ledger yet'}.`);
+						return 0;
+					}
+				}
+				return await withWriterLock(db, async () => {
+					const applied = await migrateSchema(db);
+					console.log(applied.length ? `Applied schema migrations: ${applied.join(', ')}` : 'Schema is up to date.');
+					const from = await upgradeStoredData(db);
+					console.log(from === null ? `Data version: ${(await getMeta(db, DATA_VERSION_KEY)) ?? 'no ledger yet'}` : `Upgraded stored data from version ${from} to ${CURRENT_VERSION}.`);
+					return 0;
+				});
+			}
+			case 'status': {
+				const pending = await pendingMigrations(db);
+				console.log(`Schema: ${pending.length ? `PENDING ${pending.join(', ')}` : 'up to date'}`);
+				if (pending.length) return 1;
+				console.log(`Data version: ${(await getMeta(db, DATA_VERSION_KEY)) ?? 'no ledger yet'} (this build: ${CURRENT_VERSION})`);
+				const imported = await getMeta(db, 'imported_from');
+				if (imported) console.log(`Imported from: ${JSON.stringify(imported)}`);
+				for (const [t, n] of Object.entries(await tableCounts(db))) console.log(`  ${t.padEnd(20)} ${n}`);
+				return 0;
+			}
+			case 'import-json': {
+				const file = args[0];
+				if (!file) throw new Error(USAGE);
+				const text = fs.readFileSync(file, 'utf8');
+				const dryRun = flags.has('--dry-run');
+				if ((await pendingMigrations(db)).length) throw new Error('Run "migrate" before importing.');
+				if (!dryRun) {
+					// Keep an untouched copy before anything else; the source is never modified.
+					const dir = process.env.LEDGER_BACKUP_DIR ?? path.dirname(path.resolve(file));
+					fs.mkdirSync(dir, { recursive: true });
+					const copy = path.join(dir, `${path.basename(file)}.pre-postgres-${new Date().toISOString().replace(/[:.]/g, '-')}.bak`);
+					fs.writeFileSync(copy, text, { flag: 'wx', mode: 0o600 });
+					console.log(`Backed up the source to ${copy}`);
+				}
+				const report = await withWriterLock(db, () => importLedger(db, text, { dryRun, source: path.basename(file) }));
+				printReport(report);
+				return report.ok ? 0 : 1;
+			}
+			case 'export-json': {
+				const file = args[0];
+				if (!file) throw new Error(USAGE);
+				if (fs.existsSync(file)) throw new Error(`${file} exists; choose a new file name.`);
+				const loaded = await loadLedger(db);
+				if (!loaded) throw new Error('The database holds no ledger.');
+				fs.writeFileSync(file, JSON.stringify(loaded.data, null, '\t'), { flag: 'wx', mode: 0o600 });
+				console.log(`Wrote data version ${loaded.data.version} to ${file}`);
+				return 0;
+			}
+			default:
+				console.error(USAGE);
+				return 2;
+		}
+	} finally {
+		await db.destroy();
+	}
+}
+
+main(process.argv.slice(2)).then(
+	(code) => process.exit(code),
+	(e) => {
+		console.error(`Error: ${redact((e as Error).message)}`);
+		process.exit(1);
+	}
+);

@@ -13,6 +13,12 @@ npm run dev          # http://localhost:5173
 
 Open **http://localhost:5173/** first. It redirects to the exploration campaign, `/c/long-spring`.
 
+### Production (PostgreSQL and Docker)
+
+Without `DATABASE_URL` the app keeps everything in `data/ledger.json`, as before. With it, PostgreSQL is the store. To self-host with Docker Compose or Portainer, and to move an existing `ledger.json` into PostgreSQL, see [docs/production/deployment.md](docs/production/deployment.md). Design and decisions: [docs/production/architecture.md](docs/production/architecture.md); P0 status: [docs/production/gap-analysis.md](docs/production/gap-analysis.md).
+
+Sign-in is still simulated, so don't expose a deployment to the internet yet.
+
 ### No native binaries
 
 The project installs WebAssembly builds of its tooling instead of native `.node` / `.exe` files. The `.npmrc` sets `cpu=wasm32`, so npm installs the bundler's WebAssembly package (`@rolldown/binding-wasm32-wasi`) and skips the platform-specific native ones. CSS minification (lightningcss, native-only) is turned off in `vite.config.ts`. Nothing has an install script, so npm's `allowScripts` has nothing to approve. This lets the app run on machines where Windows Application Control (or a similar policy) blocks native code. The trade-off is slightly slower builds.
@@ -117,7 +123,8 @@ My Character and Inventory, player signup with a Foundry Actor ID, Change linked
 
 ```sh
 npm run check        # svelte-check / TypeScript
-npm test             # unit and server tests: visibility, search, calendars, formulas, properties, kits, timelines, webhooks, themes, migrations, homepage, directory, rich text
+npm test             # unit and server tests: visibility, search, calendars, formulas, properties, kits, timelines, webhooks, themes, migrations, homepage, directory, rich text, PostgreSQL store and import
+TEST_DATABASE_URL=postgres://… npm test   # PostgreSQL tests on a real server instead of in-process PGlite
 ```
 
 The user journeys are scripted with Playwright:

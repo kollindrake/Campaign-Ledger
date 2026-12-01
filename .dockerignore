@@ -1,0 +1,14 @@
+# Keep secrets, local data and build output out of the image context.
+.git
+node_modules
+build
+build-cli
+.svelte-kit
+data
+backups
+test-results
+.env
+.env.*
+!.env.example
+*.bak
+*.log
