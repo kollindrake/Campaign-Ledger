@@ -237,7 +237,14 @@ She wants Clause Nine passed, but only in the text she wrote.`
 			image: emblem(['#33475b', '#e6dccb'], 'plain', 'book', '#e6dccb'),
 			ago: 60 * 24 * 4,
 			by: 'u-ines',
-			extra: { session: { number: 7, playedOn: '2026-11-26' } },
+			extra: {
+				session: {
+					number: 7,
+					playedOn: '2026-11-26',
+					// GM-only: Varga's knowledge is a secret the players haven't earned yet.
+					leftOpen: { clue: 'Who swapped the word in the filed copy of the Rail Charter?', knownById: 'ls-varga', followUpAtId: 'ls-pest', visibility: 'gm' }
+				}
+			},
 			body: `The inspectors stopped a grain barge below Vukovar on a tip from [[ls-radu]]. In the captain's strongbox: a copy of [[ls-rail]] that did not match the filed text.`
 		}
 	];
@@ -253,7 +260,8 @@ She wants Clause Nine passed, but only in the text she wrote.`
 		sections: [
 			{ id: 's-intro', type: 'intro', title: 'About this campaign', enabled: true },
 			{ id: 's-feature', type: 'feature', title: 'Start here', enabled: true },
-			{ id: 's-activity', type: 'activity', title: 'Recently edited', enabled: true }
+			{ id: 's-activity', type: 'activity', title: 'Recently edited', enabled: true },
+			{ id: 's-last-session', type: 'last-session', title: 'Previously on', enabled: false }
 		],
 		navGroups: ['world', 'sessions'],
 		coverPreset: 'dusk-river',
@@ -383,7 +391,7 @@ function ninefoldTide(now: number) {
 			'Commander of Fort Gannet and the press-gangs. Polite, patient, relentless.',
 			'Marr commands [[nt-fort]] for the [[nt-admiralty]]. He has been hunting [[nt-mags]] for six years and has never once raised his voice.', 60 * 24 * 8),
 		// sessions
-		{ id: 'nt-s11', kind: 'session', name: 'The Rope Market Chase', summary: 'Pell is followed; the party gives chase through the rope-walks.', ago: 60 * 24 * 1, by: 'u-ines', extra: { session: { number: 11, playedOn: '2026-11-29' } }, image: emblem(['#33475b', '#e6dccb'], 'plain', 'book', '#e6dccb') },
+		{ id: 'nt-s11', kind: 'session', name: 'The Rope Market Chase', summary: 'Pell is followed; the party gives chase through the rope-walks.', ago: 60 * 24 * 1, by: 'u-ines', extra: { session: { number: 11, playedOn: '2026-11-29', leftOpen: { clue: 'Who paid the stranger who tailed Pell through the rope-walks?', knownById: 'nt-pell', followUpAtId: 'nt-shoals', visibility: 'members' } } }, image: emblem(['#33475b', '#e6dccb'], 'plain', 'book', '#e6dccb') },
 		{ id: 'nt-s12', kind: 'session', name: 'Before the Drowned Bell', summary: 'Prep notes for the festival night.', ago: 60 * 20, by: 'u-ines', extra: { session: { number: 12, playedOn: '2026-12-06' } }, image: emblem(['#33475b', '#e6dccb'], 'plain', 'book', '#e6dccb'), body: 'Next session opens on the [[nt-ev-bell]]. [[nt-mags]] wants the party at [[nt-shoals]] at low tide; [[nt-marr]] wants them anywhere else.' }
 	];
 
@@ -412,6 +420,7 @@ function ninefoldTide(now: number) {
 		layout: 'session',
 		sections: [
 			{ id: 's-intro', type: 'intro', title: 'Tonight', enabled: true },
+			{ id: 's-last-session', type: 'last-session', title: 'Previously on', enabled: true },
 			{ id: 's-roster', type: 'roster', title: 'Who’s at the table', enabled: true, entryIds: ['nt-oriel', 'nt-sabine', 'nt-teodor', 'nt-mags', 'nt-iskra', 'nt-pell', 'nt-wren', 'nt-marr'] },
 			{ id: 's-calendars', type: 'calendars', title: 'Two calendars, one day', enabled: true },
 			{ id: 's-activity', type: 'activity', title: 'Recently edited', enabled: false }
@@ -520,7 +529,8 @@ function glassPrairie(now: number) {
 			{ id: 's-intro', type: 'intro', title: 'The setting', enabled: true },
 			{ id: 's-pcs', type: 'directory-characters', title: 'Player characters', enabled: true, characterRole: 'pc' },
 			{ id: 's-sessions', type: 'directory-sessions', title: 'Sessions', enabled: true },
-			{ id: 's-allies', type: 'directory-characters', title: 'Allies', enabled: true, characterRole: 'ally' }
+			{ id: 's-allies', type: 'directory-characters', title: 'Allies', enabled: true, characterRole: 'ally' },
+			{ id: 's-last-session', type: 'last-session', title: 'Previously on', enabled: false }
 		],
 		navGroups: ['world', 'sessions'],
 		coverPreset: 'glass-dusk',

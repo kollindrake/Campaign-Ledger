@@ -135,6 +135,19 @@ export interface EventDetail {
 export interface SessionDetail {
 	number: number;
 	playedOn: string; // ISO date (real world)
+	leftOpen?: LeftOpen;
+}
+
+/**
+ * The one thread the party left unresolved at the end of a session: a clue,
+ * who knows about it and where the players might follow it up. Hidden from
+ * players unless visibility is 'members'.
+ */
+export interface LeftOpen {
+	clue: string;
+	knownById: string | null;
+	followUpAtId: string | null;
+	visibility: Visibility;
 }
 
 export interface Entry {
@@ -166,7 +179,8 @@ export type SectionType =
 	| 'roster'
 	| 'calendars'
 	| 'directory-characters'
-	| 'directory-sessions';
+	| 'directory-sessions'
+	| 'last-session';
 
 export interface SectionConfig {
 	id: string;
@@ -342,3 +356,14 @@ export type Segment =
 	| { t: 'hidden'; label: string | null };
 
 export type Paragraph = Segment[];
+
+/** A link the viewer may follow, 'unknown' for one they can't see (same rule as rich text), or null when unset. */
+export type LeftOpenLink = EntryRef | 'unknown' | null;
+
+/** A session's Left open line as one viewer may see it. */
+export interface LeftOpenView {
+	clue: string;
+	knownBy: LeftOpenLink;
+	followUpAt: LeftOpenLink;
+	gmOnly: boolean;
+}

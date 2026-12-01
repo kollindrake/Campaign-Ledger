@@ -1,7 +1,7 @@
 import { dateFor, relativeDays } from '#lib/calendar';
 import { KINDS, NAV_GROUPS } from '#lib/nav';
 import { refIds } from '#lib/richtext';
-import type { Campaign, DocNode, Entry, EntryKind, EntryRef, LedgerData, Paragraph, User } from '#lib/types';
+import type { Campaign, DocNode, Entry, EntryKind, EntryRef, LeftOpenLink, LeftOpenView, LedgerData, Paragraph, User } from '#lib/types';
 import { canView, gmNoteFor, roleIn, visibleEntries } from './access';
 
 // Builders that turn stored rows into what a page needs. Each one takes the
@@ -227,7 +227,14 @@ export function entryDetail(data: LedgerData, viewer: User, campaign: Campaign, 
 				? visible.filter((e) => e.character?.affiliationId === entry.id).map(toRef)
 				: [];
 
-	const backlinks = visible.filter((e) => e.id !== entry.id && refIds(e.body).includes(entry.id)).map(toRef);
+	// Everything that links here. Sessions get their own list (the session
+	// trail), newest first, so "when were we last here?" is one glance.
+	const mentions = visible.filter((e) => e.id !== entry.id && mentionIds(viewer, campaign, e).includes(entry.id));
+	const sessionTrail = mentions
+		.filter((e) => e.kind === 'session')
+		.sort(newestSessionFirst)
+		.map((e) => ({ ref: toRef(e), number: e.session?.number ?? null, playedOn: e.session?.playedOn ?? null }));
+	const backlinks = mentions.filter((e) => e.kind !== 'session').map(toRef);
 
 	return {
 		ref: toRef(entry),
@@ -237,6 +244,8 @@ export function entryDetail(data: LedgerData, viewer: User, campaign: Campaign, 
 		eventDates,
 		people,
 		backlinks,
+		sessionTrail,
+		leftOpen: leftOpenView(data, viewer, campaign, entry),
 		updatedAt: entry.updatedAt,
 		editor: userName(data, entry.updatedBy),
 		gmNote: gmNoteFor(data, viewer, campaign, entry),
@@ -250,4 +259,56 @@ export function listByKind(data: LedgerData, viewer: User, campaign: Campaign, k
 		.filter((e) => e.kind === kind)
 		.sort((a, b) => (kind === 'session' ? (b.session?.number ?? 0) - (a.session?.number ?? 0) : a.name.localeCompare(b.name)))
 		.map((e) => ({ ref: toRef(e), summary: e.summary, player: userName(data, e.character?.playerId), title: e.character?.title ?? null }));
+}
+
+// ---------- sessions: trail, "Left open", "Previously on" ----------
+
+function newestSessionFirst(a: Entry, b: Entry): number {
+	return (b.session?.playedOn ?? '').localeCompare(a.session?.playedOn ?? '') || (b.session?.number ?? 0) - (a.session?.number ?? 0);
+}
+
+/** Whether this viewer may read the session's Left open line (players only when it is shared). */
+function canSeeLeftOpen(viewer: User, campaign: Campaign, entry: Entry): boolean {
+	const lo = entry.session?.leftOpen;
+	return !!lo && canView(viewer, campaign, entry) && (lo.visibility === 'members' || roleIn(campaign, viewer) === 'gm');
+}
+
+/** Ids an entry links to that this viewer can know about: its text, plus a Left open line they may read. */
+function mentionIds(viewer: User, campaign: Campaign, e: Entry): string[] {
+	const ids = refIds(e.body);
+	const lo = e.session?.leftOpen;
+	if (lo && canSeeLeftOpen(viewer, campaign, e)) {
+		if (lo.knownById) ids.push(lo.knownById);
+		if (lo.followUpAtId) ids.push(lo.followUpAtId);
+	}
+	return ids;
+}
+
+export function leftOpenView(data: LedgerData, viewer: User, campaign: Campaign, entry: Entry): LeftOpenView | null {
+	const lo = entry.session?.leftOpen;
+	if (!lo || !canSeeLeftOpen(viewer, campaign, entry)) return null;
+	const link = (id: string | null): LeftOpenLink => {
+		if (!id) return null;
+		const t = data.entries.find((e) => e.id === id);
+		return t && canView(viewer, campaign, t) ? toRef(t) : 'unknown';
+	};
+	return { clue: lo.clue, knownBy: link(lo.knownById), followUpAt: link(lo.followUpAtId), gmOnly: lo.visibility === 'gm' };
+}
+
+/**
+ * The most recent session already played (by real-world date, so next week's
+ * prep entry doesn't jump the queue), for the "Previously on" section.
+ */
+export function lastSession(data: LedgerData, viewer: User, campaign: Campaign, today: string) {
+	const s = visibleEntries(data, viewer, campaign)
+		.filter((e) => e.kind === 'session' && e.session && e.session.playedOn <= today)
+		.sort(newestSessionFirst)[0];
+	if (!s) return null;
+	return {
+		ref: toRef(s),
+		number: s.session!.number,
+		playedOn: s.session!.playedOn,
+		summary: s.summary,
+		leftOpen: leftOpenView(data, viewer, campaign, s)
+	};
 }

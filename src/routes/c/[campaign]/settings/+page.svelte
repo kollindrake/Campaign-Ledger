@@ -13,7 +13,8 @@
 		roster: 'Character portraits',
 		calendars: 'Calendars',
 		'directory-characters': 'Character directory',
-		'directory-sessions': 'Session directory'
+		'directory-sessions': 'Session directory',
+		'last-session': 'Previously on (last session played)'
 	};
 </script>
 

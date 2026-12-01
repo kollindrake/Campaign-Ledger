@@ -1,4 +1,4 @@
-import type { LedgerData } from '#lib/types';
+import type { Campaign, LedgerData } from '#lib/types';
 
 // Versioned migrations for the ledger store. Each step takes the data at
 // version N and returns it at N + 1, keeping every existing campaign, entry,
@@ -8,14 +8,26 @@ import type { LedgerData } from '#lib/types';
 // (themes: campaign_themes with a jsonb column), so the steps can be replayed
 // as SQL when the store moves to Postgres.
 
-export const CURRENT_VERSION = 4;
+export const CURRENT_VERSION = 5;
 
 type Raw = Record<string, unknown> & { version: number };
 
 const steps: Record<number, (d: Raw) => Raw> = {
 	// v3 -> v4: per-campaign themes. No stored theme means "Ledger default",
 	// so every existing dashboard looks exactly as it did.
-	3: (d) => ({ ...d, version: 4, themes: [] })
+	3: (d) => ({ ...d, version: 4, themes: [] }),
+	// v4 -> v5: the "Previously on" dashboard section. It is added switched
+	// off at the end of each campaign's list, so dashboards look the same
+	// until a GM turns it on in Settings.
+	4: (d) => ({
+		...d,
+		version: 5,
+		campaigns: (d.campaigns as Campaign[]).map((c) =>
+			c.sections.some((s) => s.type === 'last-session')
+				? c
+				: { ...c, sections: [...c.sections, { id: 's-last-session', type: 'last-session', title: 'Previously on', enabled: false }] }
+		)
+	})
 };
 
 export class MigrationError extends Error {}

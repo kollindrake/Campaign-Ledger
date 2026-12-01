@@ -5,7 +5,9 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import RichText from '#lib/components/RichText.svelte';
 	import SectionHeading from '#lib/components/SectionHeading.svelte';
+	import LeftOpenLine from '#lib/components/session/LeftOpenLine.svelte';
 	import { KINDS } from '#lib/nav';
+	import { formatDate } from '#lib/time';
 
 	let { data, form } = $props();
 	const e = $derived(data.entry);
@@ -14,6 +16,12 @@
 	const isPortrait = $derived(e.ref.image?.type === 'portrait');
 	let status = $state('');
 	let pending = $state(false);
+
+	// GM's Left open editor (session pages only)
+	const lf = $derived(data.leftOpenForm);
+	let editing = $state(false);
+	let loPending = $state(false);
+	let loStatus = $state('');
 </script>
 
 <svelte:head><title>{e.ref.name} · {data.campaign.name}</title></svelte:head>
@@ -80,6 +88,66 @@
 				</dl>
 			{/if}
 
+			{#if e.leftOpen && !editing}
+				<LeftOpenLine lo={e.leftOpen} />
+			{/if}
+
+			{#if lf}
+				{#if editing}
+					<form
+						class="lo-form"
+						method="POST"
+						action="?/leftOpen"
+						use:enhance={() => {
+							loPending = true;
+							return async ({ result, update }) => {
+								await update({ reset: false });
+								loPending = false;
+								if (result.type === 'success') {
+									editing = false;
+									loStatus = result.data?.leftOpenSaved === 'cleared' ? 'Left open line removed.' : 'Left open line saved.';
+								} else loStatus = '';
+							};
+						}}
+					>
+						<p class="kicker"><Icon name="flag" size={16} /> What did the party leave open?</p>
+						<label for="lo-clue">Open question or clue</label>
+						<input id="lo-clue" name="clue" value={lf.clue} maxlength="200" placeholder="Who paid the stranger who tailed Pell?" autocomplete="off" />
+						<div class="lo-picks">
+							<div>
+								<label for="lo-known">Who knows</label>
+								<select id="lo-known" name="knownBy" value={lf.knownById}>
+									<option value="">Nobody yet</option>
+									{#each lf.characters as c (c.id)}<option value={c.id}>{c.name}{c.gmOnly ? ' (GM only)' : ''}</option>{/each}
+								</select>
+							</div>
+							<div>
+								<label for="lo-where">Follow up at</label>
+								<select id="lo-where" name="followUpAt" value={lf.followUpAtId}>
+									<option value="">Not sure yet</option>
+									{#each lf.locations as l (l.id)}<option value={l.id}>{l.name}{l.gmOnly ? ' (GM only)' : ''}</option>{/each}
+								</select>
+							</div>
+						</div>
+						<label class="check"><input type="checkbox" name="shared" checked={lf.shared} /> Show this line to players</label>
+						{#if form?.leftOpenError}<p class="error" role="alert">{form.leftOpenError}</p>{/if}
+						<div class="lo-actions">
+							<button class="btn primary" disabled={loPending}>Save</button>
+							<button class="btn ghost" type="button" onclick={() => (editing = false)}>Cancel</button>
+							{#if lf.clue}<button class="btn ghost" name="clear" value="1" disabled={loPending}>Remove</button>{/if}
+						</div>
+					</form>
+				{:else}
+					<p class="lo-tools">
+						<button class="btn ghost" onclick={() => ((editing = true), (loStatus = ''))}>
+							<Icon name="flag" size={16} />
+							{lf.clue ? 'Edit what’s left open' : 'Note what the party left open'}
+						</button>
+						<span class="status" role="status">{loStatus}</span>
+					</p>
+				{/if}
+			{/if}
+
 			<div class="lore body">
 				<RichText body={e.body} />
 			</div>
@@ -101,16 +169,31 @@
 					</ul>
 				</section>
 			{/if}
-			<section aria-labelledby="back-h">
-				<SectionHeading id="back-h" level={3} title="Mentioned in" count={e.backlinks.length} />
-				{#if e.backlinks.length}
-					<ul class="mini">
-						{#each e.backlinks as b (b.id)}<li><EntryLink ref={b} thumb /></li>{/each}
-					</ul>
-				{:else}
-					<p class="empty">No other entry mentions this yet.</p>
-				{/if}
-			</section>
+			{#if e.sessionTrail.length}
+				<section aria-labelledby="trail-h">
+					<SectionHeading id="trail-h" level={3} title="Session trail" count={e.sessionTrail.length} />
+					<ol class="mini trail">
+						{#each e.sessionTrail as t (t.ref.id)}
+							<li>
+								<span class="when">{t.number !== null ? `#${t.number}` : ''}{t.playedOn ? ` · ${formatDate(t.playedOn)}` : ''}</span>
+								<EntryLink ref={t.ref} />
+							</li>
+						{/each}
+					</ol>
+				</section>
+			{/if}
+			{#if e.backlinks.length || !e.sessionTrail.length}
+				<section aria-labelledby="back-h">
+					<SectionHeading id="back-h" level={3} title="Mentioned in" count={e.backlinks.length} />
+					{#if e.backlinks.length}
+						<ul class="mini">
+							{#each e.backlinks as b (b.id)}<li><EntryLink ref={b} thumb /></li>{/each}
+						</ul>
+					{:else}
+						<p class="empty">No other entry mentions this yet.</p>
+					{/if}
+				</section>
+			{/if}
 		</div>
 	</div>
 </article>
@@ -251,6 +334,74 @@
 	.mini li {
 		padding: 0.35rem 0;
 		border-bottom: var(--border-w, 1px) solid var(--rule);
+	}
+	.trail li {
+		display: flex;
+		flex-direction: column;
+		gap: 0.1rem;
+	}
+	.trail .when {
+		font-size: 0.8125rem;
+		font-variant-numeric: tabular-nums;
+		color: var(--ink-3);
+	}
+	.lo-tools {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 0.75rem;
+	}
+	.lo-form {
+		max-width: var(--measure);
+		display: flex;
+		flex-direction: column;
+		gap: 0.45rem;
+		padding: 0.9rem 1rem;
+		background: var(--surface);
+		border: var(--border-w, 1px) solid var(--rule);
+		border-radius: var(--radius);
+	}
+	.lo-form .kicker {
+		color: var(--ink-2);
+	}
+	.lo-form label {
+		font-weight: 700;
+	}
+	.lo-form input:not([type='checkbox']),
+	.lo-form select {
+		width: 100%;
+		padding: 0.5rem 0.6rem;
+		border: var(--border-w, 1px) solid var(--rule-strong);
+		border-radius: var(--radius-sm);
+		background: var(--paper);
+		color: var(--ink);
+		font: inherit;
+	}
+	.lo-picks {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+		gap: 0.6rem 1rem;
+	}
+	.lo-picks div {
+		display: flex;
+		flex-direction: column;
+		gap: 0.3rem;
+	}
+	.lo-form .check {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		font-weight: 400;
+	}
+	.lo-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		margin-top: 0.3rem;
+	}
+	.error {
+		color: var(--hidden);
+		font-weight: 700;
 	}
 	@media (max-width: 900px) {
 		.cols {

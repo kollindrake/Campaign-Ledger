@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { db } from '#lib/server/store';
-import { activity, calendarViews, characterRows, entryDetail, rosterRows, sessionRows } from '#lib/server/views';
+import { activity, calendarViews, characterRows, entryDetail, lastSession, rosterRows, sessionRows } from '#lib/server/views';
 import { roleIn } from '#lib/server/access';
 import { timeAgo } from '#lib/time';
 import { mockCharacterFor } from '#lib/server/foundry-mock';
@@ -33,6 +33,8 @@ export const load = ({ params, locals }) => {
 					return { ...s, characters: characterRows(data, viewer, campaign, s.characterRole) };
 				case 'directory-sessions':
 					return { ...s, sessions: sessionRows(data, viewer, campaign) };
+				case 'last-session':
+					return { ...s, lastSession: lastSession(data, viewer, campaign, new Date().toISOString().slice(0, 10)) };
 			}
 		});
 

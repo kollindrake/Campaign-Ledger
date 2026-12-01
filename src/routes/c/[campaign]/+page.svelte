@@ -4,6 +4,7 @@
 	import DirectorySection from '#lib/components/sections/DirectorySection.svelte';
 	import FeatureSection from '#lib/components/sections/FeatureSection.svelte';
 	import IntroSection from '#lib/components/sections/IntroSection.svelte';
+	import LastSessionSection from '#lib/components/sections/LastSessionSection.svelte';
 	import RosterSection from '#lib/components/sections/RosterSection.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import Banner from '#lib/components/Banner.svelte';
@@ -51,7 +52,8 @@
 		roster: 'full',
 		calendars: 'full',
 		'directory-characters': 'full',
-		'directory-sessions': 'full'
+		'directory-sessions': 'full',
+		'last-session': 'full'
 	};
 </script>
 
@@ -88,6 +90,8 @@
 				<FeatureSection id={s.id} title={s.title} feature={s.feature} />
 			{:else if s.type === 'activity' && 'rows' in s}
 				<ActivitySection id={s.id} title={s.title} rows={s.rows} {featureName} />
+			{:else if s.type === 'last-session' && 'lastSession' in s}
+				<LastSessionSection id={s.id} title={s.title} session={s.lastSession} />
 			{:else if s.type === 'roster' && 'roster' in s}
 				<RosterSection id={s.id} title={s.title} roster={s.roster} />
 			{:else if s.type === 'calendars' && 'calendars' in s}

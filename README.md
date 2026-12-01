@@ -48,7 +48,7 @@ npm start            # http://localhost:3000 (set PORT / ORIGIN to change)
 
 There is no database yet. The engineering brief targets PostgreSQL; until then the whole ledger is a JSON file on the server, `data/ledger.json`, created from `src/lib/server/seed.ts` on first start. Bookmarks, dashboard settings and themes are written back to it, so they survive refreshes and restarts. It is git-ignored. Uploaded banner images go in `data/uploads/`.
 
-The file carries a version number. An older file is migrated in place on start (`src/lib/server/migrations.ts`) after a copy is saved as `ledger.json.v<N>.bak`; your campaigns, bookmarks and settings are kept. Version 4 adds per-campaign themes. A file from a newer build is never overwritten.
+The file carries a version number. An older file is migrated in place on start (`src/lib/server/migrations.ts`) after a copy is saved as `ledger.json.v<N>.bak`; your campaigns, bookmarks and settings are kept. Version 4 adds per-campaign themes. Version 5 adds the "Previously on" dashboard section, switched off, to each campaign. A file from a newer build is never overwritten.
 
 - Reset: `npm run reset-demo`, then restart the server.
 - Use another file: `LEDGER_DATA=/path/to/file.json npm run dev`.
@@ -62,6 +62,14 @@ Sign-in is simulated. The **Viewing as** menu at the bottom of the sidebar switc
 | `/c/glass-prairie` | The Glass Prairie, frontier freight on a glass plain | Directory: player characters with their players, sessions, allies |
 
 Other routes: `/c/:slug/e/:id` (entry), `/c/:slug/k/:kind` (list by kind), `/c/:slug/bookmarks`, `/c/:slug/search?q=`, `/c/:slug/settings` and `/c/:slug/appearance` (GM only).
+
+### At the table
+
+- **Session trail.** Location, character and other entry pages list the sessions that link to them, newest first with number and date, apart from the other "Mentioned in" entries.
+- **Left open.** A session can record the one thread the party left unresolved: the question, who knows, and where to follow up. GMs add or edit it from the session page; it is GM-only unless "Show this line to players" is ticked. Its links count toward the session trail. Sample lines are on session #11 of The Ninefold Tide (shared) and session #7 of The Long Spring (GM-only); run `npm run reset-demo` to get them in an existing data file.
+- **Previously on.** A dashboard section showing the last session already played (by play date, so next week's prep entry doesn't jump ahead), its summary and its Left open line. It is on in The Ninefold Tide; turn it on elsewhere in Settings.
+
+All three use only the Ledger's own entries, so they work with Foundry offline.
 
 ### Appearance
 
