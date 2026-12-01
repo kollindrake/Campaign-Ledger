@@ -128,7 +128,7 @@ export function calendarMonth(data: LedgerData, viewer: User, campaign: Campaign
 		next: addMonths(c, at.year, at.month, 1),
 		prevYear: addYears(c, at.year, -1),
 		nextYear: addYears(c, at.year, 1),
-		today: { ...dayInfo(c, today), parts: partsFor(c, today), relativeToCampaign: relativeDays(today - (campaign.currentDay ?? 0)) }
+		today: { ...dayInfo(c, today), parts: partsFor(c, today), offsetFromCampaign: today - (campaign.currentDay ?? 0) }
 	};
 }
 

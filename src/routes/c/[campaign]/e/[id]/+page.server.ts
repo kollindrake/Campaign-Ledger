@@ -35,7 +35,7 @@ export const load = ({ params, locals, url }) => {
 	// calendar pages: month, year or agenda view, from the query string
 	let calendar = null;
 	if (entry.calendar) {
-		const view = url.searchParams.get('view') === 'year' ? 'year' : url.searchParams.get('view') === 'agenda' ? 'agenda' : 'month';
+		const view: 'month' | 'year' | 'agenda' = url.searchParams.get('view') === 'year' ? 'year' : url.searchParams.get('view') === 'agenda' ? 'agenda' : 'month';
 		calendar = {
 			view,
 			month: view === 'month' ? calendarMonth(data, viewer, campaign, entry.id, int('y'), int('m')) : null,

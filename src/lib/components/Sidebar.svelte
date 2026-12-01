@@ -10,7 +10,7 @@
 		id: string;
 		label: string;
 		icon: string;
-		items: { kind: string; label: string; icon: string; count: number }[];
+		items: { kind: string; label: string; icon: string; count: number; href: string }[];
 	}
 
 	let {
@@ -124,9 +124,9 @@
 				</p>
 				<ul class="nav-list">
 					{#each group.items as item (item.kind)}
-						{@const href = `${base}/k/${item.kind}`}
+						{@const href = item.href}
 						<li>
-							<a class="ledger-nav-link" {href} aria-current={current(href)} title={rail ? item.label : undefined}>
+							<a class="ledger-nav-link" {href} aria-current={path.startsWith(href) ? 'page' : undefined} title={rail ? item.label : undefined}>
 								<Icon name={item.icon} /><span class="label">{item.label}</span>
 								<span class="count label">{item.count}</span>
 							</a>
@@ -137,7 +137,8 @@
 		{/each}
 
 		{#if role === 'gm'}
-			<ul class="nav-list">
+			<p class="group-label kicker" id="{inDrawer ? 'd' : 's'}-grp-settings"><span class="label">Campaign settings</span></p>
+			<ul class="nav-list" aria-labelledby="{inDrawer ? 'd' : 's'}-grp-settings">
 				<li>
 					<a class="ledger-nav-link" href="{base}/settings" aria-current={current(`${base}/settings`)} title={rail ? 'Dashboard settings' : undefined}>
 						<Icon name="settings" /><span class="label">Dashboard settings</span>
@@ -151,6 +152,11 @@
 				<li>
 					<a class="ledger-nav-link" href="{base}/foundry" aria-current={current(`${base}/foundry`)} title={rail ? 'Foundry and players' : undefined}>
 						<Icon name="link" /><span class="label">Foundry and players</span>
+					</a>
+				</li>
+				<li>
+					<a class="ledger-nav-link" href="{base}/settings/integrations" aria-current={path.startsWith(`${base}/settings/integrations`) ? 'page' : undefined} title={rail ? 'Integrations and webhooks' : undefined}>
+						<Icon name="plug" /><span class="label">Integrations</span>
 					</a>
 				</li>
 			</ul>

@@ -6,6 +6,13 @@
 	import RichText from '#lib/components/RichText.svelte';
 	import SectionHeading from '#lib/components/SectionHeading.svelte';
 	import LeftOpenLine from '#lib/components/session/LeftOpenLine.svelte';
+	import { page } from '$app/state';
+	import CalendarView from '#lib/components/calendar/CalendarView.svelte';
+	import ReminderForm from '#lib/components/calendar/ReminderForm.svelte';
+	import PinnedProperties from '#lib/components/properties/PinnedProperties.svelte';
+	import PropertiesPanel from '#lib/components/properties/PropertiesPanel.svelte';
+	import Modal from '#lib/components/relations/Modal.svelte';
+	import TimelineView from '#lib/components/timeline/TimelineView.svelte';
 	import { KINDS } from '#lib/nav';
 	import { formatDate } from '#lib/time';
 
@@ -22,6 +29,10 @@
 	let editing = $state(false);
 	let loPending = $state(false);
 	let loStatus = $state('');
+
+	let addingReminder = $state(false);
+	const notice = $derived(page.url.searchParams.has('created') ? 'Entry created.' : page.url.searchParams.has('saved') ? 'Changes saved.' : '');
+	const fm = $derived((form ?? null) as Record<string, unknown> | null);
 </script>
 
 <svelte:head><title>{e.ref.name} · {data.campaign.name}</title></svelte:head>
@@ -63,8 +74,12 @@
 						{e.bookmarked ? 'Bookmarked' : 'Bookmark'}
 					</button>
 				</form>
+				{#if e.isGm}
+					<a class="btn" href="/c/{data.campaign.slug}/e/{e.ref.id}/edit"><Icon name="edit" size={18} /> Edit</a>
+				{/if}
 				<span class="edited">Edited {e.updatedLabel}{e.editor ? ` by ${e.editor}` : ''}</span>
 			</div>
+			{#if notice && !status}<p class="status" role="status">{notice}</p>{/if}
 			<p class="status" role="status">{status || (form?.bookmarked !== undefined && !status ? (form.bookmarked ? 'Bookmarked.' : 'Bookmark removed.') : '')}</p>
 		</div>
 	</header>
@@ -152,6 +167,14 @@
 				<RichText body={e.body} />
 			</div>
 
+			{#if data.calendar}
+				<CalendarView cal={data.calendar} calendarId={e.ref.id} gm={e.isGm} editing={data.editing} form={fm} />
+			{/if}
+
+			{#if data.properties.count || data.properties.canConfigure || data.properties.groups.length}
+				<PropertiesPanel props={data.properties} entries={data.editing?.entries ?? []} kits={data.editing?.kits ?? []} formError={(fm?.propError as string) ?? null} />
+			{/if}
+
 			{#if e.gmNote}
 				<aside class="gm-note" aria-label="GM note">
 					<p class="kicker"><Icon name="eye-off" size={16} /> GM note · players never see this</p>
@@ -161,6 +184,38 @@
 		</div>
 
 		<div class="side">
+			{#if data.properties.pinned.length}
+				<PinnedProperties pinned={data.properties.pinned} editable={data.properties.canEditValues} gm={e.isGm} />
+			{/if}
+			{#if data.reminders.length || (e.isGm && data.editing?.calendars.length && e.ref.kind !== 'calendar')}
+				<section aria-labelledby="rem-h">
+					<SectionHeading id="rem-h" level={3} title="On the calendar" count={data.reminders.length} />
+					{#if data.reminders.length}
+						<ul class="mini rems">
+							{#each data.reminders as r (r.id)}
+								<li style:--c={r.color ?? 'var(--accent)'}>
+									<span class="rem-t"><span class="dot" aria-hidden="true"></span>{r.title}{#if r.gmOnly}<span class="chip gm">GM only</span>{/if}</span>
+									<span class="when">{r.next ? `${r.next.date} · ${r.next.relative}` : r.start}{r.recurrence !== 'none' ? ` · every ${r.recurrence.replace('ly', '').replace('dai', 'day')}` : ''}</span>
+									<span class="when"><EntryLink ref={r.calendar} /></span>
+								</li>
+							{/each}
+						</ul>
+					{/if}
+					{#if e.isGm && data.editing?.calendars.length && e.ref.kind !== 'calendar'}
+						<button class="btn small" onclick={() => (addingReminder = true)}><Icon name="plus" size={16} /> Add a reminder</button>
+					{/if}
+				</section>
+			{/if}
+			{#if data.onTimelines.length}
+				<section aria-labelledby="tlm-h">
+					<SectionHeading id="tlm-h" level={3} title="On timelines" count={data.onTimelines.length} />
+					<ul class="mini trail">
+						{#each data.onTimelines as t (t.id)}
+							<li><span class="when">{t.year}</span><span>{t.name} · <EntryLink ref={t.timeline} /></span></li>
+						{/each}
+					</ul>
+				</section>
+			{/if}
 			{#if data.relations.length}
 				<section aria-labelledby="rel-h">
 					<SectionHeading id="rel-h" level={3} title="Relations" count={data.relations.length} />
@@ -217,9 +272,40 @@
 			{/if}
 		</div>
 	</div>
+	{#if data.timeline}
+		<TimelineView tl={data.timeline} editing={data.editing} error={(fm?.tlError as string) ?? null} />
+	{/if}
 </article>
 
+{#if addingReminder && data.editing}
+	<Modal open={addingReminder} title="Add a reminder about {e.ref.name}" onClose={() => (addingReminder = false)}>
+		<ReminderForm calendars={data.editing.calendars} entries={data.editing.entries} entryId={e.ref.id} error={(fm?.reminderError as string) ?? null} onDone={() => (addingReminder = false)} />
+	</Modal>
+{/if}
+
 <style>
+	.rems li {
+		display: flex;
+		flex-direction: column;
+		gap: 0.1rem;
+	}
+	.rem-t {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+		font-weight: 700;
+	}
+	.dot {
+		width: 0.6rem;
+		height: 0.6rem;
+		border-radius: 50%;
+		background: var(--c);
+		flex: none;
+	}
+	.rems .when {
+		font-size: 0.8125rem;
+		color: var(--ink-3);
+	}
 	.rels li {
 		display: flex;
 		flex-direction: column;
