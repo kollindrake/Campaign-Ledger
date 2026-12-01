@@ -45,6 +45,8 @@ const steps: Record<number, (d: Raw) => Raw> = {
 		const entries = d.entries as Entry[];
 		const wb = seedWorldbuilding(entries.filter((e) => !e.deletedAt));
 		const taken = new Set(entries.map((e) => e.id));
+		// a sample timeline whose id is already used is skipped with its rows
+		const added = new Set(wb.entries.filter((e) => !taken.has(e.id)).map((e) => e.id));
 		return {
 			...d,
 			version: 7,
@@ -61,8 +63,8 @@ const steps: Record<number, (d: Raw) => Raw> = {
 			properties: wb.properties,
 			propertyKits: wb.propertyKits,
 			reminders: wb.reminders,
-			timelineEras: wb.timelineEras,
-			timelineElements: wb.timelineElements,
+			timelineEras: wb.timelineEras.filter((x) => added.has(x.timelineId)),
+			timelineElements: wb.timelineElements.filter((x) => added.has(x.timelineId)),
 			webhooks: [],
 			webhookDeliveries: []
 		};
