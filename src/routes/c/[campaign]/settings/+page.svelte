@@ -1,0 +1,213 @@
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import Art from '$lib/components/Art.svelte';
+	import { LAYOUT_LABELS } from '$lib/nav';
+	import { tick } from 'svelte';
+
+	let { data, form } = $props();
+	const s = $derived(data.settings);
+	const typeLabel: Record<string, string> = {
+		intro: 'Introduction',
+		feature: 'Featured entry',
+		activity: 'Recently edited',
+		roster: 'Character portraits',
+		calendars: 'Calendars',
+		'directory-characters': 'Character directory',
+		'directory-sessions': 'Session directory'
+	};
+</script>
+
+<svelte:head><title>Dashboard settings · {data.campaign.name}</title></svelte:head>
+
+<div class="page">
+	<p class="kicker">{data.campaign.name}</p>
+	<h1>Dashboard settings</h1>
+	<p class="intro">Stored with the campaign, so every member sees the same dashboard.</p>
+
+	<form
+		method="POST"
+		action="?/save"
+		use:enhance={() =>
+			async ({ update, result }) => {
+				await update({ reset: false });
+				if (result.type === 'success' && result.data?.moved) {
+					await tick();
+					document.getElementById(`move-${result.data.moved}`)?.focus();
+				}
+			}}
+	>
+		<fieldset>
+			<legend>Sections, in reading order</legend>
+			<ol class="sections">
+				{#each s.sections as sec, i (sec.id)}
+					<li>
+						<input type="checkbox" id="en-{sec.id}" name="enabled:{sec.id}" checked={sec.enabled} />
+						<label for="en-{sec.id}" class="type">{typeLabel[sec.type]}</label>
+						<label class="visually-hidden" for="ti-{sec.id}">Heading for {typeLabel[sec.type]}</label>
+						<input class="title" id="ti-{sec.id}" name="title:{sec.id}" value={sec.title} />
+						<span class="moves">
+							<button class="btn ghost" id="move-{sec.id}:up" name="move" value="{sec.id}:up" disabled={i === 0} aria-label="Move {typeLabel[sec.type]} up">↑</button>
+							<button class="btn ghost" id="move-{sec.id}:down" name="move" value="{sec.id}:down" disabled={i === s.sections.length - 1} aria-label="Move {typeLabel[sec.type]} down">↓</button>
+						</span>
+					</li>
+				{/each}
+			</ol>
+		</fieldset>
+
+		<fieldset>
+			<legend>Navigation groups</legend>
+			<p class="help">Groups only appear when they have entries this viewer can open.</p>
+			{#each data.groups as g (g.id)}
+				<label class="check"><input type="checkbox" name="nav" value={g.id} checked={s.navGroups.includes(g.id)} /> {g.label}</label>
+			{/each}
+		</fieldset>
+
+		<fieldset>
+			<legend>Layout density</legend>
+			<select name="layout" aria-label="Layout">
+				{#each Object.entries(LAYOUT_LABELS) as [id, label]}
+					<option value={id} selected={s.layout === id}>{label}</option>
+				{/each}
+			</select>
+		</fieldset>
+
+		<fieldset>
+			<legend>Cover image</legend>
+			<div class="covers">
+				{#each data.covers as c (c.key)}
+					<label class="cover">
+						<input type="radio" name="cover" value={c.key} checked={s.coverPreset === c.key} />
+						<Art art={c.art} class="cover-art" />
+						<span>{c.label}</span>
+					</label>
+				{/each}
+			</div>
+		</fieldset>
+
+		<fieldset>
+			<legend>Accent colour</legend>
+			<p class="help">Links and highlights are darkened or lightened automatically to keep text readable.</p>
+			<input type="color" name="accent" value={s.accent} aria-label="Accent colour" />
+		</fieldset>
+
+		<div class="save">
+			<button class="btn primary">Save settings</button>
+			<p role="status">{form?.message ?? (form?.saved ? 'Saved.' : '')}</p>
+		</div>
+	</form>
+</div>
+
+<style>
+	.page {
+		max-width: 46rem;
+	}
+	h1 {
+		font-size: clamp(1.9rem, 3.5vw, 2.5rem);
+		margin: 0.25rem 0;
+	}
+	.intro,
+	.help {
+		color: var(--ink-3);
+		font-size: 0.9rem;
+	}
+	form {
+		display: flex;
+		flex-direction: column;
+		gap: 1.25rem;
+		margin-top: 1.25rem;
+	}
+	fieldset {
+		border: 1px solid var(--rule);
+		border-radius: var(--radius);
+		background: var(--surface);
+		padding: 0.9rem 1rem 1rem;
+		margin: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.4rem;
+	}
+	legend {
+		font-family: var(--font-display);
+		font-weight: 600;
+		font-size: 1.1rem;
+		padding: 0 0.3rem;
+	}
+	.sections {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.sections li {
+		display: grid;
+		grid-template-columns: auto 10rem minmax(0, 1fr) auto;
+		gap: 0.6rem;
+		align-items: center;
+		padding: 0.35rem 0;
+		border-bottom: 1px solid var(--rule);
+	}
+	.type {
+		font-weight: 700;
+	}
+	.title,
+	select {
+		padding: 0.4rem 0.55rem;
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-sm);
+		background: var(--paper);
+		min-width: 0;
+	}
+	.moves .btn {
+		min-height: 2.25rem;
+		padding: 0.3rem 0.65rem;
+	}
+	.check {
+		display: flex;
+		gap: 0.5rem;
+		align-items: center;
+	}
+	.covers {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+		gap: 0.75rem;
+	}
+	.cover {
+		display: flex;
+		flex-direction: column;
+		gap: 0.3rem;
+		font-size: 0.8125rem;
+		position: relative;
+	}
+	.cover input {
+		position: absolute;
+		top: 0.4rem;
+		left: 0.4rem;
+	}
+	.cover :global(.cover-art) {
+		aspect-ratio: 16 / 9;
+		border-radius: var(--radius-sm);
+		box-shadow: 0 0 0 1px var(--rule);
+	}
+	.cover:has(input:checked) :global(.cover-art) {
+		box-shadow: 0 0 0 3px var(--accent);
+	}
+	input[type='color'] {
+		width: 4rem;
+		height: 2.5rem;
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-sm);
+		background: var(--surface);
+	}
+	.save {
+		display: flex;
+		align-items: center;
+		gap: 1rem;
+	}
+	@media (max-width: 600px) {
+		.sections li {
+			grid-template-columns: auto minmax(0, 1fr) auto;
+		}
+		.title {
+			grid-column: 2 / -1;
+		}
+	}
+</style>
