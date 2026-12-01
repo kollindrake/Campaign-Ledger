@@ -35,7 +35,7 @@ export const actions = {
 		const cover = String(form.get('cover') ?? '');
 		if (!(cover in COVER_PRESETS)) return fail(400, { message: 'Pick a cover image.' });
 		const layout = String(form.get('layout')) as LayoutId;
-		if (!['explore', 'session', 'directory'].includes(layout)) return fail(400, { message: 'Unknown layout.' });
+		if (!['explore', 'session', 'directory', 'world'].includes(layout)) return fail(400, { message: 'Unknown layout.' });
 		const groups = form.getAll('nav').map(String).filter((g) => NAV_GROUPS.some((n) => n.id === g)) as NavGroupId[];
 
 		mutate((d) => {

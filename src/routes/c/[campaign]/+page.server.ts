@@ -4,14 +4,24 @@ import { activity, calendarViews, characterRows, entryDetail, lastSession, roste
 import { roleIn } from '#lib/server/access';
 import { timeAgo } from '#lib/time';
 import { mockCharacterFor } from '#lib/server/foundry-mock';
+import { homepageDraft, publishedHomepage, resolveHomepage } from '#lib/server/homepage';
 
 // Builds each enabled section, in the campaign's stored order. The browser
 // lays them out; it never decides what a viewer may see.
-export const load = ({ params, locals }) => {
+export const load = ({ params, locals, url }) => {
 	const data = db();
 	const viewer = locals.viewer;
 	const campaign = data.campaigns.find((c) => c.slug === params.campaign);
 	if (!campaign || !roleIn(campaign, viewer)) error(404, 'Not found');
+
+	// World Presentation: the homepage builder's layout. The editing GM's
+	// builder previews ask for their draft with ?homepage=draft.
+	const draftPreview = roleIn(campaign, viewer) === 'gm' && url.searchParams.get('homepage') === 'draft';
+	if (campaign.layout === 'world' || draftPreview) {
+		const layout = (draftPreview && homepageDraft(campaign, viewer.id)) || publishedHomepage(campaign);
+		const character = roleIn(campaign, viewer) === 'player' ? summaryOf(mockCharacterFor(data, campaign, viewer)) : null;
+		return { sections: [], character, home: resolveHomepage(data, viewer, campaign, layout), homeDraft: draftPreview };
+	}
 
 	const sections = campaign.sections
 		.filter((s) => s.enabled)
@@ -41,7 +51,7 @@ export const load = ({ params, locals }) => {
 	// Players see a compact summary of their own linked character (sample data for now).
 	const character = roleIn(campaign, viewer) === 'player' ? summaryOf(mockCharacterFor(data, campaign, viewer)) : null;
 
-	return { sections, character };
+	return { sections, character, home: null, homeDraft: false };
 };
 
 function summaryOf(c: ReturnType<typeof mockCharacterFor>) {

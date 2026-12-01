@@ -16,8 +16,9 @@ import type {
 } from '#lib/types';
 import { COVER_PRESETS } from '#lib/covers';
 import { seedRelations } from './seed-relations';
+import { cinderAtlas } from './seed-world';
 
-// Demo content for three original campaigns. All names, lore and artwork are
+// Demo content for four original campaigns (the fourth is in seed-world.ts). All names, lore and artwork are
 // invented for this project. Timestamps are relative to the moment the demo
 // data is first written, so "edited 40 minutes ago" reads true on first run.
 
@@ -550,7 +551,8 @@ function glassPrairie(now: number) {
 }
 
 export function createSeed(now = Date.now()): LedgerData {
-	const parts = [longSpring(now), ninefoldTide(now), glassPrairie(now)];
+	const world = cinderAtlas(now);
+	const parts = [longSpring(now), ninefoldTide(now), glassPrairie(now), world];
 	return {
 		version: CURRENT_VERSION,
 		users,
@@ -559,7 +561,7 @@ export function createSeed(now = Date.now()): LedgerData {
 		entryPlaces: parts.flatMap((p) => p.places),
 		gmNotes: parts.flatMap((p) => p.notes),
 		bookmarks: [],
-		themes: [],
+		themes: [world.theme],
 		relations: seedRelations(parts.flatMap((p) => p.entries), now)
 	};
 }

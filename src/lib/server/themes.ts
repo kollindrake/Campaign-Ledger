@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { defaultTheme, normalizeTheme, themeStylesheet } from '#lib/theme';
 import { scopeCustomCss } from '#lib/theme-css';
-import type { CampaignTheme, LedgerData, Theme, User } from '#lib/types';
+import type { CampaignTheme, LedgerData, SavedTheme, Theme, User } from '#lib/types';
 import { mutate, uploadsDir } from './store';
 
 // Per-campaign themes: one published version, earlier published versions for
@@ -51,9 +51,49 @@ export function editorState(data: LedgerData, campaignId: string, userId: string
 }
 
 /** Stylesheet for a theme. Custom CSS is re-scoped on every render, so stored CSS is never served as typed. */
-export function stylesheetFor(campaignId: string, accent: string, theme: Theme): { css: string; problems: { line: number | null; message: string }[] } {
+export function stylesheetFor(
+	campaignId: string,
+	accent: string,
+	theme: Theme,
+	assetBase: string | null = null
+): { css: string; problems: { line: number | null; message: string }[] } {
 	const scoped = scopeCustomCss(theme.customCss, campaignId);
-	return { css: themeStylesheet(campaignId, accent, theme, scoped.css), problems: scoped.problems };
+	return { css: themeStylesheet(campaignId, accent, theme, scoped.css, assetBase), problems: scoped.problems };
+}
+
+// ---------- saved themes (library) ----------
+
+export const LIBRARY_LIMIT = 24;
+
+export function libraryFor(data: LedgerData, campaignId: string): SavedTheme[] {
+	return (row(data, campaignId)?.library ?? []).map((t) => ({ ...t, theme: normalizeTheme(t.theme) }));
+}
+
+/** Save a named copy of a theme. Saving under an existing name replaces that copy. */
+export function saveToLibrary(campaignId: string, user: User, name: string, input: unknown): SavedTheme | { error: string } {
+	const clean = name.trim().slice(0, 60);
+	if (!clean) return { error: 'Give the theme a name.' };
+	const theme = normalizeTheme(input);
+	return mutate((d) => {
+		const r = ensureRow(d, campaignId);
+		const lib = (r.library ??= []);
+		const existing = lib.find((t) => t.name.toLocaleLowerCase() === clean.toLocaleLowerCase());
+		if (!existing && lib.length >= LIBRARY_LIMIT) return { error: `A campaign can keep up to ${LIBRARY_LIMIT} saved themes. Delete one first.` };
+		const saved: SavedTheme = { id: existing?.id ?? crypto.randomBytes(6).toString('hex'), name: clean, theme, savedAt: new Date().toISOString(), savedBy: user.name };
+		if (existing) Object.assign(existing, saved);
+		else lib.push(saved);
+		return saved;
+	});
+}
+
+export function deleteFromLibrary(campaignId: string, id: string): boolean {
+	return mutate((d) => {
+		const r = row(d, campaignId);
+		if (!r?.library) return false;
+		const before = r.library.length;
+		r.library = r.library.filter((t) => t.id !== id);
+		return r.library.length < before;
+	});
 }
 
 export function saveDraft(campaignId: string, user: User, input: unknown): Theme {
@@ -115,9 +155,9 @@ const SIGNATURES: { ext: string; test: (b: Buffer) => boolean }[] = [
 export const CONTENT_TYPES: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
 
 /** Store an uploaded banner. The type comes from the file's bytes, never its name; SVG is refused. */
-export function saveBannerUpload(campaignId: string, bytes: Buffer): { file: string } | { error: string } {
+export function saveBannerUpload(campaignId: string, bytes: Buffer, maxBytes = MAX_UPLOAD): { file: string } | { error: string } {
 	if (!bytes.length) return { error: 'Choose an image file.' };
-	if (bytes.length > MAX_UPLOAD) return { error: 'Banner images can be up to 5 MB.' };
+	if (bytes.length > maxBytes) return { error: `Images can be up to ${Math.round(maxBytes / 1024 / 1024)} MB.` };
 	const kind = SIGNATURES.find((s) => s.test(bytes));
 	if (!kind) return { error: 'Use a PNG, JPEG, WebP or GIF image.' };
 	const file = `${crypto.createHash('sha256').update(bytes).digest('hex').slice(0, 32)}.${kind.ext}`;

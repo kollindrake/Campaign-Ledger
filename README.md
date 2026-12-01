@@ -53,15 +53,16 @@ The file carries a version number. An older file is migrated in place on start (
 - Reset: `npm run reset-demo`, then restart the server.
 - Use another file: `LEDGER_DATA=/path/to/file.json npm run dev`.
 
-Sign-in is simulated. The **Viewing as** menu at the bottom of the sidebar switches between demo users (a cookie). Inés Calder is GM of all three campaigns; the others are players in some of them.
+Sign-in is simulated. The **Viewing as** menu at the bottom of the sidebar switches between demo users (a cookie). Inés Calder is GM of all four campaigns; the others are players in some of them.
 
 | Route | Campaign | Layout |
 | --- | --- | --- |
 | `/c/long-spring` | The Long Spring, alternate-history Europe in 1923 | Exploration: intro, featured article, recent edits |
 | `/c/ninefold-tide` | The Ninefold Tide, a harbor city with two calendars | Session: eight portraits, two calendars for the same day |
 | `/c/glass-prairie` | The Glass Prairie, frontier freight on a glass plain | Directory: player characters with their players, sessions, allies |
+| `/c/cinder-atlas` | The Cinder Atlas, a volcanic archipelago that keeps changing shape | World presentation: built homepage, world directory, calendar, dark theme |
 
-Other routes: `/c/:slug/e/:id` (entry), `/c/:slug/k/:kind` (list by kind), `/c/:slug/bookmarks`, `/c/:slug/search?q=`, `/c/:slug/settings` and `/c/:slug/appearance` (GM only).
+Other routes: `/c/:slug/e/:id` (entry), `/c/:slug/k/:kind` (list by kind), `/c/:slug/bookmarks`, `/c/:slug/search?q=`, `/c/:slug/w` and `/c/:slug/w/:category` (world directory), `/c/:slug/random` (random visible entry), and the GM-only `/c/:slug/settings`, `/c/:slug/appearance`, `/c/:slug/appearance/homepage` and `/c/:slug/appearance/directory`.
 
 ### At the table
 
@@ -80,9 +81,13 @@ All three use only the Ledger's own entries, so they work with Foundry offline.
 
 Data version 6 adds the `relations` list. Existing demo data gets the sample relations on migration (only between demo entries that still exist); a ledger with its own entries starts empty.
 
+### World presentation
+
+A fourth dashboard layout presents the campaign as a world: a homepage built from rows, columns and 36 kinds of block (banner, world primer, entry cards, calendar, timeline, image map, galleries, callouts and more), a nested world directory over existing entries, and Present and As player viewing modes. GMs build it at **Campaign settings → Homepage builder** with a live preview at desktop, tablet and phone widths. Rich text gains tables, callouts, spoilers, collapsible sections, columns and images. See [docs/homepage.md](docs/homepage.md).
+
 ### Appearance
 
-GMs theme each campaign at `/c/:slug/appearance`: banner image, fonts, colours, card shape and density, and scoped custom CSS, with live desktop and mobile previews, private drafts, Publish, Discard and Restore. See [docs/appearance.md](docs/appearance.md).
+GMs theme each campaign at `/c/:slug/appearance`: nine starting presets, saved themes, import and export, banner image and logo, fonts, colours, a page background image, component styles, and scoped custom CSS with syntax highlighting, with live desktop and mobile previews, private drafts, Publish, Discard and Restore. See [docs/appearance.md](docs/appearance.md).
 
 ### Foundry screens (sample data)
 
@@ -102,7 +107,7 @@ My Character and Inventory, player signup with a Foundry Actor ID, Change linked
 
 ```sh
 npm run check        # svelte-check / TypeScript
-npm test             # unit tests: visibility, search scoping, calendars, activity, themes, CSS scoping, migration
+npm test             # unit tests: visibility, search scoping, calendars, activity, themes, CSS scoping, migration, homepage, directory, rich text
 ```
 
 The user journeys are scripted with Playwright:

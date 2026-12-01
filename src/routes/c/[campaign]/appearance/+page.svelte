@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AdminTabs from '#lib/components/AdminTabs.svelte';
 	import { deserialize } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import Icon from '#lib/components/Icon.svelte';
@@ -8,6 +9,8 @@
 	import type { Theme, ThemeColors } from '#lib/types';
 	import { timeAgo } from '#lib/time';
 	import { onMount } from 'svelte';
+	import CssEditor from '#lib/components/CssEditor.svelte';
+	import { THEME_PRESETS, applyPreset, exportTheme, importTheme } from '#lib/theme-presets';
 
 	let { data } = $props();
 
@@ -20,12 +23,12 @@
 	let status = $state('');
 	let busy = $state<string | null>(null);
 	let serverProblems = $state<{ line: number | null; message: string }[]>([]);
-	let tab = $state<'banner' | 'type' | 'colors' | 'shape' | 'css'>('banner');
+	let tab = $state<'presets' | 'banner' | 'type' | 'colors' | 'background' | 'shape' | 'css'>('presets');
 	let previewPath = $state('');
 
 	const dirty = $derived(JSON.stringify(theme) !== saved);
 	const scoped = $derived(scopeCustomCss(theme.customCss, data.campaign.id));
-	const css = $derived(themeStylesheet(data.campaign.id, data.accent, normalizeTheme(theme), scoped.css));
+	const css = $derived(themeStylesheet(data.campaign.id, data.accent, normalizeTheme(theme), scoped.css, `/c/${data.campaign.slug}/theme-assets`));
 	const checks = $derived(contrastChecks(theme, data.accent));
 	const failing = $derived(checks.filter((c) => !c.ok));
 
@@ -131,6 +134,79 @@
 		theme.banner.image = keepImage;
 		status = 'Ledger defaults loaded into the editor. Preview or publish to use them.';
 	}
+	// ---------- presets, saved themes, import and export ----------
+	function usePreset(id: string) {
+		theme = applyPreset($state.snapshot(theme) as Theme, id);
+		status = `${THEME_PRESETS.find((p) => p.id === id)?.label} applied. Your banner, background and custom CSS were kept. Preview or publish to use it.`;
+	}
+	let saveName = $state('');
+	async function saveToLibrary() {
+		const fd = new FormData();
+		fd.set('name', saveName);
+		fd.set('theme', JSON.stringify(theme));
+		if (!(await act('librarySave', fd))) return;
+		await invalidateAll();
+		status = `Saved “${saveName.trim()}” to this campaign’s themes.`;
+		saveName = '';
+	}
+	async function deleteSaved(id: string, name: string) {
+		if (!confirm(`Delete the saved theme “${name}”?`)) return;
+		const fd = new FormData();
+		fd.set('id', id);
+		if (await act('libraryDelete', fd)) await invalidateAll();
+	}
+	function useSaved(t: Theme, name: string) {
+		const keep = { image: theme.banner.image, logo: theme.banner.logo, bg: theme.background.image };
+		theme = structuredClone(t);
+		if (!theme.banner.image) theme.banner.image = keep.image;
+		if (!theme.banner.logo) theme.banner.logo = keep.logo;
+		if (!theme.background.image) theme.background.image = keep.bg;
+		status = `“${name}” loaded into the editor. Preview or publish to use it.`;
+	}
+	function download(name: string, text: string, type: string) {
+		const a = document.createElement('a');
+		a.href = URL.createObjectURL(new Blob([text], { type }));
+		a.download = name;
+		a.click();
+		setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+	}
+	const fileSlug = $derived(data.campaign.slug.replace(/[^a-z0-9-]/g, ''));
+	function exportJson() {
+		download(`${fileSlug}-theme.json`, exportTheme($state.snapshot(theme) as Theme, `${data.campaign.name} theme`), 'application/json');
+	}
+	async function importJson(e: Event) {
+		const input = e.currentTarget as HTMLInputElement;
+		const f = input.files?.[0];
+		input.value = '';
+		if (!f) return;
+		const r = importTheme(await f.text(), $state.snapshot(theme) as Theme);
+		if ('error' in r) status = r.error;
+		else {
+			theme = r.theme;
+			status = `Imported “${r.name}”. Preview or publish to use it.`;
+		}
+	}
+	async function importCss(e: Event) {
+		const input = e.currentTarget as HTMLInputElement;
+		const f = input.files?.[0];
+		input.value = '';
+		if (!f) return;
+		const text = await f.text();
+		if (theme.customCss.trim() && !confirm('Replace the current custom CSS with this file?')) return;
+		theme.customCss = text.slice(0, 20000);
+		status = 'CSS imported. Check the problems list, then preview.';
+	}
+	async function uploadAsset(e: Event, apply: (file: string) => void) {
+		const input = e.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		if (!file) return;
+		const fd = new FormData();
+		fd.set('banner', file);
+		const out = await act('upload', fd);
+		input.value = '';
+		if (out?.file) apply(String(out.file));
+	}
+
 	async function upload(e: Event) {
 		const input = e.currentTarget as HTMLInputElement;
 		const file = input.files?.[0];
@@ -159,7 +235,9 @@
 		button: '#1f6a85',
 		buttonText: '#ffffff',
 		border: '#ddd2bf',
-		focus: '#0b57d0'
+		focus: '#0b57d0',
+		primary: '#1f6a85',
+		secondary: '#8a6d3b'
 	};
 	const fontLabel = (id: string) => data.fonts.find((f) => f.id === id);
 	const allProblems = $derived(scoped.problems.length ? scoped.problems : serverProblems);
@@ -174,6 +252,7 @@
 <svelte:head><title>Appearance · {data.campaign.name}</title></svelte:head>
 
 <div class="editor">
+	<AdminTabs slug={data.campaign.slug} />
 	<header class="top">
 		<div>
 			<p class="kicker">{data.campaign.name}</p>
@@ -208,14 +287,54 @@
 	<div class="grid">
 		<div class="controls">
 			<div class="tabs" role="tablist" aria-label="Theme settings">
-				{#each [['banner', 'Banner'], ['type', 'Fonts'], ['colors', 'Colours'], ['shape', 'Layout'], ['css', 'Advanced CSS']] as [id, label] (id)}
+				{#each [['presets', 'Presets'], ['banner', 'Banner'], ['type', 'Fonts'], ['colors', 'Colours'], ['background', 'Background'], ['shape', 'Components'], ['css', 'Advanced CSS']] as [id, label] (id)}
 					<button role="tab" id="tab-{id}" aria-selected={tab === id} aria-controls="panel-{id}" class:on={tab === id} onclick={() => (tab = id as typeof tab)}>
 						{label}{#if id === 'colors' && failing.length}<span class="dot" aria-label="{failing.length} readability warnings">{failing.length}</span>{/if}{#if id === 'css' && scoped.problems.length}<span class="dot">{scoped.problems.length}</span>{/if}
 					</button>
 				{/each}
 			</div>
 
-			{#if tab === 'banner'}
+			{#if tab === 'presets'}
+				<div class="panel-body" role="tabpanel" id="panel-presets" aria-labelledby="tab-presets">
+					<h2>Start from a preset</h2>
+					<p class="hint">Applies colours, fonts and component styles. Your banner image, logo, background image and custom CSS are kept.</p>
+					<ul class="presets">
+						{#each THEME_PRESETS as p (p.id)}
+							<li>
+								<button class="preset" onclick={() => usePreset(p.id)}>
+									<span class="sw" aria-hidden="true">{#each p.swatch as c, i (i)}<span style="background:{c}"></span>{/each}</span>
+									<strong>{p.label}</strong>
+									<span class="hint">{p.description}</span>
+								</button>
+							</li>
+						{/each}
+					</ul>
+					<h2>Saved themes</h2>
+					<p class="hint">Named copies kept with this campaign. Saving under an existing name replaces it.</p>
+					<div class="inline">
+						<input type="text" maxlength="60" placeholder="Name, e.g. Winter festival" bind:value={saveName} aria-label="Name for the saved theme" />
+						<button class="btn" onclick={saveToLibrary} disabled={!saveName.trim() || !!busy}>Save current</button>
+					</div>
+					{#if data.library.length}
+						<ul class="saved">
+							{#each data.library as t (t.id)}
+								<li>
+									<span class="grow"><strong>{t.name}</strong><span class="hint"> · {t.savedBy}, {timeAgo(t.savedAt)}</span></span>
+									<button class="btn ghost tiny" onclick={() => useSaved(t.theme, t.name)}>Load</button>
+									<button class="btn ghost tiny" onclick={() => { saveName = `${t.name} copy`; useSaved(t.theme, t.name); }}>Duplicate</button>
+									<button class="btn ghost tiny" onclick={() => deleteSaved(t.id, t.name)} aria-label="Delete {t.name}"><Icon name="trash" size={14} /></button>
+								</li>
+							{/each}
+						</ul>
+					{/if}
+					<h2>Import and export</h2>
+					<p class="hint">A theme file holds the settings and custom CSS, not uploaded images, so it can be shared with other campaigns.</p>
+					<div class="inline">
+						<button class="btn" onclick={exportJson}><Icon name="download" size={16} /> Export theme</button>
+						<label class="btn file-btn"><Icon name="file" size={16} /> Import theme…<input type="file" accept="application/json,.json" onchange={importJson} /></label>
+					</div>
+				</div>
+			{:else if tab === 'banner'}
 				<div class="panel-body" role="tabpanel" id="panel-banner" aria-labelledby="tab-banner">
 					<fieldset class="seg">
 						<legend>Banner</legend>
@@ -227,6 +346,15 @@
 						<label for="upload">Upload an image</label>
 						<input id="upload" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange={upload} />
 						<p class="hint">PNG, JPEG, WebP or GIF, up to 5 MB. At least 1600 px wide looks sharp on large screens.</p>
+					</div>
+					<div class="field">
+						<span class="label">Campaign logo</span>
+						{#if theme.banner.logo}
+							<img class="logo-prev" src="/c/{slug}/theme-assets/{theme.banner.logo}" alt="Current logo" />
+							<button class="btn ghost tiny" onclick={() => (theme.banner.logo = null)}>Remove logo</button>
+						{/if}
+						<label class="btn file-btn"><Icon name="image" size={16} /> {theme.banner.logo ? 'Replace logo' : 'Upload logo'}<input type="file" accept="image/png,image/webp,image/gif,image/jpeg" onchange={(e) => uploadAsset(e, (f) => (theme.banner.logo = f))} /></label>
+						<p class="hint">A PNG or WebP with a transparent background works best. Shown on the homepage banner, header and Logo block.</p>
 					</div>
 					{#if theme.banner.source !== 'none'}
 						<div class="field">
@@ -287,7 +415,34 @@
 							<legend>Title position</legend>
 							<label><input type="radio" bind:group={theme.banner.titleAlign} value="start" /> Bottom left</label>
 							<label><input type="radio" bind:group={theme.banner.titleAlign} value="center" /> Centred</label>
+							<label><input type="radio" bind:group={theme.banner.titleAlign} value="end" /> Right</label>
 						</fieldset>
+						<div class="two">
+							<div class="field">
+								<label for="gr">Gradient into the page</label>
+								<select id="gr" bind:value={theme.banner.gradient}>
+									<option value="none">None</option><option value="bottom">Fade at the bottom</option><option value="top">Fade at the top</option><option value="both">Top and bottom</option><option value="radial">Vignette</option>
+								</select>
+							</div>
+							<div class="field">
+								<label for="gs">Gradient strength <output>{theme.banner.gradientStrength}%</output></label>
+								<input id="gs" type="range" min="0" max="100" bind:value={theme.banner.gradientStrength} disabled={theme.banner.gradient === 'none'} />
+							</div>
+						</div>
+						<div class="two">
+							<div class="field">
+								<label for="gc">Gradient colour</label>
+								<div class="inline">
+									<input id="gc" type="color" value={theme.banner.gradientColor ?? '#000000'} oninput={(e) => (theme.banner.gradientColor = e.currentTarget.value)} />
+									{#if theme.banner.gradientColor}<button class="btn ghost tiny" onclick={() => (theme.banner.gradientColor = null)}>Page colour</button>{:else}<span class="chip">Page colour</span>{/if}
+								</div>
+							</div>
+							<div class="field">
+								<label for="bb">Decorative border</label>
+								<select id="bb" bind:value={theme.banner.border}><option value="none">None</option><option value="line">Line</option><option value="double">Double inset</option><option value="frame">Frame</option></select>
+							</div>
+						</div>
+						<p class="hint">Gradient and border show on the World presentation banner.</p>
 						<p class="hint">Check the mobile preview: the title wraps there and covers more of the image.</p>
 					{/if}
 				</div>
@@ -318,6 +473,10 @@
 							<input id="hl" type="range" min="1" max="1.6" step="0.05" bind:value={theme.type.headingLineHeight} />
 						</div>
 					</div>
+					<div class="field">
+						<label for="ht">Heading letter spacing <output>{theme.type.headingTracking.toFixed(3)}em</output></label>
+						<input id="ht" type="range" min="-0.05" max="0.2" step="0.005" bind:value={theme.type.headingTracking} />
+					</div>
 					<h2>Body</h2>
 					<div class="field">
 						<label for="bf">Body font</label>
@@ -346,6 +505,41 @@
 							<input id="bl" type="range" min="1.3" max="2" step="0.05" bind:value={theme.type.bodyLineHeight} />
 						</div>
 					</div>
+					<div class="field">
+						<label for="btk">Body letter spacing <output>{theme.type.bodyTracking.toFixed(3)}em</output></label>
+						<input id="btk" type="range" min="-0.02" max="0.1" step="0.005" bind:value={theme.type.bodyTracking} />
+					</div>
+					<h2>Interface</h2>
+					<div class="field">
+						<label for="uf">Interface font (menus, lists, buttons)</label>
+						<select id="uf" bind:value={theme.type.uiFont}>
+							<option value={BODY_DEFAULT}>Same as the body choice</option>
+							{#each data.fonts as f (f.id)}<option value={f.id}>{f.label}</option>{/each}
+						</select>
+					</div>
+				</div>
+			{:else if tab === 'background'}
+				<div class="panel-body" role="tabpanel" id="panel-background" aria-labelledby="tab-background">
+					<p class="hint">An image behind every campaign page (the background colour is set under Colours → Page background). Admin pages keep the plain look.</p>
+					<div class="field">
+						<span class="label">Background image</span>
+						{#if theme.background.image}
+							<img class="logo-prev wide" src="/c/{slug}/theme-assets/{theme.background.image}" alt="Current background" />
+							<button class="btn ghost tiny" onclick={() => (theme.background.image = null)}>Remove image</button>
+						{/if}
+						<label class="btn file-btn"><Icon name="image" size={16} /> {theme.background.image ? 'Replace image' : 'Upload image'}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange={(e) => uploadAsset(e, (f) => (theme.background.image = f))} /></label>
+					</div>
+					<div class="two">
+						<div class="field"><label for="bp">Position</label><select id="bp" bind:value={theme.background.position}><option value="center">Centre</option><option value="top">Top</option><option value="bottom">Bottom</option><option value="left">Left</option><option value="right">Right</option></select></div>
+						<div class="field"><label for="br">Repeat</label><select id="br" bind:value={theme.background.repeat}><option value="no-repeat">Don't repeat</option><option value="repeat">Tile</option><option value="repeat-x">Across</option><option value="repeat-y">Down</option></select></div>
+						<div class="field"><label for="bsz">Size</label><select id="bsz" bind:value={theme.background.size}><option value="cover">Cover the page</option><option value="contain">Fit inside</option><option value="auto">Natural size</option></select></div>
+						<label class="check-line"><input type="checkbox" bind:checked={theme.background.fixed} /> Fixed while scrolling</label>
+					</div>
+					<div class="two">
+						<div class="field"><label for="boc">Overlay colour</label><input id="boc" type="color" bind:value={theme.background.overlayColor} /></div>
+						<div class="field"><label for="boo">Overlay opacity <output>{theme.background.overlayOpacity}%</output></label><input id="boo" type="range" min="0" max="95" bind:value={theme.background.overlayOpacity} /></div>
+					</div>
+					<p class="hint">Raise the overlay or card opacity (Components) if text over the image gets hard to read.</p>
 				</div>
 			{:else if tab === 'colors'}
 				<div class="panel-body" role="tabpanel" id="panel-colors" aria-labelledby="tab-colors">
@@ -419,6 +613,30 @@
 						<label><input type="radio" bind:group={theme.shape.density} value="comfortable" /> Comfortable</label>
 						<label><input type="radio" bind:group={theme.shape.density} value="compact" /> Compact</label>
 					</fieldset>
+					<div class="field">
+						<label for="co">Card opacity <output>{theme.shape.cardOpacity}%</output></label>
+						<input id="co" type="range" min="40" max="100" bind:value={theme.shape.cardOpacity} />
+						<p class="hint">Below 100% lets a background image show through cards.</p>
+					</div>
+					<fieldset class="seg">
+						<legend>Navigation links</legend>
+						<label><input type="radio" bind:group={theme.shape.navStyle} value="plain" /> Plain</label>
+						<label><input type="radio" bind:group={theme.shape.navStyle} value="pill" /> Pill</label>
+						<label><input type="radio" bind:group={theme.shape.navStyle} value="underline" /> Underline</label>
+						<label><input type="radio" bind:group={theme.shape.navStyle} value="solid" /> Solid</label>
+					</fieldset>
+					<fieldset class="seg">
+						<legend>Primary buttons</legend>
+						<label><input type="radio" bind:group={theme.shape.buttonStyle} value="solid" /> Solid</label>
+						<label><input type="radio" bind:group={theme.shape.buttonStyle} value="outline" /> Outline</label>
+						<label><input type="radio" bind:group={theme.shape.buttonStyle} value="soft" /> Soft</label>
+					</fieldset>
+					<fieldset class="seg">
+						<legend>Button shape</legend>
+						<label><input type="radio" bind:group={theme.shape.buttonShape} value="rounded" /> Rounded</label>
+						<label><input type="radio" bind:group={theme.shape.buttonShape} value="pill" /> Pill</label>
+						<label><input type="radio" bind:group={theme.shape.buttonShape} value="square" /> Square</label>
+					</fieldset>
 				</div>
 			{:else}
 				<div class="panel-body" role="tabpanel" id="panel-css" aria-labelledby="tab-css">
@@ -428,7 +646,12 @@
 						40. Account, sign-in and admin pages never use this CSS.
 					</p>
 					<label for="css" class="label">Custom CSS</label>
-					<textarea id="css" bind:value={theme.customCss} spellcheck="false" rows="12" placeholder={`.ledger-banner-title {\n  letter-spacing: 0.04em;\n}`}></textarea>
+					<CssEditor id="css" bind:value={theme.customCss} rows={14} placeholder={`.ledger-banner-title {\n  letter-spacing: 0.04em;\n}`} />
+					<div class="inline">
+						<button class="btn tiny" onclick={() => download(`${fileSlug}-custom.css`, theme.customCss, 'text/css')} disabled={!theme.customCss.trim()}><Icon name="download" size={14} /> Export .css</button>
+						<label class="btn tiny file-btn"><Icon name="file" size={14} /> Import .css<input type="file" accept="text/css,.css" onchange={importCss} /></label>
+						<button class="btn ghost tiny" onclick={() => confirm('Clear all custom CSS?') && (theme.customCss = '')} disabled={!theme.customCss}>Reset</button>
+					</div>
 					{#if allProblems.length}
 						<ul class="problems" role="alert">
 							{#each allProblems as p, i (i)}<li>{p.line ? `Line ${p.line}: ` : ''}{p.message}</li>{/each}
@@ -512,6 +735,98 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.4rem;
+	}
+	.presets {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+		gap: 0.5rem;
+	}
+	.preset {
+		width: 100%;
+		height: 100%;
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.3rem;
+		padding: 0.6rem;
+		text-align: left;
+		border: 1px solid var(--rule);
+		border-radius: var(--radius-sm);
+		background: var(--surface);
+		cursor: pointer;
+	}
+	.preset:hover {
+		border-color: var(--accent);
+	}
+	.sw {
+		display: flex;
+		width: 100%;
+		height: 1.6rem;
+		border-radius: 4px;
+		overflow: hidden;
+		box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
+	}
+	.sw span {
+		flex: 1;
+	}
+	.saved {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.3rem;
+	}
+	.saved li {
+		display: flex;
+		align-items: center;
+		gap: 0.3rem;
+		padding: 0.35rem 0.5rem;
+		border-radius: var(--radius-sm);
+		background: var(--surface-2);
+	}
+	.grow {
+		flex: 1;
+	}
+	.inline {
+		display: flex;
+		gap: 0.5rem;
+		align-items: center;
+		flex-wrap: wrap;
+	}
+	.inline input[type='text'] {
+		flex: 1;
+		min-width: 10rem;
+	}
+	.file-btn {
+		position: relative;
+		overflow: hidden;
+	}
+	.file-btn input {
+		position: absolute;
+		inset: 0;
+		opacity: 0;
+		cursor: pointer;
+	}
+	.logo-prev {
+		max-height: 4rem;
+		max-width: 12rem;
+		object-fit: contain;
+		align-self: flex-start;
+		background: repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0 / 12px 12px;
+		border-radius: 4px;
+	}
+	.logo-prev.wide {
+		max-height: 7rem;
+		max-width: 100%;
+	}
+	.check-line {
+		display: flex;
+		gap: 0.45rem;
+		align-items: center;
 	}
 	.state {
 		font-size: 0.8125rem;
@@ -640,17 +955,12 @@
 	.three {
 		grid-template-columns: 1fr 1fr 1fr;
 	}
-	select,
-	textarea {
+	select {
 		padding: 0.4rem 0.5rem;
 		border: 1px solid var(--rule-strong);
 		border-radius: 6px;
 		background: var(--paper);
 		min-width: 0;
-	}
-	textarea {
-		font: 0.85rem/1.5 ui-monospace, 'Cascadia Mono', Menlo, monospace;
-		resize: vertical;
 	}
 	input[type='range'] {
 		width: 100%;

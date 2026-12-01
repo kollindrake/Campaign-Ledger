@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AdminTabs from '#lib/components/AdminTabs.svelte';
 	import { enhance } from '$app/forms';
 	import Art from '#lib/components/Art.svelte';
 	import { LAYOUT_LABELS } from '#lib/nav';
@@ -21,6 +22,7 @@
 <svelte:head><title>Dashboard settings · {data.campaign.name}</title></svelte:head>
 
 <div class="page">
+	<AdminTabs slug={data.campaign.slug} />
 	<p class="kicker">{data.campaign.name}</p>
 	<h1>Dashboard settings</h1>
 	<p class="intro">Stored with the campaign, so every member sees the same dashboard.</p>
@@ -64,7 +66,11 @@
 		</fieldset>
 
 		<fieldset>
-			<legend>Layout density</legend>
+			<legend>Layout</legend>
+			<p class="help">
+				<strong>World presentation</strong> shows the homepage you build in
+				<a href="/c/{data.campaign.slug}/appearance/homepage">Appearance → Homepage builder</a>. The sections above are used by the other three layouts, and are kept when you switch.
+			</p>
 			<select name="layout" aria-label="Layout">
 				{#each Object.entries(LAYOUT_LABELS) as [id, label]}
 					<option value={id} selected={s.layout === id}>{label}</option>

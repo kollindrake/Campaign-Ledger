@@ -1,0 +1,127 @@
+<script lang="ts">
+	import Icon from '#lib/components/Icon.svelte';
+	import DirectoryTree from '#lib/components/home/DirectoryTree.svelte';
+	import EntryCard from '#lib/components/home/EntryCard.svelte';
+
+	let { data } = $props();
+	const base = $derived(`/c/${data.campaign.slug}/w`);
+</script>
+
+<svelte:head><title>{data.title} · {data.campaign.name}</title></svelte:head>
+
+<div class="dir-page">
+	<header>
+		<p class="kicker">{data.campaign.name}</p>
+		<h1>{data.title}</h1>
+	</header>
+	<form class="search" role="search" action={base}>
+		<label for="dq" class="visually-hidden">Search the {data.title.toLocaleLowerCase()}</label>
+		<Icon name="search" size={18} />
+		<input id="dq" name="q" type="search" value={data.q} placeholder="Search the {data.title.toLocaleLowerCase()}" />
+		<button class="btn">Search</button>
+	</form>
+
+	{#if data.results}
+		<section aria-labelledby="res-h" class="results">
+			<h2 id="res-h">Results for “{data.q}”</h2>
+			{#if data.results.categories.length}
+				<ul class="cat-hits">
+					{#each data.results.categories as c (c.id)}<li><a href="{base}/{c.id}">{c.name}</a>{#if c.description}<span> · {c.description}</span>{/if}</li>{/each}
+				</ul>
+			{/if}
+			{#if data.results.cards.length}
+				<ul class="cards">
+					{#each data.results.cards as c (c.ref.id)}<li><EntryCard card={c} variant="horizontal" /></li>{/each}
+				</ul>
+			{:else}
+				<p class="empty">No entry in the directory matches. <a href="/c/{data.campaign.slug}/search?q={encodeURIComponent(data.q)}">Search the whole campaign</a> instead.</p>
+			{/if}
+			<p><a href={base}>Clear search</a></p>
+		</section>
+	{/if}
+
+	{#if data.nodes.length}
+		<DirectoryTree nodes={data.nodes} style="tiles" />
+		<section class="panel ledger-card tree-box" aria-labelledby="tree-h">
+			<h2 id="tree-h">Everything, as a tree</h2>
+			<DirectoryTree nodes={data.nodes} style="tree" showDescriptions={false} />
+		</section>
+	{:else}
+		<p class="empty">No categories yet.</p>
+	{/if}
+</div>
+
+<style>
+	.dir-page {
+		max-width: var(--content-w, 72rem);
+		margin: 0 auto;
+		display: flex;
+		flex-direction: column;
+		gap: calc(1.25rem * var(--space, 1));
+	}
+	h1 {
+		font-size: calc(clamp(2rem, 4vw, 2.8rem) * var(--heading-scale, 1));
+	}
+	.search {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.3rem 0.4rem 0.3rem 0.8rem;
+		background: var(--surface);
+		border: var(--border-w, 1px) solid var(--rule-strong);
+		border-radius: var(--radius);
+		color: var(--ink-3);
+		max-width: 40rem;
+	}
+	.search input {
+		flex: 1;
+		border: 0;
+		background: transparent;
+		padding: 0.45rem 0;
+		color: var(--ink);
+	}
+	.search input:focus-visible {
+		outline: none;
+	}
+	.search:focus-within {
+		outline: 3px solid var(--focus);
+	}
+	.results {
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+	}
+	.cards {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
+		gap: 0.75rem;
+	}
+	.cards li {
+		display: flex;
+	}
+	.cards li > :global(*) {
+		flex: 1;
+	}
+	.cat-hits {
+		margin: 0;
+		padding-left: 1.2rem;
+	}
+	.cat-hits span {
+		color: var(--ink-3);
+	}
+	.tree-box {
+		padding: 1rem 1.25rem;
+	}
+	.tree-box h2 {
+		font-size: calc(1.2rem * var(--heading-scale, 1));
+		margin-bottom: 0.6rem;
+	}
+	@media (max-width: 520px) {
+		.cards {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+</style>

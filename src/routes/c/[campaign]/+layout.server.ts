@@ -1,5 +1,7 @@
 import { error } from '@sveltejs/kit';
-import { campaignsFor, roleIn, visibleEntries } from '#lib/server/access';
+import { campaignsFor, realRoleIn, roleIn, visibleEntries } from '#lib/server/access';
+import { directoryOf, directoryTree } from '#lib/server/directory';
+import { readMode } from '#lib/server/view-mode';
 import { db } from '#lib/server/store';
 import { bookmarksFor, navFor } from '#lib/server/views';
 import { timeAgo } from '#lib/time';
@@ -19,12 +21,20 @@ export const load = ({ params, locals, cookies, url }) => {
 	// Appearance editor asks for it (?appearance=draft, used by its previews).
 	const preview = role === 'gm' && url.searchParams.get('appearance') === 'draft';
 	const theme = (preview && draftFor(data, campaign.id, viewer.id)) || publishedTheme(data, campaign.id);
-	const { css } = stylesheetFor(campaign.id, campaign.accent, theme);
+	const { css } = stylesheetFor(campaign.id, campaign.accent, theme, `/c/${campaign.slug}/theme-assets`);
+
+	const rawMode = readMode(cookies, campaign.id);
+	const mode = rawMode === 'player' && realRoleIn(campaign, viewer) !== 'gm' ? 'manage' : rawMode;
+	const dir = directoryOf(campaign);
+	const directory = dir.enabled ? { title: dir.title, showInSidebar: dir.showInSidebar, nodes: directoryTree(data, viewer, campaign) } : null;
 
 	const latest = visibleEntries(data, viewer, campaign).reduce((t, e) => (e.updatedAt > t ? e.updatedAt : t), '');
 
 	return {
 		role,
+		realRole: realRoleIn(campaign, viewer)!,
+		mode,
+		directory,
 		viewer: { id: viewer.id, name: viewer.name },
 		viewers: data.users.map((u) => ({
 			id: u.id,

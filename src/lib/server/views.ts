@@ -1,7 +1,7 @@
 import { dateFor, relativeDays } from '#lib/calendar';
 import { KINDS, NAV_GROUPS } from '#lib/nav';
-import { refIds } from '#lib/richtext';
-import type { Campaign, DocNode, Entry, EntryKind, EntryRef, LeftOpenLink, LeftOpenView, LedgerData, Paragraph, User } from '#lib/types';
+import { refIds, slugify } from '#lib/richtext';
+import type { BlockNode, Campaign, DocNode, Entry, EntryKind, EntryRef, InlineNode, LeftOpenLink, LeftOpenView, LedgerData, RichBlock, Segment, User } from '#lib/types';
 import { canView, gmNoteFor, roleIn, visibleEntries } from './access';
 
 // Builders that turn stored rows into what a page needs. Each one takes the
@@ -11,19 +11,89 @@ export function toRef(e: Entry): EntryRef {
 	return { id: e.id, name: e.name, kind: e.kind, image: e.image, visibility: e.visibility };
 }
 
-/** Resolve references for this viewer. Hidden targets lose their id (brief: strip entryId). */
-export function renderDoc(data: LedgerData, viewer: User, campaign: Campaign, d: DocNode): Paragraph[] {
-	return d.content.map((p) =>
-		p.content.map((n) => {
-			if (n.type === 'text') {
-				const marks = n.marks?.map((m) => m.type) ?? [];
-				return { t: 'text', text: n.text, bold: marks.includes('bold') || undefined, italic: marks.includes('italic') || undefined };
+/** Resolve one run of inline nodes for this viewer. Hidden targets lose their id (brief: strip entryId). */
+function renderInline(data: LedgerData, viewer: User, campaign: Campaign, nodes: InlineNode[]): Segment[] {
+	return nodes.map((n): Segment => {
+		if (n.type === 'text') {
+			const marks = n.marks?.map((m) => m.type) ?? [];
+			const seg: Segment = { t: 'text', text: n.text };
+			if (marks.includes('bold')) seg.bold = true;
+			if (marks.includes('italic')) seg.italic = true;
+			if (marks.includes('underline')) seg.underline = true;
+			if (marks.includes('strike')) seg.strike = true;
+			if (marks.includes('code')) seg.code = true;
+			return seg;
+		}
+		const target = n.attrs.entryId ? data.entries.find((e) => e.id === n.attrs.entryId) : undefined;
+		if (target && canView(viewer, campaign, target)) return { t: 'link', ref: toRef(target), label: n.attrs.label ?? target.name };
+		return { t: 'hidden', label: n.attrs.label };
+	});
+}
+
+/** Resolve a whole document for this viewer: references checked, images turned into campaign asset URLs. */
+export function renderDoc(data: LedgerData, viewer: User, campaign: Campaign, d: DocNode): RichBlock[] {
+	const seen = new Map<string, number>();
+	const anchor = (segs: Segment[]) => {
+		const base = slugify(segs.map((s) => (s.t === 'text' ? s.text : (s.label ?? ''))).join(''));
+		const n = seen.get(base) ?? 0;
+		seen.set(base, n + 1);
+		return n ? `${base}-${n + 1}` : base;
+	};
+	const inl = (nodes: InlineNode[]) => renderInline(data, viewer, campaign, nodes);
+	const blocks = (list: BlockNode[]): RichBlock[] =>
+		list.map((b): RichBlock => {
+			switch (b.type) {
+				case 'paragraph':
+					return b.attrs?.textAlign ? { t: 'p', align: b.attrs.textAlign, segs: inl(b.content) } : { t: 'p', segs: inl(b.content) };
+				case 'heading': {
+					const segs = inl(b.content);
+					return { t: 'h', level: b.attrs.level, align: b.attrs.textAlign, segs, anchor: anchor(segs) };
+				}
+				case 'bulletList':
+					return { t: 'ul', items: b.content.map((li) => blocks(li.content)) };
+				case 'orderedList':
+					return { t: 'ol', start: b.attrs?.start ?? 1, items: b.content.map((li) => blocks(li.content)) };
+				case 'blockquote':
+					return { t: 'quote', cite: b.attrs?.cite, blocks: blocks(b.content) };
+				case 'image':
+					return { t: 'img', url: `/c/${campaign.slug}/theme-assets/${b.attrs.src}`, alt: b.attrs.alt, caption: b.attrs.caption, align: b.attrs.align ?? 'center' };
+				case 'table':
+					return {
+						t: 'table',
+						rows: b.content.map((r) => ({
+							header: r.content.length > 0 && r.content.every((c) => c.type === 'tableHeader'),
+							cells: r.content.map((c) => c.content.flatMap((p, i) => (i ? [{ t: 'text', text: ' ' } as Segment, ...inl(p.content)] : inl(p.content))))
+						}))
+					};
+				case 'callout':
+					return { t: 'callout', tone: b.attrs.tone, title: b.attrs.title, blocks: blocks(b.content) };
+				case 'spoiler':
+					return { t: 'spoiler', label: b.attrs.label, blocks: blocks(b.content) };
+				case 'details':
+					return { t: 'details', summary: b.attrs.summary, open: !!b.attrs.open, blocks: blocks(b.content) };
+				case 'horizontalRule':
+					return { t: 'hr' };
+				case 'columns':
+					return { t: 'cols', cols: b.content.map((c) => blocks(c.content)) };
 			}
-			const target = n.attrs.entryId ? data.entries.find((e) => e.id === n.attrs.entryId) : undefined;
-			if (target && canView(viewer, campaign, target)) return { t: 'link', ref: toRef(target), label: n.attrs.label ?? target.name };
-			return { t: 'hidden', label: n.attrs.label };
-		})
-	);
+		});
+	return blocks(d.content ?? []);
+}
+
+/** Inline segments of a rich document, flattened (tests and plain previews). */
+export function segmentsOf(blocks: RichBlock[]): Segment[] {
+	const out: Segment[] = [];
+	const walk = (bs: RichBlock[]) => {
+		for (const b of bs) {
+			if (b.t === 'p' || b.t === 'h') out.push(...b.segs);
+			else if (b.t === 'ul' || b.t === 'ol') b.items.forEach(walk);
+			else if (b.t === 'quote' || b.t === 'callout' || b.t === 'spoiler' || b.t === 'details') walk(b.blocks);
+			else if (b.t === 'table') b.rows.forEach((r) => r.cells.forEach((c) => out.push(...c)));
+			else if (b.t === 'cols') b.cols.forEach(walk);
+		}
+	};
+	walk(blocks);
+	return out;
 }
 
 export function userName(data: LedgerData, id: string | undefined): string | null {

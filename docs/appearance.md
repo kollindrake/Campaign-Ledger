@@ -20,14 +20,28 @@ GMs open **Appearance** in a campaign's sidebar (`/c/:slug/appearance`). Players
 | **Restore → Ledger defaults** | Loads the default theme into the editor (keeps any uploaded banner file). Preview or publish to use it. |
 | **Restore → previous published version** | Makes the last published version live straight away. The current one moves into the history, so restoring again switches back. The first publish can be undone back to the Ledger default. |
 
+## Presets, saved themes and files
+
+The **Presets** tab is the starting point:
+
+- **Start from a preset**: Medieval Parchment, Dark Fantasy, Gothic, Post-Apocalyptic, Science Fiction, Industrial, Modern, Minimal Light and Minimal Dark. A preset sets colours, fonts and component styles; your uploaded banner, logo, background image, custom CSS and content width are kept. Like every change, it only reaches players when you publish.
+- **Saved themes**: save the theme in the editor under a name (up to 24 per campaign, stored with the campaign's themes; saving with an existing name replaces it). Load, duplicate or delete saved themes.
+- **Export theme** downloads a `.json` file; **Import theme** reads one back. Files never carry uploaded images, which belong to the campaign, so importing keeps the current images.
+
 ## Controls
 
 - **Banner**: none, the campaign's cover art, or an uploaded image (PNG, JPEG, WebP or GIF, up to 5 MB; checked by its bytes, SVG refused). Focal point, crop (zoom 1–3×), separate desktop and mobile heights, overlay colour and opacity, title position. Uploaded files are stored in `data/uploads/<campaign id>/` and served only to campaign members.
 - **Fonts**: heading and body font, each with size, weight and line height. Choices are self-hosted through Fontsource (no CDN): Fraunces, Literata, EB Garamond, Lora, Merriweather, Cinzel, Atkinson Hyperlegible, Inter, Source Sans 3, plus system serif and system sans. Each has a named local fallback.
 - **Colours**: page background, panels, sidebar, headings, body text, muted text, links, accent, buttons, button text, borders, keyboard focus. Unset colours follow the reader's light/dark setting. Setting any surface or text colour fixes the palette and fills the rest to match, so a half-set palette can't put light text on a light page. A readability panel shows contrast ratios.
-- **Layout**: card radius, border width, shadow, content width (or each layout's own width), spacing, compact or comfortable list density.
+- **Banner** also has a logo upload, right-aligned title, a gradient (top, bottom, left, right or radial, with colour and strength) and a decorative border.
+- **Fonts** also has heading and body letter spacing, and the interface font (buttons, navigation, labels).
+- **Colours** also has primary and secondary colours; buttons use the primary colour unless a button colour is set.
+- **Background**: an image behind every campaign page (not admin pages), with position, repeat, size, fixed while scrolling, and an overlay colour and opacity.
+- **Components**: card radius, border width, shadow, card opacity (so a background shows through), navigation style (plain, pill, underline, solid), button style (solid, outline, soft) and shape (rounded, square, pill), content width, spacing and list density.
 
 ## Advanced CSS
+
+The editor highlights CSS as you type and the previews update live. **Export .css** and **Import .css** move the stylesheet in and out; **Reset** empties it. Tab inserts a tab; press Escape, then Tab, to leave the editor by keyboard. Errors are listed with line numbers before you publish.
 
 Custom CSS is parsed with PostCSS and rewritten (`src/lib/theme-css.ts`):
 
@@ -51,5 +65,16 @@ Documented selectors:
 | `.ledger-roster`, `.ledger-roster-card` | Character portraits |
 | `.ledger-character` | My Character summary and page |
 | `.ledger-inventory`, `.ledger-inventory-row` | Inventory section and rows (`[data-equipped="true"]`) |
+| `.ledger-backdrop` | The page area that carries the background image |
+| `.ledger-home` | The World presentation homepage |
+| `.ledger-home-row` | A homepage row (`[data-columns="2"]`, `.is-bleed`) |
+| `.ledger-home-block` | A homepage block (`[data-block="map"]` names its type) |
+| `.ledger-home-banner`, `.ledger-home-header` | The homepage banner and campaign header blocks |
+| `.ledger-entry-card`, `.ledger-entry-card-title` | Entry cards (`[data-variant="overlay"]` names the style) |
+| `.ledger-primer` | The World primer block |
+| `.ledger-directory` | The world directory tree |
+| `.ledger-widget` | Calendar, timeline, map and statistics widgets |
+| `.rich-text` | Rich text; `.rt-callout`, `.rt-spoiler`, `.rt-details`, `.rt-table`, `.rt-quote` inside it |
+| `.ledger-presentation` | The page shell in Present mode |
 
-The theme's custom properties (`--paper`, `--surface`, `--ink`, `--ink-3`, `--accent`, `--radius`, `--border-w`, `--space`…) can be overridden too.
+The theme's custom properties (`--paper`, `--surface`, `--ink`, `--ink-3`, `--accent`, `--primary`, `--secondary`, `--radius`, `--btn-radius`, `--card-opacity`, `--border-w`, `--space`, `--font-ui`…) can be overridden too.

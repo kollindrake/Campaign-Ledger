@@ -5,6 +5,8 @@
 	import CampaignSwitcher from './CampaignSwitcher.svelte';
 	import EntryLink from './EntryLink.svelte';
 	import Icon from './Icon.svelte';
+	import ModeSwitch from './ModeSwitch.svelte';
+	import type { DirectoryNode } from '#lib/home/view';
 
 	interface NavGroup {
 		id: string;
@@ -20,6 +22,9 @@
 		bookmarks,
 		relationCount = 0,
 		role,
+		directory = null,
+		mode = 'manage',
+		isGm = false,
 		hasCharacter = false,
 		collapsed = false,
 		inDrawer = false,
@@ -34,6 +39,9 @@
 		bookmarks: EntryRef[];
 		relationCount?: number;
 		role: 'gm' | 'player';
+		directory?: { title: string; showInSidebar: boolean; nodes: DirectoryNode[] } | null;
+		mode?: 'manage' | 'present' | 'player';
+		isGm?: boolean;
 		hasCharacter?: boolean;
 		collapsed?: boolean;
 		inDrawer?: boolean;
@@ -82,6 +90,8 @@
 		<kbd class="label">{shortcut}</kbd>
 	</button>
 
+	{#if !rail}<ModeSwitch slug={campaign.slug} {mode} {isGm} />{/if}
+
 	<nav id={inDrawer ? 'drawer-nav' : 'desktop-nav'} aria-label="Campaign">
 		<ul class="nav-list">
 			<li>
@@ -117,6 +127,28 @@
 			</li>
 		</ul>
 
+		{#if directory && directory.showInSidebar}
+			<div class="group" role="group" aria-labelledby="{inDrawer ? 'd' : 's'}-grp-dir">
+				<p class="group-label kicker" id="{inDrawer ? 'd' : 's'}-grp-dir"><span class="label">{directory.title}</span></p>
+				<ul class="nav-list">
+					<li>
+						<a class="ledger-nav-link" href="{base}/w" aria-current={current(`${base}/w`)} title={rail ? directory.title : undefined}>
+							<Icon name="globe" /><span class="label">Browse all</span>
+						</a>
+					</li>
+					{#each directory.nodes as n (n.id)}
+						{@const href = `${base}/w/${n.id}`}
+						<li>
+							<a class="ledger-nav-link" {href} aria-current={path.startsWith(href) ? 'page' : undefined} title={rail ? n.name : undefined}>
+								<Icon name={n.icon} /><span class="label">{n.name}</span>
+								<span class="count label">{n.total}</span>
+							</a>
+						</li>
+					{/each}
+				</ul>
+			</div>
+		{/if}
+
 		{#each nav as group (group.id)}
 			<div class="group" role="group" aria-labelledby="{inDrawer ? 'd' : 's'}-grp-{group.id}">
 				<p class="group-label kicker" id="{inDrawer ? 'd' : 's'}-grp-{group.id}">
@@ -144,7 +176,7 @@
 					</a>
 				</li>
 				<li>
-					<a class="ledger-nav-link" href="{base}/appearance" aria-current={current(`${base}/appearance`)} title={rail ? 'Appearance' : undefined}>
+					<a class="ledger-nav-link" href="{base}/appearance" aria-current={path.startsWith(`${base}/appearance`) ? 'page' : undefined} title={rail ? 'Appearance' : undefined}>
 						<Icon name="palette" /><span class="label">Appearance</span>
 					</a>
 				</li>

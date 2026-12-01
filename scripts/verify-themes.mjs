@@ -80,6 +80,7 @@ const gm = await session('u-ines');
 	await go(page, '/c/glass-prairie/appearance');
 	await page.waitForTimeout(1500); // let the preview frames load
 
+	await page.getByRole('tab', { name: 'Banner' }).click();
 	await page.locator('#upload').setInputFiles({ name: 'banner.png', mimeType: 'image/png', buffer: await bannerPng() });
 	await page.waitForFunction(() => document.querySelector('.focus-pad img'));
 	await check('banner image uploaded and selected', async () => page.getByLabel('Uploaded image').isChecked());

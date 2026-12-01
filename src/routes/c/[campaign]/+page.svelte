@@ -11,6 +11,8 @@
 	import CharacterSummary from '#lib/components/character/CharacterSummary.svelte';
 	import { getThemeContext } from '#lib/theme-context';
 	import { onMount } from 'svelte';
+	import { invalidateAll } from '$app/navigation';
+	import HomeView from '#lib/components/home/HomeView.svelte';
 
 	let { data } = $props();
 
@@ -45,6 +47,23 @@
 		}
 	}
 
+	// The homepage builder's preview frame asks for a refresh after each saved change.
+	onMount(() => {
+		if (!data.homeDraft || window.parent === window) return;
+		const onMessage = (e: MessageEvent) => {
+			if (e.origin !== location.origin || e.source !== window.parent) return;
+			if (e.data?.type === 'ledger-homepage-refresh') invalidateAll();
+			if (e.data?.type === 'ledger-homepage-focus' && typeof e.data.id === 'string') {
+				const el = document.getElementById(e.data.id);
+				el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+				el?.animate([{ outline: '3px solid #0b57d0', outlineOffset: '4px' }, { outline: '3px solid transparent', outlineOffset: '4px' }], { duration: 1400 });
+			}
+		};
+		window.addEventListener('message', onMessage);
+		window.parent.postMessage({ type: 'ledger-homepage-ready' }, location.origin);
+		return () => window.removeEventListener('message', onMessage);
+	});
+
 	const span: Record<string, string> = {
 		intro: 'full',
 		feature: 'main',
@@ -59,6 +78,12 @@
 
 <svelte:head><title>{c.name} · Campaign Ledger</title></svelte:head>
 
+{#if data.home}
+	<HomeView home={data.home} cover={c.cover} slug={c.slug} editable={data.homeDraft} />
+	{#if data.character}
+		<div class="summary-slot after-home"><CharacterSummary slug={c.slug} character={data.character} /></div>
+	{/if}
+{:else}
 {#if bannerOn}
 	<div class="banner-slot" class:narrow={c.layout === 'directory'}>
 		<Banner
@@ -120,8 +145,12 @@
 		</div>
 	{/each}
 </div>
+{/if}
 
 <style>
+	.after-home {
+		margin: calc(2rem * var(--space, 1)) auto 0;
+	}
 	.banner-slot,
 	.summary-slot {
 		max-width: var(--content-w, 92rem);

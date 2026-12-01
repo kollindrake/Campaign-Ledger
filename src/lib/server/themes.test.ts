@@ -62,6 +62,6 @@ describe('campaign themes', () => {
 	});
 	it('banner uploads are checked by content, not by name', () => {
 		expect(saveBannerUpload(GP, Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'))).toEqual({ error: 'Use a PNG, JPEG, WebP or GIF image.' });
-		expect(saveBannerUpload(GP, Buffer.alloc(6 * 1024 * 1024, 0xff))).toEqual({ error: 'Banner images can be up to 5 MB.' });
+		expect(saveBannerUpload(GP, Buffer.alloc(6 * 1024 * 1024, 0xff))).toEqual({ error: 'Images can be up to 5 MB.' });
 	});
 });

@@ -1,6 +1,6 @@
 import { error, fail } from '@sveltejs/kit';
 import { campaignContext } from '#lib/server/context';
-import { discardDraft, editorState, publish, restorePrevious, saveBannerUpload, saveDraft, stylesheetFor } from '#lib/server/themes';
+import { deleteFromLibrary, discardDraft, editorState, libraryFor, publish, restorePrevious, saveBannerUpload, saveDraft, saveToLibrary, stylesheetFor } from '#lib/server/themes';
 import { normalizeTheme, FONTS, THEME_SELECTORS } from '#lib/theme';
 import { scopeCustomCss } from '#lib/theme-css';
 
@@ -17,6 +17,7 @@ export const load = ({ params, locals }) => {
 	const { data, campaign, viewer } = gmOnly(params.campaign, locals.viewer);
 	return {
 		editor: editorState(data, campaign.id, viewer.id),
+		library: libraryFor(data, campaign.id).map((t) => ({ id: t.id, name: t.name, theme: t.theme, savedAt: t.savedAt, savedBy: t.savedBy })),
 		accent: campaign.accent,
 		fonts: FONTS,
 		selectors: THEME_SELECTORS,
@@ -39,7 +40,7 @@ export const actions = {
 		const theme = await themeFrom(request);
 		if (!theme) return fail(400, { message: 'The theme could not be read.' });
 		saveDraft(campaign.id, viewer, theme);
-		const { problems } = stylesheetFor(campaign.id, campaign.accent, theme);
+		const { problems } = stylesheetFor(campaign.id, campaign.accent, theme, `/c/${campaign.slug}/theme-assets`);
 		return { done: 'preview', problems };
 	},
 	publish: async ({ params, locals, request }) => {
@@ -62,6 +63,24 @@ export const actions = {
 		const { campaign, viewer } = gmOnly(params.campaign, locals.viewer);
 		if (!restorePrevious(campaign.id, viewer)) return fail(400, { message: 'There is no earlier version to restore.' });
 		return { done: 'restore' };
+	},
+	librarySave: async ({ params, locals, request }) => {
+		const { campaign, viewer } = gmOnly(params.campaign, locals.viewer);
+		const form = await request.formData();
+		let theme: unknown;
+		try {
+			theme = JSON.parse(String(form.get('theme') ?? '{}'));
+		} catch {
+			return fail(400, { message: 'The theme could not be read.' });
+		}
+		const saved = saveToLibrary(campaign.id, viewer, String(form.get('name') ?? ''), theme);
+		if ('error' in saved) return fail(400, { message: saved.error });
+		return { done: 'librarySave' };
+	},
+	libraryDelete: async ({ params, locals, request }) => {
+		const { campaign } = gmOnly(params.campaign, locals.viewer);
+		deleteFromLibrary(campaign.id, String((await request.formData()).get('id') ?? ''));
+		return { done: 'libraryDelete' };
 	},
 	upload: async ({ params, locals, request }) => {
 		const { campaign } = gmOnly(params.campaign, locals.viewer);

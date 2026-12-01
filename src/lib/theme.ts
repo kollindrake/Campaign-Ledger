@@ -59,7 +59,9 @@ export const COLOR_KEYS: { key: keyof ThemeColors; label: string; hint: string }
 	{ key: 'button', label: 'Buttons', hint: 'Primary button fill' },
 	{ key: 'buttonText', label: 'Button text', hint: 'Text on primary buttons' },
 	{ key: 'border', label: 'Borders', hint: 'Rules and outlines' },
-	{ key: 'focus', label: 'Keyboard focus', hint: 'Focus ring' }
+	{ key: 'focus', label: 'Keyboard focus', hint: 'Focus ring' },
+	{ key: 'primary', label: 'Primary', hint: 'Banner frames, rules, button fill when Buttons is unset' },
+	{ key: 'secondary', label: 'Secondary', hint: 'Card subtitles, tags, lore callouts' }
 ];
 
 export function defaultTheme(): Theme {
@@ -74,7 +76,12 @@ export function defaultTheme(): Theme {
 			heightMobile: 180,
 			overlayColor: '#120e0a',
 			overlayOpacity: 45,
-			titleAlign: 'start'
+			titleAlign: 'start',
+			gradient: 'none',
+			gradientColor: null,
+			gradientStrength: 70,
+			border: 'none',
+			logo: null
 		},
 		type: {
 			headingFont: 'fraunces',
@@ -84,7 +91,10 @@ export function defaultTheme(): Theme {
 			headingLineHeight: 1.15,
 			bodySize: 16,
 			bodyWeight: 400,
-			bodyLineHeight: 1.5
+			bodyLineHeight: 1.5,
+			uiFont: BODY_DEFAULT,
+			headingTracking: -0.01,
+			bodyTracking: 0
 		},
 		colors: {
 			background: null,
@@ -98,9 +108,23 @@ export function defaultTheme(): Theme {
 			button: null,
 			buttonText: null,
 			border: null,
-			focus: null
+			focus: null,
+			primary: null,
+			secondary: null
 		},
-		shape: { radius: 10, borderWidth: 1, shadow: 'subtle', contentWidth: 0, spacing: 1, density: 'comfortable' },
+		shape: {
+			radius: 10,
+			borderWidth: 1,
+			shadow: 'subtle',
+			contentWidth: 0,
+			spacing: 1,
+			density: 'comfortable',
+			cardOpacity: 100,
+			navStyle: 'plain',
+			buttonStyle: 'solid',
+			buttonShape: 'rounded'
+		},
+		background: { image: null, position: 'center', repeat: 'no-repeat', size: 'cover', fixed: false, overlayColor: '#000000', overlayOpacity: 0 },
 		customCss: ''
 	};
 }
@@ -123,6 +147,8 @@ export function normalizeTheme(input: unknown): Theme {
 	const d = defaultTheme();
 	const t = (input && typeof input === 'object' ? input : {}) as Partial<Record<keyof Theme, Record<string, unknown>>> & { customCss?: unknown };
 	const b = t.banner ?? {};
+	const bg = t.background ?? {};
+	const bgImage = typeof bg.image === 'string' && IMAGE_NAME.test(bg.image) ? bg.image : null;
 	const ty = t.type ?? {};
 	const c = t.colors ?? {};
 	const s = t.shape ?? {};
@@ -142,7 +168,12 @@ export function normalizeTheme(input: unknown): Theme {
 			heightMobile: num(b.heightMobile, 100, 400, d.banner.heightMobile, 1),
 			overlayColor: color(b.overlayColor) ?? d.banner.overlayColor,
 			overlayOpacity: num(b.overlayOpacity, 0, 90, d.banner.overlayOpacity, 1),
-			titleAlign: oneOf(b.titleAlign, ['start', 'center'] as const, d.banner.titleAlign)
+			titleAlign: oneOf(b.titleAlign, ['start', 'center', 'end'] as const, d.banner.titleAlign),
+			gradient: oneOf(b.gradient, ['none', 'bottom', 'top', 'both', 'radial'] as const, d.banner.gradient),
+			gradientColor: color(b.gradientColor),
+			gradientStrength: num(b.gradientStrength, 0, 100, d.banner.gradientStrength, 1),
+			border: oneOf(b.border, ['none', 'line', 'double', 'frame'] as const, d.banner.border),
+			logo: typeof b.logo === 'string' && IMAGE_NAME.test(b.logo) ? b.logo : null
 		},
 		type: {
 			headingFont: fontOk(ty.headingFont, false, d.type.headingFont),
@@ -152,7 +183,10 @@ export function normalizeTheme(input: unknown): Theme {
 			headingLineHeight: num(ty.headingLineHeight, 1, 1.6, 1.15, 0.05),
 			bodySize: num(ty.bodySize, 14, 22, 16, 1),
 			bodyWeight: num(ty.bodyWeight, 300, 600, 400, 100),
-			bodyLineHeight: num(ty.bodyLineHeight, 1.3, 2, 1.5, 0.05)
+			bodyLineHeight: num(ty.bodyLineHeight, 1.3, 2, 1.5, 0.05),
+			uiFont: fontOk(ty.uiFont, true, d.type.uiFont),
+			headingTracking: num(ty.headingTracking, -0.05, 0.2, d.type.headingTracking, 0.005),
+			bodyTracking: num(ty.bodyTracking, -0.02, 0.1, d.type.bodyTracking, 0.005)
 		},
 		colors: Object.fromEntries(COLOR_KEYS.map(({ key }) => [key, color(c[key])])) as unknown as ThemeColors,
 		shape: {
@@ -161,7 +195,20 @@ export function normalizeTheme(input: unknown): Theme {
 			shadow: oneOf(s.shadow, ['none', 'subtle', 'raised'] as const, 'subtle'),
 			contentWidth: s.contentWidth === 0 || s.contentWidth === '0' ? 0 : num(s.contentWidth, 40, 120, 0, 1),
 			spacing: num(s.spacing, 0.75, 1.5, 1, 0.05),
-			density: oneOf(s.density, ['compact', 'comfortable'] as const, 'comfortable')
+			density: oneOf(s.density, ['compact', 'comfortable'] as const, 'comfortable'),
+			cardOpacity: num(s.cardOpacity, 40, 100, 100, 1),
+			navStyle: oneOf(s.navStyle, ['plain', 'pill', 'underline', 'solid'] as const, 'plain'),
+			buttonStyle: oneOf(s.buttonStyle, ['solid', 'outline', 'soft'] as const, 'solid'),
+			buttonShape: oneOf(s.buttonShape, ['rounded', 'pill', 'square'] as const, 'rounded')
+		},
+		background: {
+			image: bgImage,
+			position: oneOf(bg.position, ['center', 'top', 'bottom', 'left', 'right'] as const, 'center'),
+			repeat: oneOf(bg.repeat, ['no-repeat', 'repeat', 'repeat-x', 'repeat-y'] as const, 'no-repeat'),
+			size: oneOf(bg.size, ['cover', 'contain', 'auto'] as const, 'cover'),
+			fixed: bg.fixed === true,
+			overlayColor: color(bg.overlayColor) ?? d.background.overlayColor,
+			overlayOpacity: num(bg.overlayOpacity, 0, 95, 0, 1)
 		},
 		customCss: typeof t.customCss === 'string' ? (t.customCss as string).slice(0, CUSTOM_CSS_MAX) : ''
 	};
@@ -268,6 +315,11 @@ export function themeVars(theme: Theme): string {
 	set('--text-size', `${t.type.bodySize / 16}rem`);
 	set('--text-weight', t.type.bodyWeight);
 	set('--text-lh', t.type.bodyLineHeight);
+	if (t.type.uiFont !== BODY_DEFAULT) set('--font-ui', fontStack(t.type.uiFont)!);
+	set('--heading-tracking', `${t.type.headingTracking}em`);
+	set('--text-tracking', `${t.type.bodyTracking}em`);
+	set('--card-opacity', `${t.shape.cardOpacity}%`);
+	set('--btn-radius', t.shape.buttonShape === 'pill' ? '999px' : t.shape.buttonShape === 'square' ? '0px' : `${Math.round(t.shape.radius * 0.6)}px`);
 
 	set('--radius', `${t.shape.radius}px`);
 	set('--radius-sm', `${Math.round(t.shape.radius * 0.6)}px`);
@@ -306,18 +358,48 @@ export function themeVars(theme: Theme): string {
 		set('--accent-l', c.accent);
 		set('--accent-d', c.accent);
 	}
-	if (c.button) set('--button-bg', c.button);
+	if (c.primary) set('--primary', c.primary);
+	if (c.secondary) set('--secondary', c.secondary);
+	if (c.button ?? c.primary) set('--button-bg', (c.button ?? c.primary)!);
 	if (c.buttonText) set('--on-button', c.buttonText);
 	return v.join(';');
+}
+
+/** Rules for the settings that are choices rather than values (navigation, buttons, background). */
+export function themeRules(scope: string, theme: Theme, assetBase: string | null): string {
+	const t = normalizeTheme(theme);
+	const out: string[] = [];
+	const nav = t.shape.navStyle;
+	if (nav === 'pill') out.push(`${scope} .ledger-nav-link{border-radius:999px}${scope} .ledger-nav-link[aria-current="page"]{background:var(--accent-soft);color:var(--accent)}`);
+	if (nav === 'underline')
+		out.push(`${scope} .ledger-nav-link{border-radius:0}${scope} .ledger-nav-link[aria-current="page"]{background:transparent;box-shadow:inset 0 -2px 0 var(--accent);color:var(--ink)}`);
+	if (nav === 'solid') out.push(`${scope} .ledger-nav-link[aria-current="page"]{background:var(--button-bg,var(--accent));color:var(--on-button,#fff)}`);
+	const b = t.shape.buttonStyle;
+	out.push(`${scope} .btn{border-radius:var(--btn-radius)}`);
+	if (b === 'outline') out.push(`${scope} .btn.primary{background:transparent;color:var(--button-bg,var(--accent));border-width:2px}`);
+	if (b === 'soft') out.push(`${scope} .btn.primary{background:color-mix(in srgb,var(--button-bg,var(--accent)) 16%,var(--surface));color:var(--button-bg,var(--accent));border-color:transparent}`);
+	if (t.shape.cardOpacity < 100) out.push(`${scope} .ledger-card,${scope} .panel{background:color-mix(in srgb,var(--surface) var(--card-opacity),transparent)}`);
+	const bg = t.background;
+	if (bg.image && assetBase) {
+		// The file name is validated (hex hash + image extension), so it can't break out of url("...").
+		const url = `${assetBase}/${bg.image}`;
+		const pos = bg.position === 'center' ? 'center' : bg.position === 'top' || bg.position === 'bottom' ? `center ${bg.position}` : `${bg.position} center`;
+		const overlay = bg.overlayOpacity ? `linear-gradient(color-mix(in srgb,${bg.overlayColor} ${bg.overlayOpacity}%,transparent),color-mix(in srgb,${bg.overlayColor} ${bg.overlayOpacity}%,transparent)),` : '';
+		out.push(
+			`${scope}.ledger-backdrop{background-color:var(--paper);background-image:${overlay}url("${url}");background-position:${bg.overlayOpacity ? 'center,' : ''}${pos};background-repeat:${bg.overlayOpacity ? 'no-repeat,' : ''}${bg.repeat};background-size:${bg.overlayOpacity ? 'cover,' : ''}${bg.size};background-attachment:${bg.fixed ? 'fixed' : 'scroll'}}`
+		);
+	}
+	return out.join('\n');
 }
 
 /**
  * Full stylesheet for a campaign: the campaign accent (from Dashboard
  * settings), then the theme's standard settings, then the scoped custom CSS.
+ * assetBase (e.g. /c/<slug>/theme-assets) lets the background image resolve.
  */
-export function themeStylesheet(campaignId: string, accent: string, theme: Theme, scopedCustomCss: string): string {
+export function themeStylesheet(campaignId: string, accent: string, theme: Theme, scopedCustomCss: string, assetBase: string | null = null): string {
 	const scope = scopeSelector(campaignId);
-	return `${scope}{${accentVars(accent)}${themeVars(theme)}}\n${scopedCustomCss}`;
+	return `${scope}{${accentVars(accent)}${themeVars(theme)}}\n${themeRules(scope, theme, assetBase)}\n${scopedCustomCss}`;
 }
 
 // ---------- documented selectors for custom CSS ----------
@@ -336,5 +418,18 @@ export const THEME_SELECTORS: { selector: string; what: string }[] = [
 	{ selector: '.ledger-roster-card', what: 'One portrait card in the roster' },
 	{ selector: '.ledger-character', what: 'My Character: summary on the home page and the full page' },
 	{ selector: '.ledger-inventory', what: 'The inventory section' },
-	{ selector: '.ledger-inventory-row', what: 'One inventory row; [data-equipped="true"] when equipped' }
+	{ selector: '.ledger-inventory-row', what: 'One inventory row; [data-equipped="true"] when equipped' },
+	{ selector: '.ledger-backdrop', what: 'The page area that carries the background image (the theme scope itself)' },
+	{ selector: '.ledger-home', what: 'The World Presentation homepage' },
+	{ selector: '.ledger-home-row', what: 'One homepage row; [data-columns="2"] etc. and .is-bleed when full width' },
+	{ selector: '.ledger-home-block', what: 'Every homepage block; [data-block="map"] etc. names its type' },
+	{ selector: '.ledger-home-banner', what: 'The homepage hero banner (title, logo, buttons)' },
+	{ selector: '.ledger-home-header', what: 'The campaign header block' },
+	{ selector: '.ledger-entry-card', what: 'Entry cards; [data-variant="overlay"] etc. names the card style' },
+	{ selector: '.ledger-entry-card-title', what: 'Title inside an entry card' },
+	{ selector: '.ledger-primer', what: 'The World Primer block' },
+	{ selector: '.ledger-directory', what: 'The world directory tree (homepage block and directory pages)' },
+	{ selector: '.ledger-widget', what: 'Calendar, timeline, map and statistics widgets' },
+	{ selector: '.rich-text', what: 'Rich text; .rt-callout, .rt-spoiler, .rt-details, .rt-table, .rt-quote inside it' },
+	{ selector: '.ledger-presentation', what: 'The shell in Presentation mode (no sidebar)' }
 ];
