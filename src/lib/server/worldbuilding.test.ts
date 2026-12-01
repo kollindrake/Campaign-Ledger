@@ -123,7 +123,7 @@ describe('persistence across a restart', () => {
 		const input = s.calendars.readReminderForm(data, gm, campaign, form({ calendarId: 'nt-cal-harbor', title: 'Tide turns', year: '1207', month: '8', day: '20', recurrence: 'none', visibility: 'members' }));
 		expect('error' in input).toBe(false);
 		const rem = s.calendars.createReminder(data, campaign, gm, input as never);
-		const era = s.timelines.saveEra(data, campaign, gm, 'nt-tl-chronicle', null, { name: 'Age of Lamps', abbreviation: 'AL', description: '', startYear: 1300, endYear: null, color: null, icon: null, visibility: 'members', sort: 'auto' });
+		const era = s.timelines.saveEra(data, campaign, gm, 'nt-tl-chronicle', null, { name: 'Age of Lamps', abbreviation: 'AL', description: '', startYear: 1300, endYear: null, color: null, icon: null, visibility: 'members' });
 		expect(era).toBeTruthy();
 
 		// "restart": drop every module and read the file again
@@ -199,10 +199,10 @@ describe('with the demo ledger', () => {
 			const gm = user('u-ines');
 			const otherEntry = data.entries.find((e) => e.campaignId !== nt.id)!;
 			const kit = data.propertyKits.find((k) => k.campaignId === nt.id)!;
-			const r = s.properties.applyKitToEntries(data, nt, gm, kit.id, [otherEntry.id]);
+			const r = s.properties.applyKitToEntries(data, nt, gm, kit.id, [otherEntry.id], false);
 			expect(r).toEqual({ error: 'Tick at least one entry.' });
 			const foreignKit = data.propertyKits.find((k) => k.campaignId !== nt.id)!;
-			expect('error' in s.properties.applyKitToEntries(data, nt, gm, foreignKit.id, ['nt-sabine'])).toBe(true);
+			expect('error' in s.properties.applyKitToEntries(data, nt, gm, foreignKit.id, ['nt-sabine'], false)).toBe(true);
 		});
 		it('does not show another campaign’s timeline or calendar', () => {
 			const ls = camp('long-shadow') ?? data.campaigns.find((c) => c.id !== 'c-ninefold-tide')!;

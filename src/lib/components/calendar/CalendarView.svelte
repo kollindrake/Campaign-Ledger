@@ -385,12 +385,19 @@
 	}
 	.grid-wrap {
 		overflow-x: auto;
+		max-width: 100%;
 	}
 	.grid {
 		width: 100%;
 		table-layout: fixed;
 		border-collapse: collapse;
 		min-width: 36rem;
+	}
+	@media (max-width: 640px) {
+		/* phones: the month fits the screen; the list below carries the detail */
+		.grid {
+			min-width: 0;
+		}
 	}
 	.grid th {
 		font-size: 0.75rem;

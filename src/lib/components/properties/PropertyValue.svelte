@@ -12,7 +12,9 @@
 	let form = $state<HTMLFormElement>();
 	let busy = $state(false);
 	const inline = $derived(editable && ['number', 'checkbox', 'dropdown', 'text'].includes(p.type));
-	const submit = () => form?.requestSubmit();
+	const submit = () => {
+		if (!busy) form?.requestSubmit();
+	};
 	const uid = $props.id();
 </script>
 
@@ -24,7 +26,10 @@
 		method="POST"
 		action="?/propValue"
 		class="inline"
-		use:enhance={() => {
+		aria-busy={busy}
+		use:enhance={({ cancel }) => {
+			// Enter submits and the change event that follows would submit again
+			if (busy) return cancel();
 			busy = true;
 			return async ({ update }) => {
 				await update({ reset: false, invalidateAll: true });
@@ -34,17 +39,17 @@
 	>
 		<input type="hidden" name="id" value={p.id} />
 		{#if p.type === 'number'}
-			<input id="{uid}-v" class="num" name="value" type="number" step="any" value={p.value ?? ''} min={p.min ?? undefined} max={p.max ?? undefined} aria-label={p.name} onchange={submit} disabled={busy} />
+			<input id="{uid}-v" class="num" name="value" type="number" step="any" value={p.value ?? ''} min={p.min ?? undefined} max={p.max ?? undefined} aria-label={p.name} onchange={submit} />
 			{#if p.max !== null}<span class="of">/ {p.max}</span>{/if}
 		{:else if p.type === 'checkbox'}
-			<input id="{uid}-v" name="value" type="checkbox" checked={p.value === true} aria-label={p.name} onchange={submit} disabled={busy} />
+			<input id="{uid}-v" name="value" type="checkbox" checked={p.value === true} aria-label={p.name} onchange={submit} />
 		{:else if p.type === 'dropdown'}
-			<select id="{uid}-v" name="value" value={p.value ?? ''} aria-label={p.name} onchange={submit} disabled={busy}>
+			<select id="{uid}-v" name="value" value={p.value ?? ''} aria-label={p.name} onchange={submit}>
 				<option value="">—</option>
 				{#each p.options as o}<option value={o}>{o}</option>{/each}
 			</select>
 		{:else}
-			<input id="{uid}-v" name="value" value={p.value ?? ''} aria-label={p.name} onchange={submit} disabled={busy} maxlength="500" />
+			<input id="{uid}-v" name="value" value={p.value ?? ''} aria-label={p.name} onchange={submit} maxlength="500" />
 		{/if}
 	</form>
 {:else if p.type === 'entry'}
