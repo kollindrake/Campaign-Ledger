@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Paragraph } from '$lib/types';
+	import type { Paragraph } from '#lib/types';
 	import EntryLink from './EntryLink.svelte';
 
 	let { body }: { body: Paragraph[] } = $props();

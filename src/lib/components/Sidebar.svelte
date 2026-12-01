@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import type { EntryRef, LayoutId, SceneArt } from '$lib/types';
+	import type { EntryRef, LayoutId, SceneArt } from '#lib/types';
 	import Art from './Art.svelte';
 	import CampaignSwitcher from './CampaignSwitcher.svelte';
 	import EntryLink from './EntryLink.svelte';

@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { afterNavigate } from '$app/navigation';
-	import SearchDialog from '$lib/components/SearchDialog.svelte';
-	import Sidebar from '$lib/components/Sidebar.svelte';
-	import Icon from '$lib/components/Icon.svelte';
-	import { accentVars } from '$lib/color';
+	import SearchDialog from '#lib/components/SearchDialog.svelte';
+	import Sidebar from '#lib/components/Sidebar.svelte';
+	import Icon from '#lib/components/Icon.svelte';
+	import { accentVars } from '#lib/color';
 	import { onMount } from 'svelte';
 
 	let { data, children } = $props();

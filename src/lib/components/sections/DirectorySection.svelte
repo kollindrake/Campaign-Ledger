@@ -1,8 +1,8 @@
 <script lang="ts">
-	import Icon from '$lib/components/Icon.svelte';
-	import EntryLink from '$lib/components/EntryLink.svelte';
-	import { formatDate } from '$lib/time';
-	import type { EntryRef } from '$lib/types';
+	import Icon from '#lib/components/Icon.svelte';
+	import EntryLink from '#lib/components/EntryLink.svelte';
+	import { formatDate } from '#lib/time';
+	import type { EntryRef } from '#lib/types';
 
 	interface CharRow {
 		ref: EntryRef;

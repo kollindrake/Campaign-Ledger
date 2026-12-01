@@ -58,7 +58,7 @@
 }
 
 /* Declared on every element that sets campaign colours, so the per-campaign
-   --accent-l / --accent-d values (see $lib/color) resolve in the right place. */
+   --accent-l / --accent-d values (see #lib/color) resolve in the right place. */
 :root,
 .themed {
 	--accent: var(--accent-l);

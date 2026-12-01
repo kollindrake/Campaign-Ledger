@@ -1,4 +1,4 @@
-import type { PortraitArt } from '$lib/types';
+import type { PortraitArt } from '#lib/types';
 import { shade, uid } from './util';
 
 // Illustrated bust portraits on a 200×200 canvas. Faces sit in the upper
@@ -207,7 +207,7 @@ function marks(p: PortraitArt, skin: string): string {
 }
 
 export function portraitSvg(p: PortraitArt, label: string): string {
-	const id = uid('p');
+	const id = uid('p', p);
 	const skin = p.skin;
 	const shadow = shade(skin, -0.18);
 	const parts = [

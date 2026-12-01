@@ -29,6 +29,8 @@ const check = async (msg, fn) => {
 
 const browser = await chromium.launch();
 
+const ready = (page) => page.waitForFunction(() => document.documentElement.dataset.hydrated === 'true');
+
 async function session(viewport, name) {
 	const ctx = await browser.newContext({ viewport });
 	const page = await ctx.newPage();
@@ -44,6 +46,7 @@ async function session(viewport, name) {
 	const { ctx, page, errors, shot } = await session({ width: 1440, height: 900 }, 'desktop');
 	console.log('\nJourney 1: exploration campaign');
 	await page.goto(BASE + '/');
+	await ready(page);
 	await check('root opens The Long Spring', async () => page.url().endsWith('/c/long-spring'));
 	const feature = page.getByRole('region', { name: 'The Danubian Compact' });
 	await check('feature shows a two-paragraph excerpt', async () => (await feature.locator('.excerpt p').count()) === 2);
@@ -61,12 +64,14 @@ async function session(viewport, name) {
 	await page.getByRole('button', { name: 'Bookmark' }).click();
 	await page.getByRole('button', { name: 'Bookmarked' }).waitFor();
 	await page.reload();
+	await ready(page);
 	await check('bookmark survives a refresh', async () => (await page.getByRole('button', { name: 'Bookmarked' }).getAttribute('aria-pressed')) === 'true');
 	await page.getByRole('link', { name: /^Bookmarks/ }).first().click();
 	await page.waitForURL('**/bookmarks');
 	await check('bookmark is listed on the Bookmarks page', async () => page.getByRole('main').getByRole('link', { name: 'Commissioner Ilona Varga' }).isVisible());
 	await check('activity row opens its entry', async () => {
 		await page.goto(BASE + '/c/long-spring');
+		await ready(page);
 		await page.getByRole('region', { name: 'Recently edited' }).getByRole('link', { name: 'Rail Charter, Clause Nine' }).click();
 		await page.waitForURL('**/e/ls-rail');
 		return true;
@@ -75,6 +80,7 @@ async function session(viewport, name) {
 
 	console.log('\nJourney 2: session campaign');
 	await page.goto(BASE + '/c/long-spring');
+	await ready(page);
 	await page.getByRole('button', { name: 'Switch campaign' }).click();
 	await page.getByRole('link', { name: /The Ninefold Tide/ }).click();
 	await page.waitForURL('**/c/ninefold-tide');
@@ -88,6 +94,7 @@ async function session(viewport, name) {
 	await page.waitForURL('**/e/nt-shoals');
 	await check('location page lists the character', async () => page.getByRole('region', { name: /People here/ }).getByRole('link', { name: 'Mags Holloway' }).isVisible());
 	await page.goto(BASE + '/c/ninefold-tide');
+	await ready(page);
 	const cals = page.getByRole('region', { name: 'Two calendars, one day' }).getByRole('article');
 	await check('two calendars side by side', async () => (await cals.count()) === 2);
 	const harborShared = await cals.nth(0).locator('li.shared').innerText();
@@ -119,6 +126,7 @@ async function session(viewport, name) {
 	const ids = (await res.json()).hits.map((h) => h.ref.id);
 	await check('search API returns only this campaign’s ids', async () => ids.length > 0 && ids.every((id) => id.startsWith('gp-')));
 	await page.goto(BASE + '/c/glass-prairie');
+	await ready(page);
 	await page.getByLabel('Filter the directory').fill('dana');
 	await check('directory filter by player name', async () => (await page.getByRole('region', { name: /Player characters/ }).getByRole('listitem').count()) === 1);
 	await page.getByRole('button', { name: /Sessions/ }).click();
@@ -127,17 +135,21 @@ async function session(viewport, name) {
 
 	console.log('\nVisibility as a player');
 	await page.goto(BASE + '/c/ninefold-tide');
+	await ready(page);
 	await page.locator('aside').getByLabel('Viewing as').selectOption({ label: 'Dana Reyes (player)' });
 	await page.waitForLoadState('networkidle');
 	await check('player does not see the GM-only event', async () => (await page.getByText('Smugglers’ handoff').count()) === 0);
 	await page.goto(BASE + '/c/ninefold-tide/e/nt-mags');
+	await ready(page);
 	await check('player does not see the GM note', async () => (await page.getByText('GM note').count()) === 0);
 	await page.goto(BASE + '/c/ninefold-tide/e/nt-shoals');
+	await ready(page);
 	await check('hidden reference renders as Unknown', async () => page.getByText('Unknown').isVisible());
 	await check('GM-only entry is a 404 for the player', async () => (await page.goto(BASE + '/c/ninefold-tide/e/nt-vault')).status() === 404);
 	await check('non-member campaign is a 404', async () => (await page.goto(BASE + '/c/long-spring')).status() === 404);
 	await check('campaign switcher lists only her campaigns', async () => {
 		await page.goto(BASE + '/c/ninefold-tide');
+		await ready(page);
 		await page.getByRole('button', { name: 'Switch campaign' }).click();
 		return (await page.locator('#campaign-list a').count()) === 2;
 	});
@@ -152,6 +164,7 @@ async function session(viewport, name) {
 	const { ctx, page, errors, shot } = await session({ width: 390, height: 844 }, 'phone');
 	console.log('\nJourney 4: phone width and keyboard');
 	await page.goto(BASE + '/c/long-spring');
+	await ready(page);
 	await check('no horizontal scroll at 390px', async () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
 	await check('desktop sidebar hidden, menu button shown', async () => (await page.locator('aside').isHidden()) && (await page.getByRole('button', { name: 'Open menu' }).isVisible()));
 	// keyboard only from here
@@ -186,6 +199,7 @@ async function session(viewport, name) {
 	await shot('4-entry');
 	// keyboard into a portrait, then its location
 	await page.goto(BASE + '/c/ninefold-tide');
+	await ready(page);
 	await page.getByRole('link', { name: /Sabine Okoro-Lisle/ }).focus();
 	await check('portrait shows a visible focus ring', async () => page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle !== 'none'));
 	await page.keyboard.press('Enter');
@@ -195,6 +209,7 @@ async function session(viewport, name) {
 	await page.waitForURL('**/e/nt-observatory');
 	await check('reached the location by keyboard', async () => true);
 	await page.goto(BASE + '/c/glass-prairie');
+	await ready(page);
 	await check('directory: no horizontal scroll', async () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
 	await page.getByRole('button', { name: `Search The Glass Prairie` }).click();
 	await page.keyboard.type('tomás');
@@ -209,8 +224,10 @@ async function session(viewport, name) {
 {
 	const { ctx, page, shot } = await session({ width: 1280, height: 800 }, 'collapse');
 	await page.goto(BASE + '/c/long-spring');
+	await ready(page);
 	await page.getByRole('button', { name: 'Collapse navigation' }).click();
 	await page.reload();
+	await ready(page);
 	await check('collapsed rail persists after refresh', async () => page.getByRole('button', { name: 'Expand navigation' }).isVisible());
 	await check('rail links keep accessible names', async () => page.getByRole('link', { name: 'Characters' }).isVisible());
 	await shot('rail');
@@ -218,12 +235,15 @@ async function session(viewport, name) {
 
 	console.log('\nDashboard settings stored with the campaign');
 	await page.goto(BASE + '/c/glass-prairie/settings');
+	await ready(page);
 	await page.getByRole('button', { name: 'Move Session directory up' }).click();
 	await page.getByText('Saved.').waitFor();
 	await page.goto(BASE + '/c/glass-prairie');
+	await ready(page);
 	const order = await page.locator('.dir h2').allInnerTexts();
 	await check(`section order saved: ${order.map((t) => t.split('\n')[0].trim()).join(', ')}`, async () => order[0].includes('Sessions'));
 	await page.goto(BASE + '/c/glass-prairie/settings');
+	await ready(page);
 	await page.getByRole('button', { name: 'Move Session directory down' }).click();
 	await page.getByText('Saved.').waitFor();
 	await ctx.close();

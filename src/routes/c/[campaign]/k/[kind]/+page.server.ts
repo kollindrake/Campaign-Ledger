@@ -1,8 +1,8 @@
 import { error } from '@sveltejs/kit';
-import { KINDS } from '$lib/nav';
-import { campaignContext } from '$lib/server/context';
-import { calendarViews, listByKind } from '$lib/server/views';
-import type { EntryKind } from '$lib/types';
+import { KINDS } from '#lib/nav';
+import { campaignContext } from '#lib/server/context';
+import { calendarViews, listByKind } from '#lib/server/views';
+import type { EntryKind } from '#lib/types';
 
 export const load = ({ params, locals }) => {
 	const { data, campaign, viewer } = campaignContext(params.campaign, locals.viewer);

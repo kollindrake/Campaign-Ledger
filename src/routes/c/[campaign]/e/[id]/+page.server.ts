@@ -1,8 +1,8 @@
 import { error, fail } from '@sveltejs/kit';
-import { canView, roleIn } from '$lib/server/access';
-import { db, mutate } from '$lib/server/store';
-import { entryDetail } from '$lib/server/views';
-import { timeAgo } from '$lib/time';
+import { canView, roleIn } from '#lib/server/access';
+import { db, mutate } from '#lib/server/store';
+import { entryDetail } from '#lib/server/views';
+import { timeAgo } from '#lib/time';
 
 function context(slug: string, viewerId: string) {
 	const data = db();

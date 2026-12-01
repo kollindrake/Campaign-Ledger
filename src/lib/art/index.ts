@@ -1,4 +1,4 @@
-import type { Art } from '$lib/types';
+import type { Art } from '#lib/types';
 import { emblemSvg } from './emblem';
 import { portraitSvg } from './portrait';
 import { sceneSvg } from './scene';

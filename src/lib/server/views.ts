@@ -1,7 +1,7 @@
-import { dateFor, relativeDays } from '$lib/calendar';
-import { KINDS, NAV_GROUPS } from '$lib/nav';
-import { refIds } from '$lib/richtext';
-import type { Campaign, DocNode, Entry, EntryKind, EntryRef, LedgerData, Paragraph, User } from '$lib/types';
+import { dateFor, relativeDays } from '#lib/calendar';
+import { KINDS, NAV_GROUPS } from '#lib/nav';
+import { refIds } from '#lib/richtext';
+import type { Campaign, DocNode, Entry, EntryKind, EntryRef, LedgerData, Paragraph, User } from '#lib/types';
 import { canView, gmNoteFor, roleIn, visibleEntries } from './access';
 
 // Builders that turn stored rows into what a page needs. Each one takes the

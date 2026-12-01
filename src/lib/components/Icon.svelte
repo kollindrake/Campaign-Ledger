@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { IconName } from '$lib/nav';
+	import type { IconName } from '#lib/nav';
 
 	let { name, size = 20, label }: { name: IconName | string; size?: number; label?: string } = $props();
 

@@ -1,8 +1,13 @@
-let counter = 0;
-/** Unique id for gradient defs so inlined SVGs never collide on one page. */
-export function uid(prefix: string): string {
-	counter = (counter + 1) % 1e9;
-	return `${prefix}${counter.toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+/**
+ * Id for gradient defs, derived from the artwork itself so the server and the
+ * browser produce identical markup. Two copies of the same art on one page
+ * share an id, which is harmless because their definitions are identical.
+ */
+export function uid(prefix: string, seed: unknown): string {
+	const s = JSON.stringify(seed);
+	let h = 2166136261;
+	for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+	return `${prefix}${(h >>> 0).toString(36)}`;
 }
 
 export function hexToRgb(hex: string): [number, number, number] {

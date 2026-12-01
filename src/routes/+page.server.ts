@@ -1,6 +1,6 @@
 import { redirect } from '@sveltejs/kit';
-import { campaignsFor } from '$lib/server/access';
-import { db } from '$lib/server/store';
+import { campaignsFor } from '#lib/server/access';
+import { db } from '#lib/server/store';
 
 // Open the exploration campaign first when the viewer belongs to it.
 export const load = ({ locals }) => {

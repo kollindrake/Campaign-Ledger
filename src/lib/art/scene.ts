@@ -1,4 +1,4 @@
-import type { SceneArt } from '$lib/types';
+import type { SceneArt } from '#lib/types';
 import { rng, shade, uid } from './util';
 
 // Layered landscape scenes on an 800×400 canvas, used for campaign covers,
@@ -127,7 +127,7 @@ function landmark(a: SceneArt, r: () => number): string {
 }
 
 export function sceneSvg(a: SceneArt, label: string): string {
-	const id = uid('s');
+	const id = uid('s', a);
 	const r = rng(a.seed ?? a.preset + a.sun);
 	let stars = '';
 	const dark = a.sky[0].replace('#', '').match(/../g)!.reduce((t, h) => t + parseInt(h, 16), 0) < 220;

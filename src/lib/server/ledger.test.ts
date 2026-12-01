@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { dateFor } from '$lib/calendar';
+import { dateFor } from '#lib/calendar';
 import { canView, campaignsFor, gmNoteFor } from './access';
 import { createSeed } from './seed';
 import { activity, calendarViews, entryDetail, renderDoc, search } from './views';
-import type { LedgerData } from '$lib/types';
+import type { LedgerData } from '#lib/types';
 
 let data: LedgerData;
 const user = (id: string) => data.users.find((u) => u.id === id)!;

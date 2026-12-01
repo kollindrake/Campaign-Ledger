@@ -1,11 +1,11 @@
 <script lang="ts">
-	import ActivitySection from '$lib/components/sections/ActivitySection.svelte';
-	import CalendarsSection from '$lib/components/sections/CalendarsSection.svelte';
-	import DirectorySection from '$lib/components/sections/DirectorySection.svelte';
-	import FeatureSection from '$lib/components/sections/FeatureSection.svelte';
-	import IntroSection from '$lib/components/sections/IntroSection.svelte';
-	import RosterSection from '$lib/components/sections/RosterSection.svelte';
-	import Icon from '$lib/components/Icon.svelte';
+	import ActivitySection from '#lib/components/sections/ActivitySection.svelte';
+	import CalendarsSection from '#lib/components/sections/CalendarsSection.svelte';
+	import DirectorySection from '#lib/components/sections/DirectorySection.svelte';
+	import FeatureSection from '#lib/components/sections/FeatureSection.svelte';
+	import IntroSection from '#lib/components/sections/IntroSection.svelte';
+	import RosterSection from '#lib/components/sections/RosterSection.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import { onMount } from 'svelte';
 
 	let { data } = $props();

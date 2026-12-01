@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { LAYOUT_LABELS } from '$lib/nav';
-	import type { LayoutId, SceneArt } from '$lib/types';
+	import { LAYOUT_LABELS } from '#lib/nav';
+	import type { LayoutId, SceneArt } from '#lib/types';
 	import Art from './Art.svelte';
 	import Icon from './Icon.svelte';
 

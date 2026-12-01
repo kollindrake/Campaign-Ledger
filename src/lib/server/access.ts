@@ -1,4 +1,4 @@
-import type { Campaign, Entry, LedgerData, Role, User } from '$lib/types';
+import type { Campaign, Entry, LedgerData, Role, User } from '#lib/types';
 
 // The one visibility rule (engineering brief, "visibleEntries"):
 //   same campaign AND not deleted AND viewer is a member AND (role = gm OR visibility = members)

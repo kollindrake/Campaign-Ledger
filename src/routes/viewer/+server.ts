@@ -1,7 +1,7 @@
 import { redirect } from '@sveltejs/kit';
-import { db } from '$lib/server/store';
-import { VIEWER_COOKIE } from '$lib/server/viewer';
-import { campaignsFor } from '$lib/server/access';
+import { db } from '#lib/server/store';
+import { VIEWER_COOKIE } from '#lib/server/viewer';
+import { campaignsFor } from '#lib/server/access';
 
 // Demo-only "sign in as" switch.
 export const POST = async ({ request, cookies }) => {

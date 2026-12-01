@@ -1,4 +1,4 @@
-import { doc } from '$lib/richtext';
+import { doc } from '#lib/richtext';
 import type {
 	Art,
 	Campaign,
@@ -13,8 +13,8 @@ import type {
 	SceneArt,
 	User,
 	Visibility
-} from '$lib/types';
-import { COVER_PRESETS } from '$lib/covers';
+} from '#lib/types';
+import { COVER_PRESETS } from '#lib/covers';
 
 // Demo content for three original campaigns. All names, lore and artwork are
 // invented for this project. Timestamps are relative to the moment the demo

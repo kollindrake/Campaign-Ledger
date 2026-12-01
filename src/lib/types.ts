@@ -1,6 +1,6 @@
 // Shared types. The shape follows the engineering brief: one `entries` table
 // holding every kind of record, with a small per-kind `detail` object, and a
-// single visibility predicate (see $lib/server/access.ts) deciding every read.
+// single visibility predicate (see #lib/server/access.ts) deciding every read.
 
 // First release per the brief: no public/guest access. Non-members see nothing.
 export type Visibility = 'members' | 'gm';
@@ -28,7 +28,7 @@ export interface Member {
 	role: Role;
 }
 
-// ---------- artwork (generated SVG, see $lib/art) ----------
+// ---------- artwork (generated SVG, see #lib/art) ----------
 
 export interface PortraitArt {
 	type: 'portrait';

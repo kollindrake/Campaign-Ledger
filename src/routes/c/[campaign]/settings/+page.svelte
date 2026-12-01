@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import Art from '$lib/components/Art.svelte';
-	import { LAYOUT_LABELS } from '$lib/nav';
+	import Art from '#lib/components/Art.svelte';
+	import { LAYOUT_LABELS } from '#lib/nav';
 	import { tick } from 'svelte';
 
 	let { data, form } = $props();

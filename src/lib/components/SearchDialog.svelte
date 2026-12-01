@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { KINDS } from '$lib/nav';
-	import type { EntryRef } from '$lib/types';
+	import { KINDS } from '#lib/nav';
+	import type { EntryRef } from '#lib/types';
 	import Art from './Art.svelte';
 	import Icon from './Icon.svelte';
 

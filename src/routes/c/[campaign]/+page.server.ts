@@ -1,8 +1,8 @@
 import { error } from '@sveltejs/kit';
-import { db } from '$lib/server/store';
-import { activity, calendarViews, characterRows, entryDetail, rosterRows, sessionRows } from '$lib/server/views';
-import { roleIn } from '$lib/server/access';
-import { timeAgo } from '$lib/time';
+import { db } from '#lib/server/store';
+import { activity, calendarViews, characterRows, entryDetail, rosterRows, sessionRows } from '#lib/server/views';
+import { roleIn } from '#lib/server/access';
+import { timeAgo } from '#lib/time';
 
 // Builds each enabled section, in the campaign's stored order. The browser
 // lays them out; it never decides what a viewer may see.

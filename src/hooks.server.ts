@@ -1,6 +1,6 @@
-import type { Handle } from '@sveltejs/kit';
-import { db } from '$lib/server/store';
-import { DEFAULT_VIEWER, VIEWER_COOKIE } from '$lib/server/viewer';
+import type { Handle } from '@sveltejs/kit/hooks';
+import { db } from '#lib/server/store';
+import { DEFAULT_VIEWER, VIEWER_COOKIE } from '#lib/server/viewer';
 
 // Demo sign-in: the viewer is chosen with the "Viewing as" switcher and kept in
 // a cookie. Real authentication replaces this hook later; everything

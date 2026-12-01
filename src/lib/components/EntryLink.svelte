@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import type { EntryRef } from '$lib/types';
+	import type { EntryRef } from '#lib/types';
 	import Art from './Art.svelte';
 
 	// The one way to link to an entry: consistent href, optional thumbnail, and a

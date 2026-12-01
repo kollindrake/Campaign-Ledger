@@ -1,7 +1,7 @@
 <script lang="ts">
-	import EntryLink from '$lib/components/EntryLink.svelte';
-	import SectionHeading from '$lib/components/SectionHeading.svelte';
-	import type { EntryRef } from '$lib/types';
+	import EntryLink from '#lib/components/EntryLink.svelte';
+	import SectionHeading from '#lib/components/SectionHeading.svelte';
+	import type { EntryRef } from '#lib/types';
 
 	interface Row {
 		ref: EntryRef;

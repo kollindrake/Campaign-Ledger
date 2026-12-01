@@ -1,8 +1,8 @@
 <script lang="ts">
-	import Art from '$lib/components/Art.svelte';
-	import SectionHeading from '$lib/components/SectionHeading.svelte';
+	import Art from '#lib/components/Art.svelte';
+	import SectionHeading from '#lib/components/SectionHeading.svelte';
 	import { page } from '$app/state';
-	import type { EntryRef } from '$lib/types';
+	import type { EntryRef } from '#lib/types';
 
 	let { id, title, roster }: { id: string; title: string; roster: { ref: EntryRef; title: string | null }[] } = $props();
 </script>

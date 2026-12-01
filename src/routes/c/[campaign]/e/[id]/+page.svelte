@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import Art from '$lib/components/Art.svelte';
-	import EntryLink from '$lib/components/EntryLink.svelte';
-	import Icon from '$lib/components/Icon.svelte';
-	import RichText from '$lib/components/RichText.svelte';
-	import SectionHeading from '$lib/components/SectionHeading.svelte';
-	import { KINDS } from '$lib/nav';
+	import Art from '#lib/components/Art.svelte';
+	import EntryLink from '#lib/components/EntryLink.svelte';
+	import Icon from '#lib/components/Icon.svelte';
+	import RichText from '#lib/components/RichText.svelte';
+	import SectionHeading from '#lib/components/SectionHeading.svelte';
+	import { KINDS } from '#lib/nav';
 
 	let { data, form } = $props();
 	const e = $derived(data.entry);

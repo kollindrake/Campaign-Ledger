@@ -1,6 +1,6 @@
 <script lang="ts">
-	import EntryLink from '$lib/components/EntryLink.svelte';
-	import { KINDS } from '$lib/nav';
+	import EntryLink from '#lib/components/EntryLink.svelte';
+	import { KINDS } from '#lib/nav';
 
 	let { data } = $props();
 </script>

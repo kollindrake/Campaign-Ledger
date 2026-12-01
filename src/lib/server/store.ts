@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { LedgerData } from '$lib/types';
+import type { LedgerData } from '#lib/types';
 import { createSeed, SEED_VERSION } from './seed';
 
 // Persistent local demo store. The engineering brief targets PostgreSQL; until

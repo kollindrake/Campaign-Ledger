@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { artSvg } from '$lib/art';
-	import type { Art } from '$lib/types';
+	import { artSvg } from '#lib/art';
+	import type { Art } from '#lib/types';
 
 	let {
 		art,

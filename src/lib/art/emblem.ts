@@ -1,4 +1,4 @@
-import type { EmblemArt } from '$lib/types';
+import type { EmblemArt } from '#lib/types';
 import { shade, uid } from './util';
 
 // Heraldic-style emblems on a 100×100 field, used as thumbnails for factions,
@@ -60,7 +60,7 @@ function charge(e: EmblemArt): string {
 }
 
 export function emblemSvg(e: EmblemArt, label: string): string {
-	const id = uid('e');
+	const id = uid('e', e);
 	const [a, b = shade(a, -0.3), c = shade(a, 0.4)] = e.field;
 	let field = `<rect width="100" height="100" fill="${a}"/>`;
 	switch (e.division) {

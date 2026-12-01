@@ -4,7 +4,7 @@ A campaign manager for tabletop RPGs: one dashboard per campaign, with configura
 
 ## Run it
 
-Requires Node 20 or newer.
+Requires **Node.js 22.17 or newer** (Node 24 or 26 is fine) and npm.
 
 ```sh
 npm install
@@ -12,6 +12,28 @@ npm run dev          # http://localhost:5173
 ```
 
 Open **http://localhost:5173/** first. It redirects to the exploration campaign, `/c/long-spring`.
+
+### No native binaries
+
+The project installs WebAssembly builds of its tooling instead of native `.node` / `.exe` files. The `.npmrc` sets `cpu=wasm32`, so npm installs the bundler's WebAssembly package (`@rolldown/binding-wasm32-wasi`) and skips the platform-specific native ones. CSS minification (lightningcss, native-only) is turned off in `vite.config.ts`. Nothing has an install script, so npm's `allowScripts` has nothing to approve. This lets the app run on machines where Windows Application Control (or a similar policy) blocks native code. The trade-off is slightly slower builds.
+
+If you installed an earlier version of this project, delete `node_modules` and `package-lock.json` before installing again so the native packages are removed.
+
+### Windows, step by step
+
+1. Install Node.js 22.17 or newer from https://nodejs.org (the LTS installer is fine). Check it in a new Command Prompt with `node -v`.
+2. Get the code, either way:
+   - **Without git:** open the repository on GitHub, choose the branch you want, then **Code → Download ZIP**. Right-click the downloaded zip, choose **Extract All…**, and pick a folder such as `Documents`.
+   - **With git:** `git clone https://github.com/kollindrake/Campaign-Ledger.git`
+3. Open Command Prompt (or PowerShell) in the extracted folder: in File Explorer, open the folder that contains `package.json`, click the address bar, type `cmd` and press Enter.
+4. Run:
+   ```bat
+   npm install
+   npm run dev
+   ```
+5. Open http://localhost:5173/ in your browser. Press `Ctrl+C` in the window to stop the server.
+
+To run the production build instead: `npm run build`, then `npm start`, and open http://localhost:3000/.
 
 Production build:
 
@@ -41,7 +63,7 @@ Other routes: `/c/:slug/e/:id` (entry), `/c/:slug/k/:kind` (list by kind), `/c/:
 
 ## How it's built
 
-- **SvelteKit 2 + Svelte 5, TypeScript**, as recommended in the engineering brief.
+- **SvelteKit 3 + Svelte 5 + Vite 8, TypeScript**, as recommended in the engineering brief. Shared code is imported with the `#lib/...` subpath import (SvelteKit 3 replaced `$lib`).
 - **One `entries` collection** for every kind (character, location, faction, article, calendar, event, session) with small per-kind detail objects. Character-at-location links live in `entryPlaces`; GM notes live in `gmNotes` and are read only by `gmNoteFor`.
 - **Rich text is Tiptap-compatible JSON.** A reference is `{type: 'ref', attrs: {entryId, label}}`; titles resolve at read time, and a reference the viewer can't see is sent without its id and shown as "Unknown".
 - **One visibility rule**, `canView` in `src/lib/server/access.ts`: same campaign, not deleted, viewer is a member, and role is GM or visibility is `members`. The dashboard sections, search, activity, entry pages, references, backlinks, bookmarks and navigation counts all go through it. Hidden, deleted, other-campaign and non-member all return the same 404.
@@ -61,7 +83,7 @@ The user journeys are scripted with Playwright:
 ```sh
 npm i -D playwright && npx playwright install chromium   # once
 npm run dev
-BASE_URL=http://localhost:5173 node scripts/verify-journeys.mjs
+node scripts/verify-journeys.mjs   # BASE_URL defaults to http://localhost:5173
 ```
 
 Screenshots land in `test-results/journeys/`.

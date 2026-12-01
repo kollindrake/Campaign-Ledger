@@ -1,7 +1,7 @@
 <script lang="ts">
-	import EntryLink from '$lib/components/EntryLink.svelte';
-	import CalendarsSection from '$lib/components/sections/CalendarsSection.svelte';
-	import { KINDS } from '$lib/nav';
+	import EntryLink from '#lib/components/EntryLink.svelte';
+	import CalendarsSection from '#lib/components/sections/CalendarsSection.svelte';
+	import { KINDS } from '#lib/nav';
 
 	let { data } = $props();
 	const info = $derived(KINDS[data.kind]);

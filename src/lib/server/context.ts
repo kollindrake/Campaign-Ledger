@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import type { User } from '$lib/types';
+import type { User } from '#lib/types';
 import { roleIn } from './access';
 import { db } from './store';
 

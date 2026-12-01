@@ -1,8 +1,8 @@
 <script lang="ts">
-	import EntryLink from '$lib/components/EntryLink.svelte';
-	import SectionHeading from '$lib/components/SectionHeading.svelte';
-	import { KINDS } from '$lib/nav';
-	import type { EntryRef } from '$lib/types';
+	import EntryLink from '#lib/components/EntryLink.svelte';
+	import SectionHeading from '#lib/components/SectionHeading.svelte';
+	import { KINDS } from '#lib/nav';
+	import type { EntryRef } from '#lib/types';
 
 	let {
 		id,

@@ -1,8 +1,8 @@
 import { error } from '@sveltejs/kit';
-import { campaignsFor, roleIn, visibleEntries } from '$lib/server/access';
-import { db } from '$lib/server/store';
-import { bookmarksFor, navFor } from '$lib/server/views';
-import { timeAgo } from '$lib/time';
+import { campaignsFor, roleIn, visibleEntries } from '#lib/server/access';
+import { db } from '#lib/server/store';
+import { bookmarksFor, navFor } from '#lib/server/views';
+import { timeAgo } from '#lib/time';
 
 export const load = ({ params, locals, cookies }) => {
 	const data = db();
