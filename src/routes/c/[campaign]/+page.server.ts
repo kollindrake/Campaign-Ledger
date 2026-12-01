@@ -3,6 +3,7 @@ import { db } from '#lib/server/store';
 import { activity, calendarViews, characterRows, entryDetail, rosterRows, sessionRows } from '#lib/server/views';
 import { roleIn } from '#lib/server/access';
 import { timeAgo } from '#lib/time';
+import { mockCharacterFor } from '#lib/server/foundry-mock';
 
 // Builds each enabled section, in the campaign's stored order. The browser
 // lays them out; it never decides what a viewer may see.
@@ -35,5 +36,22 @@ export const load = ({ params, locals }) => {
 			}
 		});
 
-	return { sections };
+	// Players see a compact summary of their own linked character (sample data for now).
+	const character = roleIn(campaign, viewer) === 'player' ? summaryOf(mockCharacterFor(data, campaign, viewer)) : null;
+
+	return { sections, character };
 };
+
+function summaryOf(c: ReturnType<typeof mockCharacterFor>) {
+	if (!c) return null;
+	return {
+		name: c.sheet.name,
+		art: c.art,
+		facts: c.sheet.facts.slice(0, 2),
+		stats: c.sheet.stats.filter((s) => ['Hit points', 'Armor class'].includes(s.label)),
+		itemCount: c.items.length,
+		equippedCount: c.items.filter((i) => i.equipped).length,
+		status: c.status,
+		lastSuccessAt: c.lastSuccessAt
+	};
+}

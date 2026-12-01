@@ -36,7 +36,7 @@
 		gap: 0.75rem;
 	}
 	h1 {
-		font-size: clamp(1.9rem, 3.5vw, 2.5rem);
+		font-size: calc(clamp(1.9rem, 3.5vw, 2.5rem) * var(--heading-scale, 1));
 	}
 	form {
 		display: flex;
@@ -46,7 +46,7 @@
 		flex: 1;
 		min-width: 0;
 		padding: 0.55rem 0.75rem;
-		border: 1px solid var(--rule-strong);
+		border: var(--border-w, 1px) solid var(--rule-strong);
 		border-radius: var(--radius-sm);
 		background: var(--surface);
 	}
@@ -64,7 +64,7 @@
 		justify-content: space-between;
 		gap: 1rem;
 		padding: 0.5rem 0.25rem;
-		border-bottom: 1px solid var(--rule);
+		border-bottom: var(--border-w, 1px) solid var(--rule);
 		font-weight: 700;
 	}
 	.meta {

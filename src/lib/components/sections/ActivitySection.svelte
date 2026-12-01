@@ -17,7 +17,7 @@
 	} = $props();
 </script>
 
-<section class="activity panel" aria-labelledby="{id}-h">
+<section class="activity panel ledger-card" aria-labelledby="{id}-h">
 	<SectionHeading id="{id}-h" {title} />
 	{#if rows.length}
 		<ol class="rows">
@@ -54,8 +54,8 @@
 		grid-template-columns: minmax(0, 1fr) auto;
 		grid-template-areas: 'title time' 'meta meta';
 		column-gap: 0.75rem;
-		padding: 0.55rem 0;
-		border-bottom: 1px solid var(--rule);
+		padding: var(--row-pad, 0.55rem) 0;
+		border-bottom: var(--border-w, 1px) solid var(--rule);
 	}
 	li:last-child {
 		border-bottom: 0;

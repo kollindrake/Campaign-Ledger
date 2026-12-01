@@ -1,0 +1,74 @@
+import { error, fail } from '@sveltejs/kit';
+import { campaignContext } from '#lib/server/context';
+import { discardDraft, editorState, publish, restorePrevious, saveBannerUpload, saveDraft, stylesheetFor } from '#lib/server/themes';
+import { normalizeTheme, FONTS, THEME_SELECTORS } from '#lib/theme';
+import { scopeCustomCss } from '#lib/theme-css';
+
+// Appearance editor (GMs only). Drafts are private to the editing GM until
+// published. Custom CSS that doesn't parse can't be published.
+
+function gmOnly(slug: string, viewer: App.Locals['viewer']) {
+	const ctx = campaignContext(slug, viewer);
+	if (ctx.role !== 'gm') error(404, 'Not found');
+	return ctx;
+}
+
+export const load = ({ params, locals }) => {
+	const { data, campaign, viewer } = gmOnly(params.campaign, locals.viewer);
+	return {
+		editor: editorState(data, campaign.id, viewer.id),
+		accent: campaign.accent,
+		fonts: FONTS,
+		selectors: THEME_SELECTORS,
+		otherCampaigns: data.campaigns.filter((c) => c.id !== campaign.id && c.members.some((m) => m.userId === viewer.id)).map((c) => c.name)
+	};
+};
+
+async function themeFrom(request: Request) {
+	const form = await request.formData();
+	try {
+		return normalizeTheme(JSON.parse(String(form.get('theme') ?? '{}')));
+	} catch {
+		return null;
+	}
+}
+
+export const actions = {
+	preview: async ({ params, locals, request }) => {
+		const { campaign, viewer } = gmOnly(params.campaign, locals.viewer);
+		const theme = await themeFrom(request);
+		if (!theme) return fail(400, { message: 'The theme could not be read.' });
+		saveDraft(campaign.id, viewer, theme);
+		const { problems } = stylesheetFor(campaign.id, campaign.accent, theme);
+		return { done: 'preview', problems };
+	},
+	publish: async ({ params, locals, request }) => {
+		const { campaign, viewer } = gmOnly(params.campaign, locals.viewer);
+		const theme = await themeFrom(request);
+		if (!theme) return fail(400, { message: 'The theme could not be read.' });
+		const scoped = scopeCustomCss(theme.customCss, campaign.id);
+		if (scoped.failed) {
+			return fail(400, { message: 'Fix the custom CSS before publishing: it could not be read.', problems: scoped.problems });
+		}
+		publish(campaign.id, viewer, theme);
+		return { done: 'publish', problems: scoped.problems };
+	},
+	discard: async ({ params, locals }) => {
+		const { campaign, viewer } = gmOnly(params.campaign, locals.viewer);
+		discardDraft(campaign.id, viewer);
+		return { done: 'discard' };
+	},
+	restore: async ({ params, locals }) => {
+		const { campaign, viewer } = gmOnly(params.campaign, locals.viewer);
+		if (!restorePrevious(campaign.id, viewer)) return fail(400, { message: 'There is no earlier version to restore.' });
+		return { done: 'restore' };
+	},
+	upload: async ({ params, locals, request }) => {
+		const { campaign } = gmOnly(params.campaign, locals.viewer);
+		const file = (await request.formData()).get('banner');
+		if (!(file instanceof File)) return fail(400, { message: 'Choose an image file.' });
+		const saved = saveBannerUpload(campaign.id, Buffer.from(await file.arrayBuffer()));
+		if ('error' in saved) return fail(400, { message: saved.error });
+		return { done: 'upload', file: saved.file };
+	}
+};

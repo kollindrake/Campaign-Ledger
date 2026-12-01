@@ -15,3 +15,18 @@ export function formatDate(isoDate: string): string {
 	const [y, m, d] = isoDate.split('-').map(Number);
 	return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 }
+
+export function timeUntil(iso: string, now = Date.now()): string {
+	const m = Math.max(0, Math.round((Date.parse(iso) - now) / 60000));
+	if (m < 1) return 'in under a minute';
+	if (m < 60) return `in ${m} min`;
+	const h = Math.round(m / 60);
+	if (h < 48) return `in ${h} hour${h === 1 ? '' : 's'}`;
+	const d = Math.round(h / 24);
+	return `in ${d} days`;
+}
+
+/** Absolute time for a title attribute, e.g. "1 Dec 2026, 04:21". */
+export function exactTime(iso: string): string {
+	return new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}

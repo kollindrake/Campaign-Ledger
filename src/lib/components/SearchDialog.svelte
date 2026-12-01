@@ -186,7 +186,7 @@
 		align-items: center;
 		gap: 0.6rem;
 		padding: 0.5rem 0.5rem 0.5rem 1rem;
-		border-bottom: 1px solid var(--rule);
+		border-bottom: var(--border-w, 1px) solid var(--rule);
 		color: var(--ink-3);
 	}
 	input {

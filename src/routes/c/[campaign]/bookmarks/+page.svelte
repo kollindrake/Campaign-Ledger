@@ -26,7 +26,7 @@
 		max-width: 44rem;
 	}
 	h1 {
-		font-size: clamp(1.9rem, 3.5vw, 2.5rem);
+		font-size: calc(clamp(1.9rem, 3.5vw, 2.5rem) * var(--heading-scale, 1));
 		margin: 0.25rem 0 1rem;
 	}
 	ul {
@@ -41,7 +41,7 @@
 		justify-content: space-between;
 		gap: 1rem;
 		padding: 0.55rem 0.25rem;
-		border-bottom: 1px solid var(--rule);
+		border-bottom: var(--border-w, 1px) solid var(--rule);
 		font-weight: 700;
 	}
 	.k {

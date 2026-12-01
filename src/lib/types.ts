@@ -213,7 +213,118 @@ export interface LedgerData {
 	entryPlaces: EntryPlace[];
 	gmNotes: GmNote[];
 	bookmarks: Bookmark[];
+	// ---- added in data version 4 (see #lib/server/migrations) ----
+	themes: CampaignTheme[];
 }
+
+// ---------- campaign themes ----------
+
+export type FontId = string;
+export type ShadowId = 'none' | 'subtle' | 'raised';
+export type DensityId = 'compact' | 'comfortable';
+
+export interface ThemeBanner {
+	/** none keeps the dashboard as it was before themes existed */
+	source: 'none' | 'cover' | 'upload';
+	/** file name under the campaign's theme assets, when source = upload */
+	image: string | null;
+	focusX: number; // 0..100 (%)
+	focusY: number; // 0..100 (%)
+	zoom: number; // 1..3, crops in around the focal point
+	heightDesktop: number; // px
+	heightMobile: number; // px
+	overlayColor: string;
+	overlayOpacity: number; // 0..90 (%)
+	titleAlign: 'start' | 'center';
+}
+
+export interface ThemeType {
+	headingFont: FontId;
+	bodyFont: FontId;
+	headingScale: number; // 0.8..1.4
+	headingWeight: number; // 400..800
+	headingLineHeight: number; // 1..1.6
+	bodySize: number; // px, 14..22
+	bodyWeight: number; // 300..600
+	bodyLineHeight: number; // 1.3..2
+}
+
+/** Every colour is optional: null keeps the Ledger default, which follows light/dark mode. */
+export interface ThemeColors {
+	background: string | null;
+	panel: string | null;
+	sidebar: string | null;
+	heading: string | null;
+	text: string | null;
+	muted: string | null;
+	link: string | null;
+	accent: string | null;
+	button: string | null;
+	buttonText: string | null;
+	border: string | null;
+	focus: string | null;
+}
+
+export interface ThemeShape {
+	radius: number; // px
+	borderWidth: number; // px
+	shadow: ShadowId;
+	contentWidth: number; // rem
+	spacing: number; // 0.75..1.5 multiplier
+	density: DensityId;
+}
+
+export interface Theme {
+	banner: ThemeBanner;
+	type: ThemeType;
+	colors: ThemeColors;
+	shape: ThemeShape;
+	/** GM-authored CSS, exactly as typed. Only the scoped output is ever served. */
+	customCss: string;
+}
+
+export interface ThemeVersion {
+	theme: Theme;
+	publishedAt: string;
+	publishedBy: string;
+}
+
+export interface CampaignTheme {
+	campaignId: string;
+	published: ThemeVersion | null;
+	/** Earlier published versions, newest first (kept for Restore previous). */
+	history: ThemeVersion[];
+	/** Unpublished drafts, one per editor, visible only to that editor. */
+	drafts: { userId: string; theme: Theme; updatedAt: string }[];
+}
+
+// ---------- Foundry character view (mock data for visual review) ----------
+// The real integration is not built yet. These are the shapes the player
+// view is designed around; #lib/server/foundry-mock fills them.
+
+export type SyncStatus = 'pending' | 'ok' | 'offline' | 'error' | 'missing' | 'forbidden';
+
+export interface CharacterSheet {
+	name: string;
+	portrait: string | null;
+	actorType: string;
+	systemId: string;
+	facts: { label: string; value: string }[];
+	stats: { label: string; value: number | null; max?: number | null }[];
+	currency: { label: string; amount: number }[] | null;
+}
+
+export interface InventoryItem {
+	id: string;
+	name: string;
+	category: string;
+	/** null when the system has no quantity for this item; 0 is a real value */
+	quantity: number | null;
+	equipped: boolean | null;
+	weight: number | null;
+	weightUnit: string | null;
+}
+
 
 // ---------- view models sent to the browser ----------
 

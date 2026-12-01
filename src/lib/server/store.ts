@@ -1,24 +1,52 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { LedgerData } from '#lib/types';
-import { createSeed, SEED_VERSION } from './seed';
+import { CURRENT_VERSION, migrate } from './migrations';
+import { createSeed } from './seed';
 
-// Persistent local demo store. The engineering brief targets PostgreSQL; until
+// Persistent local store. The engineering brief targets PostgreSQL; until
 // that exists, the whole ledger lives in one JSON file on the server
 // (data/ledger.json by default). It is created from the seed on first run and
-// rewritten whenever a bookmark or campaign setting changes. Delete the file,
-// or run `npm run reset-demo`, to start over.
+// rewritten after every change.
+//
+// Older files are migrated in place (see ./migrations), after a copy is saved
+// next to them as ledger.json.v<N>.bak. A file from a newer build is never
+// overwritten.
+//
+// Concurrency: one Node process owns the file. `mutate` runs its callback and
+// writes synchronously, so no other request or job can interleave with it:
+// check-then-write inside one mutate is atomic (claims, link switches,
+// snapshot replacement all rely on this).
 
 const FILE = process.env.LEDGER_DATA ?? path.resolve('data/ledger.json');
 
 let cache: LedgerData | null = null;
 
 function load(): LedgerData {
+	let text: string | null = null;
 	try {
-		const parsed = JSON.parse(fs.readFileSync(FILE, 'utf8')) as LedgerData;
-		if (parsed.version === SEED_VERSION) return parsed;
+		text = fs.readFileSync(FILE, 'utf8');
 	} catch {
-		// missing or unreadable: fall through to a fresh seed
+		// missing: fall through to a fresh seed
+	}
+	if (text !== null) {
+		let parsed: { version: number } | null = null;
+		try {
+			parsed = JSON.parse(text);
+		} catch {
+			// Unreadable JSON: keep it for inspection, then start from the seed.
+			fs.copyFileSync(FILE, `${FILE}.unreadable-${Date.now()}.bak`);
+		}
+		if (parsed) {
+			if (parsed.version === CURRENT_VERSION) return parsed as LedgerData;
+			const result = migrate(parsed as never); // throws for newer versions
+			if (result) {
+				fs.copyFileSync(FILE, `${FILE}.v${result.from}.bak`);
+				write(result.data);
+				console.log(`[ledger] migrated ${FILE} from version ${result.from} to ${CURRENT_VERSION}`);
+				return result.data;
+			}
+		}
 	}
 	const fresh = createSeed();
 	write(fresh);
@@ -37,14 +65,23 @@ export function db(): LedgerData {
 	return cache;
 }
 
-/** Apply a change and persist it. */
-export function mutate(fn: (data: LedgerData) => void) {
+let persist = true;
+
+/** Apply a change and persist it. Synchronous on purpose: see the note above. */
+export function mutate<T>(fn: (data: LedgerData) => T): T {
 	const data = db();
-	fn(data);
-	write(data);
+	const result = fn(data);
+	if (persist) write(data);
+	return result;
 }
 
-/** Tests only: swap in an in-memory dataset. */
+/** Directory for uploaded files (banner images), next to the data file. */
+export function uploadsDir(): string {
+	return process.env.LEDGER_UPLOADS ?? path.join(path.dirname(FILE), 'uploads');
+}
+
+/** Tests only: swap in an in-memory dataset (and stop writing to disk). */
 export function __setData(data: LedgerData | null) {
 	cache = data;
+	persist = data === null;
 }

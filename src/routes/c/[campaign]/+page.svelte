@@ -6,10 +6,15 @@
 	import IntroSection from '#lib/components/sections/IntroSection.svelte';
 	import RosterSection from '#lib/components/sections/RosterSection.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import Banner from '#lib/components/Banner.svelte';
+	import CharacterSummary from '#lib/components/character/CharacterSummary.svelte';
+	import { getThemeContext } from '#lib/theme-context';
 	import { onMount } from 'svelte';
 
 	let { data } = $props();
 
+	const theme = getThemeContext();
+	const bannerOn = $derived(theme.banner.source !== 'none');
 	const c = $derived(data.campaign);
 	const sections = $derived(data.sections);
 	const hasIntro = $derived(sections.some((s) => s.type === 'intro'));
@@ -52,13 +57,33 @@
 
 <svelte:head><title>{c.name} · Campaign Ledger</title></svelte:head>
 
-{#if !hasIntro}<h1 class="visually-hidden">{c.name}</h1>{/if}
+{#if bannerOn}
+	<div class="banner-slot" class:narrow={c.layout === 'directory'}>
+		<Banner
+			banner={theme.banner}
+			name={c.name}
+			tagline={c.tagline}
+			cover={c.cover}
+			imageUrl={theme.banner.image ? `/c/${c.slug}/theme-assets/${theme.banner.image}` : null}
+		/>
+	</div>
+{:else if !hasIntro}<h1 class="visually-hidden">{c.name}</h1>{/if}
 
-<div class="dashboard layout-{c.layout}">
+{#if data.character}
+	<div class="summary-slot" class:narrow={c.layout === 'directory'}>
+		<CharacterSummary slug={c.slug} character={data.character} />
+	</div>
+{:else if data.role === 'player' && data.foundry.connected}
+	<div class="summary-slot" class:narrow={c.layout === 'directory'}>
+		<CharacterSummary slug={c.slug} character={null} />
+	</div>
+{/if}
+
+<div class="dashboard ledger-dashboard layout-{c.layout}">
 	{#each sections as s (s.id)}
 		<div class="slot span-{span[s.type]}">
 			{#if s.type === 'intro' && 'intro' in s}
-				<IntroSection name={c.name} tagline={s.tagline} intro={s.intro} title={s.title} compact={c.layout !== 'explore'} />
+				<IntroSection name={c.name} tagline={s.tagline} intro={s.intro} title={s.title} compact={c.layout !== 'explore'} showTitle={!bannerOn} />
 			{:else if s.type === 'feature' && 'feature' in s}
 				<FeatureSection id={s.id} title={s.title} feature={s.feature} />
 			{:else if s.type === 'activity' && 'rows' in s}
@@ -93,16 +118,24 @@
 </div>
 
 <style>
+	.banner-slot,
+	.summary-slot {
+		max-width: var(--content-w, 92rem);
+		margin-bottom: calc(1.5rem * var(--space, 1));
+	}
+	.narrow {
+		max-width: var(--content-w, 52rem);
+	}
 	.dashboard {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
-		gap: 1.5rem;
-		max-width: 92rem;
+		gap: calc(1.5rem * var(--space, 1));
+		max-width: var(--content-w, 92rem);
 	}
 	@media (min-width: 1100px) {
 		.dashboard {
 			grid-template-columns: repeat(12, minmax(0, 1fr));
-			gap: 1.75rem;
+			gap: calc(1.75rem * var(--space, 1));
 		}
 		.span-full {
 			grid-column: 1 / -1;
@@ -123,7 +156,7 @@
 
 	/* Session layout: quiet surfaces so portraits and dates carry the weight. */
 	.layout-session {
-		gap: 2rem;
+		gap: calc(2rem * var(--space, 1));
 	}
 	.layout-session :global(.activity) {
 		background: transparent;
@@ -132,8 +165,8 @@
 
 	/* Directory layout: compact and narrow. */
 	.layout-directory {
-		gap: 1.25rem;
-		max-width: 52rem;
+		gap: calc(1.25rem * var(--space, 1));
+		max-width: var(--content-w, 52rem);
 	}
 	.layout-directory .slot {
 		grid-column: 1 / -1;
@@ -146,7 +179,7 @@
 		max-width: 48rem;
 		padding: 0.9rem 1rem;
 		background: var(--surface);
-		border: 1px solid var(--rule);
+		border: var(--border-w, 1px) solid var(--rule);
 		border-radius: var(--radius);
 	}
 	.filter label {
@@ -157,7 +190,7 @@
 		align-items: center;
 		gap: 0.5rem;
 		padding: 0 0.7rem;
-		border: 1px solid var(--rule-strong);
+		border: var(--border-w, 1px) solid var(--rule-strong);
 		border-radius: var(--radius-sm);
 		background: var(--paper);
 		color: var(--ink-3);

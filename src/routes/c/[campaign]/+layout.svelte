@@ -3,10 +3,57 @@
 	import SearchDialog from '#lib/components/SearchDialog.svelte';
 	import Sidebar from '#lib/components/Sidebar.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import AccountBox from '#lib/components/AccountBox.svelte';
 	import { accentVars } from '#lib/color';
+	import { setThemeContext, type PreviewMessage } from '#lib/theme-context';
+	import type { ThemeBanner } from '#lib/types';
+	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 
 	let { data, children } = $props();
+
+	// ---- campaign theme ----
+	// The published theme (or, for the editing GM, their draft) arrives as a
+	// stylesheet scoped to [data-ledger-theme="<campaign id>"]. Inside the
+	// Appearance editor's preview frames the editor posts updated CSS live.
+	let live = $state<{ css: string; banner: ThemeBanner } | null>(null);
+	const themeCss = $derived(live?.css ?? data.theme.css);
+	setThemeContext({
+		get banner() {
+			return live?.banner ?? data.theme.banner;
+		},
+		get preview() {
+			return data.theme.preview;
+		}
+	});
+	onMount(() => {
+		if (!data.theme.preview || window.parent === window) return;
+		const onMessage = (e: MessageEvent<PreviewMessage>) => {
+			if (e.origin !== location.origin || e.source !== window.parent) return;
+			if (e.data?.type !== 'ledger-theme-preview' || typeof e.data.css !== 'string' || e.data.css.includes('<')) return;
+			live = { css: e.data.css, banner: e.data.banner };
+		};
+		window.addEventListener('message', onMessage);
+		window.parent.postMessage({ type: 'ledger-theme-preview-ready' }, location.origin);
+		return () => window.removeEventListener('message', onMessage);
+	});
+	// Keep the draft flag on links inside a preview frame, so navigating there keeps the draft.
+	afterNavigate(() => {
+		if (data.theme.preview) {
+			for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href^="/c/"]')) {
+				const u = new URL(a.href);
+				if (!u.searchParams.has('appearance')) {
+					u.searchParams.set('appearance', 'draft');
+					a.href = u.pathname + u.search;
+				}
+			}
+		}
+	});
+
+	// Admin pages (settings, appearance, Foundry) keep the plain Ledger look,
+	// so a broken theme can always be fixed from them.
+	const adminPage = $derived(/\/(settings|appearance|foundry)$/.test(page.route.id ?? ''));
+	const scope = $derived(data.campaign.id);
 
 	// Initial value comes from the cookie so the server renders the right width.
 	const initialCollapsed = () => data.navCollapsed;
@@ -52,8 +99,7 @@
 		nav: data.nav,
 		bookmarks: data.bookmarks,
 		role: data.role,
-		viewer: data.viewer,
-		viewers: data.viewers,
+		hasCharacter: data.role === 'player',
 		shortcut,
 		onSearch: openSearch
 	});
@@ -61,10 +107,11 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<div class="shell themed layout-{data.campaign.layout}" class:collapsed style={accentVars(data.campaign.accent)}>
+
+<div class="shell layout-{data.campaign.layout}" class:collapsed>
 	<a class="skip-link" href="#main">Skip to content</a>
 
-	<header class="topbar">
+	<header class="topbar themed" data-ledger-theme={scope}>
 		<button bind:this={menuButton} class="top-btn" onclick={() => drawer.showModal()} aria-label="Open menu" aria-haspopup="dialog">
 			<Icon name="menu" />
 		</button>
@@ -75,7 +122,10 @@
 	</header>
 
 	<aside class="desktop-nav" aria-label="Campaign sidebar">
-		<Sidebar {...sidebarProps} {collapsed} onToggle={toggleCollapse} />
+		<div class="side-scope themed" data-ledger-theme={scope}>
+			<Sidebar {...sidebarProps} {collapsed} onToggle={toggleCollapse} />
+		</div>
+		{#if !collapsed}<AccountBox viewer={data.viewer} viewers={data.viewers} role={data.role} idPrefix="s" />{/if}
 	</aside>
 
 	<dialog
@@ -85,12 +135,31 @@
 		onclick={(e) => e.target === drawer && drawer.close()}
 		onclose={() => menuButton?.focus()}
 	>
-		<Sidebar {...sidebarProps} inDrawer onClose={() => drawer.close()} />
+		<div class="drawer-inner">
+			<div class="side-scope themed" data-ledger-theme={scope}>
+				<Sidebar {...sidebarProps} inDrawer onClose={() => drawer.close()} />
+			</div>
+			<AccountBox viewer={data.viewer} viewers={data.viewers} role={data.role} idPrefix="d" />
+		</div>
 	</dialog>
 
-	<main id="main" tabindex="-1">
+	<main
+		id="main"
+		tabindex="-1"
+		class="themed"
+		class:admin={adminPage}
+		data-ledger-theme={adminPage ? undefined : scope}
+		style={adminPage ? accentVars(data.campaign.accent) : undefined}
+	>
+		{#if data.theme.preview}
+			<p class="preview-flag">Draft preview, visible only to you</p>
+		{/if}
 		{@render children()}
 	</main>
+
+	<!-- Campaign theme. Placed after the content so, at equal specificity, custom
+	     CSS wins over component styles in both dev and production builds. -->
+	{@html `<style data-ledger-theme-css>${themeCss}</style>`}
 
 	<SearchDialog bind:this={search} slug={data.campaign.slug} campaignName={data.campaign.name} {shortcut} />
 </div>
@@ -110,15 +179,43 @@
 		top: 0;
 		height: 100vh;
 		overflow-y: auto;
+		display: flex;
+		flex-direction: column;
 		border-right: 1px solid var(--rule);
-		background: color-mix(in srgb, var(--surface-2) 55%, var(--paper));
+	}
+	.side-scope {
+		flex: 1;
+		background: var(--sidebar-bg, color-mix(in srgb, var(--surface-2) 55%, var(--paper)));
+		color: var(--ink);
+	}
+	.drawer-inner {
+		min-height: 100%;
+		display: flex;
+		flex-direction: column;
 	}
 	main {
 		min-width: 0;
+		background: var(--paper);
+		color: var(--ink);
 		padding: clamp(1rem, 2.5vw, 2rem) clamp(1rem, 3vw, 2.5rem) 4rem;
 	}
 	main:focus {
 		outline: none;
+	}
+	main.admin {
+		font-family: var(--font-ui);
+	}
+	.preview-flag {
+		position: sticky;
+		top: 0;
+		z-index: 30;
+		margin: -0.5rem 0 1rem;
+		padding: 0.35rem 0.75rem;
+		width: fit-content;
+		border-radius: 999px;
+		background: #1d1a16;
+		color: #fff;
+		font: 700 0.75rem/1.4 'Atkinson Hyperlegible', system-ui, sans-serif;
 	}
 	.topbar {
 		display: none;
@@ -157,7 +254,7 @@
 			padding: 0.4rem 0.6rem;
 			background: color-mix(in srgb, var(--paper) 92%, transparent);
 			backdrop-filter: blur(8px);
-			border-bottom: 1px solid var(--rule);
+			border-bottom: var(--border-w, 1px) solid var(--rule);
 		}
 		.top-name {
 			flex: 1;
@@ -176,7 +273,7 @@
 			place-items: center;
 			width: 2.75rem;
 			height: 2.75rem;
-			border: 1px solid var(--rule);
+			border: var(--border-w, 1px) solid var(--rule);
 			border-radius: var(--radius-sm);
 			background: var(--surface);
 			cursor: pointer;

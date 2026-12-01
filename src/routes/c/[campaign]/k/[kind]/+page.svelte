@@ -43,7 +43,7 @@
 		gap: 0.75rem;
 	}
 	h1 {
-		font-size: clamp(1.9rem, 3.5vw, 2.5rem);
+		font-size: calc(clamp(1.9rem, 3.5vw, 2.5rem) * var(--heading-scale, 1));
 		margin-bottom: 0.5rem;
 	}
 	.rows {
@@ -54,7 +54,7 @@
 	}
 	li {
 		padding: 0.6rem 0.25rem;
-		border-bottom: 1px solid var(--rule);
+		border-bottom: var(--border-w, 1px) solid var(--rule);
 	}
 	li :global(.t) {
 		font-weight: 700;

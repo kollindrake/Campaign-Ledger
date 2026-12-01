@@ -71,7 +71,7 @@
 		gap: 0.55rem;
 		min-height: 2.5rem;
 		padding: 0.4rem 0.7rem;
-		border: 1px solid var(--rule);
+		border: var(--border-w, 1px) solid var(--rule);
 		border-radius: var(--radius-sm);
 		background: var(--surface);
 		cursor: pointer;

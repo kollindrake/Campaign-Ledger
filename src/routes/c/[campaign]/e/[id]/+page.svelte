@@ -132,7 +132,7 @@
 		gap: 1.5rem;
 		align-items: end;
 		padding-bottom: 1.25rem;
-		border-bottom: 1px solid var(--rule);
+		border-bottom: var(--border-w, 1px) solid var(--rule);
 	}
 	.head :global(.hero) {
 		border-radius: var(--radius);
@@ -165,7 +165,7 @@
 		gap: 0.5rem;
 	}
 	h1 {
-		font-size: clamp(2rem, 4vw, 3rem);
+		font-size: calc(clamp(2rem, 4vw, 3rem) * var(--heading-scale, 1));
 	}
 	.summary {
 		font-family: var(--font-display);
@@ -209,7 +209,7 @@
 		margin: 0;
 		padding: 0.9rem 1rem;
 		background: var(--surface);
-		border: 1px solid var(--rule);
+		border: var(--border-w, 1px) solid var(--rule);
 		border-radius: var(--radius);
 		max-width: var(--measure);
 	}
@@ -250,7 +250,7 @@
 	}
 	.mini li {
 		padding: 0.35rem 0;
-		border-bottom: 1px solid var(--rule);
+		border-bottom: var(--border-w, 1px) solid var(--rule);
 	}
 	@media (max-width: 900px) {
 		.cols {

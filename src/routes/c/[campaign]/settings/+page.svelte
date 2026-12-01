@@ -117,7 +117,7 @@
 		margin-top: 1.25rem;
 	}
 	fieldset {
-		border: 1px solid var(--rule);
+		border: var(--border-w, 1px) solid var(--rule);
 		border-radius: var(--radius);
 		background: var(--surface);
 		padding: 0.9rem 1rem 1rem;
@@ -143,7 +143,7 @@
 		gap: 0.6rem;
 		align-items: center;
 		padding: 0.35rem 0;
-		border-bottom: 1px solid var(--rule);
+		border-bottom: var(--border-w, 1px) solid var(--rule);
 	}
 	.type {
 		font-weight: 700;
@@ -151,7 +151,7 @@
 	.title,
 	select {
 		padding: 0.4rem 0.55rem;
-		border: 1px solid var(--rule-strong);
+		border: var(--border-w, 1px) solid var(--rule-strong);
 		border-radius: var(--radius-sm);
 		background: var(--paper);
 		min-width: 0;
@@ -185,7 +185,7 @@
 	.cover :global(.cover-art) {
 		aspect-ratio: 16 / 9;
 		border-radius: var(--radius-sm);
-		box-shadow: 0 0 0 1px var(--rule);
+		box-shadow: 0 0 0 var(--border-w, 1px) var(--rule);
 	}
 	.cover:has(input:checked) :global(.cover-art) {
 		box-shadow: 0 0 0 3px var(--accent);
@@ -193,7 +193,7 @@
 	input[type='color'] {
 		width: 4rem;
 		height: 2.5rem;
-		border: 1px solid var(--rule-strong);
+		border: var(--border-w, 1px) solid var(--rule-strong);
 		border-radius: var(--radius-sm);
 		background: var(--surface);
 	}

@@ -20,7 +20,8 @@ import { COVER_PRESETS } from '#lib/covers';
 // invented for this project. Timestamps are relative to the moment the demo
 // data is first written, so "edited 40 minutes ago" reads true on first run.
 
-export const SEED_VERSION = 3;
+export { CURRENT_VERSION as SEED_VERSION } from './migrations';
+import { CURRENT_VERSION } from './migrations';
 
 const users: User[] = [
 	{ id: 'u-ines', name: 'Inés Calder', handle: 'ines' },
@@ -540,12 +541,13 @@ function glassPrairie(now: number) {
 export function createSeed(now = Date.now()): LedgerData {
 	const parts = [longSpring(now), ninefoldTide(now), glassPrairie(now)];
 	return {
-		version: SEED_VERSION,
+		version: CURRENT_VERSION,
 		users,
 		campaigns: parts.map((p) => p.campaign),
 		entries: parts.flatMap((p) => p.entries),
 		entryPlaces: parts.flatMap((p) => p.places),
 		gmNotes: parts.flatMap((p) => p.notes),
-		bookmarks: []
+		bookmarks: [],
+		themes: []
 	};
 }

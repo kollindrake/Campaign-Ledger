@@ -31,7 +31,7 @@
 	{#if calendars.length}
 		<div class="pair">
 			{#each calendars as cal, ci (cal.ref.id)}
-				<article class="cal" aria-labelledby="{id}-cal-{ci}">
+				<article class="cal ledger-card" aria-labelledby="{id}-cal-{ci}">
 					<header>
 						<h3 id="{id}-cal-{ci}"><EntryLink ref={cal.ref} /></h3>
 						<p class="today">
@@ -94,7 +94,7 @@
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
 		.cal + .cal {
-			border-left: 1px solid var(--rule);
+			border-left: var(--border-w, 1px) solid var(--rule);
 			padding-left: 2.5rem;
 		}
 	}
@@ -142,7 +142,7 @@
 		display: flex;
 		flex-direction: column;
 		padding: 0.35rem 0;
-		border-bottom: 1px solid var(--rule);
+		border-bottom: var(--border-w, 1px) solid var(--rule);
 	}
 	li.shared {
 		background: var(--accent-soft);

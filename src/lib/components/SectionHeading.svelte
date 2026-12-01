@@ -11,7 +11,7 @@
 </script>
 
 <div class="section-heading">
-	<svelte:element this={`h${level}`} {id} class="title">
+	<svelte:element this={`h${level}`} {id} class="title ledger-section-title">
 		{title}
 		{#if count !== undefined}<span class="count">{count}</span>{/if}
 	</svelte:element>
@@ -29,7 +29,7 @@
 		border-bottom: 2px solid var(--accent-rule);
 	}
 	.title {
-		font-size: 1.25rem;
+		font-size: calc(1.25rem * var(--heading-scale, 1));
 		display: flex;
 		align-items: baseline;
 		gap: 0.5rem;

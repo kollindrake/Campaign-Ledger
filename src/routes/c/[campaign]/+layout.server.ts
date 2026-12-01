@@ -3,14 +3,22 @@ import { campaignsFor, roleIn, visibleEntries } from '#lib/server/access';
 import { db } from '#lib/server/store';
 import { bookmarksFor, navFor } from '#lib/server/views';
 import { timeAgo } from '#lib/time';
+import { draftFor, publishedTheme, stylesheetFor } from '#lib/server/themes';
+import { hasMockWorld } from '#lib/server/foundry-mock';
 
-export const load = ({ params, locals, cookies }) => {
+export const load = ({ params, locals, cookies, url }) => {
 	const data = db();
 	const viewer = locals.viewer;
 	const campaign = data.campaigns.find((c) => c.slug === params.campaign);
 	const role = campaign && roleIn(campaign, viewer);
 	// Missing campaign and non-member look identical.
 	if (!campaign || !role) error(404, 'Not found');
+
+	// A GM's unpublished draft is shown only to that GM, only when the
+	// Appearance editor asks for it (?appearance=draft, used by its previews).
+	const preview = role === 'gm' && url.searchParams.get('appearance') === 'draft';
+	const theme = (preview && draftFor(data, campaign.id, viewer.id)) || publishedTheme(data, campaign.id);
+	const { css } = stylesheetFor(campaign.id, campaign.accent, theme);
 
 	const latest = visibleEntries(data, viewer, campaign).reduce((t, e) => (e.updatedAt > t ? e.updatedAt : t), '');
 
@@ -35,6 +43,8 @@ export const load = ({ params, locals, cookies }) => {
 		campaigns: campaignsFor(data, viewer).map((c) => ({ slug: c.slug, name: c.name, tagline: c.tagline, cover: c.cover, layout: c.layout })),
 		nav: navFor(data, viewer, campaign),
 		bookmarks: bookmarksFor(data, viewer, campaign),
-		navCollapsed: cookies.get('ledger_nav') === 'collapsed'
+		navCollapsed: cookies.get('ledger_nav') === 'collapsed',
+		theme: { css, banner: theme.banner, preview },
+		foundry: { connected: hasMockWorld(campaign) }
 	};
 };

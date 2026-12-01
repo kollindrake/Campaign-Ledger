@@ -46,7 +46,9 @@ npm start            # http://localhost:3000 (set PORT / ORIGIN to change)
 
 ## Demo data
 
-There is no database yet. The engineering brief targets PostgreSQL; until then the whole ledger is a JSON file on the server, `data/ledger.json`, created from `src/lib/server/seed.ts` on first start. Bookmarks and dashboard settings are written back to it, so they survive refreshes and restarts. It is git-ignored.
+There is no database yet. The engineering brief targets PostgreSQL; until then the whole ledger is a JSON file on the server, `data/ledger.json`, created from `src/lib/server/seed.ts` on first start. Bookmarks, dashboard settings and themes are written back to it, so they survive refreshes and restarts. It is git-ignored. Uploaded banner images go in `data/uploads/`.
+
+The file carries a version number. An older file is migrated in place on start (`src/lib/server/migrations.ts`) after a copy is saved as `ledger.json.v<N>.bak`; your campaigns, bookmarks and settings are kept. Version 4 adds per-campaign themes. A file from a newer build is never overwritten.
 
 - Reset: `npm run reset-demo`, then restart the server.
 - Use another file: `LEDGER_DATA=/path/to/file.json npm run dev`.
@@ -59,7 +61,15 @@ Sign-in is simulated. The **Viewing as** menu at the bottom of the sidebar switc
 | `/c/ninefold-tide` | The Ninefold Tide, a harbor city with two calendars | Session: eight portraits, two calendars for the same day |
 | `/c/glass-prairie` | The Glass Prairie, frontier freight on a glass plain | Directory: player characters with their players, sessions, allies |
 
-Other routes: `/c/:slug/e/:id` (entry), `/c/:slug/k/:kind` (list by kind), `/c/:slug/bookmarks`, `/c/:slug/search?q=`, `/c/:slug/settings` (GM only).
+Other routes: `/c/:slug/e/:id` (entry), `/c/:slug/k/:kind` (list by kind), `/c/:slug/bookmarks`, `/c/:slug/search?q=`, `/c/:slug/settings` and `/c/:slug/appearance` (GM only).
+
+### Appearance
+
+GMs theme each campaign at `/c/:slug/appearance`: banner image, fonts, colours, card shape and density, and scoped custom CSS, with live desktop and mobile previews, private drafts, Publish, Discard and Restore. See [docs/appearance.md](docs/appearance.md).
+
+### Foundry screens (sample data)
+
+My Character and Inventory, player signup with a Foundry Actor ID, Change linked character and the GM's Foundry and players page are **visual previews on sample data**. Foundry is not connected yet. See [docs/foundry-mock.md](docs/foundry-mock.md) for the routes and the sample codes that trigger each message.
 
 ## How it's built
 
@@ -75,7 +85,7 @@ Other routes: `/c/:slug/e/:id` (entry), `/c/:slug/k/:kind` (list by kind), `/c/:
 
 ```sh
 npm run check        # svelte-check / TypeScript
-npm test             # unit tests: visibility, search scoping, calendars, activity
+npm test             # unit tests: visibility, search scoping, calendars, activity, themes, CSS scoping, migration
 ```
 
 The user journeys are scripted with Playwright:
@@ -84,6 +94,7 @@ The user journeys are scripted with Playwright:
 npm i -D playwright && npx playwright install chromium   # once
 npm run dev
 node scripts/verify-journeys.mjs   # BASE_URL defaults to http://localhost:5173
+node scripts/verify-themes.mjs     # themes and the sample Foundry screens; start from fresh demo data
 ```
 
-Screenshots land in `test-results/journeys/`.
+Screenshots land in `test-results/journeys/` and `test-results/themes/`.

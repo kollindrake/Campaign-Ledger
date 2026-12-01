@@ -99,3 +99,27 @@ describe('calendars', () => {
 		expect(harbor.upcoming.some((r) => r.ref.id === 'nt-ev-handoff')).toBe(false);
 	});
 });
+
+describe('data migration v3 -> v4', () => {
+	it('keeps every campaign, account and bookmark and adds empty theme storage', async () => {
+		const { migrate, CURRENT_VERSION } = await import('./migrations');
+		const { publishedTheme } = await import('./themes');
+		const { defaultTheme } = await import('#lib/theme');
+		const v4 = createSeed(Date.parse('2026-12-01T00:00:00Z'));
+		const { themes: _, ...rest } = v4;
+		const v3 = { ...structuredClone(rest), version: 3, bookmarks: [{ userId: 'u-dana', campaignId: 'c-glass-prairie', entryId: 'gp-rook', createdAt: '2026-11-01T00:00:00Z' }] };
+		const out = migrate(v3 as never)!;
+		expect(out.from).toBe(3);
+		expect(out.data.version).toBe(CURRENT_VERSION);
+		expect(out.data.campaigns).toEqual(v3.campaigns);
+		expect(out.data.users).toEqual(v3.users);
+		expect(out.data.bookmarks).toEqual(v3.bookmarks);
+		expect(out.data.themes).toEqual([]);
+		// no stored theme = the Ledger default, which renders like before
+		expect(publishedTheme(out.data, 'c-glass-prairie')).toEqual(defaultTheme());
+	});
+	it('refuses data from a newer build instead of overwriting it', async () => {
+		const { migrate } = await import('./migrations');
+		expect(() => migrate({ version: 99 } as never)).toThrow(/newer/);
+	});
+});

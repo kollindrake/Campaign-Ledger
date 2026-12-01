@@ -35,7 +35,7 @@
 	.entry-link :global(.thumb) {
 		flex: none;
 		border-radius: 50%;
-		box-shadow: 0 0 0 1px var(--rule);
+		box-shadow: 0 0 0 var(--border-w, 1px) var(--rule);
 	}
 	.entry-link :global(.thumb-sm) {
 		width: 2rem;

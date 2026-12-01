@@ -99,7 +99,7 @@
 		max-width: 48rem;
 	}
 	h2 {
-		font-size: 1.2rem;
+		font-size: calc(1.2rem * var(--heading-scale, 1));
 	}
 	.toggle {
 		width: 100%;
@@ -143,8 +143,8 @@
 		grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
 		align-items: center;
 		gap: 0.25rem 1rem;
-		padding: 0.4rem 0.25rem;
-		border-bottom: 1px solid var(--rule);
+		padding: calc(var(--row-pad, 0.6rem) * 0.67) 0.25rem;
+		border-bottom: var(--border-w, 1px) solid var(--rule);
 	}
 	.row:hover {
 		background: var(--accent-soft);

@@ -1,0 +1,67 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { defaultTheme } from '#lib/theme';
+import type { LedgerData } from '#lib/types';
+import { createSeed } from './seed';
+import { __setData } from './store';
+import { discardDraft, draftFor, editorState, publish, publishedTheme, restorePrevious, saveBannerUpload, saveDraft, stylesheetFor } from './themes';
+
+let data: LedgerData;
+const ines = { id: 'u-ines', name: 'Inés Calder', handle: 'ines' };
+const other = { id: 'u-x', name: 'Co-GM', handle: 'x' };
+const GP = 'c-glass-prairie';
+const LS = 'c-long-spring';
+
+beforeEach(() => {
+	data = createSeed(Date.parse('2026-12-01T00:00:00Z'));
+	__setData(data);
+});
+afterEach(() => __setData(null));
+
+const themed = () => {
+	const t = defaultTheme();
+	t.banner.source = 'cover';
+	t.type.headingFont = 'cinzel';
+	t.colors.background = '#1b1714';
+	t.customCss = '.ledger-card { border-style: dashed }';
+	return t;
+};
+
+describe('campaign themes', () => {
+	it('drafts are private to the editor and do not change the published theme', () => {
+		saveDraft(GP, ines, themed());
+		expect(draftFor(data, GP, ines.id)?.type.headingFont).toBe('cinzel');
+		expect(draftFor(data, GP, other.id)).toBeNull();
+		expect(publishedTheme(data, GP)).toEqual(defaultTheme());
+		discardDraft(GP, ines);
+		expect(draftFor(data, GP, ines.id)).toBeNull();
+	});
+	it('publishing affects only that campaign and keeps the previous version', () => {
+		publish(GP, ines, themed());
+		expect(publishedTheme(data, GP).type.headingFont).toBe('cinzel');
+		expect(publishedTheme(data, LS)).toEqual(defaultTheme());
+		expect(editorState(data, GP, ines.id).history).toHaveLength(1);
+		const css = stylesheetFor(GP, '#9a4a1f', publishedTheme(data, GP)).css;
+		expect(css).toContain('[data-ledger-theme="c-glass-prairie"] .ledger-card');
+		expect(css).toContain('--paper:#1b1714');
+		expect(stylesheetFor(LS, '#1f6a85', publishedTheme(data, LS)).css).not.toContain('--paper');
+	});
+	it('restore previous brings back the earlier version, reversibly', () => {
+		publish(GP, ines, themed());
+		const second = themed();
+		second.colors.background = '#ffffff';
+		publish(GP, ines, second);
+		expect(restorePrevious(GP, ines)).toBe(true);
+		expect(publishedTheme(data, GP).colors.background).toBe('#1b1714');
+		expect(restorePrevious(GP, ines)).toBe(true);
+		expect(publishedTheme(data, GP).colors.background).toBe('#ffffff');
+	});
+	it('the first publish can be undone back to the Ledger default', () => {
+		publish(GP, ines, themed());
+		restorePrevious(GP, ines);
+		expect(publishedTheme(data, GP)).toEqual(defaultTheme());
+	});
+	it('banner uploads are checked by content, not by name', () => {
+		expect(saveBannerUpload(GP, Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'))).toEqual({ error: 'Use a PNG, JPEG, WebP or GIF image.' });
+		expect(saveBannerUpload(GP, Buffer.alloc(6 * 1024 * 1024, 0xff))).toEqual({ error: 'Banner images can be up to 5 MB.' });
+	});
+});

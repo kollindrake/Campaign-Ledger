@@ -7,13 +7,13 @@
 	let { id, title, roster }: { id: string; title: string; roster: { ref: EntryRef; title: string | null }[] } = $props();
 </script>
 
-<section class="roster" aria-labelledby="{id}-h">
+<section class="roster ledger-roster" aria-labelledby="{id}-h">
 	<SectionHeading id="{id}-h" {title} count={roster.length} />
 	{#if roster.length}
 		<ul class="grid">
 			{#each roster as r (r.ref.id)}
 				<li>
-					<a class="card" href="/c/{page.params.campaign}/e/{r.ref.id}">
+					<a class="card ledger-card ledger-roster-card" href="/c/{page.params.campaign}/e/{r.ref.id}">
 						<Art art={r.ref.image} crop="face" class="face" fallback={r.ref.name} />
 						<span class="name">{r.ref.name}</span>
 						{#if r.title}<span class="role">{r.title}</span>{/if}
@@ -57,7 +57,7 @@
 		border-radius: var(--radius);
 		overflow: hidden;
 		background: var(--surface);
-		box-shadow: 0 0 0 1px var(--rule);
+		box-shadow: 0 0 0 var(--border-w, 1px) var(--rule);
 		transition: box-shadow 0.12s, transform 0.12s;
 	}
 	.card:hover {

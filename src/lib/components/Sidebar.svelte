@@ -19,8 +19,7 @@
 		nav,
 		bookmarks,
 		role,
-		viewer,
-		viewers,
+		hasCharacter = false,
 		collapsed = false,
 		inDrawer = false,
 		shortcut,
@@ -33,8 +32,7 @@
 		nav: NavGroup[];
 		bookmarks: EntryRef[];
 		role: 'gm' | 'player';
-		viewer: { id: string; name: string };
-		viewers: { id: string; name: string; roles: string }[];
+		hasCharacter?: boolean;
 		collapsed?: boolean;
 		inDrawer?: boolean;
 		shortcut: string;
@@ -49,7 +47,7 @@
 	const rail = $derived(collapsed && !inDrawer);
 </script>
 
-<div class="sidebar" class:rail>
+<div class="sidebar ledger-sidebar" class:rail>
 	<div class="identity">
 		<Art art={campaign.cover} class="cover" />
 		<div class="identity-text">
@@ -85,12 +83,19 @@
 	<nav id={inDrawer ? 'drawer-nav' : 'desktop-nav'} aria-label="Campaign">
 		<ul class="nav-list">
 			<li>
-				<a href={base} aria-current={current(base)} title={rail ? 'Dashboard' : undefined}>
+				<a class="ledger-nav-link" href={base} aria-current={current(base)} title={rail ? 'Dashboard' : undefined}>
 					<Icon name="home" /><span class="label">Dashboard</span>
 				</a>
 			</li>
+			{#if hasCharacter}
+				<li>
+					<a class="ledger-nav-link" href="{base}/character" aria-current={path.startsWith(`${base}/character`) ? 'page' : undefined} title={rail ? 'My Character' : undefined}>
+						<Icon name="user" /><span class="label">My Character</span>
+					</a>
+				</li>
+			{/if}
 			<li>
-				<a href="{base}/bookmarks" aria-current={current(`${base}/bookmarks`)} title={rail ? 'Bookmarks' : undefined}>
+				<a class="ledger-nav-link" href="{base}/bookmarks" aria-current={current(`${base}/bookmarks`)} title={rail ? 'Bookmarks' : undefined}>
 					<Icon name="bookmark" /><span class="label">Bookmarks</span>
 					{#if bookmarks.length}<span class="count label">{bookmarks.length}</span>{/if}
 				</a>
@@ -113,7 +118,7 @@
 					{#each group.items as item (item.kind)}
 						{@const href = `${base}/k/${item.kind}`}
 						<li>
-							<a {href} aria-current={current(href)} title={rail ? item.label : undefined}>
+							<a class="ledger-nav-link" {href} aria-current={current(href)} title={rail ? item.label : undefined}>
 								<Icon name={item.icon} /><span class="label">{item.label}</span>
 								<span class="count label">{item.count}</span>
 							</a>
@@ -126,29 +131,24 @@
 		{#if role === 'gm'}
 			<ul class="nav-list">
 				<li>
-					<a href="{base}/settings" aria-current={current(`${base}/settings`)} title={rail ? 'Dashboard settings' : undefined}>
+					<a class="ledger-nav-link" href="{base}/settings" aria-current={current(`${base}/settings`)} title={rail ? 'Dashboard settings' : undefined}>
 						<Icon name="settings" /><span class="label">Dashboard settings</span>
+					</a>
+				</li>
+				<li>
+					<a class="ledger-nav-link" href="{base}/appearance" aria-current={current(`${base}/appearance`)} title={rail ? 'Appearance' : undefined}>
+						<Icon name="palette" /><span class="label">Appearance</span>
+					</a>
+				</li>
+				<li>
+					<a class="ledger-nav-link" href="{base}/foundry" aria-current={current(`${base}/foundry`)} title={rail ? 'Foundry and players' : undefined}>
+						<Icon name="link" /><span class="label">Foundry and players</span>
 					</a>
 				</li>
 			</ul>
 		{/if}
 	</nav>
 
-	{#if !rail}
-		<form class="viewer" method="POST" action="/viewer">
-			<label for="{inDrawer ? 'd' : 's'}-viewer" class="kicker">Viewing as</label>
-			<div class="viewer-row">
-				<select id="{inDrawer ? 'd' : 's'}-viewer" name="viewer" onchange={(e) => e.currentTarget.form?.requestSubmit()}>
-					{#each viewers as v (v.id)}
-						<option value={v.id} selected={v.id === viewer.id}>{v.name} ({v.roles})</option>
-					{/each}
-				</select>
-				<input type="hidden" name="from" value={page.url.pathname} />
-				<noscript><button class="btn">Switch</button></noscript>
-			</div>
-			<p class="viewer-note">{role === 'gm' ? 'Game master: sees GM-only entries and notes.' : 'Player: GM-only entries are hidden.'}</p>
-		</form>
-	{/if}
 </div>
 
 <style>
@@ -237,7 +237,7 @@
 		min-height: 2.5rem;
 		padding: 0.4rem 0.7rem;
 		border-radius: var(--radius-sm);
-		border: 1px solid var(--rule-strong);
+		border: var(--border-w, 1px) solid var(--rule-strong);
 		background: var(--surface);
 		color: var(--ink-2);
 		cursor: pointer;
@@ -296,7 +296,7 @@
 		list-style: none;
 		margin: 0.15rem 0 0.25rem 1.4rem;
 		padding: 0 0 0 0.6rem;
-		border-left: 1px solid var(--rule);
+		border-left: var(--border-w, 1px) solid var(--rule);
 		display: flex;
 		flex-direction: column;
 		gap: 0.15rem;
@@ -310,27 +310,6 @@
 		width: 1.4rem !important;
 		height: 1.4rem !important;
 	}
-	.viewer {
-		margin-top: auto;
-		padding-top: 0.75rem;
-		border-top: 1px solid var(--rule);
-		display: flex;
-		flex-direction: column;
-		gap: 0.3rem;
-	}
-	.viewer select {
-		width: 100%;
-		min-height: 2.4rem;
-		padding: 0.3rem 0.5rem;
-		border-radius: var(--radius-sm);
-		border: 1px solid var(--rule-strong);
-		background: var(--surface);
-	}
-	.viewer-note {
-		font-size: 0.78rem;
-		color: var(--ink-3);
-	}
-
 	/* collapsed desktop rail */
 	.rail {
 		padding: 0.6rem;
@@ -355,7 +334,7 @@
 		display: none;
 	}
 	.rail .group {
-		border-top: 1px solid var(--rule);
+		border-top: var(--border-w, 1px) solid var(--rule);
 		padding-top: 0.6rem;
 	}
 	.rail .search-btn,

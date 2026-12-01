@@ -29,7 +29,13 @@ export type IconName =
 	| 'dice'
 	| 'swap'
 	| 'eye-off'
-	| 'external';
+	| 'external'
+	| 'palette'
+	| 'link'
+	| 'refresh'
+	| 'bag'
+	| 'alert'
+	| 'check';
 
 export const KINDS: Record<EntryKind, KindInfo> = {
 	character: { kind: 'character', label: 'Characters', singular: 'Character', icon: 'user' },

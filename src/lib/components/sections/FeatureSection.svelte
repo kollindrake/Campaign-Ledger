@@ -11,7 +11,7 @@
 	const href = $derived(feature ? `/c/${page.params.campaign}/e/${feature.ref.id}` : '');
 </script>
 
-<section class="feature panel" aria-labelledby="{id}-h">
+<section class="feature panel ledger-card" aria-labelledby="{id}-h">
 	{#if feature}
 		<a class="image-link" {href} tabindex="-1" aria-hidden="true">
 			<Art art={feature.ref.image} class="feature-art" />
@@ -60,10 +60,10 @@
 		gap: 0.55rem;
 	}
 	h2 {
-		font-size: clamp(1.5rem, 2.6vw, 2rem);
+		font-size: calc(clamp(1.5rem, 2.6vw, 2rem) * var(--heading-scale, 1));
 	}
 	h2 a {
-		color: var(--ink);
+		color: var(--heading, var(--ink));
 		text-decoration: none;
 	}
 	h2 a:hover {
