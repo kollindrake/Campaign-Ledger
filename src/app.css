@@ -317,3 +317,109 @@ kbd {
 		scroll-behavior: auto !important;
 	}
 }
+
+/* ---------- forms (entry editor, properties, calendars, timelines, webhooks) ---------- */
+
+.ledger-form {
+	display: flex;
+	flex-direction: column;
+	gap: 0.8rem;
+}
+.ledger-form .field {
+	display: flex;
+	flex-direction: column;
+	gap: 0.3rem;
+	min-width: 0;
+}
+.ledger-form label,
+.ledger-form legend {
+	font-weight: 700;
+}
+.ledger-form .hint {
+	font-size: 0.8125rem;
+	color: var(--ink-3);
+	font-weight: 400;
+}
+.ledger-form input:not([type='checkbox']):not([type='radio']):not([type='color']),
+.ledger-form select,
+.ledger-form textarea {
+	width: 100%;
+	padding: 0.5rem 0.6rem;
+	border: var(--border-w, 1px) solid var(--rule-strong);
+	border-radius: var(--radius-sm);
+	background: var(--paper);
+	color: var(--ink);
+	font: inherit;
+}
+.ledger-form textarea {
+	min-height: 6rem;
+	resize: vertical;
+	line-height: 1.45;
+}
+.ledger-form input[type='color'] {
+	width: 3rem;
+	height: 2.4rem;
+	padding: 0.15rem;
+	border: var(--border-w, 1px) solid var(--rule-strong);
+	border-radius: var(--radius-sm);
+	background: var(--paper);
+}
+.ledger-form fieldset {
+	border: var(--border-w, 1px) solid var(--rule);
+	border-radius: var(--radius);
+	padding: 0.75rem 0.9rem 0.9rem;
+	margin: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 0.7rem;
+	min-width: 0;
+}
+.ledger-form .row {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+	gap: 0.6rem 0.9rem;
+}
+.ledger-form .check {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	font-weight: 400;
+}
+.ledger-form .actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	align-items: center;
+}
+.form-error {
+	color: var(--hidden);
+	font-weight: 700;
+}
+.btn.danger {
+	color: var(--hidden);
+	border-color: color-mix(in srgb, var(--hidden) 45%, var(--rule-strong));
+}
+.btn.small {
+	min-height: 2rem;
+	padding: 0.2rem 0.6rem;
+	font-size: 0.85rem;
+}
+.icon-only {
+	display: inline-grid;
+	place-items: center;
+	width: 2.25rem;
+	height: 2.25rem;
+	border-radius: var(--radius-sm);
+	border: var(--border-w, 1px) solid transparent;
+	background: transparent;
+	color: var(--ink-2);
+	cursor: pointer;
+}
+.icon-only:hover {
+	background: var(--surface-2);
+	color: var(--ink);
+}
+.icon-only:disabled {
+	opacity: 0.4;
+	cursor: default;
+}

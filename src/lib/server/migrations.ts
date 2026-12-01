@@ -1,5 +1,6 @@
 import type { Campaign, Entry, LedgerData } from '#lib/types';
 import { seedRelations } from './seed-relations';
+import { seedWorldbuilding } from './seed-worldbuilding';
 
 // Versioned migrations for the ledger store. Each step takes the data at
 // version N and returns it at N + 1, keeping every existing campaign, entry,
@@ -9,7 +10,7 @@ import { seedRelations } from './seed-relations';
 // (themes: campaign_themes with a jsonb column), so the steps can be replayed
 // as SQL when the store moves to Postgres.
 
-export const CURRENT_VERSION = 6;
+export const CURRENT_VERSION = 7;
 
 type Raw = Record<string, unknown> & { version: number };
 
@@ -32,7 +33,40 @@ const steps: Record<number, (d: Raw) => Raw> = {
 	// v5 -> v6: relations between entries. The sample relations are added
 	// only where both ends are demo entries that still exist, so a ledger with
 	// its own entries starts with an empty Relations page.
-	5: (d) => ({ ...d, version: 6, relations: seedRelations((d.entries as Entry[]).filter((e) => !e.deletedAt)) })
+	5: (d) => ({ ...d, version: 6, relations: seedRelations((d.entries as Entry[]).filter((e) => !e.deletedAt)) }),
+	// v6 -> v7: timelines, reminders, properties, property kits and webhooks.
+	// Seven new tables (each maps to its own PostgreSQL table keyed by
+	// campaign). Nothing existing is rewritten: entries, calendars and
+	// campaigns keep every field. Sample rows are added only next to demo
+	// entries that still exist; calendar extras (moons, seasons, a parent) only
+	// fill fields that are unset. The new "Configuration" navigation group is
+	// appended so GMs can reach Property Kits.
+	6: (d) => {
+		const entries = d.entries as Entry[];
+		const wb = seedWorldbuilding(entries.filter((e) => !e.deletedAt));
+		const taken = new Set(entries.map((e) => e.id));
+		return {
+			...d,
+			version: 7,
+			campaigns: (d.campaigns as Campaign[]).map((c) => (c.navGroups.includes('config') ? c : { ...c, navGroups: [...c.navGroups, 'config'] })),
+			entries: [
+				...entries.map((e) => {
+					const patch = e.calendar && wb.calendarPatches[e.id];
+					if (!patch) return e;
+					const fill = Object.fromEntries(Object.entries(patch).filter(([k]) => (e.calendar as unknown as Record<string, unknown>)[k] === undefined));
+					return { ...e, calendar: { ...e.calendar!, ...fill } };
+				}),
+				...wb.entries.filter((e) => !taken.has(e.id))
+			],
+			properties: wb.properties,
+			propertyKits: wb.propertyKits,
+			reminders: wb.reminders,
+			timelineEras: wb.timelineEras,
+			timelineElements: wb.timelineElements,
+			webhooks: [],
+			webhookDeliveries: []
+		};
+	}
 };
 
 export class MigrationError extends Error {}

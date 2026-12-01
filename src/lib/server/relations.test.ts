@@ -66,7 +66,7 @@ describe('migration to version 6', () => {
 		const { relations, ...rest } = data;
 		const v5 = { ...rest, version: 5, entries: data.entries.filter((e) => e.id !== 'nt-marr') };
 		const out = migrate(v5 as never)!;
-		expect(out.data.version).toBe(6);
+		expect(out.data.version).toBeGreaterThanOrEqual(6);
 		expect(out.data.relations.length).toBeGreaterThan(10);
 		expect(out.data.relations.some((r) => r.fromId === 'nt-marr' || r.toId === 'nt-marr')).toBe(false);
 		const empty = migrate({ ...rest, version: 5, entries: [] } as never)!;

@@ -45,3 +45,30 @@ export function plainText(d: DocNode, resolve: (id: string) => string | null = (
 		)
 		.join('\n\n');
 }
+
+/**
+ * Tiptap-compatible JSON → the editing shorthand that `doc` reads, so an entry
+ * can be edited as text and saved back without losing references or marks.
+ */
+export function toShorthand(d: DocNode): string {
+	return d.content
+		.map((p) =>
+			p.content
+				.map((n) => {
+					if (n.type === 'ref') return n.attrs.entryId ? `[[${n.attrs.entryId}${n.attrs.label ? `|${n.attrs.label}` : ''}]]` : (n.attrs.label ?? '');
+					const m = n.marks?.map((x) => x.type) ?? [];
+					return m.includes('bold') ? `**${n.text}**` : m.includes('italic') ? `_${n.text}_` : n.text;
+				})
+				.join('')
+		)
+		.join('\n\n');
+}
+
+/** Parse shorthand and keep only references `allowed` accepts; the rest become plain text (their label). */
+export function docFromShorthand(src: string, allowed: (id: string) => boolean): DocNode {
+	if (!src.trim()) return { type: 'doc', content: [] };
+	const d = doc(src);
+	for (const p of d.content)
+		p.content = p.content.map((n) => (n.type === 'ref' && n.attrs.entryId && !allowed(n.attrs.entryId) ? { type: 'text', text: n.attrs.label ?? '' } : n));
+	return d;
+}

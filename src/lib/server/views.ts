@@ -3,6 +3,9 @@ import { KINDS, NAV_GROUPS } from '#lib/nav';
 import { refIds } from '#lib/richtext';
 import type { Campaign, DocNode, Entry, EntryKind, EntryRef, LeftOpenLink, LeftOpenView, LedgerData, Paragraph, User } from '#lib/types';
 import { canView, gmNoteFor, roleIn, visibleEntries } from './access';
+import { presentDay } from './calendars';
+import { propertyBacklinkIds } from './properties';
+import { timelineBacklinkIds } from './timelines';
 
 // Builders that turn stored rows into what a page needs. Each one takes the
 // viewer and goes through canView, so nothing hidden leaves the server.
@@ -31,24 +34,29 @@ export function userName(data: LedgerData, id: string | undefined): string | nul
 }
 
 export interface NavItem {
-	kind: EntryKind;
+	kind: string;
 	label: string;
 	icon: string;
 	count: number;
+	href: string;
 }
 
 export function navFor(data: LedgerData, viewer: User, campaign: Campaign) {
 	const visible = visibleEntries(data, viewer, campaign);
+	const isGm = roleIn(campaign, viewer) === 'gm';
+	const base = `/c/${campaign.slug}`;
 	return NAV_GROUPS.filter((g) => campaign.navGroups.includes(g.id))
-		.map((g) => ({
-			id: g.id,
-			label: g.label,
-			icon: g.icon,
-			// only destinations with a working view: kinds that have something to show
-			items: g.kinds
-				.map((k) => ({ kind: k, label: KINDS[k].label, icon: KINDS[k].icon, count: visible.filter((e) => e.kind === k).length }))
-				.filter((i) => i.count > 0)
-		}))
+		.map((g) => {
+			const items: NavItem[] = g.kinds
+				.map((k) => ({ kind: k as string, label: KINDS[k].label, icon: KINDS[k].icon as string, count: visible.filter((e) => e.kind === k).length, href: `${base}/k/${k}` }))
+				// players see only destinations with something in them; GMs also see empty ones, to create the first entry
+				.filter((i) => i.count > 0 || isGm);
+			if (g.id === 'config') {
+				const kits = data.propertyKits.filter((k) => k.campaignId === campaign.id && (isGm || k.visibility === 'members')).length;
+				if (kits || isGm) items.push({ kind: 'kits', label: 'Property Kits', icon: 'kit', count: kits, href: `${base}/kits` });
+			}
+			return { id: g.id, label: g.label, icon: g.icon, items };
+		})
 		.filter((g) => g.items.length > 0);
 }
 
@@ -117,13 +125,13 @@ export interface CalendarView {
 
 export function calendarViews(data: LedgerData, viewer: User, campaign: Campaign, perList = 4): CalendarView[] {
 	const visible = visibleEntries(data, viewer, campaign);
-	const today = campaign.currentDay ?? 0;
 	const ids = campaign.calendarIds ?? visible.filter((e) => e.kind === 'calendar').map((e) => e.id);
 	return ids
 		.map((id) => visible.find((e) => e.id === id && e.calendar))
 		.filter((e): e is Entry => !!e)
 		.map((cal) => {
 			const c = cal.calendar!;
+			const today = presentDay(campaign, c);
 			const events = visible
 				.filter((e) => e.kind === 'event' && e.event?.calendarIds.includes(cal.id))
 				.map((e) => {
@@ -153,6 +161,12 @@ export function search(data: LedgerData, viewer: User, campaign: Campaign, q: st
 	const needle = q.trim().toLocaleLowerCase();
 	if (!needle) return [];
 	const scored: { score: number; hit: SearchHit }[] = [];
+	const isGm = roleIn(campaign, viewer) === 'gm';
+	const propText = new Map<string, string>();
+	for (const p of data.properties) {
+		if (p.campaignId !== campaign.id || (!isGm && p.visibility !== 'members') || typeof p.value !== 'string' || p.type === 'entry') continue;
+		propText.set(p.entryId, (propText.get(p.entryId) ?? '') + ' ' + p.value);
+	}
 	for (const e of visibleEntries(data, viewer, campaign)) {
 		const name = e.name.toLocaleLowerCase();
 		const player = userName(data, e.character?.playerId);
@@ -162,7 +176,8 @@ export function search(data: LedgerData, viewer: User, campaign: Campaign, q: st
 		else if (name.split(/[\s“”"'-]+/).some((w) => w.startsWith(needle))) (score = 80), (matched = 'name');
 		else if (name.includes(needle)) (score = 60), (matched = 'name');
 		else if (player?.toLocaleLowerCase().split(' ').some((w) => w.startsWith(needle)) || player?.toLocaleLowerCase().includes(needle)) (score = 70), (matched = 'player');
-		else if ((e.summary + ' ' + (e.tags ?? []).join(' ') + ' ' + (e.character?.title ?? '')).toLocaleLowerCase().includes(needle)) score = 20;
+		else if ((e.summary + ' ' + (e.tags ?? []).join(' ') + ' ' + (e.character?.title ?? '') + ' ' + (e.timeline?.type ?? '')).toLocaleLowerCase().includes(needle)) score = 20;
+		else if (propText.get(e.id)?.toLocaleLowerCase().includes(needle)) score = 15;
 		if (score) scored.push({ score, hit: { ref: toRef(e), summary: e.summary, player, matched } });
 	}
 	return scored
@@ -229,7 +244,9 @@ export function entryDetail(data: LedgerData, viewer: User, campaign: Campaign, 
 
 	// Everything that links here. Sessions get their own list (the session
 	// trail), newest first, so "when were we last here?" is one glance.
-	const mentions = visible.filter((e) => e.id !== entry.id && mentionIds(viewer, campaign, e).includes(entry.id));
+	// …including timelines with an element about it and entries with a property pointing at it
+	const extra = new Set([...timelineBacklinkIds(data, viewer, campaign, entry.id), ...propertyBacklinkIds(data, viewer, campaign, entry.id)]);
+	const mentions = visible.filter((e) => e.id !== entry.id && (extra.has(e.id) || mentionIds(viewer, campaign, e).includes(entry.id)));
 	const sessionTrail = mentions
 		.filter((e) => e.kind === 'session')
 		.sort(newestSessionFirst)

@@ -46,6 +46,11 @@ function load(): LedgerData {
 				console.log(`[ledger] migrated ${FILE} from version ${result.from} to ${CURRENT_VERSION}`);
 				return result.data;
 			}
+			// Demo data from before migrations existed (v1, v2): never discard
+			// it silently. Keep a copy, then start from the current seed.
+			const backup = `${FILE}.v${parsed.version ?? 'unknown'}.bak`;
+			fs.copyFileSync(FILE, backup);
+			console.warn(`[ledger] ${FILE} predates migrations; kept a copy at ${backup} and started fresh demo data`);
 		}
 	}
 	const fresh = createSeed();
@@ -78,6 +83,12 @@ export function mutate<T>(fn: (data: LedgerData) => T): T {
 /** Directory for uploaded files (banner images), next to the data file. */
 export function uploadsDir(): string {
 	return process.env.LEDGER_UPLOADS ?? path.join(path.dirname(FILE), 'uploads');
+}
+
+/** Tests only: forget the cached data so the next db() reads the file again (simulates a restart). */
+export function __reload() {
+	cache = null;
+	persist = true;
 }
 
 /** Tests only: swap in an in-memory dataset (and stop writing to disk). */

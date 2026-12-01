@@ -1,0 +1,367 @@
+import { blankTemplate, epochFor, gregorianTemplate, partsFor, toCampaignDay, validateCalendar, validateDate } from '#lib/calendar';
+import { KINDS } from '#lib/nav';
+import { docFromShorthand, toShorthand } from '#lib/richtext';
+import type { CalendarDetail, Campaign, Entry, EntryKind, LedgerData, User, Visibility } from '#lib/types';
+import { canView, roleIn } from './access';
+import { newId, pickableEntries } from './relations';
+import { kitsFor } from './properties';
+import { mutate } from './store';
+import { emit } from './webhooks';
+
+// Entry mutation services. Every create, edit and delete of an entry goes
+// through here: the form is validated in one place, the write happens in one
+// mutate, and the webhook event is queued only after the write succeeded.
+
+export const NAME_MAX = 120;
+export const SUMMARY_MAX = 400;
+export const BODY_MAX = 50_000;
+export const TAG_MAX = 12;
+
+export function isGm(campaign: Campaign, viewer: User) {
+	return roleIn(campaign, viewer) === 'gm';
+}
+
+export function entryPath(campaign: Campaign, id: string) {
+	return `/c/${campaign.slug}/e/${id}`;
+}
+
+export function entryEvent(campaign: Campaign, e: Entry) {
+	return { type: 'entry', id: e.id, name: e.name, kind: e.kind, path: entryPath(campaign, e.id), visibility: e.visibility, tags: e.tags ?? [] };
+}
+
+const str = (form: FormData, k: string) => String(form.get(k) ?? '').trim();
+const int = (form: FormData, k: string) => {
+	const v = str(form, k);
+	return v === '' ? NaN : Number(v);
+};
+
+export function parseTags(raw: string): string[] {
+	const seen = new Set<string>();
+	return raw
+		.split(',')
+		.map((t) => t.trim().replace(/\s+/g, ' ').slice(0, 30))
+		.filter((t) => t && !seen.has(t.toLocaleLowerCase()) && seen.add(t.toLocaleLowerCase()))
+		.slice(0, TAG_MAX);
+}
+
+// ---------- calendar configuration form ----------
+// Months, weekdays, leap rules, seasons and moons are edited as one line each,
+// which keeps the form usable on a phone and readable by screen readers.
+
+export function calendarToForm(c: CalendarDetail, campaignDay: number) {
+	const today = partsFor(c, campaignDay);
+	const own = c.currentDay ?? null;
+	return {
+		months: c.months.map((m) => `${m.name}: ${m.days}`).join('\n'),
+		weekdays: c.weekdays.join('\n'),
+		leapRules: (c.leapRules ?? []).map((r) => `${r.month}, ${r.days}, ${r.every}, ${r.offset}`).join('\n'),
+		seasons: (c.seasons ?? []).map((s) => `${s.name}: ${s.month}/${s.day}${s.color ? ` ${s.color}` : ''}`).join('\n'),
+		moons: (c.moons ?? []).map((m) => `${m.name}: ${m.cycle}, ${m.offset}${m.color ? `, ${m.color}` : ''}`).join('\n'),
+		alignYear: today.year,
+		alignMonth: today.month,
+		alignDay: today.day,
+		alignWeekday: ((c.weekdayAtEpoch + campaignDay) % c.weekdays.length + c.weekdays.length) % c.weekdays.length,
+		format: c.format,
+		formatStyle: c.formatStyle ?? 'braces',
+		era: c.era,
+		suffix: c.suffix ?? '',
+		yearZero: c.yearZero !== false,
+		parentId: c.parentId ?? '',
+		firstWeekday: c.firstWeekday ?? 0,
+		ownDate: own !== null,
+		currentYear: own !== null ? partsFor(c, own).year : today.year,
+		currentMonth: own !== null ? partsFor(c, own).month : today.month,
+		currentDayOfMonth: own !== null ? partsFor(c, own).day : today.day,
+		autoAdvance: !!c.autoAdvance?.enabled
+	};
+}
+
+const lines = (s: string) => s.split('\n').map((l) => l.trim()).filter(Boolean);
+
+/** Read the calendar editor. `campaignDay` is the campaign's today, which the alignment date is pinned to. */
+export function calendarFromForm(form: FormData, campaignDay: number, previous: CalendarDetail | undefined, validParent: (id: string) => boolean): { calendar: CalendarDetail } | { error: string } {
+	const template = str(form, 'template');
+	if (!previous && template && template !== 'custom') {
+		const c = template === 'gregorian' ? gregorianTemplate() : blankTemplate();
+		if (template === 'gregorian') {
+			// align 1 January 2000 + n with the real date of the campaign's today
+			const now = new Date();
+			const real = { year: now.getUTCFullYear(), month: now.getUTCMonth() + 1, day: now.getUTCDate() };
+			Object.assign(c, epochFor(c, real, campaignDay));
+			const msPerDay = 86_400_000;
+			const weekday = (Math.floor((Date.UTC(real.year, real.month - 1, real.day) - Date.UTC(2000, 0, 1)) / msPerDay) + 5) % 7;
+			c.weekdayAtEpoch = (((weekday - campaignDay) % 7) + 7) % 7;
+		} else Object.assign(c, epochFor(c, { year: 1, month: 1, day: 1 }, campaignDay));
+		return { calendar: c };
+	}
+
+	const months: CalendarDetail['months'] = [];
+	for (const l of lines(str(form, 'months'))) {
+		const m = /^(.*?)\s*[:=]\s*(\d+)$/.exec(l);
+		if (!m) return { error: `Write each month as "Name: days" (problem: "${l}").` };
+		months.push({ name: m[1].slice(0, 40), days: Number(m[2]) });
+	}
+	const weekdays = lines(str(form, 'weekdays')).map((w) => w.slice(0, 30));
+	const leapRules: NonNullable<CalendarDetail['leapRules']> = [];
+	for (const l of lines(str(form, 'leapRules'))) {
+		const parts = l.split(/[,\s]+/).filter(Boolean).map(Number);
+		if (parts.length !== 4 || parts.some((n) => !Number.isFinite(n))) return { error: `Write each leap rule as "month, days, every, offset" (problem: "${l}").` };
+		leapRules.push({ month: parts[0], days: parts[1], every: parts[2], offset: parts[3] });
+	}
+	const seasons: NonNullable<CalendarDetail['seasons']> = [];
+	for (const l of lines(str(form, 'seasons'))) {
+		const m = /^(.*?)\s*:\s*(\d+)\s*\/\s*(\d+)(?:\s+(#[0-9a-f]{6}))?$/i.exec(l);
+		if (!m) return { error: `Write each season as "Name: month/day" (problem: "${l}").` };
+		seasons.push({ name: m[1].slice(0, 40), month: Number(m[2]), day: Number(m[3]), ...(m[4] ? { color: m[4] } : {}) });
+	}
+	const moons: NonNullable<CalendarDetail['moons']> = [];
+	for (const l of lines(str(form, 'moons'))) {
+		const m = /^(.*?)\s*:\s*([\d.]+)\s*(?:,\s*(-?[\d.]+))?\s*(?:,\s*(#[0-9a-f]{6}))?$/i.exec(l);
+		if (!m) return { error: `Write each moon as "Name: cycle, offset" (problem: "${l}").` };
+		moons.push({ name: m[1].slice(0, 40), cycle: Number(m[2]), offset: Number(m[3] ?? 0), ...(m[4] ? { color: m[4] } : {}) });
+	}
+	const parentId = str(form, 'parentId') || null;
+	if (parentId && !validParent(parentId)) return { error: 'That parent calendar would make a loop, or isn’t in this campaign.' };
+	const fmtStyle = str(form, 'formatStyle') === 'kanka' ? 'kanka' : 'braces';
+	const c: CalendarDetail = {
+		months,
+		weekdays,
+		yearAtEpoch: 0,
+		dayOfYearAtEpoch: 0,
+		weekdayAtEpoch: 0,
+		format: str(form, 'format').slice(0, 80) || (fmtStyle === 'kanka' ? 'd M y' : '{day} {month} {year}'),
+		formatStyle: fmtStyle,
+		era: str(form, 'era').slice(0, 60),
+		suffix: str(form, 'suffix').slice(0, 20),
+		yearZero: form.get('yearZero') === 'on',
+		parentId,
+		leapRules,
+		seasons,
+		moons,
+		firstWeekday: Math.max(0, Math.min(weekdays.length - 1, int(form, 'firstWeekday') || 0)),
+		currentDay: null,
+		autoAdvance: { enabled: form.get('autoAdvance') === 'on', lastAdvancedOn: previous?.autoAdvance?.lastAdvancedOn ?? null }
+	};
+	// structural problems first, before dates can be checked against it
+	const structural = validateCalendar({ ...c, yearAtEpoch: 1, dayOfYearAtEpoch: 0, weekdayAtEpoch: 0, yearZero: true });
+	if (structural.length) return { error: structural[0] };
+
+	const align = { year: int(form, 'alignYear'), month: int(form, 'alignMonth'), day: int(form, 'alignDay') };
+	const alignErr = validateDate(c, align);
+	if (alignErr) return { error: `Today’s date: ${alignErr}` };
+	Object.assign(c, epochFor(c, align, campaignDay));
+	const wd = int(form, 'alignWeekday');
+	if (!Number.isInteger(wd) || wd < 0 || wd >= weekdays.length) return { error: 'Pick today’s weekday.' };
+	c.weekdayAtEpoch = (((wd - campaignDay) % weekdays.length) + weekdays.length) % weekdays.length;
+
+	if (form.get('ownDate') === 'on') {
+		const own = { year: int(form, 'currentYear'), month: int(form, 'currentMonth'), day: int(form, 'currentDayOfMonth') };
+		const err = validateDate(c, own);
+		if (err) return { error: `Present date: ${err}` };
+		c.currentDay = toCampaignDay(c, own);
+	}
+	const all = validateCalendar(c);
+	if (all.length) return { error: all[0] };
+	return { calendar: c };
+}
+
+/** True when making `parentId` the parent of `calendarId` would create a loop. */
+export function wouldLoop(data: LedgerData, calendarId: string, parentId: string): boolean {
+	let id: string | null | undefined = parentId;
+	for (let i = 0; id && i < 100; i++) {
+		if (id === calendarId) return true;
+		id = data.entries.find((e) => e.id === id)?.calendar?.parentId;
+	}
+	return !!id;
+}
+
+// ---------- the entry form ----------
+
+export interface EntryInput {
+	kind: EntryKind;
+	name: string;
+	summary: string;
+	body: Entry['body'];
+	visibility: Visibility;
+	tags: string[];
+	detail: Partial<Pick<Entry, 'character' | 'calendar' | 'event' | 'session' | 'timeline'>>;
+}
+
+export function readEntryForm(data: LedgerData, viewer: User, campaign: Campaign, form: FormData, existing?: Entry): EntryInput | { error: string } {
+	const kind = (existing?.kind ?? str(form, 'kind')) as EntryKind;
+	if (!(kind in KINDS)) return { error: 'Pick what kind of entry this is.' };
+	const name = str(form, 'name').replace(/\s+/g, ' ');
+	const summary = str(form, 'summary').replace(/\s+/g, ' ');
+	const bodyText = String(form.get('body') ?? '');
+	if (!name) return { error: 'Give the entry a name.' };
+	if (name.length > NAME_MAX) return { error: `Keep the name under ${NAME_MAX} characters.` };
+	if (summary.length > SUMMARY_MAX) return { error: `Keep the summary under ${SUMMARY_MAX} characters.` };
+	if (bodyText.length > BODY_MAX) return { error: 'The text is too long.' };
+	const visible = (id: string) => {
+		const t = data.entries.find((e) => e.id === id);
+		return !!t && canView(viewer, campaign, t);
+	};
+	const body = docFromShorthand(bodyText, visible);
+	const visibility: Visibility = str(form, 'visibility') === 'gm' ? 'gm' : 'members';
+	const tags = parseTags(str(form, 'tags'));
+	const today = campaign.currentDay ?? 0;
+	const detail: EntryInput['detail'] = {};
+
+	switch (kind) {
+		case 'character': {
+			const role = (['pc', 'ally', 'npc'] as const).find((r) => r === str(form, 'role')) ?? 'npc';
+			const playerId = str(form, 'playerId');
+			if (playerId && !campaign.members.some((m) => m.userId === playerId)) return { error: 'That player isn’t in this campaign.' };
+			const affiliationId = str(form, 'affiliationId');
+			if (affiliationId && !visible(affiliationId)) return { error: 'That faction isn’t available.' };
+			detail.character = { role, title: str(form, 'title').slice(0, 60) || undefined, playerId: playerId || undefined, affiliationId: affiliationId || undefined };
+			break;
+		}
+		case 'session': {
+			const number = int(form, 'number');
+			const playedOn = str(form, 'playedOn');
+			if (!Number.isInteger(number) || number < 0) return { error: 'Give the session a number.' };
+			if (!/^\d{4}-\d{2}-\d{2}$/.test(playedOn)) return { error: 'Give the date the session was played.' };
+			detail.session = { ...(existing?.session ?? {}), number, playedOn };
+			break;
+		}
+		case 'event': {
+			const calendarId = str(form, 'calendarId');
+			const cal = data.entries.find((e) => e.id === calendarId && e.calendar && visible(e.id));
+			if (!cal) return { error: 'Pick the calendar this event is dated in.' };
+			const date = { year: int(form, 'year'), month: int(form, 'month'), day: int(form, 'day') };
+			const err = validateDate(cal.calendar!, date);
+			if (err) return { error: err };
+			const extra = form.getAll('alsoIn').map(String).filter((id) => id !== cal.id && data.entries.some((e) => e.id === id && e.calendar && visible(e.id)));
+			detail.event = { day: toCampaignDay(cal.calendar!, date), calendarIds: [cal.id, ...extra] };
+			break;
+		}
+		case 'calendar': {
+			const self = existing?.id ?? '__new__';
+			const r = calendarFromForm(form, today, existing?.calendar, (pid) => pid !== self && visible(pid) && !!data.entries.find((e) => e.id === pid)?.calendar && !wouldLoop(data, self, pid));
+			if ('error' in r) return r;
+			detail.calendar = r.calendar;
+			break;
+		}
+		case 'timeline': {
+			const relatedIds = form.getAll('relatedIds').map(String).filter(visible).slice(0, 50);
+			detail.timeline = { type: str(form, 'timelineType').slice(0, 60), relatedIds };
+			break;
+		}
+	}
+	return { kind, name, summary, body, visibility, tags, detail };
+}
+
+export function createEntry(campaign: Campaign, viewer: User, input: EntryInput): Entry {
+	const now = new Date().toISOString();
+	const entry: Entry = {
+		id: newId(campaign.slug.slice(0, 2)),
+		campaignId: campaign.id,
+		kind: input.kind,
+		name: input.name,
+		summary: input.summary,
+		body: input.body,
+		visibility: input.visibility,
+		deletedAt: null,
+		tags: input.tags,
+		...input.detail,
+		createdAt: now,
+		updatedAt: now,
+		updatedBy: viewer.id
+	};
+	mutate((d) => d.entries.push(entry));
+	emit({ campaignId: campaign.id, event: 'entry.created', actorId: viewer.id, subject: entryEvent(campaign, entry) });
+	return entry;
+}
+
+export function updateEntry(campaign: Campaign, viewer: User, id: string, input: EntryInput): Entry {
+	const updated = mutate((d) => {
+		const e = d.entries.find((x) => x.id === id && x.campaignId === campaign.id)!;
+		Object.assign(e, { name: input.name, summary: input.summary, body: input.body, visibility: input.visibility, tags: input.tags, ...input.detail, updatedAt: new Date().toISOString(), updatedBy: viewer.id });
+		return structuredClone(e);
+	});
+	emit({ campaignId: campaign.id, event: 'entry.updated', actorId: viewer.id, subject: entryEvent(campaign, updated) });
+	return updated;
+}
+
+/**
+ * Soft delete: the row stays (deletedAt is set) so references to it keep
+ * their label and simply stop resolving for everyone, the same as a hidden
+ * entry. Properties, reminders and timeline elements pointing at it survive.
+ */
+export function deleteEntry(campaign: Campaign, viewer: User, id: string): boolean {
+	const removed = mutate((d) => {
+		const e = d.entries.find((x) => x.id === id && x.campaignId === campaign.id && !x.deletedAt);
+		if (!e) return null;
+		e.deletedAt = new Date().toISOString();
+		e.updatedBy = viewer.id;
+		d.bookmarks = d.bookmarks.filter((b) => b.entryId !== id);
+		if (d.campaigns.find((c) => c.id === campaign.id)?.calendarIds?.includes(id)) {
+			const c = d.campaigns.find((x) => x.id === campaign.id)!;
+			c.calendarIds = c.calendarIds!.filter((x) => x !== id);
+		}
+		return structuredClone(e);
+	});
+	if (!removed) return false;
+	emit({ campaignId: campaign.id, event: 'entry.deleted', actorId: viewer.id, subject: entryEvent(campaign, removed) });
+	return true;
+}
+
+/** Undo a delete (GM only, from the entry list). */
+export function restoreEntry(campaign: Campaign, viewer: User, id: string): boolean {
+	const restored = mutate((d) => {
+		const e = d.entries.find((x) => x.id === id && x.campaignId === campaign.id && x.deletedAt);
+		if (!e) return null;
+		e.deletedAt = null;
+		e.updatedAt = new Date().toISOString();
+		e.updatedBy = viewer.id;
+		return structuredClone(e);
+	});
+	if (!restored) return false;
+	emit({ campaignId: campaign.id, event: 'entry.created', actorId: viewer.id, subject: entryEvent(campaign, restored) });
+	return true;
+}
+
+// ---------- what the entry editor needs ----------
+
+
+export function entryFormOptions(data: LedgerData, viewer: User, campaign: Campaign, kind: EntryKind, selfId?: string) {
+	const entries = pickableEntries(data, viewer, campaign);
+	const calendars = entries
+		.filter((e) => e.kind === 'calendar' && e.id !== selfId)
+		.map((e) => {
+			const c = data.entries.find((x) => x.id === e.id)!.calendar!;
+			return { id: e.id, name: e.name, months: c.months.map((m) => m.name), weekdays: c.weekdays, today: partsFor(c, c.currentDay ?? campaign.currentDay ?? 0), loops: selfId ? wouldLoop(data, selfId, e.id) : false };
+		});
+	return {
+		entries,
+		calendars,
+		factions: entries.filter((e) => e.kind === 'faction'),
+		players: campaign.members.filter((m) => m.role === 'player').map((m) => ({ id: m.userId, name: data.users.find((u) => u.id === m.userId)?.name ?? m.userId })),
+		kits: kitsFor(data, viewer, campaign, kind).map((k) => ({ id: k.id, name: k.name, count: k.properties.length })),
+		campaignDay: campaign.currentDay ?? 0
+	};
+}
+
+/** Current values of an entry, shaped for the editor. */
+export function entryFormValues(campaign: Campaign, e: Entry) {
+	const ev = e.event;
+	return {
+		kind: e.kind,
+		name: e.name,
+		summary: e.summary,
+		body: toShorthand(e.body),
+		visibility: e.visibility,
+		tags: (e.tags ?? []).join(', '),
+		role: e.character?.role ?? 'npc',
+		title: e.character?.title ?? '',
+		playerId: e.character?.playerId ?? '',
+		affiliationId: e.character?.affiliationId ?? '',
+		number: e.session?.number ?? '',
+		playedOn: e.session?.playedOn ?? '',
+		event: ev ? { day: ev.day, calendarIds: ev.calendarIds } : null,
+		calendar: e.calendar ? calendarToForm(e.calendar, campaign.currentDay ?? 0) : null,
+		timelineType: e.timeline?.type ?? '',
+		relatedIds: e.timeline?.relatedIds ?? []
+	};
+}

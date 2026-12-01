@@ -16,6 +16,7 @@ import type {
 } from '#lib/types';
 import { COVER_PRESETS } from '#lib/covers';
 import { seedRelations } from './seed-relations';
+import { seedWorldbuilding } from './seed-worldbuilding';
 
 // Demo content for three original campaigns. All names, lore and artwork are
 // invented for this project. Timestamps are relative to the moment the demo
@@ -551,15 +552,27 @@ function glassPrairie(now: number) {
 
 export function createSeed(now = Date.now()): LedgerData {
 	const parts = [longSpring(now), ninefoldTide(now), glassPrairie(now)];
+	const campaigns = parts.map((p) => p.campaign);
+	for (const c of campaigns) c.navGroups = [...c.navGroups, 'config'];
+	const base = parts.flatMap((p) => p.entries);
+	const wb = seedWorldbuilding(base, now);
+	const entries = [...base.map((e) => (e.calendar && wb.calendarPatches[e.id] ? { ...e, calendar: { ...e.calendar, ...wb.calendarPatches[e.id] } } : e)), ...wb.entries];
 	return {
 		version: CURRENT_VERSION,
 		users,
-		campaigns: parts.map((p) => p.campaign),
-		entries: parts.flatMap((p) => p.entries),
+		campaigns,
+		entries,
 		entryPlaces: parts.flatMap((p) => p.places),
 		gmNotes: parts.flatMap((p) => p.notes),
 		bookmarks: [],
 		themes: [],
-		relations: seedRelations(parts.flatMap((p) => p.entries), now)
+		relations: seedRelations(base, now),
+		properties: wb.properties,
+		propertyKits: wb.propertyKits,
+		reminders: wb.reminders,
+		timelineEras: wb.timelineEras,
+		timelineElements: wb.timelineElements,
+		webhooks: [],
+		webhookDeliveries: []
 	};
 }

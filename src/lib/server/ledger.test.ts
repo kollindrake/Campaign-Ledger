@@ -130,7 +130,7 @@ describe('data migrations', () => {
 			campaigns: seed.campaigns.map((c) => ({ ...structuredClone(c), sections: c.sections.filter((x) => x.type !== 'last-session') }))
 		};
 		const out = migrate(v4 as never)!;
-		expect(out.data.version).toBe(6);
+		expect(out.data.version).toBe(7);
 		for (const [i, c] of out.data.campaigns.entries()) {
 			expect(c.sections.slice(0, -1)).toEqual(v4.campaigns[i].sections);
 			expect(c.sections.at(-1)).toEqual({ id: 's-last-session', type: 'last-session', title: 'Previously on', enabled: false });

@@ -3,7 +3,14 @@ import { canView, roleIn, visibleEntries } from '#lib/server/access';
 import type { Campaign, Entry, LedgerData, User } from '#lib/types';
 import { db, mutate } from '#lib/server/store';
 import { entryDetail } from '#lib/server/views';
-import { relationsOf } from '#lib/server/relations';
+import { pickableEntries, relationsOf } from '#lib/server/relations';
+import { partsFor } from '#lib/calendar';
+import { agenda, calendarMonth, calendarYear, presentDay, remindersAbout } from '#lib/server/calendars';
+import { kitsFor, propertyViews } from '#lib/server/properties';
+import { timelineMentions, timelineView } from '#lib/server/timelines';
+import { propertyActions } from '#lib/server/actions/property-actions';
+import { calendarActions } from '#lib/server/actions/calendar-actions';
+import { timelineActions } from '#lib/server/actions/timeline-actions';
 import { timeAgo } from '#lib/time';
 
 function context(slug: string, viewerId: string) {
@@ -14,14 +21,57 @@ function context(slug: string, viewerId: string) {
 	return { data, campaign, viewer };
 }
 
-export const load = ({ params, locals }) => {
+export const load = ({ params, locals, url }) => {
 	const { data, campaign, viewer } = context(params.campaign, locals.viewer.id);
 	const detail = entryDetail(data, viewer, campaign, params.id);
 	if (!detail) error(404, 'Not found');
+	const entry = data.entries.find((e) => e.id === params.id)!;
+	const gm = roleIn(campaign, viewer) === 'gm';
+	const int = (k: string) => {
+		const v = url.searchParams.get(k);
+		return v !== null && v.trim() !== '' && Number.isInteger(Number(v)) ? Number(v) : undefined;
+	};
+
+	// calendar pages: month, year or agenda view, from the query string
+	let calendar = null;
+	if (entry.calendar) {
+		const view = url.searchParams.get('view') === 'year' ? 'year' : url.searchParams.get('view') === 'agenda' ? 'agenda' : 'month';
+		calendar = {
+			view,
+			month: view === 'month' ? calendarMonth(data, viewer, campaign, entry.id, int('y'), int('m')) : null,
+			year: view === 'year' ? calendarYear(data, viewer, campaign, entry.id, int('y')) : null,
+			agenda: view === 'agenda' ? agenda(data, viewer, campaign, entry.id, int('from'), 90) : null,
+			present: partsFor(entry.calendar, presentDay(campaign, entry.calendar)),
+			months: entry.calendar.months.map((m) => m.name),
+			synced: entry.calendar.currentDay == null,
+			autoAdvance: !!entry.calendar.autoAdvance?.enabled,
+			parent: entry.calendar.parentId ? (data.entries.find((e) => e.id === entry.calendar!.parentId)?.name ?? null) : null
+		};
+	}
+
 	return {
 		entry: { ...detail, updatedLabel: timeAgo(detail.updatedAt) },
 		relations: relationsOf(data, viewer, campaign, params.id),
-		leftOpenForm: leftOpenForm(data, campaign, viewer, params.id)
+		leftOpenForm: leftOpenForm(data, campaign, viewer, params.id),
+		properties: propertyViews(data, viewer, campaign, entry),
+		reminders: remindersAbout(data, viewer, campaign, entry.id),
+		onTimelines: timelineMentions(data, viewer, campaign, entry.id),
+		calendar,
+		timeline: entry.kind === 'timeline' ? timelineView(data, viewer, campaign, entry.id) : null,
+		// what the GM's editors need to pick from
+		editing: gm
+			? {
+					entries: pickableEntries(data, viewer, campaign),
+					calendars: pickableEntries(data, viewer, campaign)
+						.filter((e) => e.kind === 'calendar')
+						.map((e) => {
+							const c = data.entries.find((x) => x.id === e.id)!.calendar!;
+							return { id: e.id, name: e.name, months: c.months.map((m) => m.name), today: partsFor(c, presentDay(campaign, c)) };
+						}),
+					kits: kitsFor(data, viewer, campaign, entry.kind).map((k) => ({ id: k.id, name: k.name, count: k.properties.length })),
+					eras: data.timelineEras.filter((e) => e.timelineId === entry.id).map((e) => ({ id: e.id, name: e.name }))
+				}
+			: null
 	};
 };
 
@@ -48,6 +98,9 @@ function leftOpenForm(data: LedgerData, campaign: Campaign, viewer: User, id: st
 const CLUE_MAX = 200;
 
 export const actions = {
+	...propertyActions,
+	...calendarActions,
+	...timelineActions,
 	leftOpen: async ({ params, locals, request }) => {
 		const { data, campaign, viewer } = context(params.campaign, locals.viewer.id);
 		const entry = data.entries.find((e) => e.id === params.id);
