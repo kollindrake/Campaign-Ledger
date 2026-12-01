@@ -383,14 +383,14 @@ export function autoAdvanceTick(now = Date.now()) {
 /** Dashboard calendar card: today, moons, season, a compact month and what's coming. */
 export function dashboardCalendar(data: LedgerData, viewer: User, campaign: Campaign, calendarId: string) {
 	const month = calendarMonth(data, viewer, campaign, calendarId);
-	const soon = upcoming(data, viewer, campaign, calendarId, 30, 4);
+	const soon = upcoming(data, viewer, campaign, calendarId, 30, 12);
 	if (!month || !soon) return null;
 	const cal = data.entries.find((e) => e.id === calendarId)!;
 	return {
 		month: { title: month.title, weekdays: month.weekdays.map((w) => w.slice(0, 2)), weeks: month.weeks.map((w) => w.map((c) => (c ? { day: c.day, today: c.today, marked: c.items.length > 0 } : null))) },
 		today: month.today,
 		todayItems: soon.today,
-		nextItems: soon.next,
+		nextItems: soon.next.filter((i) => i.type === 'reminder').slice(0, 4).map((i) => ({ ...i, when: `${dateFor(cal.calendar!, i.start).label} · ${relativeDays(i.start - presentDay(campaign, cal.calendar!))}` })),
 		synced: cal.calendar!.currentDay == null,
 		autoAdvance: !!cal.calendar!.autoAdvance?.enabled
 	};

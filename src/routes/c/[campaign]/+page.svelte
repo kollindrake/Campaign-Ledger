@@ -95,7 +95,7 @@
 			{:else if s.type === 'roster' && 'roster' in s}
 				<RosterSection id={s.id} title={s.title} roster={s.roster} />
 			{:else if s.type === 'calendars' && 'calendars' in s}
-				<CalendarsSection id={s.id} title={s.title} calendars={s.calendars} />
+				<CalendarsSection id={s.id} title={s.title} calendars={s.calendars} gm={'gm' in s && s.gm} base={'base' in s ? s.base : ''} />
 			{:else if s.type === 'directory-characters' || s.type === 'directory-sessions'}
 				{#if s.id === firstDirectory}
 					<div class="filter">

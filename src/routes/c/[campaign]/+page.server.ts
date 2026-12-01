@@ -1,5 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { db } from '#lib/server/store';
+import { dashboardCalendar } from '#lib/server/calendars';
 import { activity, calendarViews, characterRows, entryDetail, lastSession, rosterRows, sessionRows } from '#lib/server/views';
 import { roleIn } from '#lib/server/access';
 import { timeAgo } from '#lib/time';
@@ -28,7 +29,7 @@ export const load = ({ params, locals }) => {
 				case 'roster':
 					return { ...s, roster: rosterRows(data, viewer, campaign, s.entryIds) };
 				case 'calendars':
-					return { ...s, calendars: calendarViews(data, viewer, campaign) };
+					return { ...s, calendars: calendarViews(data, viewer, campaign).map((c) => ({ ...c, widget: dashboardCalendar(data, viewer, campaign, c.ref.id) })), gm: roleIn(campaign, viewer) === 'gm', base: `/c/${campaign.slug}` };
 				case 'directory-characters':
 					return { ...s, characters: characterRows(data, viewer, campaign, s.characterRole) };
 				case 'directory-sessions':

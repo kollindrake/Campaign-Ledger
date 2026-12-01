@@ -86,6 +86,16 @@
 		</fieldset>
 
 		<fieldset>
+			<legend>Dashboard calendars</legend>
+			<p class="help">Which calendars the dashboard shows side by side. Leave all unticked to show every calendar.</p>
+			{#each data.calendars as c (c.id)}
+				<label class="check"><input type="checkbox" name="calendar" value={c.id} checked={s.calendarIds?.includes(c.id) ?? false} /> {c.name}</label>
+			{:else}
+				<p class="help">No calendars yet.</p>
+			{/each}
+		</fieldset>
+
+		<fieldset>
 			<legend>Accent colour</legend>
 			<p class="help">Links and highlights are darkened or lightened automatically to keep text readable.</p>
 			<input type="color" name="accent" value={s.accent} aria-label="Accent colour" />

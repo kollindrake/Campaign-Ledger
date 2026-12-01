@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
 	import EntryLink from '#lib/components/EntryLink.svelte';
 	import SectionHeading from '#lib/components/SectionHeading.svelte';
 	import type { EntryRef } from '#lib/types';
@@ -10,15 +11,34 @@
 		relative: string;
 		shared: boolean;
 	}
+	interface Item {
+		key: string;
+		title: string;
+		type: 'reminder' | 'event';
+		start: number;
+		gmOnly: boolean;
+		color: string | null;
+		ref: EntryRef | 'removed' | null;
+	}
+	interface Widget {
+		month: { title: string; weekdays: string[]; weeks: ({ day: number; today: boolean; marked: boolean } | null)[][] };
+		today: { label: string; season: string | null };
+		todayItems: Item[];
+		nextItems: (Item & { when: string })[];
+		synced: boolean;
+		autoAdvance: boolean;
+	}
 	interface Cal {
 		ref: EntryRef;
 		era: string;
 		today: { label: string; weekday: string };
 		previous: Row[];
 		upcoming: Row[];
+		widget?: Widget | null;
 	}
 
-	let { id, title, calendars }: { id: string; title: string; calendars: Cal[] } = $props();
+	let { id, title, calendars, gm = false, base = '' }: { id: string; title: string; calendars: Cal[]; gm?: boolean; base?: string } = $props();
+	const itemLink = (i: Item) => (i.type === 'event' && i.ref && i.ref !== 'removed' ? i.ref : null);
 	const hasShared = $derived(calendars.some((c) => [...c.previous, ...c.upcoming].some((r) => r.shared)));
 </script>
 
@@ -37,9 +57,63 @@
 						<p class="today">
 							<span class="kicker">Today</span>
 							<span class="date">{cal.today.label}</span>
-							<span class="weekday">{cal.today.weekday}</span>
+							<span class="weekday">{cal.today.weekday}{cal.widget?.today.season ? ` · ${cal.widget.today.season}` : ''}</span>
 						</p>
+						{#if gm && cal.widget && base}
+							<form method="POST" action="{base}/e/{cal.ref.id}?/calAdvance" class="advance" use:enhance={() => async ({ update }) => update({ reset: false })}>
+								<span class="kicker">{cal.widget.synced ? 'Advance the campaign day' : 'Advance this calendar'}</span>
+								<button class="btn small" name="days" value="-1" aria-label="Back one day">−1</button>
+								<button class="btn small" name="days" value="1" aria-label="Forward one day">+1 day</button>
+								<button class="btn small" name="days" value="7" aria-label="Forward seven days">+7</button>
+								{#if cal.widget.autoAdvance}<span class="auto">advances daily</span>{/if}
+							</form>
+						{/if}
 					</header>
+					{#if cal.widget}
+						{@const w = cal.widget}
+						<div class="widget">
+							<table class="mini" aria-label="{w.month.title}">
+								<caption>{w.month.title}</caption>
+								<thead><tr>{#each w.month.weekdays as wd}<th scope="col">{wd}</th>{/each}</tr></thead>
+								<tbody>
+									{#each w.month.weeks as week}
+										<tr>
+											{#each week as c}
+												<td class:today={c?.today} class:marked={c?.marked}>{#if c}<span>{c.day}</span>{#if c.today}<span class="visually-hidden"> (today)</span>{/if}{/if}</td>
+											{/each}
+										</tr>
+									{/each}
+								</tbody>
+							</table>
+							<div class="soon">
+								<h4 class="kicker">Today</h4>
+								{#if w.todayItems.length}
+									<ul>
+										{#each w.todayItems as i (i.key)}
+											{@const link = itemLink(i)}
+											<li><span class="ev">{#if link}<EntryLink ref={link} />{:else}{i.title}{/if}{#if i.gmOnly} <span class="chip gm">GM</span>{/if}</span></li>
+										{/each}
+									</ul>
+								{:else}
+									<p class="empty">Nothing today.</p>
+								{/if}
+								<h4 class="kicker">Reminders, next 30 days</h4>
+								{#if w.nextItems.length}
+									<ul>
+										{#each w.nextItems as i (i.key)}
+											{@const link = itemLink(i)}
+											<li>
+												<span class="ev">{#if link}<EntryLink ref={link} />{:else}{i.title}{/if}{#if i.gmOnly} <span class="chip gm">GM</span>{/if}</span>
+												<span class="when">{i.when}</span>
+											</li>
+										{/each}
+									</ul>
+								{:else}
+									<p class="empty">No reminders coming up.</p>
+								{/if}
+							</div>
+						</div>
+					{/if}
 					<div class="lists">
 						{#each [{ label: 'Before today', rows: cal.previous }, { label: 'Coming up', rows: cal.upcoming }] as list}
 							<div class="list">
@@ -157,5 +231,81 @@
 	.when {
 		font-size: 0.8125rem;
 		color: var(--ink-3);
+	}
+	.advance {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.35rem;
+		margin-top: 0.6rem;
+	}
+	.advance .kicker {
+		width: 100%;
+	}
+	.auto {
+		font-size: 0.8rem;
+		color: var(--ink-3);
+	}
+	.widget {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0.9rem;
+		margin-top: 0.75rem;
+		padding-bottom: 0.75rem;
+		border-bottom: 1px dashed var(--rule-strong);
+	}
+	@container (min-width: 30rem) {
+		.widget {
+			grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr);
+		}
+	}
+	.mini {
+		border-collapse: collapse;
+		width: 100%;
+		font-size: 0.8rem;
+		text-align: center;
+		table-layout: fixed;
+	}
+	.mini caption {
+		font-weight: 700;
+		text-align: left;
+		padding-bottom: 0.25rem;
+	}
+	.mini th {
+		color: var(--ink-3);
+		font-weight: 700;
+		font-size: 0.7rem;
+		padding: 0.1rem 0;
+		overflow: hidden;
+	}
+	.mini td {
+		padding: 0.15rem 0;
+		position: relative;
+	}
+	.mini td.marked span:first-child {
+		text-decoration: underline;
+		text-decoration-color: var(--accent);
+		text-decoration-thickness: 2px;
+		text-underline-offset: 3px;
+		font-weight: 700;
+	}
+	.mini td.today span:first-child {
+		display: inline-block;
+		min-width: 1.6em;
+		border-radius: 999px;
+		background: var(--accent);
+		color: var(--paper);
+		font-weight: 700;
+	}
+	.soon .kicker {
+		margin: 0 0 0.2rem;
+	}
+	.soon ul + .kicker,
+	.soon .empty + .kicker {
+		margin-top: 0.6rem;
+	}
+	.soon .empty {
+		margin: 0;
+		font-size: 0.875rem;
 	}
 </style>
