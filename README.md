@@ -48,7 +48,7 @@ npm start            # http://localhost:3000 (set PORT / ORIGIN to change)
 
 There is no database yet. The engineering brief targets PostgreSQL; until then the whole ledger is a JSON file on the server, `data/ledger.json`, created from `src/lib/server/seed.ts` on first start. Bookmarks, dashboard settings and themes are written back to it, so they survive refreshes and restarts. It is git-ignored. Uploaded banner images go in `data/uploads/`.
 
-The file carries a version number. An older file is migrated in place on start (`src/lib/server/migrations.ts`) after a copy is saved as `ledger.json.v<N>.bak`; your campaigns, bookmarks and settings are kept. Version 4 adds per-campaign themes. Version 5 adds the "Previously on" dashboard section, switched off, to each campaign. Version 6 adds relations between entries. A file from a newer build is never overwritten.
+The file carries a version number. An older file is migrated in place on start (`src/lib/server/migrations.ts`) after a copy is saved as `ledger.json.v<N>.bak`; your campaigns, bookmarks and settings are kept. Version 4 adds per-campaign themes. Version 5 adds the "Previously on" dashboard section, switched off, to each campaign. Version 6 adds relations between entries. Version 7 adds timelines, reminders, properties, property kits and webhooks, plus optional calendar settings (only filled where unset). A file from a newer build is never overwritten.
 
 - Reset: `npm run reset-demo`, then restart the server.
 - Use another file: `LEDGER_DATA=/path/to/file.json npm run dev`.
@@ -61,7 +61,7 @@ Sign-in is simulated. The **Viewing as** menu at the bottom of the sidebar switc
 | `/c/ninefold-tide` | The Ninefold Tide, a harbor city with two calendars | Session: eight portraits, two calendars for the same day |
 | `/c/glass-prairie` | The Glass Prairie, frontier freight on a glass plain | Directory: player characters with their players, sessions, allies |
 
-Other routes: `/c/:slug/e/:id` (entry), `/c/:slug/k/:kind` (list by kind), `/c/:slug/bookmarks`, `/c/:slug/search?q=`, `/c/:slug/settings` and `/c/:slug/appearance` (GM only).
+Other routes: `/c/:slug/e/:id` (entry), `/c/:slug/k/:kind` (list by kind), `/c/:slug/bookmarks`, `/c/:slug/search?q=`, `/c/:slug/settings`, `/c/:slug/appearance`, `/c/:slug/kits` and `/c/:slug/settings/integrations` (GM only), `/c/:slug/new?kind=…` and `/c/:slug/e/:id/edit` (GM only).
 
 ### At the table
 
@@ -79,6 +79,17 @@ All three use only the Ledger's own entries, so they work with Foundry offline.
 - Everything runs in the Ledger itself: the layout is a small force simulation (`src/lib/web-layout.ts`) and the PDF is written by hand (`src/lib/pdf.ts`), so there are no new dependencies and it works with Foundry offline.
 
 Data version 6 adds the `relations` list. Existing demo data gets the sample relations on migration (only between demo entries that still exist); a ledger with its own entries starts empty.
+
+### Worldbuilding
+
+Full details, the data model and limits are in [docs/worldbuilding.md](docs/worldbuilding.md).
+
+- **Timelines** (Time → Timelines). Eras and events on a central axis with alternating cards, collapsible eras, filters, drag-and-drop or button reordering, and a single column on phones. Ordered by year unless the GM arranges an era by hand.
+- **Calendars and reminders.** Month, year and agenda views; leap rules, optional year zero, seasons, moons; years from −2 billion to 2 billion with no `Date` maths. Reminders can last several days and repeat yearly, monthly or weekly. A child calendar shows its parent's reminders. GMs advance the day from the calendar or the dashboard card, or switch on automatic advancement.
+- **Properties** on any entry: text, number, checkbox, dropdown, paragraph, entry link, formula (`ceil(({Constitution} * {Level}) / 2)`), random, and sections. GM-only properties never leak through a shared formula.
+- **Property Kits** (Configuration → Property Kits): reusable property sets, applied when creating an entry, to ticked entries, or in bulk from a list.
+- **Webhooks** (Campaign settings → Integrations): signed HTTPS posts to Discord, Slack or your own scripts when entries, properties, calendars, reminders or timelines change, with retries and a delivery history. Local and private network destinations are refused, and GM-only material is left out unless a hook includes it.
+- GMs create, edit and delete any entry ("New …" on each list, "Edit" on each entry). Deleted entries can be restored from their list.
 
 ### Appearance
 
@@ -102,7 +113,7 @@ My Character and Inventory, player signup with a Foundry Actor ID, Change linked
 
 ```sh
 npm run check        # svelte-check / TypeScript
-npm test             # unit tests: visibility, search scoping, calendars, activity, themes, CSS scoping, migration
+npm test             # unit and server tests: visibility, search, calendars, formulas, properties, kits, timelines, webhooks, themes, migrations
 ```
 
 The user journeys are scripted with Playwright:
@@ -112,6 +123,7 @@ npm i -D playwright && npx playwright install chromium   # once
 npm run dev
 node scripts/verify-journeys.mjs   # BASE_URL defaults to http://localhost:5173
 node scripts/verify-themes.mjs     # themes and the sample Foundry screens; start from fresh demo data
+node scripts/verify-worldbuilding.mjs  # timelines, calendars, properties, kits, webhooks; start from fresh demo data
 ```
 
-Screenshots land in `test-results/journeys/` and `test-results/themes/`.
+Screenshots land in `test-results/journeys/`, `test-results/themes/` and `test-results/worldbuilding/`.
