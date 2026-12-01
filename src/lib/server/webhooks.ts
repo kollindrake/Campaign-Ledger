@@ -205,7 +205,10 @@ export function buildBody(data: LedgerData, hook: Webhook, ev: WebhookEventInput
 	const type = ev.subject.kind ? KINDS[ev.subject.kind].singular : ev.subject.type;
 	if (hook.type === 'message') {
 		const action = WEBHOOK_EVENTS.find((e) => e.id === ev.event)?.action ?? ev.event;
-		const content = renderTemplate(hook.template || DEFAULT_TEMPLATE, { name: ev.subject.name, url, who, action, type, campaign: campaign?.name ?? '', timestamp });
+		const content =
+			ev.subject.type === 'test'
+				? `Test from Campaign Ledger (${campaign?.name ?? 'campaign'}), sent by ${who}. This webhook is set up correctly.`
+				: renderTemplate(hook.template || DEFAULT_TEMPLATE, { name: ev.subject.name, url, who, action, type, campaign: campaign?.name ?? '', timestamp });
 		// Discord reads `content`, Slack and most chat tools read `text`.
 		return JSON.stringify({ content, text: content, username: 'Campaign Ledger' });
 	}
@@ -398,4 +401,72 @@ export function newSecret(): string {
 export function publicHook(h: Webhook) {
 	const { secret, ...rest } = h;
 	return { ...rest, secretHint: secret ? `••••${secret.slice(-4)}` : null };
+}
+
+export type WebhookInput = Pick<Webhook, 'name' | 'description' | 'url' | 'enabled' | 'events' | 'entryKinds' | 'tags' | 'type' | 'template' | 'includePrivate'>;
+
+/** Read and validate the webhook editor form. */
+export function readWebhookForm(form: FormData): WebhookInput | { error: string } {
+	const s = (k: string) => String(form.get(k) ?? '').trim();
+	const name = s('name').replace(/\s+/g, ' ');
+	if (!name) return { error: 'Give the webhook a name.' };
+	if (name.length > 80) return { error: 'Keep the name under 80 characters.' };
+	const url = s('url');
+	const bad = validateDestination(url);
+	if (bad) return { error: bad };
+	const events = form.getAll('events').map(String).filter((e): e is WebhookEvent => WEBHOOK_EVENTS.some((w) => w.id === e));
+	if (!events.length) return { error: 'Pick at least one event to send.' };
+	const entryKinds = form.getAll('entryKinds').map(String).filter((k): k is EntryKind => k in KINDS);
+	const tags = [...new Set(s('tags').split(',').map((t) => t.trim().toLocaleLowerCase()).filter(Boolean))].slice(0, 20);
+	const type = s('type') === 'payload' ? 'payload' : 'message';
+	const template = s('template') || DEFAULT_TEMPLATE;
+	if (template.length > 2000) return { error: 'Keep the message template under 2,000 characters.' };
+	return { name, description: s('description').slice(0, 300), url, enabled: form.get('enabled') === 'on', events, entryKinds, tags, type, template, includePrivate: form.get('includePrivate') === 'on' };
+}
+
+/** Create (returns the new secret, shown once) or update a webhook. */
+export function saveWebhook(campaignId: string, id: string | null, input: WebhookInput): { id: string; secret: string | null } | null {
+	const now = new Date().toISOString();
+	return mutate((d) => {
+		if (id) {
+			const h = d.webhooks.find((x) => x.id === id && x.campaignId === campaignId);
+			if (!h) return null;
+			Object.assign(h, input, { updatedAt: now });
+			return { id: h.id, secret: null };
+		}
+		const secret = newSecret();
+		const h: Webhook = { id: `wh-${crypto.randomBytes(6).toString('hex')}`, campaignId, ...input, secret, lastDeliveryAt: null, lastStatus: null, createdAt: now, updatedAt: now };
+		d.webhooks.push(h);
+		return { id: h.id, secret };
+	});
+}
+
+export function rotateSecret(campaignId: string, id: string): string | null {
+	return mutate((d) => {
+		const h = d.webhooks.find((x) => x.id === id && x.campaignId === campaignId);
+		if (!h) return null;
+		h.secret = newSecret();
+		h.updatedAt = new Date().toISOString();
+		return h.secret;
+	});
+}
+
+/** Delete a webhook and its queued and past deliveries. */
+export function deleteWebhook(campaignId: string, id: string): boolean {
+	return mutate((d) => {
+		const before = d.webhooks.length;
+		d.webhooks = d.webhooks.filter((x) => !(x.id === id && x.campaignId === campaignId));
+		if (d.webhooks.length === before) return false;
+		d.webhookDeliveries = d.webhookDeliveries.filter((x) => x.webhookId !== id);
+		return true;
+	});
+}
+
+/** Recent deliveries for the settings page, newest first; bodies are trimmed for display. */
+export function deliveryHistory(data: LedgerData, campaignId: string, limit = 40) {
+	return data.webhookDeliveries
+		.filter((x) => x.campaignId === campaignId)
+		.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+		.slice(0, limit)
+		.map((x) => ({ ...x, body: x.body.length > 1500 ? `${x.body.slice(0, 1500)}…` : x.body }));
 }
