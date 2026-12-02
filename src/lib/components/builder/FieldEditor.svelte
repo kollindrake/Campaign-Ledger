@@ -251,7 +251,7 @@
 					<select value={l.target.type} onchange={(e) => setLink(i, { target: defaultTarget(e.currentTarget.value as TargetType) })} aria-label="Link {i + 1} goes to">
 						<option value="entry">An entry</option>
 						<option value="kind">A list of entries</option>
-						<option value="category">A directory category</option>
+						<option value="category">A directory</option>
 						<option value="page">A campaign page</option>
 						<option value="url">A web address (https)</option>
 					</select>
@@ -262,7 +262,7 @@
 							{#each ALL_KINDS as k (k)}<option value={k}>{KINDS[k].label}</option>{/each}
 						</select>
 					{:else if l.target.type === 'category'}
-						<select value={l.target.id} onchange={(e) => setLink(i, { target: { type: 'category', id: e.currentTarget.value } })} aria-label="Category">
+						<select value={l.target.id} onchange={(e) => setLink(i, { target: { type: 'category', id: e.currentTarget.value } })} aria-label="Directory">
 							{#each ctx.categories as c (c.id)}<option value={c.id}>{'— '.repeat(c.depth)}{c.name}</option>{/each}
 						</select>
 					{:else if l.target.type === 'page'}
@@ -347,7 +347,7 @@
 			<option value="">— Top level —</option>
 			{#each ctx.categories as c (c.id)}<option value={c.id}>{'— '.repeat(c.depth)}{c.name}</option>{/each}
 		</select>
-		{#if !ctx.categories.length}<p class="hint">Set up categories in <a href="/c/{ctx.slug}/appearance/directory">World directory</a>.</p>{/if}
+		{#if !ctx.categories.length}<p class="hint">Make directories in <a href="/c/{ctx.slug}/appearance/directory">Directory Manager</a>.</p>{/if}
 	{:else if field.kind === 'url'}
 		{@const raw = String(settings[key] ?? '')}
 		<input id={fid} type="url" value={raw} placeholder="https://" oninput={(e) => (settings[key] = e.currentTarget.value)} />

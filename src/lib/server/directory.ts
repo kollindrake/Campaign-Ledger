@@ -1,17 +1,175 @@
-// The World directory: encyclopedia categories shown on the campaign website
-// (presentation). Not the folder tree that pages live in; that is
-// ./directories (data version 8). A category may list a page that lives in any
-// directory, and one page may appear in many categories.
+// The World: how the folder tree (./directories, managed in Campaign
+// settings → Directory Manager) is presented inside the campaign: the World
+// section of the sidebar, the /w pages, the directory selector in the entry
+// editor, and the homepage builder's directory blocks.
+//
+// Legacy: before the single-campaign release a campaign could also keep
+// "World directory" encyclopedia categories (Campaign.directory), a separate
+// list of references to entries. That editor is gone; the data is kept as it
+// was, and a homepage block or link that still names a category id keeps
+// resolving through the legacy functions at the bottom of this file.
 
 import { childrenOf, normalizeDirectory } from '#lib/home/directory';
 import type { DirectoryNode } from '#lib/home/view';
-import type { Campaign, DirectoryCategory, Entry, LedgerData, User, WorldDirectory } from '#lib/types';
-import { roleIn, visibleEntries } from './access';
+import { KINDS, MARKER_ICONS, type IconName } from '#lib/nav';
+import type { Campaign, Directory, DirectoryCategory, Entry, EntryKind, LedgerData, User, WorldDirectory } from '#lib/types';
+import { directoryRestricted, roleIn, visibleEntries } from './access';
+import { directoryPath, directoryTreeOf, sortByName, type DirNode } from './directories';
 import { mutate } from './store';
 
-// The world directory as one viewer may see it. Categories marked GM only are
-// left out for players (with everything under them), and only entries the
-// viewer can open are listed or counted.
+/** Icons a directory can have. */
+export const DIRECTORY_ICONS: string[] = [...new Set(['book', 'globe', 'user', 'pin', 'flag', 'scroll', 'calendar', 'clock', 'timeline', 'dice', 'image', 'file', 'list', 'web', ...MARKER_ICONS])];
+
+/** Kinds with their own sidebar groups (Time, Sessions): listed in the World only when filed in a directory. */
+export const OWN_GROUP_KINDS: EntryKind[] = ['session', 'calendar', 'event', 'timeline'];
+
+const isGmIn = (campaign: Campaign, viewer: User) => roleIn(campaign, viewer) === 'gm';
+
+/** May this viewer open this directory? GMs: any live one (archived too, marked). Players: nothing GM only or archived, itself or above. */
+export function canSeeFolder(campaign: Campaign, viewer: User, d: Directory): boolean {
+	if (d.worldId !== campaign.worldId) return false;
+	return isGmIn(campaign, viewer) || !directoryRestricted(d.id);
+}
+
+/** A directory by id, address or old address, if this viewer may open it. */
+export function findFolder(data: LedgerData, viewer: User, campaign: Campaign, key: string): Directory | null {
+	const w = campaign.worldId;
+	const d =
+		data.directories.find((x) => x.worldId === w && x.id === key) ??
+		data.directories.find((x) => x.worldId === w && x.slug === key) ??
+		(() => {
+			const r = data.slugRedirects.find((x) => x.worldId === w && x.type === 'directory' && x.slug === key);
+			return r ? data.directories.find((x) => x.id === r.targetId) : undefined;
+		})();
+	return d && canSeeFolder(campaign, viewer, d) ? d : null;
+}
+
+/** Entries filed directly in one directory (null: unfiled, at the World root), A to Z. */
+export function folderEntries(folderId: string | null, visible: Entry[]): Entry[] {
+	return sortByName(visible.filter((e) => (e.directoryId ?? null) === folderId));
+}
+
+const toNode = (n: DirNode): DirectoryNode => ({
+	id: n.id,
+	name: n.name,
+	icon: n.icon,
+	description: n.description,
+	count: n.pages.length,
+	total: n.total,
+	gmOnly: n.gmOnly || n.inherited,
+	children: n.children.map(toNode)
+});
+
+function folderTree(data: LedgerData, viewer: User, campaign: Campaign, visible: Entry[]): DirNode[] {
+	return directoryTreeOf(data, campaign.worldId, visible, { gm: isGmIn(campaign, viewer) }).tree;
+}
+
+function findNode(nodes: DirNode[], id: string): DirNode | null {
+	for (const n of nodes) {
+		if (n.id === id) return n;
+		const hit = findNode(n.children, id);
+		if (hit) return hit;
+	}
+	return null;
+}
+
+/**
+ * The World's directories as one viewer may see them, from the top or from
+ * inside one directory. A legacy category id falls back to the old categories.
+ */
+export function worldTree(data: LedgerData, viewer: User, campaign: Campaign, rootId: string | null = null, visible = visibleEntries(data, viewer, campaign)): DirectoryNode[] {
+	if (rootId && !data.directories.some((d) => d.id === rootId && d.worldId === campaign.worldId) && legacyCategoryIds(campaign).has(rootId))
+		return directoryTree(data, viewer, campaign, rootId, visible);
+	const tree = folderTree(data, viewer, campaign, visible);
+	if (!rootId) return tree.map(toNode);
+	return findNode(tree, rootId)?.children.map(toNode) ?? [];
+}
+
+// ---------- the World section of the sidebar ----------
+
+export interface SidebarEntry {
+	id: string;
+	name: string;
+	icon: IconName;
+	gmOnly: boolean;
+}
+export interface SidebarFolder {
+	id: string;
+	slug: string;
+	name: string;
+	icon: string;
+	color: string | null;
+	gmOnly: boolean;
+	children: SidebarFolder[];
+	entries: SidebarEntry[];
+}
+
+/**
+ * Directories in their hand order, sub-directories before entries, entries A
+ * to Z. Only what the viewer may open. Unfiled entries sit at the World root,
+ * except kinds that have their own sidebar group.
+ */
+export function sidebarTree(data: LedgerData, viewer: User, campaign: Campaign, visible = visibleEntries(data, viewer, campaign)): { folders: SidebarFolder[]; loose: SidebarEntry[] } {
+	const { tree, loose } = directoryTreeOf(data, campaign.worldId, visible, { gm: isGmIn(campaign, viewer) });
+	const entry = (p: DirNode['pages'][number]): SidebarEntry => ({ id: p.id, name: p.name, icon: KINDS[p.kind].icon, gmOnly: p.gmOnly });
+	const folder = (n: DirNode): SidebarFolder => ({
+		id: n.id,
+		slug: n.slug,
+		name: n.name,
+		icon: n.icon,
+		color: n.color,
+		gmOnly: n.gmOnly || n.inherited,
+		children: n.children.map(folder),
+		entries: n.pages.map(entry)
+	});
+	return { folders: tree.map(folder), loose: loose.filter((p) => !OWN_GROUP_KINDS.includes(p.kind)).map(entry) };
+}
+
+// ---------- the directory selector ----------
+
+export interface FolderOption {
+	/** '' is the World root (unfiled) */
+	id: string;
+	/** the full path, "Places / Harbours" */
+	path: string;
+	depth: number;
+	archived: boolean;
+}
+
+/** Every directory this viewer may file an entry in, in tree order, with its full path. */
+export function folderOptions(data: LedgerData, viewer: User, campaign: Campaign): FolderOption[] {
+	const all = data.directories.filter((d) => d.worldId === campaign.worldId);
+	const out: FolderOption[] = [];
+	const walk = (parentId: string | null, trail: string[], depth: number) => {
+		if (depth > 40) return;
+		for (const d of all.filter((x) => x.parentId === parentId).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))) {
+			if (!canSeeFolder(campaign, viewer, d)) continue;
+			const path = [...trail, d.name];
+			out.push({ id: d.id, path: path.join(' / '), depth, archived: !!d.archivedAt });
+			walk(d.id, path, depth + 1);
+		}
+	};
+	walk(null, [], 0);
+	return out;
+}
+
+/** "World / Places / Harbours" for an entry's directory. */
+export function folderTrail(data: LedgerData, directoryId: string | null): { id: string; slug: string; name: string }[] {
+	return directoryPath(data, directoryId).map((d) => ({ id: d.id, slug: d.slug, name: d.name }));
+}
+
+// ---------- legacy encyclopedia categories (read only) ----------
+
+function legacyCategoryIds(campaign: Campaign): Set<string> {
+	const dir = directoryOf(campaign);
+	return new Set(dir.enabled ? dir.categories.map((c) => c.id) : []);
+}
+
+/** A legacy category this viewer may see, when the old directory was switched on. */
+export function legacyCategory(campaign: Campaign, viewer: User, id: string): DirectoryCategory | null {
+	const dir = directoryOf(campaign);
+	return dir.enabled ? (visibleCategories(campaign, viewer, dir).find((c) => c.id === id) ?? null) : null;
+}
 
 export function directoryOf(campaign: Campaign): WorldDirectory {
 	return normalizeDirectory(campaign.directory);
@@ -77,6 +235,7 @@ export function categoryPath(dir: WorldDirectory, id: string): DirectoryCategory
 	return path;
 }
 
+/** Kept for imports and tests of legacy data; nothing in the app edits categories any more. */
 export function saveDirectory(campaignId: string, input: unknown): WorldDirectory {
 	const dir = normalizeDirectory(input);
 	mutate((d) => {

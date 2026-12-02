@@ -4,6 +4,19 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Changed: one campaign per deployment, starting blank
+No data version bump and no schema migration: existing data is kept as it is. See docs/single-campaign.md.
+- **One deployment is one campaign.** Campaign and world switching, the world list (`/worlds`) and "Start a world" (`/admin`) are gone; old addresses redirect into the campaign. A ledger with several campaigns keeps them all; the deployment serves `LEDGER_CAMPAIGN` (else the first) and `ledger split-campaign FILE SLUG OUT` writes any one of them to its own file for its own stack.
+- **New installations start blank**: one campaign and one GM, nothing else, on the JSON file store and on an empty PostgreSQL database (which used to refuse to start). Demo content only with `LEDGER_DEMO=true` (or a demo slug), and then a single campaign. `LEDGER_DEMO_SEED=true` still works.
+- **Directory Manager** replaces the World directory tab (Campaign settings: Dashboard Settings, Theme, Homepage Builder, Directory Manager). It manages the existing directory tree: create, rename, move, drag-and-drop order, archive and restore, delete when empty, icons, colours, descriptions, landing pages, GM-only permissions inherited by everything inside, default kind and page template.
+- **Limits**: at most 6 top-level directories and 6 directly inside any directory, checked on the server for create, move and restore. Ledgers that already have more keep them; that level just takes no new ones.
+- **World sidebar** shows the Directory Manager's tree (hand order, sub-directories before entries, entries A to Z, remembered open state, current item highlighted) instead of fixed Characters / Locations / Factions / Articles links. Unfiled entries sit at the World root.
+- **Directory selector** in the entry editor (new and edit) and in the relations web's quick "New entry", with the full path. Moving an entry keeps its id, so links, relations, fields, bookmarks and timeline, calendar and Foundry references all hold; who may see it follows the new directory at once.
+- The `/c/{campaign}/w` World pages show directories with their landing text; homepage directory blocks and links use directories. Legacy encyclopedia categories still referenced by a homepage keep working read-only.
+- Dashboard Settings can rename the campaign and edit its tagline and introduction. Page templates and Relationship types are linked from the sidebar's Configuration group.
+- `scripts/verify-single-campaign.mjs` Playwright journey.
+
+
 ### Added
 - **Knowledge management** (data version 9, schema migration `0003_knowledge`). See docs/knowledge.md.
   - **Relationship types** per world: wording in both directions, allowed kinds at each end, tone and fields. There are nine starting types. Relations also gain a note.

@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
-import { campaignsFor, realRoleIn, roleIn, visibleEntries } from '#lib/server/access';
-import { directoryOf, directoryTree } from '#lib/server/directory';
+import { realRoleIn, roleIn, visibleEntries } from '#lib/server/access';
+import { sidebarTree } from '#lib/server/directory';
 import { readMode } from '#lib/server/view-mode';
 import { db } from '#lib/server/store';
 import { bookmarksFor, navFor } from '#lib/server/views';
@@ -8,11 +8,12 @@ import { timeAgo } from '#lib/time';
 import { draftFor, publishedTheme, stylesheetFor } from '#lib/server/themes';
 import { hasMockWorld } from '#lib/server/foundry-mock';
 import { relationsFor } from '#lib/server/relations';
+import { servedCampaign } from '#lib/server/instance';
 
 export const load = ({ params, locals, cookies, url }) => {
 	const data = db();
 	const viewer = locals.viewer;
-	const campaign = data.campaigns.find((c) => c.slug === params.campaign);
+	const campaign = servedCampaign(data, params.campaign);
 	const role = campaign && roleIn(campaign, viewer);
 	// Missing campaign and non-member look identical.
 	if (!campaign || !role) error(404, 'Not found');
@@ -25,21 +26,22 @@ export const load = ({ params, locals, cookies, url }) => {
 
 	const rawMode = readMode(cookies, campaign.id);
 	const mode = rawMode === 'player' && realRoleIn(campaign, viewer) !== 'gm' ? 'manage' : rawMode;
-	const dir = directoryOf(campaign);
-	const directory = dir.enabled ? { title: dir.title, showInSidebar: dir.showInSidebar, nodes: directoryTree(data, viewer, campaign) } : null;
+	const visible = visibleEntries(data, viewer, campaign);
+	// The World section: the directory tree from Directory Manager, only what this viewer may open.
+	const world = campaign.navGroups.includes('world') ? sidebarTree(data, viewer, campaign, visible) : null;
 
-	const latest = visibleEntries(data, viewer, campaign).reduce((t, e) => (e.updatedAt > t ? e.updatedAt : t), '');
+	const latest = visible.reduce((t, e) => (e.updatedAt > t ? e.updatedAt : t), '');
 
 	return {
 		role,
 		realRole: realRoleIn(campaign, viewer)!,
 		mode,
-		directory,
+		worldTree: world,
 		viewer: { id: viewer.id, name: viewer.name },
-		viewers: data.users.map((u) => ({
+		viewers: data.users.filter((u) => realRoleIn(campaign, u)).map((u) => ({
 			id: u.id,
 			name: u.name,
-			roles: data.campaigns.some((c) => roleIn(c, u) === 'gm') ? 'GM' : 'player'
+			roles: realRoleIn(campaign, u) === 'gm' ? 'GM' : 'player'
 		})),
 		campaign: {
 			id: campaign.id,
@@ -51,14 +53,9 @@ export const load = ({ params, locals, cookies, url }) => {
 			layout: campaign.layout,
 			updatedLabel: latest ? timeAgo(latest) : 'never'
 		},
-		campaigns: campaignsFor(data, viewer).map((c) => ({ slug: c.slug, name: c.name, tagline: c.tagline, cover: c.cover, layout: c.layout })),
 		nav: navFor(data, viewer, campaign),
 		bookmarks: bookmarksFor(data, viewer, campaign),
 		relationCount: relationsFor(data, viewer, campaign).length,
-		world: (() => {
-			const w = data.worlds.find((x) => x.id === campaign.worldId && !x.archivedAt);
-			return w ? { slug: w.slug, name: w.name } : null;
-		})(),
 		navCollapsed: cookies.get('ledger_nav') === 'collapsed',
 		theme: { css, banner: theme.banner, preview },
 		foundry: { connected: hasMockWorld(campaign) }

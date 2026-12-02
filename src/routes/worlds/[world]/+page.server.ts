@@ -1,7 +1,6 @@
-import { worldContext } from '#lib/server/worlds';
-import { worldCtx, worldHome } from '#lib/server/world-views';
+import { redirect } from '@sveltejs/kit';
+import { campaignBase } from '#lib/server/instance';
+import { db } from '#lib/server/store';
 
-export const load = ({ params, locals }) => {
-	const { data, world, role, viewer } = worldContext(params.world, locals.viewer);
-	return { home: worldHome(worldCtx(data, viewer, world, role)) };
-};
+// The world's pages now live in the campaign: its World section.
+export const load = () => redirect(308, `${campaignBase(db())}/w`);

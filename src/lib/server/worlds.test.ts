@@ -12,7 +12,7 @@ import { withPlayerPreview } from './view-mode';
 import { migrate } from './migrations';
 import { toV7 } from './legacy.test-helper';
 import { validateLedger } from './db/validate';
-import { canViewInWorld, createWorld, realWorldRole, visibleInWorld, worldRole, worldsFor } from './worlds';
+import { canViewInWorld, realWorldRole, visibleInWorld, worldRole, worldsFor } from './worlds';
 
 // Worlds (data version 8): the upgrade, world/campaign scope, isolation
 // between worlds and between campaigns of one world, directories, slugs.
@@ -184,15 +184,6 @@ describe('isolation between worlds', () => {
 		// Player preview in any of the world's campaigns reads the world as a player
 		expect(withPlayerPreview([camp('ninefold-tide').id], () => worldRole(data, tide, user('u-ines')))).toBe('member');
 	});
-
-	it('creates a world owned by its creator and nobody else', () => {
-		const w = createWorld(user('u-sam'), { name: 'Hollow Meridian', summary: '', slug: null });
-		if ('error' in w) throw new Error(w.error);
-		expect(w.slug).toBe('hollow-meridian');
-		expect(realWorldRole(data, w, user('u-sam'))).toBe('owner');
-		expect(realWorldRole(data, w, user('u-ines'))).toBeNull();
-		expect(createWorld(user('u-sam'), { name: 'Again', summary: '', slug: 'hollow-meridian' })).toHaveProperty('error');
-	});
 });
 
 describe('directories', () => {
@@ -202,6 +193,11 @@ describe('directories', () => {
 		if ('error' in r) throw new Error(r.error);
 		return r;
 	};
+	// The upgraded demo world has seven top-level directories (more than the
+	// limit of six, from before it). Archive three to make room to add some.
+	beforeEach(() => {
+		for (const d of data.directories) if (d.worldId === W && !d.parentId && ['Calendars', 'Events', 'Timelines'].includes(d.name)) d.archivedAt = '2026-12-01T00:00:00Z';
+	});
 	const dir = (name: string, parentId: string | null = null, o: Record<string, string> = {}) => {
 		const r = createDirectory(data, W, 'u-ines', parentId, input({ name, ...o }));
 		if ('error' in r) throw new Error(r.error);

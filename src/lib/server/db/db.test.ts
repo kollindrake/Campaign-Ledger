@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { sql } from 'kysely';
 import type { LedgerData } from '#lib/types';
 import { createSeed } from '../seed';
+import { createBlank, DEMO_CAMPAIGNS, keepOneCampaign } from '../instance';
 import { CURRENT_VERSION } from '../migrations';
 import * as store from '../store';
 import type { Db } from './connect';
@@ -147,15 +148,25 @@ describe('store on PostgreSQL', () => {
 		expect((await store.storeHealth()).ok).toBe(false);
 	});
 
-	it('refuses to start on an empty database unless demo seeding is on', async () => {
-		store.__reload();
-		await expect(store.initStore({ db, exitOnWriteFailure: false })).rejects.toThrow(/holds no ledger/);
-		process.env.LEDGER_DEMO_SEED = 'true';
+	it('starts a new installation blank on an empty database', async () => {
+		const data = await boot();
+		expect(data.campaigns).toHaveLength(1);
+		expect(data.entries).toHaveLength(0);
+		expect(data.directories).toHaveLength(0);
+		expect(data.templates).toHaveLength(0);
+		expect(data.relationshipTypes).toHaveLength(0);
+		// and it is stored: a restart reads the same blank ledger back
+		expect((await boot()).campaigns.map((c) => c.id)).toEqual(data.campaigns.map((c) => c.id));
+	});
+
+	it('writes one demo campaign to an empty database in demonstration mode', async () => {
+		process.env.LEDGER_DEMO = 'true';
 		try {
 			const data = await boot();
-			expect(data.campaigns.length).toBeGreaterThan(0);
+			expect(data.campaigns.map((c) => c.slug)).toEqual(['long-spring']);
+			expect(data.entries.length).toBeGreaterThan(0);
 		} finally {
-			delete process.env.LEDGER_DEMO_SEED;
+			delete process.env.LEDGER_DEMO;
 		}
 	});
 });
@@ -163,6 +174,10 @@ describe('store on PostgreSQL', () => {
 describe('validation', () => {
 	it('the demo seed is valid', () => {
 		expect(validateLedger(createSeed())).toEqual([]);
+	});
+	it('a blank ledger and a single demo campaign are valid', () => {
+		expect(validateLedger(createBlank())).toEqual([]);
+		for (const slug of DEMO_CAMPAIGNS) expect(validateLedger(keepOneCampaign(createSeed(), slug)!)).toEqual([]);
 	});
 });
 

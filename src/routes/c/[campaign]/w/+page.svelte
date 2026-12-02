@@ -34,7 +34,7 @@
 					{#each data.results.cards as c (c.ref.id)}<li><EntryCard card={c} variant="horizontal" /></li>{/each}
 				</ul>
 			{:else}
-				<p class="empty">No entry in the directory matches. <a href="/c/{data.campaign.slug}/search?q={encodeURIComponent(data.q)}">Search the whole campaign</a> instead.</p>
+				<p class="empty">No entry in the World matches. <a href="/c/{data.campaign.slug}/search?q={encodeURIComponent(data.q)}">Search the whole campaign</a> instead.</p>
 			{/if}
 			<p><a href={base}>Clear search</a></p>
 		</section>
@@ -46,8 +46,18 @@
 			<h2 id="tree-h">Everything, as a tree</h2>
 			<DirectoryTree nodes={data.nodes} style="tree" showDescriptions={false} />
 		</section>
-	{:else}
-		<p class="empty">No categories yet.</p>
+	{:else if !data.unfiled.length}
+		<p class="empty">
+			{#if data.gm}The World is empty. Set up its directories in <a href="/c/{data.campaign.slug}/appearance/directory">Directory Manager</a>, or <a href="/c/{data.campaign.slug}/new">write the first entry</a>.{:else}Nothing has been shared yet.{/if}
+		</p>
+	{/if}
+	{#if data.unfiled.length}
+		<section aria-labelledby="unfiled-h">
+			<h2 id="unfiled-h" class="ledger-section-title">Not in a directory</h2>
+			<ul class="cards">
+				{#each data.unfiled as c (c.ref.id)}<li><EntryCard card={c} variant="horizontal" /></li>{/each}
+			</ul>
+		</section>
 	{/if}
 </div>
 

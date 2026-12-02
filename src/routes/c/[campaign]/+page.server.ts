@@ -6,13 +6,14 @@ import { roleIn } from '#lib/server/access';
 import { timeAgo } from '#lib/time';
 import { mockCharacterFor } from '#lib/server/foundry-mock';
 import { homepageDraft, publishedHomepage, resolveHomepage } from '#lib/server/homepage';
+import { servedCampaign } from '#lib/server/instance';
 
 // Builds each enabled section, in the campaign's stored order. The browser
 // lays them out; it never decides what a viewer may see.
 export const load = ({ params, locals, url }) => {
 	const data = db();
 	const viewer = locals.viewer;
-	const campaign = data.campaigns.find((c) => c.slug === params.campaign);
+	const campaign = servedCampaign(data, params.campaign);
 	if (!campaign || !roleIn(campaign, viewer)) error(404, 'Not found');
 
 	// World Presentation: the homepage builder's layout. The editing GM's

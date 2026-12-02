@@ -1,377 +1,340 @@
 <script lang="ts">
-	import { deserialize } from '$app/forms';
+	import { applyAction, deserialize, enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import AdminTabs from '#lib/components/AdminTabs.svelte';
 	import Icon from '#lib/components/Icon.svelte';
-	import EntrySelect from '#lib/components/builder/EntrySelect.svelte';
-	import { CATEGORY_ICONS, MAX_DEPTH, starterDirectory } from '#lib/home/directory';
-	import { ALL_KINDS, newId } from '#lib/home/registry';
-	import { KINDS } from '#lib/nav';
-	import type { DirectoryCategory, EntryKind, WorldDirectory } from '#lib/types';
-	import { onMount } from 'svelte';
+	import type { DirNode } from '#lib/server/directories';
+	import { tick } from 'svelte';
 
-	let { data } = $props();
+	let { data, form } = $props();
 	const slug = $derived(data.campaign.slug);
-	const initial = () => structuredClone(data.directory);
-	let dir = $state<WorldDirectory>(initial());
-	let saved = $state(JSON.stringify(initial()));
-	const dirty = $derived(JSON.stringify(dir) !== saved);
-	let selectedId = $state<string | null>(null);
-	let status = $state('');
-	let busy = $state(false);
-	const selected = $derived(dir.categories.find((c) => c.id === selectedId) ?? null);
+	const base = $derived(`/c/${slug}/appearance/directory`);
+	const limit = $derived(data.limit);
 
-	// ---------- tree helpers ----------
-	const kids = (pid: string | null) => dir.categories.filter((c) => c.parentId === pid);
-	const depthOf = (c: DirectoryCategory): number => (c.parentId ? 1 + depthOf(dir.categories.find((x) => x.id === c.parentId)!) : 0);
-	const descendants = (id: string): string[] => kids(id).flatMap((k) => [k.id, ...descendants(k.id)]);
-	const flat = $derived.by(() => {
-		const out: { c: DirectoryCategory; depth: number }[] = [];
-		const walk = (pid: string | null, d: number) => {
-			for (const c of kids(pid)) {
-				out.push({ c, depth: d });
-				walk(c.id, d + 1);
+	let status = $state('');
+	let statusError = $state(false);
+	let showArchived = $state(false);
+	let renaming = $state<string | null>(null);
+	let adding = $state<string | null>(null);
+
+	$effect(() => {
+		if (form?.saved) ((status = form.saved), (statusError = false));
+		else if (form?.error) ((status = form.error), (statusError = true));
+	});
+
+	const live = (nodes: DirNode[]) => nodes.filter((n) => !n.archived);
+	const rootFull = $derived(live(data.tree).length >= limit);
+	const visibleKids = (nodes: DirNode[]) => (showArchived ? nodes : live(nodes));
+
+	// ---------- tree lookups ----------
+	const index = $derived.by(() => {
+		const parent = new Map<string, string | null>();
+		const node = new Map<string, DirNode>();
+		const walk = (nodes: DirNode[], p: string | null) => {
+			for (const n of nodes) {
+				parent.set(n.id, p);
+				node.set(n.id, n);
+				walk(n.children, n.id);
 			}
 		};
-		walk(null, 0);
-		return out;
+		walk(data.tree, null);
+		return { parent, node };
 	});
-	const entryCount = (c: DirectoryCategory) => {
-		const ids = new Set(c.entryIds);
-		for (const e of data.entries) if (c.autoKinds.includes(e.kind)) ids.add(e.id);
-		return ids.size + (c.autoTags.length ? '+' : '');
+	const siblingsOf = (id: string) => {
+		const p = index.parent.get(id) ?? null;
+		return p ? index.node.get(p)!.children : data.tree;
 	};
+	const isInside = (id: string, maybeAncestor: string) => {
+		for (let p = index.parent.get(id) ?? null; p; p = index.parent.get(p) ?? null) if (p === maybeAncestor) return true;
+		return false;
+	};
+	const fullAt = (parentId: string | null, movingId?: string) =>
+		live(parentId ? index.node.get(parentId)!.children : data.tree).filter((n) => n.id !== movingId).length >= limit;
 
-	/** Move a category to sit before `beforeId` among `parentId`'s children (or at the end). */
-	function place(id: string, parentId: string | null, beforeId: string | null) {
-		if (id === parentId || (parentId && descendants(id).includes(parentId))) return;
-		const c = dir.categories.find((x) => x.id === id)!;
-		if (parentId) {
-			const p = dir.categories.find((x) => x.id === parentId)!;
-			if (depthOf(p) + 1 + Math.max(0, ...descendants(id).map((d) => depthOf(dir.categories.find((x) => x.id === d)!) - depthOf(c))) > MAX_DEPTH) {
-				status = `Categories can be nested ${MAX_DEPTH} levels deep.`;
-				return;
-			}
-		}
-		const rest = dir.categories.filter((x) => x.id !== id);
-		c.parentId = parentId;
-		const at = beforeId ? rest.findIndex((x) => x.id === beforeId) : rest.length;
-		rest.splice(at < 0 ? rest.length : at, 0, c);
-		dir.categories = rest;
+	// ---------- server calls (drag and drop and the move buttons) ----------
+	async function post(action: string, fields: Record<string, string>) {
+		const fd = new FormData();
+		for (const [k, v] of Object.entries(fields)) fd.append(k, v);
+		const res = await fetch(`?/${action}`, { method: 'POST', body: fd, headers: { 'x-sveltekit-action': 'true' } });
+		const result = deserialize(await res.text());
+		await applyAction(result);
+		if (result.type === 'success') await invalidateAll();
 	}
-	function moveSibling(c: DirectoryCategory, d: number) {
-		const sibs = kids(c.parentId);
-		const i = sibs.findIndex((x) => x.id === c.id);
-		const target = sibs[i + d];
-		if (!target) return;
-		if (d < 0) place(c.id, c.parentId, target.id);
-		else place(c.id, c.parentId, sibs[i + 2]?.id ?? null);
+	function move(id: string, parentId: string | null, beforeId: string | null) {
+		return post('move', { id, parentId: parentId ?? '', beforeId: beforeId ?? '' });
 	}
-	function indent(c: DirectoryCategory) {
-		const sibs = kids(c.parentId);
-		const i = sibs.findIndex((x) => x.id === c.id);
-		if (i > 0) place(c.id, sibs[i - 1].id, null);
-	}
-	function outdent(c: DirectoryCategory) {
-		if (!c.parentId) return;
-		const parent = dir.categories.find((x) => x.id === c.parentId)!;
-		const sibs = kids(parent.parentId);
-		place(c.id, parent.parentId, sibs[sibs.findIndex((x) => x.id === parent.id) + 1]?.id ?? null);
-	}
-	function add(parentId: string | null) {
-		const c: DirectoryCategory = { id: newId('cat'), parentId, name: 'New category', icon: 'book', description: '', entryIds: [], autoKinds: [], autoTags: [], visibility: 'members' };
-		dir.categories = [...dir.categories, c];
-		selectedId = c.id;
-	}
-	function remove(c: DirectoryCategory) {
-		const sub = descendants(c.id);
-		if (!confirm(`Delete "${c.name}"${sub.length ? ` and its ${sub.length} subcategor${sub.length === 1 ? 'y' : 'ies'}` : ''}? Entries are not deleted; only this grouping is.`)) return;
-		dir.categories = dir.categories.filter((x) => x.id !== c.id && !sub.includes(x.id));
-		selectedId = null;
+	async function nudge(n: DirNode, d: -1 | 1) {
+		const sibs = visibleKids(siblingsOf(n.id));
+		const i = sibs.findIndex((s) => s.id === n.id);
+		const before = d < 0 ? sibs[i - 1]?.id : sibs[i + 2]?.id;
+		if (d < 0 && !sibs[i - 1]) return;
+		if (d > 0 && !sibs[i + 1]) return;
+		await move(n.id, index.parent.get(n.id) ?? null, before ?? null);
+		await tick();
+		document.getElementById(`nudge-${n.id}-${d < 0 ? 'up' : 'down'}`)?.focus();
 	}
 
 	// ---------- drag and drop ----------
-	let dragId = $state<string | null>(null);
-	let over = $state<{ id: string; mode: 'before' | 'inside' } | null>(null);
-	function onOver(e: DragEvent, id: string) {
-		if (!dragId || dragId === id) return;
-		e.preventDefault();
-		const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-		over = { id, mode: e.clientY - r.top < r.height * 0.4 ? 'before' : 'inside' };
-	}
-	function onDrop(e: DragEvent, c: DirectoryCategory) {
-		e.preventDefault();
-		if (dragId && over) {
-			if (over.mode === 'inside') place(dragId, c.id, null);
-			else place(dragId, c.parentId, c.id);
-		}
-		dragId = null;
-		over = null;
-	}
+	type Spot = { id: string; where: 'before' | 'into' | 'after' } | { id: '__root__'; where: 'into' };
+	let dragging = $state<{ id: string; name: string } | null>(null);
+	let spot = $state<Spot | null>(null);
 
-	// ---------- save ----------
-	async function save() {
-		busy = true;
-		const fd = new FormData();
-		fd.set('directory', JSON.stringify(dir));
-		const res = await fetch('?/save', { method: 'POST', body: fd, headers: { 'x-sveltekit-action': 'true' } });
-		const r = deserialize(await res.text());
-		busy = false;
-		if (r.type !== 'success') {
-			status = 'Saving failed. Try again.';
+	function allowed(s: Spot): string | null {
+		const d = dragging;
+		if (!d) return 'Nothing is being moved.';
+		const targetParent = s.id === '__root__' ? null : s.where === 'into' ? s.id : (index.parent.get(s.id) ?? null);
+		if (s.id !== '__root__' && (s.id === d.id || isInside(s.id, d.id))) return 'A directory cannot go inside itself.';
+		const from = index.parent.get(d.id) ?? null;
+		const moving = index.node.get(d.id);
+		if (targetParent !== from && !moving?.archived && fullAt(targetParent, d.id))
+			return targetParent ? `“${index.node.get(targetParent)!.name}” already has ${limit} directories.` : `The top level already has ${limit} directories.`;
+		return null;
+	}
+	function over(e: DragEvent, id: string) {
+		if (!dragging) return;
+		const el = e.currentTarget as HTMLElement;
+		const r = el.getBoundingClientRect();
+		const y = (e.clientY - r.top) / r.height;
+		const s: Spot = { id, where: y < 0.28 ? 'before' : y > 0.72 ? 'after' : 'into' };
+		if (allowed(s)) {
+			spot = null;
 			return;
 		}
-		await invalidateAll();
-		dir = structuredClone(data.directory);
-		saved = JSON.stringify(dir);
-		status = dir.enabled ? 'Saved. Members see the directory now.' : 'Saved. The directory is switched off, so members don’t see it.';
+		e.preventDefault();
+		spot = s;
 	}
-	function useStarter() {
-		if (dir.categories.length && !confirm('Replace your categories with the starter set?')) return;
-		dir = { ...starterDirectory(), enabled: dir.enabled, showInSidebar: dir.showInSidebar, title: dir.title || 'World encyclopedia' };
-		selectedId = null;
+	async function drop(e: DragEvent) {
+		e.preventDefault();
+		const d = dragging;
+		const s = spot;
+		dragging = null;
+		spot = null;
+		if (!d || !s) return;
+		if (s.id === '__root__') return move(d.id, null, null);
+		if (s.where === 'into') return move(d.id, s.id, null);
+		const parent = index.parent.get(s.id) ?? null;
+		const sibs = siblingsOf(s.id).filter((x) => x.id !== d.id);
+		const i = sibs.findIndex((x) => x.id === s.id);
+		return move(d.id, parent, s.where === 'before' ? s.id : (sibs[i + 1]?.id ?? null));
 	}
-	onMount(() => {
-		const warn = (e: BeforeUnloadEvent) => dirty && e.preventDefault();
-		window.addEventListener('beforeunload', warn);
-		return () => window.removeEventListener('beforeunload', warn);
-	});
-	let newTag = $state('');
+	function start(e: DragEvent, n: DirNode) {
+		dragging = { id: n.id, name: n.name };
+		e.dataTransfer?.setData('text/plain', n.name);
+		if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+		status = `Moving “${n.name}”. Drop it above, below or onto another directory.`;
+		statusError = false;
+	}
+	function end() {
+		if (dragging) status = '';
+		dragging = null;
+		spot = null;
+	}
+
+	const keep = () => async ({ update }: { update: (o?: { reset?: boolean }) => Promise<void> }) => {
+		await update({ reset: true });
+		renaming = null;
+		adding = null;
+	};
+	const countLabel = (n: DirNode) => {
+		const kids = live(n.children).length;
+		const parts = [`${n.pages.length} ${n.pages.length === 1 ? 'entry' : 'entries'}`];
+		if (kids) parts.push(`${kids} ${kids === 1 ? 'directory' : 'directories'}`);
+		return parts.join(' · ');
+	};
 </script>
 
-<svelte:head><title>World directory · {data.campaign.name}</title></svelte:head>
+<svelte:head><title>Directory Manager · {data.campaign.name}</title></svelte:head>
 
 <div class="page">
 	<AdminTabs {slug} />
-	<header class="top">
-		<div>
-			<p class="kicker">{data.campaign.name} · Appearance</p>
-			<h1>World directory</h1>
-			<p class="sub">Organise existing entries into a nested encyclopedia. Categories only point at entries; nothing is copied, and players only see entries they’re allowed to.</p>
-		</div>
-		<div class="bar">
-			<span class="state">{dirty ? 'Unsaved changes' : 'Saved'}</span>
-			{#if dir.enabled}<a class="btn ghost" href="/c/{slug}/w">Open the directory</a>{/if}
-			<button class="btn primary" onclick={save} disabled={busy || !dirty}>Save</button>
-		</div>
-	</header>
-	<p class="status" role="status">{status}</p>
+	<p class="kicker">{data.campaign.name}</p>
+	<h1>Directory Manager</h1>
+	<p class="intro">
+		The directories you make here are the World in the sidebar, in this order. Up to {limit} at the top level and {limit} inside each directory. Drag a directory
+		to reorder it or drop it onto another to move it inside. Entries are always listed A to Z, and any entry can go in any directory: pick it in the entry’s editor.
+	</p>
 
-	<section class="box settings">
-		<label class="check big"><input type="checkbox" bind:checked={dir.enabled} /> Show the world directory to campaign members</label>
-		<div class="two">
-			<label class="field"><span class="label">Name</span><input type="text" maxlength="80" bind:value={dir.title} /></label>
-			<label class="check"><input type="checkbox" bind:checked={dir.showInSidebar} /> List top-level categories in the sidebar</label>
-		</div>
+	<p class="status" class:error={statusError} role="status" aria-live="polite">{status}</p>
+
+	{#snippet addForm(parentId: string | null, label: string)}
+		<form method="POST" action="?/create" class="add" use:enhance={keep}>
+			<input type="hidden" name="parentId" value={parentId ?? ''} />
+			<label class="visually-hidden" for="add-{parentId ?? 'root'}">{label}</label>
+			<input id="add-{parentId ?? 'root'}" name="name" required maxlength={data.nameMax} placeholder="Directory name" autocomplete="off" />
+			<label class="visually-hidden" for="add-icon-{parentId ?? 'root'}">Icon</label>
+			<select id="add-icon-{parentId ?? 'root'}" name="icon">{#each data.icons as i (i)}<option value={i}>{i}</option>{/each}</select>
+			<button class="btn primary">Create</button>
+			{#if parentId}<button type="button" class="btn ghost" onclick={() => (adding = null)}>Cancel</button>{/if}
+		</form>
+	{/snippet}
+
+	<section class="panel top" aria-labelledby="new-h">
+		<h2 id="new-h">New top-level directory <span class="n">{live(data.tree).length} of {limit}</span></h2>
+		{#if rootFull}
+			<p class="hint">The top level is full. Move, archive or delete a directory to make room{live(data.tree).length > limit ? ' (this ledger had more before the limit, and keeps them)' : ''}.</p>
+		{:else}
+			{@render addForm(null, 'Name of the new top-level directory')}
+		{/if}
 	</section>
 
-	<div class="grid">
-		<section class="box" aria-labelledby="tree-h">
-			<div class="tree-head">
-				<h2 id="tree-h">Categories</h2>
-				<button class="btn small" onclick={() => add(null)}><Icon name="plus" size={16} /> Category</button>
-				<button class="btn small ghost" onclick={useStarter}>Use starter set</button>
+	{#snippet row(n: DirNode, depth: number)}
+		{@const sibs = visibleKids(siblingsOf(n.id))}
+		{@const i = sibs.findIndex((s) => s.id === n.id)}
+		{@const kidsLive = live(n.children).length}
+		{@const full = kidsLive >= limit}
+		{@const empty = !n.pages.length && !n.children.length}
+		<li class="node" class:archived={n.archived} style:--dir-color={n.color}>
+			<div
+				class="card"
+				role="group"
+				aria-label={n.name}
+				class:before={spot?.id === n.id && spot.where === 'before'}
+				class:after={spot?.id === n.id && spot.where === 'after'}
+				class:into={spot?.id === n.id && spot.where === 'into'}
+				class:dragging={dragging?.id === n.id}
+				ondragover={(e) => over(e, n.id)}
+				ondragleave={() => spot?.id === n.id && (spot = null)}
+				ondrop={drop}
+			>
+				<span class="grip" draggable="true" ondragstart={(e) => start(e, n)} ondragend={end} title="Drag to move" aria-hidden="true"><Icon name="grip" size={18} /></span>
+				<span class="icon"><Icon name={n.icon} size={20} /></span>
+				<div class="main">
+					{#if renaming === n.id}
+						<form method="POST" action="?/rename" class="rename" use:enhance={keep}>
+							<input type="hidden" name="id" value={n.id} />
+							<label class="visually-hidden" for="rn-{n.id}">New name for {n.name}</label>
+							<!-- svelte-ignore a11y_autofocus -->
+							<input id="rn-{n.id}" name="name" value={n.name} required maxlength={data.nameMax} autofocus />
+							<button class="btn primary small">Save</button>
+							<button type="button" class="btn ghost small" onclick={() => (renaming = null)}>Cancel</button>
+						</form>
+					{:else}
+						<a class="name" href="{base}/{n.id}">{n.name}</a>
+					{/if}
+					<span class="meta">{countLabel(n)}</span>
+					{#if n.gmOnly}<span class="chip gm">GM only</span>{:else if n.inherited}<span class="chip gm" title="A directory above it is GM only or archived">Hidden above</span>{/if}
+					{#if n.archived}<span class="chip">Archived</span>{/if}
+					{#if kidsLive > limit}<span class="chip warn" title="From before the limit: reorganise before adding more">{kidsLive} inside, over {limit}</span>{/if}
+				</div>
+				<div class="tools">
+					<button class="btn ghost small" id="nudge-{n.id}-up" disabled={i <= 0} onclick={() => nudge(n, -1)} aria-label="Move {n.name} up"><Icon name="up" size={15} /></button>
+					<button class="btn ghost small" id="nudge-{n.id}-down" disabled={i < 0 || i >= sibs.length - 1} onclick={() => nudge(n, 1)} aria-label="Move {n.name} down"><Icon name="down" size={15} /></button>
+					<button class="btn ghost small" disabled={full || n.archived} title={full ? `Already ${limit} directories inside` : undefined} onclick={() => (adding = n.id)} aria-label="Add a directory inside {n.name}"><Icon name="plus" size={15} /></button>
+					<button class="btn ghost small" onclick={() => (renaming = n.id)} aria-label="Rename {n.name}"><Icon name="edit" size={15} /></button>
+					<a class="btn ghost small" href="{base}/{n.id}" aria-label="{n.name}: settings, landing page and permissions"><Icon name="settings" size={15} /></a>
+					<form method="POST" action="?/archive" use:enhance={keep}>
+						<input type="hidden" name="id" value={n.id} />
+						{#if n.archived}
+							<input type="hidden" name="restore" value="true" /><button class="btn ghost small">Restore</button>
+						{:else}
+							<button class="btn ghost small">Archive</button>
+						{/if}
+					</form>
+					{#if empty}
+						<form method="POST" action="?/delete" use:enhance={keep}>
+							<input type="hidden" name="id" value={n.id} />
+							<button class="btn ghost small danger" aria-label="Delete {n.name}"><Icon name="trash" size={15} /></button>
+						</form>
+					{/if}
+				</div>
 			</div>
-			{#if flat.length}
-				<p class="hint">Drag a category onto another to nest it, or onto the top edge of one to place it before. The arrow buttons do the same from the keyboard.</p>
-				<ul class="tree" role="list">
-					{#each flat as { c, depth } (c.id)}
-						<li
-							class="node"
-							class:sel={selectedId === c.id}
-							class:before={over?.id === c.id && over.mode === 'before'}
-							class:inside={over?.id === c.id && over.mode === 'inside'}
-							style="--d:{depth}"
-							draggable="true"
-							ondragstart={(e) => {
-								dragId = c.id;
-								e.dataTransfer?.setData('text/plain', c.id);
-							}}
-							ondragend={() => ((dragId = null), (over = null))}
-							ondragover={(e) => onOver(e, c.id)}
-							ondrop={(e) => onDrop(e, c)}
-						>
-							<span class="handle" aria-hidden="true">⠿</span>
-							<Icon name={c.icon} size={16} />
-							<button class="name" onclick={() => (selectedId = c.id)} aria-pressed={selectedId === c.id}>{c.name}</button>
-							{#if c.visibility === 'gm'}<span class="chip gm">GM</span>{/if}
-							<span class="count">{entryCount(c)}</span>
-							<span class="acts">
-								<button class="i" onclick={() => moveSibling(c, -1)} aria-label="Move {c.name} up">↑</button>
-								<button class="i" onclick={() => moveSibling(c, 1)} aria-label="Move {c.name} down">↓</button>
-								<button class="i" onclick={() => outdent(c)} disabled={!c.parentId} aria-label="Move {c.name} out one level">←</button>
-								<button class="i" onclick={() => indent(c)} aria-label="Nest {c.name} in the category above">→</button>
-								<button class="i" onclick={() => add(c.id)} aria-label="Add a subcategory to {c.name}">+</button>
-							</span>
-						</li>
-					{/each}
+			{#if adding === n.id}
+				<div class="adding">{@render addForm(n.id, `Name of the new directory inside ${n.name}`)}</div>
+			{/if}
+			{#if visibleKids(n.children).length}
+				<ul class="tree">
+					{#each visibleKids(n.children) as c (c.id)}{@render row(c, depth + 1)}{/each}
 				</ul>
-			{:else}
-				<p class="empty">No categories yet. Add one, or start from the starter set (Geography, History, People, Culture, Technology).</p>
 			{/if}
-		</section>
+		</li>
+	{/snippet}
 
-		<section class="box" aria-labelledby="cat-h">
-			{#if selected}
-				<h2 id="cat-h">Edit “{selected.name}”</h2>
-				<label class="field"><span class="label">Name</span><input type="text" maxlength="80" bind:value={selected.name} /></label>
-				<label class="field"><span class="label">Description</span><textarea rows="2" maxlength="400" bind:value={selected.description}></textarea></label>
-				<fieldset class="field icons">
-					<legend class="label">Icon</legend>
-					{#each CATEGORY_ICONS as ic (ic)}
-						<label class="icon-opt" title={ic}><input type="radio" bind:group={selected.icon} value={ic} /><Icon name={ic} size={18} label={ic} /></label>
-					{/each}
-				</fieldset>
-				<label class="field"><span class="label">Who sees it</span>
-					<select bind:value={selected.visibility}><option value="members">Everyone in the campaign</option><option value="gm">GM only (with its subcategories)</option></select>
-				</label>
-				<fieldset class="field">
-					<legend class="label">Entries</legend>
-					<ol class="items">
-						{#each selected.entryIds as eid, i (eid)}
-							{@const e = data.entries.find((x) => x.id === eid)}
-							<li>
-								<span class="grow">{e?.name ?? 'Missing entry'}{e?.gmOnly ? ' (GM only)' : ''}</span>
-								<button class="i" disabled={i === 0} onclick={() => { const a = [...selected.entryIds]; [a[i - 1], a[i]] = [a[i], a[i - 1]]; selected.entryIds = a; }} aria-label="Move {e?.name} up">↑</button>
-								<button class="i" onclick={() => (selected.entryIds = selected.entryIds.filter((x) => x !== eid))} aria-label="Remove {e?.name}"><Icon name="close" size={14} /></button>
-							</li>
-						{/each}
-					</ol>
-					<EntrySelect id="add-entry" entries={data.entries} exclude={selected.entryIds} emptyLabel="Add an entry…" onchange={(v) => v && (selected.entryIds = [...selected.entryIds, v])} />
-				</fieldset>
-				<fieldset class="field">
-					<legend class="label">Also include automatically</legend>
-					<div class="checks">
-						{#each ALL_KINDS as k (k)}
-							<label class="check"><input type="checkbox" checked={selected.autoKinds.includes(k)} onchange={(e) => (selected.autoKinds = e.currentTarget.checked ? [...selected.autoKinds, k] : selected.autoKinds.filter((x: EntryKind) => x !== k))} /> Every {KINDS[k].singular.toLocaleLowerCase()}</label>
-						{/each}
-					</div>
-					<div class="checks">
-						{#each [...new Set([...data.tags, ...selected.autoTags])] as t (t)}
-							<label class="check"><input type="checkbox" checked={selected.autoTags.includes(t)} onchange={(e) => (selected.autoTags = e.currentTarget.checked ? [...selected.autoTags, t] : selected.autoTags.filter((x) => x !== t))} /> Tagged #{t}</label>
-						{/each}
-					</div>
-					<div class="row">
-						<input type="text" placeholder="Another tag" bind:value={newTag} aria-label="Include entries with this tag" />
-						<button class="btn small" onclick={() => { const t = newTag.trim().toLocaleLowerCase(); if (t && !selected.autoTags.includes(t)) selected.autoTags = [...selected.autoTags, t]; newTag = ''; }}>Add tag</button>
-					</div>
-				</fieldset>
-				<button class="btn ghost danger" onclick={() => remove(selected)}><Icon name="trash" size={16} /> Delete category</button>
-			{:else}
-				<h2 id="cat-h">Category</h2>
-				<p class="hint">Choose a category on the left to edit it.</p>
+	<section class="panel" aria-labelledby="tree-h">
+		<div class="bar">
+			<h2 id="tree-h">World</h2>
+			{#if data.archivedCount}
+				<label class="check"><input type="checkbox" bind:checked={showArchived} /> Show archived ({data.archivedCount})</label>
 			{/if}
-		</section>
-	</div>
+		</div>
+		{#if visibleKids(data.tree).length}
+			<ul class="tree top">
+				{#each visibleKids(data.tree) as n (n.id)}{@render row(n, 0)}{/each}
+			</ul>
+			{#if dragging && index.parent.get(dragging.id)}
+				<div
+					class="root-drop"
+					class:into={spot?.id === '__root__'}
+					role="group"
+					aria-label="Top level"
+					ondragover={(e) => {
+						const s: Spot = { id: '__root__', where: 'into' };
+						if (!allowed(s)) {
+							e.preventDefault();
+							spot = s;
+						}
+					}}
+					ondragleave={() => spot?.id === '__root__' && (spot = null)}
+					ondrop={drop}
+				>
+					{rootFull ? `The top level already has ${limit} directories` : 'Drop here to move to the top level'}
+				</div>
+			{/if}
+		{:else}
+			<p class="empty">No directories yet. The World starts empty: name your first directory above, whatever suits your campaign.</p>
+		{/if}
+		{#if data.unfiled}<p class="hint">{data.unfiled} {data.unfiled === 1 ? 'entry is' : 'entries are'} not in a directory and sit at the World root.</p>{/if}
+	</section>
 </div>
 
 <style>
 	.page {
-		display: flex;
-		flex-direction: column;
-		gap: 0.75rem;
-		max-width: 80rem;
+		max-width: 64rem;
 	}
-	.top {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: space-between;
-		align-items: flex-end;
-		gap: 0.75rem 1.5rem;
-	}
-	h1 {
-		font-size: clamp(1.9rem, 3.5vw, 2.5rem);
-		margin: 0.2rem 0;
-	}
-	h2 {
-		font-size: 1.05rem;
-	}
-	.sub,
-	.hint,
-	.state {
-		color: var(--ink-3);
-		font-size: 0.85rem;
-		max-width: 48rem;
-	}
-	.bar,
-	.row,
-	.tree-head {
-		display: flex;
-		gap: 0.5rem;
-		align-items: center;
-		flex-wrap: wrap;
-	}
-	.tree-head h2 {
-		flex: 1;
-	}
-	.status:empty {
-		display: none;
+	.intro {
+		max-width: 46rem;
+		color: var(--ink-2);
 	}
 	.status {
+		min-height: 1.5rem;
+		margin: 0.6rem 0;
 		font-weight: 700;
 	}
-	.box {
-		padding: 1rem;
-		background: var(--surface);
-		border: 1px solid var(--rule);
-		border-radius: var(--radius);
+	.status.error {
+		color: var(--danger, #a3352b);
+	}
+	.panel {
+		padding: 1rem 1.2rem;
+		margin-bottom: 1.2rem;
+	}
+	h2 {
+		font-size: 1.15rem;
+		margin: 0 0 0.6rem;
+	}
+	h2 .n {
+		font-size: 0.85rem;
+		color: var(--ink-3);
+		font-weight: 600;
+		margin-left: 0.4rem;
+	}
+	.bar {
 		display: flex;
-		flex-direction: column;
-		gap: 0.7rem;
-		min-width: 0;
-	}
-	.grid {
-		display: grid;
-		grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-		gap: 1rem;
-		align-items: start;
-	}
-	.two {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: 0.75rem;
-		align-items: end;
-	}
-	.field {
-		display: flex;
-		flex-direction: column;
-		gap: 0.3rem;
-		border: 0;
-		padding: 0;
-		margin: 0;
-	}
-	.label {
-		font-weight: 700;
-		font-size: 0.875rem;
-	}
-	input[type='text'],
-	textarea,
-	select {
-		width: 100%;
-		padding: 0.4rem 0.55rem;
-		border: 1px solid var(--rule-strong);
-		border-radius: var(--radius-sm);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-size: 0.9rem;
-	}
-	.row input {
-		flex: 1;
-	}
-	.check {
-		display: flex;
-		gap: 0.45rem;
+		flex-wrap: wrap;
 		align-items: center;
-		font-size: 0.9rem;
+		justify-content: space-between;
+		gap: 0.6rem;
 	}
-	.big {
-		font-weight: 700;
+	.add,
+	.rename {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		align-items: center;
 	}
-	.checks {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 0.2rem 0.75rem;
+	.add input[name='name'] {
+		flex: 1 1 14rem;
+	}
+	.adding {
+		margin: 0.35rem 0 0.35rem 2.2rem;
 	}
 	.tree {
 		list-style: none;
@@ -379,136 +342,110 @@
 		padding: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
+		gap: 0.35rem;
 	}
-	.node {
+	.tree .tree {
+		margin: 0.35rem 0 0 1.4rem;
+		padding-left: 0.8rem;
+		border-left: 2px solid var(--rule);
+	}
+	.card {
+		position: relative;
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.4rem;
-		padding: 0.3rem 0.4rem 0.3rem calc(0.4rem + var(--d) * 1.4rem);
+		gap: 0.5rem;
+		padding: 0.45rem 0.6rem;
+		border: 1px solid var(--rule);
 		border-radius: var(--radius-sm);
-		border: 1px solid transparent;
-		cursor: grab;
+		background: var(--surface);
 	}
-	.node:hover {
-		background: var(--surface-2);
+	.card.dragging {
+		opacity: 0.45;
 	}
-	.node.sel {
+	.card.into {
+		outline: 2px dashed var(--accent);
 		background: var(--accent-soft);
-		border-color: var(--accent-rule);
 	}
-	.node.before {
-		box-shadow: 0 -3px 0 var(--focus);
+	.card.before::before,
+	.card.after::after {
+		content: '';
+		position: absolute;
+		left: 0;
+		right: 0;
+		height: 3px;
+		background: var(--accent);
+		border-radius: 2px;
 	}
-	.node.inside {
-		outline: 2px solid var(--focus);
+	.card.before::before {
+		top: -3px;
 	}
-	.handle {
+	.card.after::after {
+		bottom: -3px;
+	}
+	.grip {
+		cursor: grab;
 		color: var(--ink-3);
+		display: inline-flex;
+	}
+	.icon {
+		display: inline-flex;
+		color: var(--dir-color, var(--ink-2));
+	}
+	.main {
+		flex: 1 1 14rem;
+		min-width: 0;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.3rem 0.6rem;
 	}
 	.name {
-		flex: 1;
-		min-width: 0;
-		text-align: left;
-		border: 0;
-		background: none;
 		font-weight: 700;
-		cursor: pointer;
-		padding: 0.15rem 0;
 	}
-	.count {
-		font-size: 0.75rem;
+	.meta {
+		font-size: 0.85rem;
 		color: var(--ink-3);
 	}
-	.acts {
+	.tools {
 		display: flex;
-		gap: 1px;
-		opacity: 0;
-	}
-	.node:hover .acts,
-	.node:focus-within .acts,
-	.node.sel .acts {
-		opacity: 1;
-	}
-	.i {
-		width: 1.5rem;
-		height: 1.5rem;
-		display: grid;
-		place-items: center;
-		border: 1px solid var(--rule);
-		border-radius: 4px;
-		background: var(--surface);
-		font-size: 0.75rem;
-		cursor: pointer;
-		padding: 0;
-	}
-	.i:disabled {
-		opacity: 0.35;
-	}
-	.icons {
-		flex-direction: row;
 		flex-wrap: wrap;
-		gap: 0.3rem;
-	}
-	.icons legend {
-		width: 100%;
-		margin-bottom: 0.3rem;
-	}
-	.icon-opt {
-		position: relative;
-		display: grid;
-		place-items: center;
-		width: 2.2rem;
-		height: 2.2rem;
-		border: 1px solid var(--rule);
-		border-radius: var(--radius-sm);
-		cursor: pointer;
-	}
-	.icon-opt input {
-		position: absolute;
-		opacity: 0;
-	}
-	.icon-opt:has(input:checked) {
-		border-color: var(--accent);
-		background: var(--accent-soft);
-		color: var(--accent);
-	}
-	.icon-opt:has(input:focus-visible) {
-		outline: 3px solid var(--focus);
-	}
-	.items {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 0.3rem;
-	}
-	.items li {
-		display: flex;
-		gap: 0.35rem;
 		align-items: center;
-		padding: 0.3rem 0.45rem;
-		border-radius: var(--radius-sm);
-		background: var(--surface-2);
-		font-size: 0.875rem;
+		gap: 0.15rem;
 	}
-	.grow {
-		flex: 1;
+	.tools form {
+		display: inline-flex;
 	}
-	.small {
-		min-height: 2rem;
-		font-size: 0.8125rem;
-		padding: 0.25rem 0.6rem;
+	.node.archived > .card {
+		border-style: dashed;
+		opacity: 0.75;
+	}
+	.chip.warn {
+		background: color-mix(in srgb, var(--danger, #a3352b) 14%, transparent);
 	}
 	.danger {
-		color: var(--hidden);
-		align-self: flex-start;
+		color: var(--danger, #a3352b);
 	}
-	@media (max-width: 900px) {
-		.grid,
-		.two {
-			grid-template-columns: minmax(0, 1fr);
-		}
+	.root-drop {
+		margin-top: 0.6rem;
+		padding: 0.7rem;
+		border: 2px dashed var(--rule-strong);
+		border-radius: var(--radius-sm);
+		text-align: center;
+		color: var(--ink-3);
+	}
+	.root-drop.into {
+		border-color: var(--accent);
+		color: var(--accent);
+	}
+	.hint,
+	.empty {
+		color: var(--ink-3);
+		font-size: 0.9rem;
+	}
+	.check {
+		display: inline-flex;
+		gap: 0.4rem;
+		align-items: center;
 	}
 </style>

@@ -21,7 +21,7 @@ docker compose up -d --build
 docker compose ps          # campaign-ledger should become "healthy"
 ```
 
-With an empty database the web service stops with "The database holds no ledger". Either import your data (below) or, to try the demo campaigns, set `LEDGER_DEMO_SEED=true` in `.env` and run `docker compose up -d` again.
+With an empty database the web service starts a new, blank campaign (name it with `LEDGER_CAMPAIGN_NAME`). To import existing data instead, import it (below) before the first start. To try the demo campaign, set `LEDGER_DEMO=true` in `.env` before the first start. One stack is one campaign: for a second campaign, run a second stack with its own project name, database volume and port (see docs/single-campaign.md).
 
 ## Moving your existing ledger.json into PostgreSQL
 
@@ -90,5 +90,5 @@ Nothing changes: `npm run dev` uses `data/ledger.json`. To develop against Postg
 ```sh
 export DATABASE_URL=postgres://postgres:dev@localhost:5432/postgres
 npm run build && npm run ledger -- migrate
-LEDGER_DEMO_SEED=true npm run dev
+LEDGER_DEMO=true npm run dev
 ```

@@ -4,13 +4,13 @@
 	let { data, children } = $props();
 	const base = $derived(`/admin/worlds/${data.world.id}`);
 	const tabs = $derived([
-		{ href: base, label: 'Explorer', match: (p: string) => p === base || p.startsWith(`${base}/directories`) || p.startsWith(`${base}/pages`) },
+		{ href: `${data.home}/appearance/directory`, label: 'Directory Manager', match: (p: string) => p.startsWith(`${base}/pages`) },
 		{ href: `${base}/templates`, label: 'Templates', match: (p: string) => p.startsWith(`${base}/templates`) },
 		{ href: `${base}/relationship-types`, label: 'Relationship types', match: (p: string) => p.startsWith(`${base}/relationship-types`) }
 	]);
 </script>
 
-<WorldShell world={data.world} admin viewer={data.viewer} viewers={data.viewers}>
+<WorldShell world={data.world} admin home={data.home} viewer={data.viewer} viewers={data.viewers}>
 	<nav class="admin-tabs" aria-label="World administration">
 		{#each tabs as t (t.href)}<a href={t.href} aria-current={t.match(page.url.pathname) ? 'page' : undefined}>{t.label}</a>{/each}
 	</nav>

@@ -9,6 +9,7 @@
 		summary: '',
 		body: '',
 		visibility: 'members' as const,
+		directoryId: data.directoryId,
 		tags: '',
 		role: 'npc',
 		title: '',
@@ -27,7 +28,7 @@
 <nav class="crumbs" aria-label="Breadcrumb">
 	<a href="/c/{data.campaign.slug}">Dashboard</a>
 	<span aria-hidden="true">/</span>
-	<a href="/c/{data.campaign.slug}/k/{data.kind}">{KINDS[data.kind].label}</a>
+	<a href="/c/{data.campaign.slug}/w">World</a>
 </nav>
 <h1>New entry</h1>
 {#key data.kind}

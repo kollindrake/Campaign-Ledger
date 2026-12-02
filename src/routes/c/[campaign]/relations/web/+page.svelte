@@ -274,6 +274,11 @@
 					</select>
 				</div>
 			</div>
+			<label for="ne-dir">Directory</label>
+			<select id="ne-dir" name="directoryId">
+				<option value="">World (not in a directory)</option>
+				{#each data.folders as f (f.id)}<option value={f.id}>{f.path}</option>{/each}
+			</select>
 			<label for="ne-sum">One-line summary <span class="opt">(optional)</span></label>
 			<input id="ne-sum" name="summary" maxlength="240" autocomplete="off" />
 			<div class="two">

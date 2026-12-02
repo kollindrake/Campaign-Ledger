@@ -50,16 +50,21 @@ npm start            # http://localhost:3000 (set PORT / ORIGIN to change)
 
 `npm start` sets `ORIGIN` to `http://localhost:$PORT` unless you set it, because SvelteKit rejects form posts (bookmarks, settings) whose origin doesn't match.
 
-## Demo data
+## One campaign, starting blank
 
-There is no database yet. The engineering brief targets PostgreSQL; until then the whole ledger is a JSON file on the server, `data/ledger.json`, created from `src/lib/server/seed.ts` on first start. Bookmarks, dashboard settings and themes are written back to it, so they survive refreshes and restarts. It is git-ignored. Uploaded banner images go in `data/uploads/`.
+One Campaign Ledger deployment is one campaign (one knowledge base). Run more campaigns as separate Docker Compose stacks, each with its own database and storage. See [docs/single-campaign.md](docs/single-campaign.md).
 
-The file carries a version number. An older file is migrated in place on start (`src/lib/server/migrations.ts`) after a copy is saved as `ledger.json.v<N>.bak`; your campaigns, bookmarks and settings are kept. Version 4 adds per-campaign themes. Version 5 adds the "Previously on" dashboard section, switched off, to each campaign. Version 6 adds relations between entries. Version 7 adds timelines, reminders, properties, property kits and webhooks, plus optional calendar settings (only filled where unset). A file from a newer build is never overwritten.
+A new installation starts **empty**: one campaign, one GM account ("Game Master"), and no directories, entries, templates or relationship types. Build the World in **Campaign settings → Directory Manager**. `LEDGER_CAMPAIGN_NAME` and `LEDGER_ADMIN_NAME` name them on first start.
 
-- Reset: `npm run reset-demo`, then restart the server.
+Without `DATABASE_URL` the ledger is a JSON file, `data/ledger.json` (git-ignored), created on first start. Uploaded images go in `data/uploads/`. An older file is migrated in place on start (`src/lib/server/migrations.ts`) after a copy is saved as `ledger.json.v<N>.bak`; nothing is deleted. A file from a newer build is never overwritten.
+
+- **Demonstration mode:** `LEDGER_DEMO=true npm run dev` on a new data file writes one demo campaign (The Long Spring). `LEDGER_DEMO=ninefold-tide`, `glass-prairie` or `cinder-atlas` picks another.
+- Start again: `npm run reset-demo` deletes the data file; the next start is blank (or the demo in demonstration mode).
 - Use another file: `LEDGER_DATA=/path/to/file.json npm run dev`.
 
-Sign-in is simulated. The **Viewing as** menu at the bottom of the sidebar switches between demo users (a cookie). Inés Calder is GM of all four campaigns; the others are players in some of them.
+Sign-in is simulated. The **Viewing as** menu at the bottom of the sidebar switches between the campaign's members (a cookie). Real accounts come next.
+
+### Demo campaigns (demonstration mode)
 
 | Route | Campaign | Layout |
 | --- | --- | --- |
@@ -143,6 +148,7 @@ node scripts/verify-themes.mjs     # themes and the sample Foundry screens; star
 node scripts/verify-worldbuilding.mjs  # timelines, calendars, properties, kits, webhooks; start from fresh demo data
 node scripts/verify-worlds.mjs     # world pages, administration, isolation; start from fresh demo data
 node scripts/verify-knowledge.mjs  # relationship types, links and embeds, history, templates, search; fresh demo data
+node scripts/verify-single-campaign.mjs  # blank install, Directory Manager, World sidebar, directory selector; NEW empty data file
 ```
 
 Screenshots land in `test-results/journeys/`, `test-results/themes/`, `test-results/worldbuilding/`, `test-results/worlds/` and `test-results/knowledge/`.

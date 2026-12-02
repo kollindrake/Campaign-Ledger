@@ -5,7 +5,7 @@ import { SLUG_RE, uniqueSlug } from '#lib/slug';
 import type { Directory, DirectorySort, Entry, EntryKind, LedgerData, Visibility } from '#lib/types';
 import { directoryRestricted } from './access';
 import { rememberSlug } from './pages';
-import { mutate } from './store';
+import { db, mutate } from './store';
 import { emptyDoc } from './worldify';
 
 // Directories: the folder tree of a world's knowledge base (data version 8).
@@ -18,6 +18,14 @@ export const DIR_NAME_MAX = 80;
 export const DIR_DESCRIPTION_MAX = 400;
 export const DIR_LANDING_MAX = 20_000;
 export const DIR_DEPTH_MAX = 32;
+/**
+ * At most this many live (not archived) directories at the top level, and at
+ * most this many directly inside any one directory. Enforced here, so every
+ * route that creates, moves or restores a directory is covered. A ledger that
+ * already has more (from before the limit) keeps them all; it just can't add
+ * to that level until someone tidies it up.
+ */
+export const DIR_CHILD_MAX = 6;
 export const DIRECTORY_SORTS: { value: DirectorySort; label: string }[] = [
 	{ value: 'manual', label: 'By hand' },
 	{ value: 'name', label: 'Name, A to Z' },
@@ -33,6 +41,25 @@ export function childDirectories(data: LedgerData, worldId: string, parentId: st
 	return directoriesOf(data, worldId)
 		.filter((d) => d.parentId === parentId && (includeArchived || !d.archivedAt))
 		.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
+}
+
+/** Live directories directly under a parent (the top level for null). */
+export function liveChildCount(data: LedgerData, worldId: string, parentId: string | null, exceptId?: string): number {
+	return data.directories.filter((d) => d.worldId === worldId && d.parentId === parentId && !d.archivedAt && d.id !== exceptId).length;
+}
+
+/** Why nothing more can go at this level, or null when there is room. */
+export function levelFull(data: LedgerData, worldId: string, parentId: string | null, exceptId?: string): string | null {
+	if (liveChildCount(data, worldId, parentId, exceptId) < DIR_CHILD_MAX) return null;
+	const parent = parentId ? data.directories.find((d) => d.id === parentId) : null;
+	return parent
+		? `“${parent.name}” already has ${DIR_CHILD_MAX} directories inside it. Move, archive or delete one first.`
+		: `The World already has ${DIR_CHILD_MAX} top-level directories. Move, archive or delete one first.`;
+}
+
+/** Pages are always listed by name, A to Z (directories keep their hand order). */
+export function sortByName(pages: Entry[]): Entry[] {
+	return [...pages].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.id.localeCompare(b.id));
 }
 
 /** Pages in one directory, in the directory's own order. */
@@ -131,7 +158,7 @@ export function directoryTreeOf(data: LedgerData, worldId: string, visible: Entr
 					.filter((d) => opts.gm || (d.visibility === 'members' && !d.archivedAt))
 					.map((d) => {
 						const children = build(d.id, depth + 1, parentHidden || d.visibility === 'gm' || !!d.archivedAt);
-						const pages = sortPages(d, byDir.get(d.id) ?? []).map(pageRow);
+						const pages = sortByName(byDir.get(d.id) ?? []).map(pageRow);
 						return {
 							id: d.id,
 							name: d.name,
@@ -149,7 +176,7 @@ export function directoryTreeOf(data: LedgerData, worldId: string, visible: Entr
 							total: pages.length + children.reduce((n, c) => n + c.total, 0)
 						};
 					});
-	return { tree: build(null, 0, false), loose: sortPages(null, byDir.get(null) ?? []).map(pageRow) };
+	return { tree: build(null, 0, false), loose: sortByName(byDir.get(null) ?? []).map(pageRow) };
 }
 
 // ---------- forms ----------
@@ -213,7 +240,7 @@ function validParent(data: LedgerData, worldId: string, parentId: string | null,
 }
 
 export function createDirectory(data: LedgerData, worldId: string, actorId: string, parentId: string | null, input: DirectoryInput): Result<Directory> {
-	const bad = validParent(data, worldId, parentId);
+	const bad = validParent(data, worldId, parentId) ?? levelFull(data, worldId, parentId);
 	if (bad) return { error: bad };
 	const taken = (s: string) => data.directories.some((d) => d.worldId === worldId && d.slug === s);
 	if (input.slug && taken(input.slug)) return { error: `Another directory in this world already uses “${input.slug}”.` };
@@ -271,6 +298,11 @@ export function moveDirectory(data: LedgerData, id: string, actorId: string, par
 	if (!dir) return { error: 'That directory no longer exists.' };
 	const bad = validParent(data, dir.worldId, parentId, id);
 	if (bad) return { error: bad };
+	// reordering inside the same parent is always allowed; moving in needs room
+	if (parentId !== dir.parentId && !dir.archivedAt) {
+		const full = levelFull(data, dir.worldId, parentId, id);
+		if (full) return { error: full };
+	}
 	return mutate((d) => {
 		const x = d.directories.find((y) => y.id === id)!;
 		x.parentId = parentId;
@@ -307,8 +339,16 @@ export function reorderPages(data: LedgerData, worldId: string, directoryId: str
 	});
 }
 
-/** Archive or restore a directory. Its pages stay where they are; players stop seeing them until it is restored. */
-export function setArchived(id: string, actorId: string, archived: boolean): boolean {
+/**
+ * Archive or restore a directory. Its pages stay where they are; players stop
+ * seeing them until it is restored. Restoring needs room at its level.
+ */
+export function setArchived(id: string, actorId: string, archived: boolean, data: LedgerData = db()): boolean | { error: string } {
+	if (!archived) {
+		const dir = data.directories.find((y) => y.id === id);
+		const full = dir?.archivedAt ? levelFull(data, dir.worldId, dir.parentId, id) : null;
+		if (full) return { error: full };
+	}
 	return mutate((d) => {
 		const x = d.directories.find((y) => y.id === id);
 		if (!x || !!x.archivedAt === archived) return false;

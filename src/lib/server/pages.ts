@@ -46,7 +46,8 @@ export function placeNewPage(
 		worldId,
 		campaignId: scope === 'campaign' ? campaign.id : null,
 		slug: uniqueSlug(page.name, (s) => slugTaken(data, worldId, s)),
-		directoryId: dir ?? defaultDirectoryFor(data, worldId, page.kind),
+		// null is a choice (the World root); only a missing choice falls back to the kind's default directory
+		directoryId: opts.directoryId === null ? null : (dir ?? defaultDirectoryFor(data, worldId, page.kind)),
 		parentId: parent
 	};
 }

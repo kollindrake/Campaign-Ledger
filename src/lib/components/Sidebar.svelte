@@ -5,7 +5,8 @@
 	import EntryLink from './EntryLink.svelte';
 	import Icon from './Icon.svelte';
 	import ModeSwitch from './ModeSwitch.svelte';
-	import type { DirectoryNode } from '#lib/home/view';
+	import WorldTree from './WorldTree.svelte';
+	import type { SidebarEntry, SidebarFolder } from '#lib/server/directory';
 
 	interface NavGroup {
 		id: string;
@@ -20,7 +21,7 @@
 		bookmarks,
 		relationCount = 0,
 		role,
-		directory = null,
+		worldTree = null,
 		mode = 'manage',
 		isGm = false,
 		hasCharacter = false,
@@ -31,12 +32,13 @@
 		onToggle,
 		onClose
 	}: {
-		campaign: { slug: string; name: string; tagline: string; cover: SceneArt; updatedLabel: string };
+		campaign: { id: string; slug: string; name: string; tagline: string; cover: SceneArt; updatedLabel: string };
 		nav: NavGroup[];
 		bookmarks: EntryRef[];
 		relationCount?: number;
 		role: 'gm' | 'player';
-		directory?: { title: string; showInSidebar: boolean; nodes: DirectoryNode[] } | null;
+		/** the World section (directories from Directory Manager); null when switched off */
+		worldTree?: { folders: SidebarFolder[]; loose: SidebarEntry[] } | null;
 		mode?: 'manage' | 'present' | 'player';
 		isGm?: boolean;
 		hasCharacter?: boolean;
@@ -120,25 +122,31 @@
 			</li>
 		</ul>
 
-		{#if directory && directory.showInSidebar}
-			<div class="group" role="group" aria-labelledby="{inDrawer ? 'd' : 's'}-grp-dir">
-				<p class="group-label kicker" id="{inDrawer ? 'd' : 's'}-grp-dir"><span class="label">{directory.title}</span></p>
-				<ul class="nav-list">
-					<li>
-						<a class="ledger-nav-link" href="{base}/w" aria-current={current(`${base}/w`)} title={rail ? directory.title : undefined}>
-							<Icon name="globe" /><span class="label">Browse all</span>
-						</a>
-					</li>
-					{#each directory.nodes as n (n.id)}
-						{@const href = `${base}/w/${n.id}`}
+		{#if worldTree}
+			<div class="group" role="group" aria-labelledby="{inDrawer ? 'd' : 's'}-grp-world">
+				<div class="group-head">
+					<p class="group-label kicker" id="{inDrawer ? 'd' : 's'}-grp-world"><span class="label">World</span></p>
+					{#if role === 'gm' && !rail}
+						<a class="mini label" href="{base}/new" title="New entry" aria-label="New entry"><Icon name="plus" size={15} /></a>
+						<a class="mini label" href="{base}/appearance/directory" title="Directory Manager" aria-label="Directory Manager"><Icon name="settings" size={15} /></a>
+					{/if}
+				</div>
+				{#if rail}
+					<ul class="nav-list">
 						<li>
-							<a class="ledger-nav-link" {href} aria-current={path.startsWith(href) ? 'page' : undefined} title={rail ? n.name : undefined}>
-								<Icon name={n.icon} /><span class="label">{n.name}</span>
-								<span class="count label">{n.total}</span>
+							<a class="ledger-nav-link" href="{base}/w" aria-current={path.startsWith(`${base}/w`) ? 'page' : undefined} title="World">
+								<Icon name="globe" /><span class="label">World</span>
 							</a>
 						</li>
-					{/each}
-				</ul>
+					</ul>
+				{:else}
+					<WorldTree tree={worldTree} {base} storageKey="ledger.world.{campaign.id}" idPrefix={inDrawer ? 'd' : 's'} />
+					{#if !worldTree.folders.length && !worldTree.loose.length}
+						<p class="world-empty">
+							{#if role === 'gm'}Nothing here yet. Make your first directory in <a href="{base}/appearance/directory">Directory Manager</a>, or <a href="{base}/new">write an entry</a>.{:else}Nothing shared yet.{/if}
+						</p>
+					{/if}
+				{/if}
 			</div>
 		{/if}
 
@@ -170,8 +178,13 @@
 					</a>
 				</li>
 				<li>
-					<a class="ledger-nav-link" href="{base}/appearance" aria-current={path.startsWith(`${base}/appearance`) ? 'page' : undefined} title={rail ? 'Appearance' : undefined}>
+					<a class="ledger-nav-link" href="{base}/appearance" aria-current={path.startsWith(`${base}/appearance`) && !path.startsWith(`${base}/appearance/directory`) ? 'page' : undefined} title={rail ? 'Appearance' : undefined}>
 						<Icon name="palette" /><span class="label">Appearance</span>
+					</a>
+				</li>
+				<li>
+					<a class="ledger-nav-link" href="{base}/appearance/directory" aria-current={path.startsWith(`${base}/appearance/directory`) ? 'page' : undefined} title={rail ? 'Directory Manager' : undefined}>
+						<Icon name="list" /><span class="label">Directory Manager</span>
 					</a>
 				</li>
 				<li>
@@ -330,6 +343,31 @@
 	}
 	.group-label {
 		padding: 0 0.6rem 0.2rem;
+	}
+	.group-head {
+		display: flex;
+		align-items: center;
+		gap: 0.15rem;
+	}
+	.group-head .group-label {
+		flex: 1;
+	}
+	.mini {
+		display: grid;
+		place-items: center;
+		width: 1.75rem;
+		height: 1.75rem;
+		border-radius: var(--radius-sm);
+		color: var(--ink-3);
+	}
+	.mini:hover {
+		background: var(--surface-2);
+		color: var(--ink);
+	}
+	.world-empty {
+		padding: 0.2rem 0.6rem;
+		font-size: 0.85rem;
+		color: var(--ink-3);
 	}
 	.bookmarks {
 		list-style: none;

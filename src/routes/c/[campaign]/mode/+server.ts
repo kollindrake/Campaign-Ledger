@@ -2,11 +2,12 @@ import { error, redirect } from '@sveltejs/kit';
 import { realRoleIn } from '#lib/server/access';
 import { db } from '#lib/server/store';
 import { modeCookie } from '#lib/server/view-mode';
+import { servedCampaign } from '#lib/server/instance';
 
 // Switch view mode (Management, Presentation, Player preview) for one campaign.
 // A form post, so it works without JavaScript and can't be triggered by a link.
 export const POST = async ({ params, locals, request, cookies }) => {
-	const campaign = db().campaigns.find((c) => c.slug === params.campaign);
+	const campaign = servedCampaign(db(), params.campaign);
 	const role = campaign && realRoleIn(campaign, locals.viewer);
 	if (!campaign || !role) error(404, 'Not found');
 	const form = await request.formData();

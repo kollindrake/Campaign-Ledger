@@ -15,10 +15,12 @@ import { timeAgo } from '#lib/time';
 import { toMarkdown } from '#lib/richtext';
 import { saveEntryText } from '#lib/server/entries';
 import { saveBannerUpload } from '#lib/server/themes';
+import { servedCampaign } from '#lib/server/instance';
+import { canSeeFolder, folderTrail, OWN_GROUP_KINDS } from '#lib/server/directory';
 
 function context(slug: string, viewerId: string) {
 	const data = db();
-	const campaign = data.campaigns.find((c) => c.slug === slug);
+	const campaign = servedCampaign(data, slug);
 	const viewer = data.users.find((u) => u.id === viewerId)!;
 	if (!campaign || !roleIn(campaign, viewer)) error(404, 'Not found');
 	return { data, campaign, viewer };
@@ -52,8 +54,15 @@ export const load = ({ params, locals, url }) => {
 		};
 	}
 
+	// Breadcrumb: where the entry sits in the World (kinds with their own group keep that list when unfiled).
+	const trail = folderTrail(data, entry.directoryId).filter((d) => {
+		const dir = data.directories.find((x) => x.id === d.id);
+		return !!dir && canSeeFolder(campaign, viewer, dir);
+	});
 	return {
 		entry: { ...detail, updatedLabel: timeAgo(detail.updatedAt) },
+		trail,
+		kindList: !trail.length && OWN_GROUP_KINDS.includes(entry.kind),
 		relations: relationsOf(data, viewer, campaign, params.id),
 		leftOpenForm: leftOpenForm(data, campaign, viewer, params.id),
 		properties: propertyViews(data, viewer, campaign, entry),

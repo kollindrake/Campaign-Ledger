@@ -1,9 +1,8 @@
 import { error } from '@sveltejs/kit';
-import { SLUG_RE, uniqueSlug } from '#lib/slug';
 import type { Campaign, Entry, LedgerData, User, World, WorldRole } from '#lib/types';
 import { restrictedForPlayers } from './access';
 import { previewingAsPlayer } from './view-mode';
-import { db, mutate } from './store';
+import { db } from './store';
 
 // Worlds: who belongs to one, and what they may read outside a campaign
 // (the /worlds pages and /admin). Inside a campaign the campaign rules in
@@ -88,42 +87,7 @@ export function campaignFor(data: LedgerData, viewer: User, e: Entry): Campaign 
 	return campaignsOfWorld(data, e.worldId).find((c) => c.members.some((m) => m.userId === viewer.id)) ?? null;
 }
 
-// ---------- creating and editing worlds ----------
-
-export const WORLD_NAME_MAX = 120;
-export const WORLD_SUMMARY_MAX = 400;
-
-export function readWorldForm(form: FormData): { name: string; summary: string; slug: string | null } | { error: string } {
-	const name = String(form.get('name') ?? '').trim().replace(/\s+/g, ' ');
-	const summary = String(form.get('summary') ?? '').trim().replace(/\s+/g, ' ');
-	const slugRaw = String(form.get('slug') ?? '').trim().toLowerCase();
-	if (!name) return { error: 'Give the world a name.' };
-	if (name.length > WORLD_NAME_MAX) return { error: `Keep the name under ${WORLD_NAME_MAX} characters.` };
-	if (summary.length > WORLD_SUMMARY_MAX) return { error: `Keep the summary under ${WORLD_SUMMARY_MAX} characters.` };
-	if (slugRaw && (!SLUG_RE.test(slugRaw) || slugRaw.length > 60)) return { error: 'Use lowercase letters, digits and dashes for the address.' };
-	return { name, summary, slug: slugRaw || null };
-}
-
-/** A new, empty world owned by its creator. */
-export function createWorld(viewer: User, input: { name: string; summary: string; slug: string | null }): World | { error: string } {
-	return mutate((d) => {
-		if (input.slug && d.worlds.some((w) => w.slug === input.slug)) return { error: `Another world already uses “${input.slug}”.` };
-		const slug = input.slug ?? uniqueSlug(input.name, (s) => d.worlds.some((w) => w.slug === s));
-		let id = `w-${slug}`;
-		for (let n = 2; d.worlds.some((w) => w.id === id); n++) id = `w-${slug}-${n}`;
-		const now = new Date().toISOString();
-		const w: World = { id, slug, name: input.name, summary: input.summary, members: [{ userId: viewer.id, role: 'owner' }], createdAt: now, updatedAt: now, archivedAt: null };
-		d.worlds.push(w);
-		return structuredClone(w);
-	});
-}
-
-/** Name and summary. A world's address is fixed once created, so published links never break. */
-export function updateWorld(worldId: string, input: { name: string; summary: string }): World | { error: string } {
-	return mutate((d) => {
-		const w = d.worlds.find((x) => x.id === worldId);
-		if (!w) return { error: 'That world no longer exists.' };
-		Object.assign(w, { name: input.name, summary: input.summary, updatedAt: new Date().toISOString() });
-		return structuredClone(w);
-	});
-}
+// ---------- the world record ----------
+// One deployment is one campaign with one world; there is no way to create
+// another world (more campaigns run as separate stacks). The world record
+// stays as the container its pages, directories and templates point at.

@@ -6,6 +6,7 @@ import { mutate } from './store';
 import { isGm, LABEL_MAX, makeRelation, newId, readRelationForm } from './relations';
 import { CREATABLE } from '#lib/relations';
 import type { Entry, EntryKind, Visibility } from '#lib/types';
+import { canSeeFolder } from './directory';
 
 type Ev = RequestEvent<{ campaign: string }>;
 
@@ -97,10 +98,18 @@ export const relationActions = {
 		if (other && !label) return fail(400, { entryError: 'Describe how the new entry relates, or choose “Don’t connect it yet”.' });
 		if (label.length > LABEL_MAX) return fail(400, { entryError: `Keep the description under ${LABEL_MAX} characters.` });
 
+		// the directory selector: '' is the World root
+		let directoryId: string | null | undefined = undefined;
+		if (form.has('directoryId')) {
+			directoryId = String(form.get('directoryId') ?? '') || null;
+			const dir = directoryId ? data.directories.find((d) => d.id === directoryId && d.worldId === campaign.worldId) : null;
+			if (directoryId && (!dir || dir.archivedAt || !canSeeFolder(campaign, viewer, dir))) return fail(400, { entryError: 'That directory is not available.' });
+		}
+
 		const now = new Date().toISOString();
 		const entry: Entry = {
 			id: newId(campaign.slug.slice(0, 2)),
-			...placeNewPage(data, campaign, { kind, name, character: kind === 'character' ? { role: 'npc' } : undefined }),
+			...placeNewPage(data, campaign, { kind, name, character: kind === 'character' ? { role: 'npc' } : undefined }, { directoryId }),
 			kind,
 			name,
 			summary,

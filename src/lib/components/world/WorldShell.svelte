@@ -3,7 +3,8 @@
 	import { page } from '$app/state';
 	import Icon from '../Icon.svelte';
 
-	// Frame for the world pages (/worlds) and world administration (/admin).
+	// Frame for the knowledge-base tools that are not campaign settings yet
+	// (/admin/worlds/:id: templates, relationship types, page settings).
 	// Plain Ledger styling: world websites get their own themes in a later
 	// phase (see docs/architecture/world-architecture.md, Phase 5).
 	let {
@@ -11,6 +12,7 @@
 		world = null,
 		admin = false,
 		canAdmin = false,
+		home = '/',
 		viewer,
 		viewers,
 		children
@@ -20,6 +22,8 @@
 		world?: { id: string; slug: string; name: string } | null;
 		admin?: boolean;
 		canAdmin?: boolean;
+		/** the campaign's address */
+		home?: string;
 		viewer: { id: string; name: string };
 		viewers: { id: string; name: string }[];
 		children: Snippet;
@@ -31,24 +35,10 @@
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="topbar">
 	<nav class="crumbs" aria-label="Site">
-		<a class="brand" href="/worlds"><Icon name="globe" size={18} /> Worlds</a>
-		{#if world}
-			<span aria-hidden="true">/</span>
-			<a href="/worlds/{world.slug}" aria-current={!admin && page.url.pathname === `/worlds/${world.slug}` ? 'page' : undefined}>{world.name}</a>
-			{#if admin}<span aria-hidden="true">/</span><a href="/admin/worlds/{world.id}">Manage</a>{/if}
-		{:else if admin}
-			<span aria-hidden="true">/</span><a href="/admin">Manage</a>
-		{/if}
+		<a class="brand" href={home}><Icon name="home" size={18} /> {world?.name ?? 'Campaign'}</a>
+		{#if admin}<span aria-hidden="true">/</span><a href="{home}/appearance/directory">Campaign settings</a>{/if}
 	</nav>
 	<div class="right">
-		{#if world && !admin && !page.url.pathname.endsWith('/search')}
-			<form method="GET" action="/worlds/{world.slug}/search" class="find" role="search">
-				<label for="world-find" class="visually-hidden">Search {world.name}</label>
-				<input id="world-find" name="q" type="search" placeholder="Search this world" />
-			</form>
-		{/if}
-		{#if world && canAdmin && !admin}<a class="btn ghost" href="/admin/worlds/{world.id}"><Icon name="settings" size={16} /> Manage world</a>{/if}
-		{#if world && admin}<a class="btn ghost" href="/worlds/{world.slug}"><Icon name="book" size={16} /> Read</a>{/if}
 		<form method="POST" action="/viewer" class="viewer">
 			<label for="world-viewer" class="kicker">Viewing as</label>
 			<select id="world-viewer" name="viewer" onchange={(e) => e.currentTarget.form?.requestSubmit()}>
@@ -64,15 +54,6 @@
 </main>
 
 <style>
-	.find input {
-		width: min(16rem, 50vw);
-		padding: 0.4rem 0.6rem;
-		border: var(--border-w, 1px) solid var(--rule-strong);
-		border-radius: var(--radius-sm);
-		background: var(--paper);
-		color: var(--ink);
-		font: inherit;
-	}
 	.topbar {
 		display: flex;
 		flex-wrap: wrap;

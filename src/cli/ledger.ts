@@ -1,10 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { connect, migrateSchema, pendingMigrations, redact, waitForDb, type Db } from '#lib/server/db/connect';
-import { importLedger, upgradeStoredData, type ImportReport } from '#lib/server/db/import';
+import { importLedger, prepare, upgradeStoredData, type ImportReport } from '#lib/server/db/import';
 import { getMeta, loadLedger, tableCounts, DATA_VERSION_KEY } from '#lib/server/db/ledger';
 import { CURRENT_VERSION } from '#lib/server/migrations';
 import { WRITER_LOCK } from '#lib/server/store';
+import { keepOneCampaign } from '#lib/server/instance';
 import { sql } from 'kysely';
 
 // Operations command line, bundled to build-cli/ledger.js (npm run build).
@@ -13,10 +14,13 @@ import { sql } from 'kysely';
 //   node build-cli/ledger.js status                   schema, data version and row counts
 //   node build-cli/ledger.js import-json FILE [--dry-run]
 //   node build-cli/ledger.js export-json FILE         database -> JSON data file (rollback path)
+//   node build-cli/ledger.js split-campaign FILE SLUG OUT
+//                                                     JSON data file -> one campaign's own JSON data file
+//                                                     (no database needed; import OUT into that campaign's stack)
 //
 // DATABASE_URL selects the database. Nothing here prints it.
 
-const USAGE = `Usage: ledger <migrate|status|import-json FILE [--dry-run]|export-json FILE>`;
+const USAGE = `Usage: ledger <migrate|status|import-json FILE [--dry-run]|export-json FILE|split-campaign FILE SLUG OUT>`;
 
 function database(): Db {
 	const url = process.env.DATABASE_URL;
@@ -57,6 +61,21 @@ async function main(argv: string[]) {
 	const args = rest.filter((a) => !a.startsWith('--'));
 	if (!cmd || cmd === 'help' || cmd === '--help') {
 		console.log(USAGE);
+		return 0;
+	}
+	if (cmd === 'split-campaign') {
+		// One deployment is one campaign. A ledger from before that may hold
+		// several: write one of them, with its world and accounts, to its own
+		// file for its own stack. The source file is only read.
+		const [file, slug, out] = args;
+		if (!file || !slug || !out) throw new Error(USAGE);
+		if (fs.existsSync(out)) throw new Error(`${out} exists; choose a new file name.`);
+		const prepared = prepare(fs.readFileSync(file, 'utf8'));
+		if (!prepared.data) throw new Error(prepared.error ?? 'Could not read the data file.');
+		const one = keepOneCampaign(prepared.data, slug);
+		if (!one) throw new Error(`No campaign “${slug}” in ${file}. It has: ${prepared.data.campaigns.map((c) => c.slug).join(', ')}.`);
+		fs.writeFileSync(out, JSON.stringify(one, null, '\t'), { flag: 'wx', mode: 0o600 });
+		console.log(`Wrote ${one.campaigns[0].name}: ${one.entries.length} entries, ${one.directories.length} directories, ${one.users.length} accounts, to ${out}`);
 		return 0;
 	}
 	const db = database();

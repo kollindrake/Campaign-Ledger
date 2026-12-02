@@ -5,6 +5,7 @@
 	import { page } from '$app/state';
 	import type { Mentionable } from './MentionInput.svelte';
 	import MarkdownEditor from './markdown/MarkdownEditor.svelte';
+	import DirectoryPicker from './DirectoryPicker.svelte';
 
 	// One editor for every entry kind: shared fields first, then the few
 	// settings that belong to the kind. Used by "New entry" and "Edit".
@@ -22,6 +23,8 @@
 		summary: string;
 		body: string;
 		visibility: 'gm' | 'members';
+		/** '' is the World root */
+		directoryId: string;
 		tags: string;
 		role: string;
 		title: string;
@@ -45,7 +48,7 @@
 	}: {
 		values: Values;
 		creating: boolean;
-		options: { entries: (Mentionable & { gmOnly: boolean })[]; calendars: CalendarOption[]; factions: { id: string; name: string }[]; players: { id: string; name: string }[]; kits: { id: string; name: string; count: number }[]; templates?: { id: string; name: string; count: number }[] };
+		options: { entries: (Mentionable & { gmOnly: boolean })[]; calendars: CalendarOption[]; factions: { id: string; name: string }[]; players: { id: string; name: string }[]; kits: { id: string; name: string; count: number }[]; templates?: { id: string; name: string; count: number }[]; folders: { id: string; path: string; depth: number }[] };
 		eventDates?: Record<string, CalendarDateParts>;
 		error?: string | null;
 		kinds: EntryKind[];
@@ -94,6 +97,7 @@
 		<label for="ef-name">Name</label>
 		<input id="ef-name" name="name" value={values.name} required maxlength="120" autocomplete="off" />
 	</div>
+	<DirectoryPicker folders={options.folders} value={values.directoryId} {creating} />
 	<div class="field">
 		<label for="ef-summary">Summary <span class="hint">one line, shown in lists and search</span></label>
 		<input id="ef-summary" name="summary" value={values.summary} maxlength="400" autocomplete="off" />
@@ -308,17 +312,6 @@
 				<option value="gm">GM only</option>
 			</select>
 		</div>
-		{#if creating}
-			<div class="field">
-				<label for="ef-scope">Shared with</label>
-				<select id="ef-scope" name="scope" aria-describedby="ef-scope-hint">
-					<option value="">Default for the kind</option>
-					<option value="world">Every campaign in the world</option>
-					<option value="campaign">This campaign only</option>
-				</select>
-				<p class="hint" id="ef-scope-hint">By default sessions and player characters stay in this campaign; everything else is shared by the world.</p>
-			</div>
-		{/if}
 		{#if creating && options.templates?.length}
 			<div class="field">
 				<label for="ef-tpl">Template</label>

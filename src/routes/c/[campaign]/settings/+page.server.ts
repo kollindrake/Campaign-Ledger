@@ -16,6 +16,9 @@ export const load = ({ params, locals }) => {
 	const { campaign, data } = gmOnly(params.campaign, locals.viewer);
 	return {
 		settings: {
+			name: campaign.name,
+			tagline: campaign.tagline,
+			intro: campaign.intro,
 			sections: campaign.sections,
 			navGroups: campaign.navGroups,
 			coverPreset: campaign.coverPreset,
@@ -39,10 +42,19 @@ export const actions = {
 		if (!(cover in COVER_PRESETS)) return fail(400, { message: 'Pick a cover image.' });
 		const layout = String(form.get('layout')) as LayoutId;
 		if (!['explore', 'session', 'directory', 'world'].includes(layout)) return fail(400, { message: 'Unknown layout.' });
+		const name = String(form.get('name') ?? campaign.name).trim().replace(/\s+/g, ' ');
+		if (!name) return fail(400, { message: 'Give the campaign a name.' });
+		if (name.length > 120) return fail(400, { message: 'Keep the campaign name under 120 characters.' });
+		const tagline = String(form.get('tagline') ?? campaign.tagline).trim().replace(/\s+/g, ' ').slice(0, 200);
+		const intro = String(form.get('intro') ?? campaign.intro).trim().slice(0, 4000);
 		const groups = form.getAll('nav').map(String).filter((g) => NAV_GROUPS.some((n) => n.id === g)) as NavGroupId[];
 
 		mutate((d) => {
 			const c = d.campaigns.find((x) => x.id === campaign.id)!;
+			// the campaign and its knowledge base are one thing: keep the world's name in step
+			const w = d.worlds.find((x) => x.id === c.worldId);
+			if (w && (w.name !== name || w.summary !== tagline)) Object.assign(w, { name, summary: tagline, updatedAt: new Date().toISOString() });
+			Object.assign(c, { name, tagline, intro });
 			c.accent = accent;
 			c.coverPreset = cover;
 			c.cover = COVER_PRESETS[cover].art;

@@ -39,6 +39,22 @@
 				}
 			}}
 	>
+		<fieldset class="identity">
+			<legend>Campaign</legend>
+			<div class="field">
+				<label for="cs-name">Name</label>
+				<input id="cs-name" name="name" value={s.name} required maxlength="120" />
+			</div>
+			<div class="field">
+				<label for="cs-tagline">Tagline <span class="help">one line under the name</span></label>
+				<input id="cs-tagline" name="tagline" value={s.tagline} maxlength="200" />
+			</div>
+			<div class="field">
+				<label for="cs-intro">Introduction <span class="help">shown by the “About this campaign” section</span></label>
+				<textarea id="cs-intro" name="intro" rows="4" maxlength="4000">{s.intro}</textarea>
+			</div>
+		</fieldset>
+
 		<fieldset>
 			<legend>Sections, in reading order</legend>
 			<ol class="sections">
@@ -115,6 +131,17 @@
 </div>
 
 <style>
+	.identity .field {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+		margin-bottom: 0.6rem;
+		max-width: 40rem;
+	}
+	.identity input,
+	.identity textarea {
+		width: 100%;
+	}
 	.page {
 		max-width: 46rem;
 	}

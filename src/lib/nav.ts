@@ -81,7 +81,8 @@ export const KINDS: Record<EntryKind, KindInfo> = {
 };
 
 export const NAV_GROUPS: { id: NavGroupId; label: string; icon: IconName; kinds: EntryKind[] }[] = [
-	{ id: 'world', label: 'World', icon: 'globe', kinds: ['character', 'location', 'faction', 'article'] },
+	// the World group is the directory tree from Directory Manager (see sidebarTree), not fixed kinds
+	{ id: 'world', label: 'World', icon: 'globe', kinds: [] },
 	{ id: 'time', label: 'Time', icon: 'hourglass', kinds: ['calendar', 'timeline', 'event'] },
 	{ id: 'sessions', label: 'Sessions', icon: 'dice', kinds: ['session'] },
 	// not entry kinds: links to campaign configuration (see navFor)

@@ -2,6 +2,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import DirectoryTree from '#lib/components/home/DirectoryTree.svelte';
 	import EntryCard from '#lib/components/home/EntryCard.svelte';
+	import RichText from '#lib/components/RichText.svelte';
 
 	let { data } = $props();
 	const base = $derived(`/c/${data.campaign.slug}/w`);
@@ -24,21 +25,31 @@
 			{/each}
 		</nav>
 		<header class="head">
-			<span class="icon" aria-hidden="true"><Icon name={data.category.icon} size={28} /></span>
+			<span class="icon" aria-hidden="true" style:color={data.category.color}><Icon name={data.category.icon} size={28} /></span>
 			<div>
 				<h1>{data.category.name}</h1>
-				{#if data.category.gmOnly}<span class="chip gm gm-marker">GM-only category</span>{/if}
+				{#if data.category.gmOnly}<span class="chip gm gm-marker">GM only</span>{/if}
+				{#if data.category.archived}<span class="chip gm-marker">Archived</span>{/if}
 				{#if data.category.description}<p class="desc">{data.category.description}</p>{/if}
+				{#if data.gm && !data.legacy}
+					<p class="gm-tools" data-admin>
+						<a class="btn" href="/c/{data.campaign.slug}/new?directory={data.category.id}"><Icon name="plus" size={16} /> New entry here</a>
+						<a class="btn ghost" href="/c/{data.campaign.slug}/appearance/directory/{data.category.id}"><Icon name="settings" size={16} /> Directory settings</a>
+					</p>
+				{/if}
 			</div>
 		</header>
 
-		{#if data.children.length}
+		{#if data.landing.length}<div class="lore landing"><RichText body={data.landing} /></div>{/if}
+
+		{#if data.showIndex && data.children.length}
 			<section aria-labelledby="sub-h">
-				<h2 id="sub-h" class="ledger-section-title">Subcategories</h2>
+				<h2 id="sub-h" class="ledger-section-title">{data.legacy ? 'Subcategories' : 'Directories'}</h2>
 				<DirectoryTree nodes={data.children} style="tiles" />
 			</section>
 		{/if}
 
+		{#if data.showIndex}
 		<section aria-labelledby="ent-h">
 			<h2 id="ent-h" class="ledger-section-title">Entries <span class="n">{data.entries.total}</span></h2>
 			{#if data.entries.cards.length}
@@ -53,9 +64,10 @@
 					</nav>
 				{/if}
 			{:else}
-				<p class="empty">No entries in this category yet.</p>
+				<p class="empty">No entries here yet.</p>
 			{/if}
 		</section>
+		{/if}
 	</div>
 </div>
 
@@ -139,6 +151,15 @@
 	}
 	.cards li > :global(*) {
 		flex: 1;
+	}
+	.gm-tools {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		margin-top: 0.7rem;
+	}
+	.landing {
+		max-width: var(--measure);
 	}
 	.pager {
 		display: flex;

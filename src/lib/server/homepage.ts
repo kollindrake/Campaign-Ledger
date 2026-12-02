@@ -6,7 +6,7 @@ import { KINDS } from '#lib/nav';
 import { doc, refIds } from '#lib/richtext';
 import type { Campaign, CardVariant, DocNode, Entry, EntryKind, HomeBlock, HomepageLayout, LedgerData, User } from '#lib/types';
 import { roleIn, visibleEntries } from './access';
-import { categoryEntries, directoryOf, directoryTree, visibleCategories } from './directory';
+import { categoryEntries, findFolder, folderEntries, legacyCategory, worldTree } from './directory';
 import { presentDay } from './calendars';
 import { relationsFor } from './relations';
 import { mutate } from './store';
@@ -182,8 +182,13 @@ export function collectionEntries(ctx: Ctx, block: HomeBlock): Entry[] {
 				const tags = asList<string>(s.tags);
 				list = ctx.visible.filter((e) => (e.tags ?? []).some((t) => tags.includes(t.toLocaleLowerCase())));
 			} else if (source === 'category') {
-				const cat = visibleCategories(ctx.campaign, ctx.viewer).find((c) => c.id === s.categoryId);
-				list = cat ? categoryEntries(cat, ctx.visible, ctx.byId) : [];
+				// a directory from Directory Manager (its own entries), or a legacy encyclopedia category
+				const folder = findFolder(ctx.data, ctx.viewer, ctx.campaign, asStr(s.categoryId));
+				if (folder) list = folderEntries(folder.id, ctx.visible);
+				else {
+					const cat = legacyCategory(ctx.campaign, ctx.viewer, asStr(s.categoryId));
+					list = cat ? categoryEntries(cat, ctx.visible, ctx.byId) : [];
+				}
 				return asStr(s.sort) === 'name' ? list : sortEntries([...list], asStr(s.sort));
 			} else list = ctx.visible.filter((e) => e.kind !== 'calendar');
 			return sortEntries([...list], asStr(s.sort) || 'name');
@@ -212,19 +217,20 @@ function link(ctx: Ctx, l: LinkItem): ResolvedLink | null {
 		case 'kind':
 			return { label: l.label || KINDS[t.kind].label, href: `${ctx.base}/k/${t.kind}`, icon: KINDS[t.kind].icon, style: l.style, external: false };
 		case 'category': {
-			const c = visibleCategories(ctx.campaign, ctx.viewer).find((x) => x.id === t.id);
-			return c && directoryOf(ctx.campaign).enabled ? { label: l.label || c.name, href: `${ctx.base}/w/${c.id}`, icon: c.icon, style: l.style, external: false } : null;
+			const f = findFolder(ctx.data, ctx.viewer, ctx.campaign, t.id);
+			if (f && !f.archivedAt) return { label: l.label || f.name, href: `${ctx.base}/w/${f.slug}`, icon: f.icon, style: l.style, external: false };
+			const c = legacyCategory(ctx.campaign, ctx.viewer, t.id);
+			return c ? { label: l.label || c.name, href: `${ctx.base}/w/${c.id}`, icon: c.icon, style: l.style, external: false } : null;
 		}
 		case 'page': {
 			const pages = {
-				directory: ['World encyclopedia', '/w', 'globe'],
+				directory: ['World', '/w', 'globe'],
 				relations: ['Relations', '/relations', 'web'],
 				bookmarks: ['Bookmarks', '/bookmarks', 'bookmark'],
 				search: ['Search', '/search', 'search'],
 				random: ['Random entry', '/random', 'dice']
 			} as const;
 			const [label, path, icon] = pages[t.page];
-			if (t.page === 'directory' && !directoryOf(ctx.campaign).enabled) return null;
 			return { label: l.label || label, href: ctx.base + path, icon, style: l.style, external: false };
 		}
 		case 'url':
@@ -365,12 +371,12 @@ function resolveBlock(ctx: Ctx, b: HomeBlock): BlockView {
 			return { type: 'entryDirectory', groups };
 		}
 		case 'worldDirectory': {
-			const dir = directoryOf(c);
+			// the directories from Directory Manager (a legacy category id as the start still works)
 			return {
 				type: 'worldDirectory',
-				title: dir.title,
-				enabled: dir.enabled,
-				nodes: dir.enabled ? directoryTree(ctx.data, ctx.viewer, c, asStr(s.rootId) || null, ctx.visible) : [],
+				title: 'World',
+				enabled: true,
+				nodes: worldTree(ctx.data, ctx.viewer, c, asStr(s.rootId) || null, ctx.visible),
 				style: asStr(s.style),
 				showCounts: asBool(s.showCounts),
 				showDescriptions: asBool(s.showDescriptions)

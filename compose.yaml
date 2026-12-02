@@ -17,7 +17,12 @@ name: campaign-ledger
 x-ledger-env: &ledger-env
   DATABASE_URL: postgres://ledger:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@campaign-ledger-db:5432/ledger
   ORIGIN: ${ORIGIN:?set ORIGIN in .env}
+  # one stack = one campaign; a new database starts blank (LEDGER_DEMO=true for the demo campaign)
+  LEDGER_DEMO: ${LEDGER_DEMO:-false}
   LEDGER_DEMO_SEED: ${LEDGER_DEMO_SEED:-false}
+  LEDGER_CAMPAIGN_NAME: ${LEDGER_CAMPAIGN_NAME:-}
+  LEDGER_ADMIN_NAME: ${LEDGER_ADMIN_NAME:-}
+  LEDGER_CAMPAIGN: ${LEDGER_CAMPAIGN:-}
   BODY_SIZE_LIMIT: 9M
   ADDRESS_HEADER: ${ADDRESS_HEADER:-}
   XFF_DEPTH: ${XFF_DEPTH:-}

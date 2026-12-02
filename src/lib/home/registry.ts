@@ -108,12 +108,12 @@ const sourceFields = (defaultSource = 'kind', kinds: EntryKind[] = ['article']):
 		label: 'Entries',
 		kind: 'select',
 		default: defaultSource,
-		options: opt(['manual', 'Hand-picked'], ['kind', 'Every entry of some kinds'], ['tag', 'Entries with some tags'], ['category', 'A directory category'], ['all', 'All entries'])
+		options: opt(['manual', 'Hand-picked'], ['kind', 'Every entry of some kinds'], ['tag', 'Entries with some tags'], ['category', 'A directory'], ['all', 'All entries'])
 	},
 	{ key: 'entryIds', label: 'Pick entries', kind: 'entries', default: [], when: (s) => s.source === 'manual' },
 	{ key: 'kinds', label: 'Kinds', kind: 'kinds', default: kinds, when: (s) => s.source === 'kind' },
 	{ key: 'tags', label: 'Tags', kind: 'tags', default: [], when: (s) => s.source === 'tag' },
-	{ key: 'categoryId', label: 'Category', kind: 'category', default: '', when: (s) => s.source === 'category' },
+	{ key: 'categoryId', label: 'Directory', kind: 'category', default: '', when: (s) => s.source === 'category' },
 	{
 		key: 'sort',
 		label: 'Order',
@@ -378,14 +378,14 @@ export const BLOCKS: BlockDef[] = [
 	},
 	{
 		type: 'worldDirectory',
-		label: 'World directory',
+		label: 'World directories',
 		group: 'entries',
 		icon: 'globe',
-		description: 'The hierarchical world encyclopedia (set up in Appearance → World directory).',
+		description: 'The World’s directories (set up in Campaign settings → Directory Manager).',
 		title: 'World encyclopedia',
 		showTitle: true,
 		fields: [
-			{ key: 'rootId', label: 'Start from', kind: 'category', default: '', hint: 'Empty shows every top-level category.' },
+			{ key: 'rootId', label: 'Start from', kind: 'category', default: '', hint: 'Empty shows every top-level directory.' },
 			{ key: 'style', label: 'Style', kind: 'select', default: 'tiles', options: opt(['tiles', 'Category tiles'], ['tree', 'Expandable tree']) },
 			{ key: 'showCounts', label: 'Show entry counts', kind: 'toggle', default: true },
 			{ key: 'showDescriptions', label: 'Show descriptions', kind: 'toggle', default: true }

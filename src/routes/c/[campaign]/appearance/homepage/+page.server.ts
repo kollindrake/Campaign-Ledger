@@ -1,6 +1,6 @@
 import { error, fail } from '@sveltejs/kit';
 import { campaignContext } from '#lib/server/context';
-import { directoryOf } from '#lib/server/directory';
+import { directoryOf, folderOptions } from '#lib/server/directory';
 import { discardHomepageDraft, homepageEditorState, publishHomepage, saveHomepageDraft } from '#lib/server/homepage';
 import { mutate } from '#lib/server/store';
 import { saveBannerUpload } from '#lib/server/themes';
@@ -19,32 +19,32 @@ function gmOnly(slug: string, viewer: App.Locals['viewer']) {
 export const load = ({ params, locals }) => {
 	const { data, campaign, viewer } = gmOnly(params.campaign, locals.viewer);
 	const visible = visibleEntries(data, viewer, campaign);
-	const dir = directoryOf(campaign);
-	const depth = (id: string | null): number => {
-		let d = 0;
-		let p = dir.categories.find((c) => c.id === id)?.parentId ?? null;
-		while (p && d < 6) {
-			d++;
-			p = dir.categories.find((c) => c.id === p)?.parentId ?? null;
-		}
-		return d;
-	};
-	// categories in tree order
-	const ordered: { id: string; name: string; depth: number }[] = [];
-	const walk = (parent: string | null) => {
-		for (const c of dir.categories.filter((x) => x.parentId === parent)) {
-			ordered.push({ id: c.id, name: c.name, depth: depth(c.id) });
-			walk(c.id);
-		}
-	};
-	walk(null);
+	// Directories from Directory Manager, then any legacy encyclopedia categories still referenced by blocks.
+	const ordered: { id: string; name: string; depth: number }[] = folderOptions(data, viewer, campaign)
+		.filter((f) => !f.archived)
+		.map((f) => ({ id: f.id, name: f.path.split(' / ').at(-1)!, depth: f.depth }));
+	const legacy = directoryOf(campaign);
+	if (legacy.enabled) {
+		const depth = (id: string | null): number => {
+			let d = 0;
+			for (let p = legacy.categories.find((c) => c.id === id)?.parentId ?? null; p && d < 6; d++) p = legacy.categories.find((c) => c.id === p)?.parentId ?? null;
+			return d;
+		};
+		const walk = (parent: string | null) => {
+			for (const c of legacy.categories.filter((x) => x.parentId === parent)) {
+				ordered.push({ id: c.id, name: `${c.name} (old category)`, depth: depth(c.id) });
+				walk(c.id);
+			}
+		};
+		walk(null);
+	}
 	return {
 		editor: homepageEditorState(campaign, viewer.id),
 		layoutId: campaign.layout,
 		entries: pickableEntries(data, viewer, campaign),
 		calendars: visible.filter((e) => e.kind === 'calendar').map((e) => ({ id: e.id, name: e.name })),
 		categories: ordered,
-		directoryEnabled: dir.enabled,
+		directoryEnabled: true,
 		tags: [...new Set(visible.flatMap((e) => (e.tags ?? []).map((t) => t.toLocaleLowerCase())))].sort()
 	};
 };

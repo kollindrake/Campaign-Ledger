@@ -99,7 +99,12 @@
 <nav class="crumbs" aria-label="Breadcrumb">
 	<a href="/c/{data.campaign.slug}">Dashboard</a>
 	<span aria-hidden="true">/</span>
-	<a href="/c/{data.campaign.slug}/k/{e.ref.kind}">{kind.label}</a>
+	{#if data.kindList}
+		<a href="/c/{data.campaign.slug}/k/{e.ref.kind}">{kind.label}</a>
+	{:else}
+		<a href="/c/{data.campaign.slug}/w">World</a>
+		{#each data.trail as d (d.id)}<span aria-hidden="true">/</span><a href="/c/{data.campaign.slug}/w/{d.slug}">{d.name}</a>{/each}
+	{/if}
 </nav>
 
 <article class="entry" class:big class:portrait={isPortrait}>

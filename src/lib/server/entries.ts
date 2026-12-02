@@ -4,6 +4,7 @@ import { docFromShorthand, toShorthand } from '#lib/richtext';
 import { resolveTitleLinks } from '#lib/wikilinks';
 import type { CalendarDetail, Campaign, Entry, EntryKind, LedgerData, User, Visibility } from '#lib/types';
 import { canView, inScope, roleIn, visibleEntries } from './access';
+import { canSeeFolder, folderOptions } from './directory';
 import { placeNewPage, type PageScope } from './pages';
 import { newId, pickableEntries } from './relations';
 import { kitsFor } from './properties';
@@ -262,7 +263,19 @@ export function readEntryForm(data: LedgerData, viewer: User, campaign: Campaign
 	const scope: PageScope | null = scopeRaw === 'world' || scopeRaw === 'campaign' ? scopeRaw : null;
 	const tpl = str(form, 'templateId');
 	if (tpl && tpl !== 'none' && !templatesOf(data, campaign.worldId, { kind }).some((t) => t.id === tpl)) return { error: 'That template is not available for this kind of page.' };
-	return { kind, name, summary, body, visibility, tags, detail, scope, directoryId: str(form, 'directoryId') || null, templateId: tpl || null };
+	// The directory selector: '' files the entry at the World root. Left out of
+	// the form, a new entry goes to the default directory for its kind and an
+	// existing one stays where it is.
+	let directoryId: string | null | undefined = undefined;
+	if (form.has('directoryId')) {
+		directoryId = str(form, 'directoryId') || null;
+		if (directoryId && directoryId !== existing?.directoryId) {
+			const dir = data.directories.find((d) => d.id === directoryId && d.worldId === campaign.worldId);
+			if (!dir || !canSeeFolder(campaign, viewer, dir)) return { error: 'That directory is not available.' };
+			if (dir.archivedAt) return { error: `“${dir.name}” is archived. Restore it in Directory Manager first, or pick another directory.` };
+		}
+	}
+	return { kind, name, summary, body, visibility, tags, detail, scope, directoryId, templateId: tpl || null };
 }
 
 export function createEntry(campaign: Campaign, viewer: User, input: EntryInput, data: LedgerData = db()): Entry {
@@ -297,6 +310,10 @@ export function updateEntry(campaign: Campaign, viewer: User, id: string, input:
 		const e = d.entries.find((x) => x.id === id && inScope(x, campaign))!;
 		const before = { name: e.name, summary: e.summary, body: e.body, updatedAt: e.updatedAt, updatedBy: e.updatedBy };
 		Object.assign(e, { name: input.name, summary: input.summary, body: input.body, visibility: input.visibility, tags: input.tags, ...input.detail, updatedAt: new Date().toISOString(), updatedBy: viewer.id });
+		// Moving keeps the id, so links, backlinks, relations, properties, bookmarks and timeline,
+		// calendar and Foundry references all still point at it. What players may see follows
+		// the new directory at once (see restrictedForPlayers in ./access).
+		if (input.directoryId !== undefined) e.directoryId = input.directoryId;
 		recordRevision(d, before, e, viewer.id);
 		return structuredClone(e);
 	});
@@ -377,6 +394,7 @@ export function restoreEntry(campaign: Campaign, viewer: User, id: string): bool
 
 
 export function entryFormOptions(data: LedgerData, viewer: User, campaign: Campaign, kind: EntryKind, selfId?: string) {
+	const currentDir = selfId ? (data.entries.find((e) => e.id === selfId)?.directoryId ?? null) : null;
 	const entries = pickableEntries(data, viewer, campaign);
 	const calendars = entries
 		.filter((e) => e.kind === 'calendar' && e.id !== selfId)
@@ -391,6 +409,7 @@ export function entryFormOptions(data: LedgerData, viewer: User, campaign: Campa
 		players: campaign.members.filter((m) => m.role === 'player').map((m) => ({ id: m.userId, name: data.users.find((u) => u.id === m.userId)?.name ?? m.userId })),
 		kits: kitsFor(data, viewer, campaign, kind).map((k) => ({ id: k.id, name: k.name, count: k.properties.length })),
 		templates: templatesOf(data, campaign.worldId, { kind }).map((t) => ({ id: t.id, name: t.name, count: t.fields.filter((f) => f.type !== 'section').length })),
+		folders: folderOptions(data, viewer, campaign).filter((f) => !f.archived || f.id === currentDir),
 		campaignDay: campaign.currentDay ?? 0
 	};
 }
@@ -404,6 +423,7 @@ export function entryFormValues(campaign: Campaign, e: Entry) {
 		summary: e.summary,
 		body: toShorthand(e.body),
 		visibility: e.visibility,
+		directoryId: e.directoryId ?? '',
 		tags: (e.tags ?? []).join(', '),
 		role: e.character?.role ?? 'npc',
 		title: e.character?.title ?? '',

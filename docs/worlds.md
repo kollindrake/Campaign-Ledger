@@ -1,5 +1,7 @@
 # Worlds
 
+> **Superseded in part by [single-campaign.md](single-campaign.md):** one deployment is now one campaign. The `/worlds` pages and world creation in `/admin` are gone (their addresses redirect into the campaign), and directories are managed in Campaign settings → Directory Manager. The data model below is unchanged.
+
 A **world** holds the lore; **campaigns** are played in a world. Several campaigns can share one world: they read the same places, factions and NPCs, and each keeps its own sessions, player characters, reminders, bookmarks, theme and homepage.
 
 This is Phase 2 of the world architecture ([architecture/world-architecture.md](architecture/world-architecture.md)).

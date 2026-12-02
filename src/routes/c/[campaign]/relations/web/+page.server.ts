@@ -2,6 +2,7 @@ import { campaignContext } from '#lib/server/context';
 import { visibleEntries } from '#lib/server/access';
 import { pickableEntries, relationsFor, relationTypesFor } from '#lib/server/relations';
 import { relationActions } from '#lib/server/relation-actions';
+import { folderOptions } from '#lib/server/directory';
 
 export const load = ({ params, locals }) => {
 	const { data, campaign, viewer, role } = campaignContext(params.campaign, locals.viewer);
@@ -18,6 +19,7 @@ export const load = ({ params, locals }) => {
 		relations,
 		entries: [...entries, ...extra],
 		pickable: role === 'gm' ? pickableEntries(data, viewer, campaign) : [],
+		folders: role === 'gm' ? folderOptions(data, viewer, campaign).filter((f) => !f.archived) : [],
 		relationTypes: role === 'gm' ? relationTypesFor(data, campaign) : [],
 		isGm: role === 'gm'
 	};

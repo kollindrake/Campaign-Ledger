@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { LedgerData } from '#lib/types';
 import { CURRENT_VERSION, migrate } from './migrations';
-import { createSeed } from './seed';
+import { createInitial } from './instance';
 import type { Db } from './db/connect';
 import type { Snapshot } from './db/ledger';
 
@@ -44,7 +44,7 @@ function load(): LedgerData {
 	try {
 		text = fs.readFileSync(FILE, 'utf8');
 	} catch {
-		// missing: fall through to a fresh seed
+		// missing: a new installation
 	}
 	if (text !== null) {
 		let parsed: { version: number } | null = null;
@@ -64,14 +64,16 @@ function load(): LedgerData {
 				return result.data;
 			}
 			// Demo data from before migrations existed (v1, v2): never discard
-			// it silently. Keep a copy, then start from the current seed.
+			// it silently. Keep a copy, then start a new ledger.
 			const backup = `${FILE}.v${parsed.version ?? 'unknown'}.bak`;
 			fs.copyFileSync(FILE, backup);
-			console.warn(`[ledger] ${FILE} predates migrations; kept a copy at ${backup} and started fresh demo data`);
+			console.warn(`[ledger] ${FILE} predates migrations; kept a copy at ${backup} and started a new ledger`);
 		}
 	}
-	const fresh = createSeed();
+	// A new installation starts blank; demo content only in demonstration mode.
+	const { data: fresh, demo } = createInitial();
 	write(fresh);
+	console.log(demo ? `[ledger] demonstration mode: wrote the ${demo} demo campaign to ${FILE}` : `[ledger] new installation: started an empty campaign in ${FILE}`);
 	return fresh;
 }
 
@@ -123,10 +125,10 @@ export function initStore(opts: { db?: Db; exitOnWriteFailure?: boolean } = {}):
 		if (from !== null) console.log(`[ledger] upgraded stored data from version ${from} to ${CURRENT_VERSION}`);
 		let loaded = await ledger.loadLedger(conn);
 		if (!loaded) {
-			if (process.env.LEDGER_DEMO_SEED !== 'true')
-				throw new Error('The database holds no ledger. Import your data file (import-json) or set LEDGER_DEMO_SEED=true for demo campaigns.');
-			await writeFresh(conn, createSeed());
-			console.log('[ledger] wrote demo campaigns to an empty database (LEDGER_DEMO_SEED=true)');
+			// An empty database is a new installation: start blank (or the demo in demonstration mode).
+			const { data: fresh, demo } = createInitial();
+			await writeFresh(conn, fresh);
+			console.log(demo ? `[ledger] demonstration mode: wrote the ${demo} demo campaign to an empty database` : '[ledger] new installation: started an empty campaign');
 			loaded = (await ledger.loadLedger(conn))!;
 		}
 		cache = loaded.data;

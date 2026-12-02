@@ -1,21 +1,21 @@
 <script lang="ts">
 	import { page } from '$app/state';
 
-	// Campaign settings navigation: Settings, and Appearance's Theme, Homepage
-	// builder and World directory.
+	// Campaign settings navigation: Dashboard Settings, Theme, Homepage Builder
+	// and Directory Manager (the knowledge base hierarchy).
 	let { slug }: { slug: string } = $props();
 	const tabs = $derived([
-		{ href: `/c/${slug}/settings`, label: 'Dashboard settings' },
-		{ href: `/c/${slug}/appearance`, label: 'Theme' },
-		{ href: `/c/${slug}/appearance/homepage`, label: 'Homepage builder' },
-		{ href: `/c/${slug}/appearance/directory`, label: 'World directory' }
+		{ href: `/c/${slug}/settings`, label: 'Dashboard Settings', nested: false },
+		{ href: `/c/${slug}/appearance`, label: 'Theme', nested: false },
+		{ href: `/c/${slug}/appearance/homepage`, label: 'Homepage Builder', nested: false },
+		{ href: `/c/${slug}/appearance/directory`, label: 'Directory Manager', nested: true }
 	]);
 </script>
 
 <nav class="admin-tabs" aria-label="Campaign settings">
 	<span class="crumb">Campaign settings</span>
 	{#each tabs as t (t.href)}
-		<a href={t.href} aria-current={page.url.pathname === t.href ? 'page' : undefined}>{t.label}</a>
+		<a href={t.href} aria-current={page.url.pathname === t.href || (t.nested && page.url.pathname.startsWith(`${t.href}/`)) ? 'page' : undefined}>{t.label}</a>
 	{/each}
 </nav>
 

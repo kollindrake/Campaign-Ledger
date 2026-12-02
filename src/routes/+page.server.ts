@@ -1,14 +1,12 @@
-import { redirect } from '@sveltejs/kit';
-import { campaignsFor } from '#lib/server/access';
+import { campaignBase, primaryCampaign } from '#lib/server/instance';
+import { roleIn } from '#lib/server/access';
 import { db } from '#lib/server/store';
-import { worldsFor } from '#lib/server/worlds';
+import { redirect } from '@sveltejs/kit';
 
-// Open the exploration campaign first when the viewer belongs to it.
+// One deployment is one campaign: the front door is that campaign.
 export const load = ({ locals }) => {
-	const mine = campaignsFor(db(), locals.viewer);
-	const first = mine.find((c) => c.slug === 'long-spring') ?? mine[0];
-	if (first) redirect(307, `/c/${first.slug}`);
-	// a world owner without a campaign yet
-	if (worldsFor(db(), locals.viewer).length) redirect(307, '/worlds');
-	return {};
+	const data = db();
+	const c = primaryCampaign(data);
+	if (c && roleIn(c, locals.viewer)) redirect(307, campaignBase(data));
+	return { name: c?.name ?? 'Campaign Ledger' };
 };

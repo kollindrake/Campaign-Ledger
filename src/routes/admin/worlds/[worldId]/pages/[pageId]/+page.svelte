@@ -8,7 +8,7 @@
 
 <svelte:head><title>{p.name} · Manage {data.world.name}</title></svelte:head>
 
-<nav class="breadcrumbs" aria-label="Breadcrumb"><a href={base}>Knowledge base</a><span aria-hidden="true">›</span><span>{p.name}</span></nav>
+<nav class="breadcrumbs" aria-label="Breadcrumb"><a href="{data.home}/appearance/directory">Directory Manager</a><span aria-hidden="true">›</span><span>{p.name}</span></nav>
 <div class="head">
 	<h1>{p.name}</h1>
 	<span class="chip">{p.kind}</span>
@@ -23,7 +23,7 @@
 			<div class="field">
 				<label for="p-slug">Address</label>
 				<input id="p-slug" name="slug" required maxlength="80" pattern="[a-z0-9][a-z0-9\-]*" value={p.slug} aria-describedby="p-slug-hint" />
-				<p class="hint" id="p-slug-hint">/worlds/{data.world.slug}/pages/<em>address</em>. Old addresses keep redirecting here.</p>
+				<p class="hint" id="p-slug-hint">Used by old world-page links and <code>[[address]]</code> links. Old addresses keep redirecting here.</p>
 			</div>
 			<div class="field">
 				<label for="p-dir">Directory</label>
@@ -76,7 +76,7 @@
 	<section class="panel" aria-labelledby="open-h">
 		<h2 id="open-h">Open</h2>
 		<ul class="plain">
-			<li><a href="/worlds/{data.world.slug}/pages/{p.slug}"><Icon name="book" size={16} /> Read on the world pages</a></li>
+			<li><a href="{data.home}/e/{p.id}"><Icon name="book" size={16} /> Read the entry</a></li>
 			{#each data.editIn as c (c.href)}<li><a href={c.href}><Icon name="edit" size={16} /> Edit text in {c.name}</a></li>{/each}
 		</ul>
 		{#if !data.editIn.length}<p class="hint">You are not a GM of a campaign that can see this page, so its text can’t be edited yet.</p>{/if}

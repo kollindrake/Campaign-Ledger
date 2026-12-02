@@ -107,7 +107,7 @@
 		bookmarks: data.bookmarks,
 		relationCount: data.relationCount,
 		role: data.role,
-		directory: data.directory,
+		worldTree: data.worldTree,
 		mode: data.mode,
 		isGm: data.realRole === 'gm',
 		hasCharacter: data.role === 'player',
@@ -138,7 +138,7 @@
 			<a class="present-name" href={base}>{data.campaign.name}</a>
 			<nav class="present-nav" aria-label="Campaign">
 				<a href={base} aria-current={page.url.pathname === base ? 'page' : undefined}>Home</a>
-				{#if data.directory}<a href="{base}/w" aria-current={page.url.pathname.startsWith(`${base}/w`) ? 'page' : undefined}>{data.directory.title}</a>{/if}
+				{#if data.worldTree}<a href="{base}/w" aria-current={page.url.pathname.startsWith(`${base}/w`) ? 'page' : undefined}>World</a>{/if}
 				{#each presentNav as item (item.kind)}
 					<a href="{base}/k/{item.kind}" aria-current={page.url.pathname === `${base}/k/${item.kind}` ? 'page' : undefined}>{item.label}</a>
 				{/each}
