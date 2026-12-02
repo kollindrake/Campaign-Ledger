@@ -80,7 +80,7 @@ export const actions = {
 	},
 	landing: async ({ params, locals, request }: Ev) => {
 		const { data, world, dir, viewer } = context(params, locals.viewer);
-		const r = saveLanding(dir.id, viewer.id, String((await request.formData()).get('landing') ?? ''), (id) => data.entries.some((e) => e.id === id && e.worldId === world.id));
+		const r = saveLanding(dir.id, viewer.id, String((await request.formData()).get('landing') ?? ''), (id) => data.entries.some((e) => e.id === id && e.worldId === world.id), data.entries.filter((e) => e.worldId === world.id && !e.deletedAt).map((e) => ({ id: e.id, name: e.name, slug: e.slug })));
 		if (r !== true) return fail(400, { error: r.error });
 		return { saved: 'Landing page saved.' };
 	},

@@ -18,6 +18,9 @@ Players never see the switch, the editor, or the Markdown source. The save actio
 | `==highlight==`, `x^2^`, `H~2~O`, `` `code` `` | Highlight, superscript, subscript, inline code |
 | `[text](https://example.com)` | Web link (http, https, mailto, in-app `/…` paths and `#anchors` only) |
 | `@name` or `[[name` then pick, stored as `[[entry-id\|Label]]` | Entry link; "Unknown" to readers who can't see the entry |
+| `[[Page title]]`, `[[Page title\|other words]]` | Link by title or page address. Saved as an id link, so renaming the page never breaks it. A title that matches no page you can see stays as typed |
+| `![[Page title]]` on its own line | Embeds the page as a card with its summary; left out for readers who can't see it |
+| `[TOC]` on its own line | Table of contents from the headings the reader can see |
 | `- item`, `1. item`, `- [ ] task`, `- [x] done` | Bulleted, numbered and check lists; indent two spaces to nest |
 | `> quote` then `> — Author` | Quotation with attribution |
 | `\| A \| B \|` then `\| --- \| --- \|` | Table; the `---` row makes the row above a header |

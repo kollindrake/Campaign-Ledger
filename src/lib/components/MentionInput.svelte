@@ -11,6 +11,8 @@
 		name: string;
 		kind: EntryKind;
 		gmOnly?: boolean;
+		/** shown on embedded page cards in previews */
+		summary?: string;
 	}
 
 	let {

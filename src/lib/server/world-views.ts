@@ -35,7 +35,8 @@ export function renderWorldDoc(ctx: WorldCtx, d: DocNode): RichBlock[] {
 			return t ? toRef(t) : null;
 		},
 		asset: (file) => `/worlds/${ctx.world.slug}/assets/${file}`,
-		gm: ctx.gm
+		gm: ctx.gm,
+		summary: (id) => ctx.byId.get(id)?.summary ?? ''
 	});
 }
 

@@ -1,8 +1,9 @@
 import { blankTemplate, epochFor, gregorianTemplate, partsFor, toCampaignDay, validateCalendar, validateDate } from '#lib/calendar';
 import { KINDS } from '#lib/nav';
 import { docFromShorthand, toShorthand } from '#lib/richtext';
+import { resolveTitleLinks } from '#lib/wikilinks';
 import type { CalendarDetail, Campaign, Entry, EntryKind, LedgerData, User, Visibility } from '#lib/types';
-import { canView, inScope, roleIn } from './access';
+import { canView, inScope, roleIn, visibleEntries } from './access';
 import { placeNewPage, type PageScope } from './pages';
 import { newId, pickableEntries } from './relations';
 import { kitsFor } from './properties';
@@ -205,7 +206,7 @@ export function readEntryForm(data: LedgerData, viewer: User, campaign: Campaign
 		const t = data.entries.find((e) => e.id === id);
 		return !!t && canView(viewer, campaign, t);
 	};
-	const body = docFromShorthand(bodyText, visible);
+	const body = docFromShorthand(withIdLinks(data, viewer, campaign, bodyText), visible);
 	const visibility: Visibility = str(form, 'visibility') === 'gm' ? 'gm' : 'members';
 	const tags = parseTags(str(form, 'tags'));
 	const today = campaign.currentDay ?? 0;
@@ -290,6 +291,13 @@ export function updateEntry(campaign: Campaign, viewer: User, id: string, input:
 	return updated;
 }
 
+/** `[[Page title]]` links become id links to the pages this author can see. */
+export function withIdLinks(data: LedgerData, viewer: User, campaign: Campaign, markdown: string): string {
+	if (!markdown.includes('[[')) return markdown;
+	const targets = visibleEntries(data, viewer, campaign).map((e) => ({ id: e.id, name: e.name, slug: e.slug }));
+	return resolveTitleLinks(markdown, targets).text;
+}
+
 /**
  * Save only an entry's text, from Markdown (the in-page editor's Save). The
  * author's references are kept only if they can see the target, as with the
@@ -297,7 +305,7 @@ export function updateEntry(campaign: Campaign, viewer: User, id: string, input:
  */
 export function saveEntryText(data: LedgerData, campaign: Campaign, viewer: User, id: string, markdown: string): string | null {
 	if (markdown.length > BODY_MAX) return 'The text is too long.';
-	const body = docFromShorthand(markdown, (rid) => {
+	const body = docFromShorthand(withIdLinks(data, viewer, campaign, markdown), (rid) => {
 		const t = data.entries.find((e) => e.id === rid);
 		return !!t && canView(viewer, campaign, t);
 	});

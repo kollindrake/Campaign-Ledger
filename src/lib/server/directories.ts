@@ -1,5 +1,6 @@
 import { KINDS } from '#lib/nav';
 import { docFromShorthand } from '#lib/richtext';
+import { resolveTitleLinks, type LinkTarget } from '#lib/wikilinks';
 import { SLUG_RE, uniqueSlug } from '#lib/slug';
 import type { Directory, DirectorySort, Entry, EntryKind, LedgerData, Visibility } from '#lib/types';
 import { directoryRestricted } from './access';
@@ -324,9 +325,9 @@ export function deleteDirectory(data: LedgerData, id: string): Result<true> {
 }
 
 /** Landing page text, from Markdown. References are kept only to pages the author can see. */
-export function saveLanding(id: string, actorId: string, markdown: string, canSee: (pageId: string) => boolean): Result<true> {
+export function saveLanding(id: string, actorId: string, markdown: string, canSee: (pageId: string) => boolean, targets: LinkTarget[] = []): Result<true> {
 	if (markdown.length > DIR_LANDING_MAX) return { error: 'The landing text is too long.' };
-	const landing = docFromShorthand(markdown, canSee);
+	const landing = docFromShorthand(resolveTitleLinks(markdown, targets).text, canSee);
 	return mutate((d) => {
 		const x = d.directories.find((y) => y.id === id);
 		if (!x) return { error: 'That directory no longer exists.' };

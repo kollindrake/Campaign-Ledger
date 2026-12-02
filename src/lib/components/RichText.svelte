@@ -101,6 +101,18 @@
 			</details>
 		{:else if b.t === 'hr'}
 			<hr class="rt-hr" />
+		{:else if b.t === 'embed'}
+			<aside class="rt-embed" aria-label="Embedded page: {b.ref.name}">
+				<p class="rt-embed-name"><EntryLink ref={b.ref} thumb showGm={false} /></p>
+				{#if b.summary}<p class="rt-embed-summary">{b.summary}</p>{/if}
+			</aside>
+		{:else if b.t === 'toc'}
+			{#if b.items.length}
+				<nav class="rt-toc" aria-label="Contents">
+					<p class="rt-toc-title">Contents</p>
+					<ol>{#each b.items as h, j (j)}<li class="lvl-{h.level}"><a href="#{h.anchor}">{h.text}</a></li>{/each}</ol>
+				</nav>
+			{/if}
 		{:else if b.t === 'cols'}
 			<div class="rt-cols" style="--cols:{b.cols.length}">
 				{#each b.cols as col, j}<div class="rt-col">{@render blocks(col, `${key}.${j}`)}</div>{/each}
@@ -120,6 +132,51 @@
 <div class="rich-text">{@render blocks(body, 'r')}</div>
 
 <style>
+	.rt-embed {
+		margin: 0.4rem 0 1rem;
+		padding: 0.7rem 0.9rem;
+		border: var(--border-w, 1px) solid var(--rule);
+		border-left: 4px solid var(--accent);
+		border-radius: var(--radius);
+		background: var(--surface);
+	}
+	.rt-embed p {
+		margin: 0;
+	}
+	.rt-embed-name {
+		font-weight: 700;
+	}
+	.rt-embed-summary {
+		margin-top: 0.3rem !important;
+		color: var(--ink-2);
+	}
+	.rt-toc {
+		margin: 0.4rem 0 1rem;
+		padding: 0.6rem 0.9rem;
+		border: var(--border-w, 1px) solid var(--rule);
+		border-radius: var(--radius);
+		background: var(--surface);
+		max-width: 28rem;
+	}
+	.rt-toc-title {
+		margin: 0 0 0.3rem;
+		font-weight: 700;
+		font-size: 0.875rem;
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+		color: var(--ink-3);
+	}
+	.rt-toc ol {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+	.rt-toc .lvl-3 {
+		padding-left: 1rem;
+	}
+	.rt-toc .lvl-4 {
+		padding-left: 2rem;
+	}
 	.rich-text {
 		display: flex;
 		flex-direction: column;

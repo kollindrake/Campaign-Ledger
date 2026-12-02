@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { LedgerData } from '#lib/types';
+import { doc, refIds, toMarkdown } from '#lib/richtext';
+import { resolveTitleLinks } from '#lib/wikilinks';
 import { validateLedger } from './db/validate';
+import { saveEntryText } from './entries';
+import { renderDoc } from './views';
 import { toV8 } from './legacy.test-helper';
 import { migrate } from './migrations';
 import { readRelationForm, relationsFor } from './relations';
@@ -106,5 +110,36 @@ describe('relationship types', () => {
 		const unused = createType(data, w, 'u-ines', { ...input, name: 'unused' });
 		expect(deleteType(data, unused.id)).toEqual({ ok: true });
 		expect(validateLedger(data)).toEqual([]);
+	});
+});
+
+describe('title links, embeds and contents', () => {
+	it('turns titles into id links, keeps other wording and leaves unknown titles as typed', () => {
+		const targets = [
+			{ id: 'nt-quay', name: 'The Lamplit Quay', slug: 'the-lamplit-quay' },
+			{ id: 'nt-abbey', name: 'Bell Abbey of Oss', slug: 'bell-abbey-of-oss' }
+		];
+		const r = resolveTitleLinks('At [[the lamplit quay]], near [[Bell Abbey of Oss|the abbey]] and [[bell-abbey-of-oss]]. [[Nowhere Town]] `[[The Lamplit Quay]]`\n\n![[The Lamplit Quay]]\n\n```\n[[The Lamplit Quay]]\n```', targets);
+		expect(r.text).toBe('At [[nt-quay]], near [[nt-abbey|the abbey]] and [[nt-abbey]]. \\[\\[Nowhere Town\\]\\] `[[The Lamplit Quay]]`\n\n![[nt-quay]]\n\n```\n[[The Lamplit Quay]]\n```');
+		expect(r.unresolved).toEqual(['Nowhere Town']);
+		const d = doc(r.text);
+		expect(toMarkdown(d)).toContain('![[nt-quay]]');
+		expect(refIds(d)).toEqual(['nt-quay', 'nt-abbey', 'nt-abbey', 'nt-quay']);
+		expect(doc(toMarkdown(d))).toEqual(d);
+	});
+
+	it('saves title links from the editor and hides embeds and links a player cannot see', () => {
+		const tide = camp('ninefold-tide');
+		const gm = user('u-ines');
+		expect(saveEntryText(data, tide, gm, 'nt-quay', '[TOC]\n\n## Harbour\n\nSee [[The Drowned Vault]].\n\n![[The Drowned Vault]]\n\n![[Mags Holloway]]\n\n### Night')).toBeNull();
+		const quay = data.entries.find((e) => e.id === 'nt-quay')!;
+		expect(refIds(quay.body)).toEqual(['nt-vault', 'nt-vault', 'nt-mags']);
+		const asPlayer = renderDoc(data, user('u-dana'), tide, quay.body);
+		expect(asPlayer.filter((b) => b.t === 'embed').map((b) => (b.t === 'embed' ? b.ref.id : ''))).toEqual(['nt-mags']); // the vault is GM only
+		expect(JSON.stringify(asPlayer)).not.toContain('nt-vault');
+		const toc = asPlayer.find((b) => b.t === 'toc');
+		expect(toc && toc.t === 'toc' ? toc.items.map((h) => [h.level, h.text]) : null).toEqual([[2, 'Harbour'], [3, 'Night']]);
+		const asGm = renderDoc(data, gm, tide, quay.body);
+		expect(asGm.filter((b) => b.t === 'embed')).toHaveLength(2);
 	});
 });

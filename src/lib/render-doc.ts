@@ -12,6 +12,8 @@ export interface RenderOptions {
 	asset: (file: string) => string;
 	/** GM secrets are only included when true */
 	gm: boolean;
+	/** the summary shown on an embedded page's card */
+	summary?: (id: string) => string;
 }
 
 export function renderRich(d: DocNode, opt: RenderOptions): RichBlock[] {
@@ -94,9 +96,30 @@ export function renderRich(d: DocNode, opt: RenderOptions): RichBlock[] {
 					return [{ t: 'hr' }];
 				case 'columns':
 					return [{ t: 'cols', cols: b.content.map((c) => blocks(c.content)) }];
+				case 'embed': {
+					const ref = opt.resolve(b.attrs.entryId);
+					return ref ? [{ t: 'embed', ref, summary: opt.summary?.(ref.id) ?? '' }] : [];
+				}
+				case 'toc':
+					return [{ t: 'toc', items: [] }];
+				default:
+					return [];
 			}
 		});
 	const out = blocks(d.content ?? []);
+	// a table of contents lists every heading this reader gets
+	const heads: { level: 2 | 3 | 4; anchor: string; text: string }[] = [];
+	const tocs: { items: typeof heads }[] = [];
+	const walk = (list: RichBlock[]) => {
+		for (const b of list) {
+			if (b.t === 'h') heads.push({ level: b.level, anchor: b.anchor, text: b.segs.map((x) => (x.t === 'text' ? x.text : x.t === 'link' ? x.label : x.t === 'hidden' ? (x.label ?? '') : '')).join('') });
+			else if (b.t === 'toc') tocs.push(b);
+			else if (b.t === 'ul' || b.t === 'ol' || b.t === 'cols') (b.t === 'cols' ? b.cols : b.items).forEach(walk);
+			else if (b.t === 'quote' || b.t === 'callout' || b.t === 'spoiler' || b.t === 'details' || b.t === 'secret') walk(b.blocks);
+		}
+	};
+	walk(out);
+	for (const t of tocs) t.items = heads;
 	if (notes.length) out.push({ t: 'notes', items: notes });
 	return out;
 }

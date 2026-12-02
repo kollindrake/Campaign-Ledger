@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { doc } from '#lib/richtext';
 	import { renderRich } from '#lib/render-doc';
+	import { resolveTitleLinks } from '#lib/wikilinks';
 	import type { EntryRef } from '#lib/types';
 	import { uploadImage } from '../builder/upload';
 	import MentionInput, { type Mentionable } from '../MentionInput.svelte';
@@ -75,13 +76,14 @@
 	});
 	const byId = $derived(new Map(entries.map((e) => [e.id, e])));
 	const preview = $derived(
-		renderRich(doc(previewSrc), {
+		renderRich(doc(resolveTitleLinks(previewSrc, entries).text), {
 			resolve: (eid): EntryRef | null => {
 				const e = byId.get(eid);
 				return e ? { id: e.id, name: e.name, kind: e.kind, visibility: e.gmOnly ? 'gm' : 'members' } : null;
 			},
 			asset: (f) => `/c/${slug}/theme-assets/${f}`,
-			gm: true
+			gm: true,
+			summary: (eid) => byId.get(eid)?.summary ?? ''
 		})
 	);
 	const words = $derived((value.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? []).length);

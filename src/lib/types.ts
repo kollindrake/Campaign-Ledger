@@ -233,7 +233,11 @@ export type BlockNode =
 	| { type: 'secret'; content: BlockNode[] }
 	| { type: 'details'; attrs: { summary: string; open?: boolean }; content: BlockNode[] }
 	| { type: 'horizontalRule' }
-	| { type: 'columns'; content: ColumnNode[] };
+	| { type: 'columns'; content: ColumnNode[] }
+	/** another page shown inline as a card: `![[id]]` (data version 9) */
+	| { type: 'embed'; attrs: { entryId: string } }
+	/** the page's headings as a list of links: `[TOC]` (data version 9) */
+	| { type: 'toc' };
 export interface DocNode {
 	type: 'doc';
 	content: BlockNode[];
@@ -694,6 +698,10 @@ export type RichBlock =
 	| { t: 'code'; text: string; lang?: string }
 	/** GM-only text; never sent to players */
 	| { t: 'secret'; blocks: RichBlock[] }
+	/** another page shown as a card; left out when the reader can't see it */
+	| { t: 'embed'; ref: EntryRef; summary: string }
+	/** the document's headings, in order */
+	| { t: 'toc'; items: { level: 2 | 3 | 4; anchor: string; text: string }[] }
 	/** footnotes, always last */
 	| { t: 'notes'; items: Segment[][] };
 

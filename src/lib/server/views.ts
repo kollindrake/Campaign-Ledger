@@ -27,7 +27,8 @@ export function renderDoc(data: LedgerData, viewer: User, campaign: Campaign, d:
 			return target && canView(viewer, campaign, target) ? toRef(target) : null;
 		},
 		asset: (file) => `/c/${campaign.slug}/theme-assets/${file}`,
-		gm: roleIn(campaign, viewer) === 'gm'
+		gm: roleIn(campaign, viewer) === 'gm',
+		summary: (id) => data.entries.find((e) => e.id === id)?.summary ?? ''
 	});
 }
 

@@ -99,11 +99,13 @@ function extractNotes(lines: string[], notes: Map<string, string>): string[] {
 	return out;
 }
 
-type Kind = 'blank' | 'h' | 'hr' | 'ul' | 'ol' | 'task' | 'quote' | 'table' | 'img' | 'fence' | 'open' | 'p';
+type Kind = 'blank' | 'h' | 'hr' | 'ul' | 'ol' | 'task' | 'quote' | 'table' | 'img' | 'embed' | 'toc' | 'fence' | 'open' | 'p';
 
 const LIST = /^( *)([-*]|\d{1,9}[.)])(?: +|$)(.*)$/;
 const IMG = /^\s*!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)(?:\{(center|wide|left|right)\})?\s*$/;
 const HR = /^\s*(?:(?:-\s*){3,}|(?:\*\s*){3,}|(?:_\s*){3,})$/;
+const EMBED = /^\s*!\[\[([a-z0-9-]{1,80})(?:\|[^\]\n]{0,200})?\]\]\s*$/;
+const TOC = /^\s*\[toc\]\s*$/i;
 
 function lineKind(l: string): Kind {
 	if (!l.trim()) return 'blank';
@@ -119,6 +121,8 @@ function lineKind(l: string): Kind {
 	if (/^\s*>/.test(l)) return 'quote';
 	if (/^\s*\|.*\|\s*$/.test(l)) return 'table';
 	if (IMG.test(l)) return 'img';
+	if (EMBED.test(l)) return 'embed';
+	if (TOC.test(l)) return 'toc';
 	return 'p';
 }
 
@@ -179,6 +183,16 @@ function parseBlocks(lines: string[], ctx: Ctx): BlockNode[] {
 		}
 		if (kind === 'hr') {
 			out.push({ type: 'horizontalRule' });
+			i++;
+			continue;
+		}
+		if (kind === 'embed') {
+			out.push({ type: 'embed', attrs: { entryId: EMBED.exec(line)![1] } });
+			i++;
+			continue;
+		}
+		if (kind === 'toc') {
+			out.push({ type: 'toc' });
 			i++;
 			continue;
 		}
@@ -745,6 +759,10 @@ function blockToMd(b: BlockNode, ser: Ser): string {
 			return `:::details ${oneLine(b.attrs.summary)}${b.attrs.open ? ' {open}' : ''}\n${blocksToMd(b.content, ser)}\n:::`;
 		case 'horizontalRule':
 			return '---';
+		case 'embed':
+			return `![[${b.attrs.entryId}]]`;
+		case 'toc':
+			return '[TOC]';
 		case 'columns':
 			return `:::columns\n${b.content.map((c) => blocksToMd(c.content, ser)).join('\n+++\n')}\n:::`;
 	}
@@ -994,6 +1012,12 @@ function normBlocks(v: unknown, depth: number): BlockNode[] {
 			case 'horizontalRule':
 				out.push({ type: 'horizontalRule' });
 				break;
+			case 'embed':
+				if (typeof n.attrs?.entryId === 'string' && /^[a-z0-9-]{1,80}$/.test(n.attrs.entryId)) out.push({ type: 'embed', attrs: { entryId: n.attrs.entryId } });
+				break;
+			case 'toc':
+				out.push({ type: 'toc' });
+				break;
 			case 'columns': {
 				const cols: ColumnNode[] = (Array.isArray(n.content) ? n.content : [])
 					.slice(0, 4)
@@ -1057,6 +1081,20 @@ export function* inlineNodes(d: DocNode, secrets = false): Generator<InlineNode>
 export function refIds(d: DocNode, secrets = false): string[] {
 	const ids: string[] = [];
 	for (const n of inlineNodes(d, secrets)) if (n.type === 'ref' && n.attrs.entryId) ids.push(n.attrs.entryId);
+	return [...ids, ...embedIds(d, secrets)];
+}
+
+/** Pages embedded with `![[id]]` (outside GM secrets unless `secrets`). */
+export function embedIds(d: DocNode, secrets = false): string[] {
+	const ids: string[] = [];
+	const walk = (blocks: BlockNode[]) => {
+		for (const b of blocks) {
+			if (b.type === 'secret' && !secrets) continue;
+			if (b.type === 'embed') ids.push(b.attrs.entryId);
+			else walk(childBlocks(b));
+		}
+	};
+	walk(d.content ?? []);
 	return ids;
 }
 
@@ -1093,6 +1131,8 @@ export function plainText(d: DocNode, resolve: (id: string) => string | null = (
 			case 'image':
 				return b.attrs.caption ?? '';
 			case 'horizontalRule':
+			case 'embed':
+			case 'toc':
 				return '';
 		}
 	};
@@ -1125,10 +1165,38 @@ function mapInline(blocks: BlockNode[], fn: (nodes: InlineNode[]) => InlineNode[
 	}
 }
 
+/** The block lists inside a block, so they can be edited in place. */
+function childBlocksMut(b: BlockNode): BlockNode[][] {
+	switch (b.type) {
+		case 'bulletList':
+		case 'orderedList':
+		case 'taskList':
+			return b.content.map((li) => li.content);
+		case 'columns':
+			return b.content.map((c) => c.content);
+		case 'blockquote':
+		case 'callout':
+		case 'spoiler':
+		case 'details':
+		case 'secret':
+			return [b.content];
+		default:
+			return [];
+	}
+}
+
 /** Parse Markdown and keep only references `allowed` accepts; the rest become plain text (their label). */
 export function docFromShorthand(src: string, allowed: (id: string) => boolean): DocNode {
 	if (!src.trim()) return { type: 'doc', content: [] };
 	const d = normalizeDoc(doc(src));
+	const dropEmbeds = (list: BlockNode[]) => {
+		for (let i = list.length - 1; i >= 0; i--) {
+			const b = list[i];
+			if (b.type === 'embed' && !allowed(b.attrs.entryId)) list.splice(i, 1);
+			else if (b.type !== 'table') for (const c of childBlocksMut(b)) dropEmbeds(c);
+		}
+	};
+	dropEmbeds(d.content);
 	mapInline(d.content, (nodes) =>
 		canonInline(nodes.map((n) => (n.type === 'ref' && n.attrs.entryId && !allowed(n.attrs.entryId) ? { type: 'text', text: n.attrs.label ?? '' } : n)))
 	);
