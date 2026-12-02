@@ -8,6 +8,7 @@ import { placeNewPage, type PageScope } from './pages';
 import { newId, pickableEntries } from './relations';
 import { kitsFor } from './properties';
 import { db, mutate } from './store';
+import { recordRevision } from './revisions';
 import { emit } from './webhooks';
 
 // Entry mutation services. Every create, edit and delete of an entry goes
@@ -284,7 +285,9 @@ export function createEntry(campaign: Campaign, viewer: User, input: EntryInput,
 export function updateEntry(campaign: Campaign, viewer: User, id: string, input: EntryInput): Entry {
 	const updated = mutate((d) => {
 		const e = d.entries.find((x) => x.id === id && inScope(x, campaign))!;
+		const before = { name: e.name, summary: e.summary, body: e.body, updatedAt: e.updatedAt, updatedBy: e.updatedBy };
 		Object.assign(e, { name: input.name, summary: input.summary, body: input.body, visibility: input.visibility, tags: input.tags, ...input.detail, updatedAt: new Date().toISOString(), updatedBy: viewer.id });
+		recordRevision(d, before, e, viewer.id);
 		return structuredClone(e);
 	});
 	emit({ campaignId: campaign.id, event: 'entry.updated', actorId: viewer.id, subject: entryEvent(campaign, updated) });
@@ -312,7 +315,9 @@ export function saveEntryText(data: LedgerData, campaign: Campaign, viewer: User
 	const updated = mutate((d) => {
 		const e = d.entries.find((x) => x.id === id && inScope(x, campaign) && !x.deletedAt);
 		if (!e) return null;
+		const before = { name: e.name, summary: e.summary, body: e.body, updatedAt: e.updatedAt, updatedBy: e.updatedBy };
 		Object.assign(e, { body, updatedAt: new Date().toISOString(), updatedBy: viewer.id });
+		recordRevision(d, before, e, viewer.id);
 		return structuredClone(e);
 	});
 	if (!updated) return 'This entry no longer exists.';
@@ -400,4 +405,19 @@ export function entryFormValues(campaign: Campaign, e: Entry) {
 		timelineType: e.timeline?.type ?? '',
 		relatedIds: e.timeline?.relatedIds ?? []
 	};
+}
+
+/** Put an older version's name, summary and text back. The restore is itself a new version, so it can be undone. */
+export function restoreRevision(campaign: Campaign, viewer: User, id: string, revisionId: string): Entry | null {
+	const updated = mutate((d) => {
+		const e = d.entries.find((x) => x.id === id && inScope(x, campaign) && !x.deletedAt);
+		const r = d.revisions.find((x) => x.id === revisionId && x.entryId === id);
+		if (!e || !r) return null;
+		const before = { name: e.name, summary: e.summary, body: e.body, updatedAt: e.updatedAt, updatedBy: e.updatedBy };
+		Object.assign(e, { name: r.name, summary: r.summary, body: structuredClone(r.body), updatedAt: new Date().toISOString(), updatedBy: viewer.id });
+		recordRevision(d, before, e, viewer.id, { restoredFrom: r.number });
+		return structuredClone(e);
+	});
+	if (updated) emit({ campaignId: campaign.id, event: 'entry.updated', actorId: viewer.id, subject: entryEvent(campaign, updated) });
+	return updated;
 }

@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { LedgerData } from '#lib/types';
-import { doc, refIds, toMarkdown } from '#lib/richtext';
+import { doc, plainText, refIds, toMarkdown } from '#lib/richtext';
+import { diffLines, recordRevision, REVISIONS_KEPT, revisionsOf } from './revisions';
 import { resolveTitleLinks } from '#lib/wikilinks';
 import { validateLedger } from './db/validate';
-import { saveEntryText } from './entries';
+import { restoreRevision, saveEntryText } from './entries';
 import { renderDoc } from './views';
 import { toV8 } from './legacy.test-helper';
 import { migrate } from './migrations';
@@ -141,5 +142,52 @@ describe('title links, embeds and contents', () => {
 		expect(toc && toc.t === 'toc' ? toc.items.map((h) => [h.level, h.text]) : null).toEqual([[2, 'Harbour'], [3, 'Night']]);
 		const asGm = renderDoc(data, gm, tide, quay.body);
 		expect(asGm.filter((b) => b.t === 'embed')).toHaveLength(2);
+	});
+});
+
+describe('page history', () => {
+	it('keeps the text before the first save, merges quick saves and restores as a new version', () => {
+		const tide = camp('ninefold-tide');
+		const gm = user('u-ines');
+		const original = structuredClone(data.entries.find((e) => e.id === 'nt-quay')!.body);
+		expect(saveEntryText(data, tide, gm, 'nt-quay', 'First draft.')).toBeNull();
+		expect(saveEntryText(data, tide, gm, 'nt-quay', 'Second draft.')).toBeNull(); // same person, moments later
+		let list = revisionsOf(data, 'nt-quay');
+		expect(list.map((r) => [r.number, plainText(r.body)])).toEqual([
+			[2, 'Second draft.'],
+			[1, plainText(original)]
+		]);
+		const r = restoreRevision(tide, gm, 'nt-quay', list[1].id)!;
+		expect(r.body).toEqual(original);
+		list = revisionsOf(data, 'nt-quay');
+		expect(list[0]).toMatchObject({ number: 3, restoredFrom: 1 });
+		expect(list).toHaveLength(3);
+		expect(validateLedger(data)).toEqual([]);
+	});
+
+	it('starts a new version for another author or after ten minutes, and keeps the newest 30', () => {
+		const e = data.entries.find((x) => x.id === 'nt-quay')!;
+		const t0 = Date.parse('2026-12-01T10:00:00Z');
+		store.mutate((d) => {
+			const x = d.entries.find((y) => y.id === e.id)!;
+			for (let i = 0; i < 40; i++) {
+				const before = { name: x.name, summary: x.summary, body: x.body, updatedAt: x.updatedAt, updatedBy: x.updatedBy };
+				x.body = doc(`Edit ${i}`);
+				recordRevision(d, before, x, i % 2 ? 'u-ines' : 'u-mira', { now: new Date(t0 + i * 60_000) });
+				x.updatedBy = i % 2 ? 'u-ines' : 'u-mira';
+			}
+		});
+		const list = revisionsOf(data, e.id);
+		expect(list).toHaveLength(REVISIONS_KEPT);
+		expect(plainText(list[0].body)).toBe('Edit 39');
+	});
+
+	it('diffs two texts line by line', () => {
+		expect(diffLines('a\nb\nc', 'a\nc\nd')).toEqual([
+			{ op: 'same', text: 'a' },
+			{ op: 'del', text: 'b' },
+			{ op: 'same', text: 'c' },
+			{ op: 'add', text: 'd' }
+		]);
 	});
 });

@@ -444,6 +444,23 @@ export interface LedgerData {
 	webhookDeliveries: WebhookDelivery[];
 	// ---- added in data version 9 (knowledge management) ----
 	relationshipTypes: RelationshipType[];
+	revisions: Revision[];
+}
+
+/** A saved version of a page's text (GM only: the body includes secrets). */
+export interface Revision {
+	id: string;
+	worldId: string;
+	entryId: string;
+	/** 1, 2, 3… per page */
+	number: number;
+	name: string;
+	summary: string;
+	body: DocNode;
+	createdAt: string;
+	createdBy: string;
+	/** set when this version was made by restoring an older one */
+	restoredFrom?: number;
 }
 
 // ---------- relations between entries ----------

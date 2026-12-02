@@ -334,8 +334,8 @@ create index slug_redirects_target on slug_redirects(target_id);
 	}
 };
 
-// Phase 3 (data version 9): relationship types. Relations may point at a type
-// of their own world; the type's fields live in its doc.
+// Phase 3 (data version 9): relationship types (relations may point at a type
+// of their own world; the type's fields live in its doc) and page revisions.
 const m0003: Migration = {
 	async up(db) {
 		await exec(
@@ -357,11 +357,23 @@ create index relationship_types_world on relationship_types(world_id);
 alter table relations add column type_id text;
 alter table relations add constraint relations_type_in_world foreign key (world_id, type_id) references relationship_types(world_id, id) ${deferred};
 create index relations_type on relations(type_id) where type_id is not null;
+
+create table revisions (
+	id text primary key,
+	world_id text not null references worlds(id) ${deferred},
+	entry_id text not null,
+	number integer not null,
+	created_at timestamptz not null,
+	position integer not null,
+	doc jsonb not null,
+	unique (entry_id, number),
+	foreign key (world_id, entry_id) references entries(world_id, id) on delete cascade ${deferred}
+);
 `
 		);
 	},
 	async down(db) {
-		await exec(db, `alter table relations drop column type_id; drop table relationship_types;`);
+		await exec(db, `drop table revisions; alter table relations drop column type_id; drop table relationship_types;`);
 	}
 };
 

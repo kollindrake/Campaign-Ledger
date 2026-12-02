@@ -34,7 +34,7 @@
 	let loStatus = $state('');
 
 	let addingReminder = $state(false);
-	const notice = $derived(page.url.searchParams.has('created') ? 'Entry created.' : page.url.searchParams.has('saved') ? 'Changes saved.' : '');
+	const notice = $derived(page.url.searchParams.has('created') ? 'Entry created.' : page.url.searchParams.has('saved') ? 'Changes saved.' : page.url.searchParams.has('restored') ? 'Older version restored. The text before it is kept in History.' : '');
 	const fm = $derived((form ?? null) as Record<string, unknown> | null);
 
 	// ----- Read / Edit: the text opens for reading; a GM can switch it to the Markdown editor -----
@@ -139,6 +139,7 @@
 						<button type="button" aria-pressed={writing} onclick={startWriting}><Icon name="edit" size={16} /> Edit</button>
 					</div>
 					<a class="details-link" href="/c/{data.campaign.slug}/e/{e.ref.id}/edit">Name, summary and settings</a>
+					<a class="details-link" href="/c/{data.campaign.slug}/e/{e.ref.id}/history">History</a>
 				{/if}
 				<span class="edited">Edited {e.updatedLabel}{e.editor ? ` by ${e.editor}` : ''}</span>
 			</div>

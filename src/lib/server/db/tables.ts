@@ -85,6 +85,7 @@ export const TABLES: TableSpec[] = [
 		}
 	},
 	primary('relationship_types', 'relationshipTypes', ['id'], (o) => ({ id: o.id, world_id: o.worldId, name: o.name ?? '', archived_at: str(o.archivedAt) })),
+	primary('revisions', 'revisions', ['id'], (o) => ({ id: o.id, world_id: o.worldId, entry_id: o.entryId, number: o.number, created_at: o.createdAt })),
 	primary('campaign_themes', 'themes', ['campaign_id'], (o) => ({ campaign_id: o.campaignId })),
 	primary('relations', 'relations', ['id'], (o) => ({
 		id: o.id,
