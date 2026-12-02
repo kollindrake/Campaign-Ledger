@@ -1,8 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import type { EntryRef, LayoutId, SceneArt } from '#lib/types';
+	import type { EntryRef, SceneArt } from '#lib/types';
 	import Art from './Art.svelte';
-	import CampaignSwitcher from './CampaignSwitcher.svelte';
 	import EntryLink from './EntryLink.svelte';
 	import Icon from './Icon.svelte';
 	import ModeSwitch from './ModeSwitch.svelte';
@@ -17,11 +16,9 @@
 
 	let {
 		campaign,
-		campaigns,
 		nav,
 		bookmarks,
 		relationCount = 0,
-		world = null,
 		role,
 		directory = null,
 		mode = 'manage',
@@ -35,12 +32,9 @@
 		onClose
 	}: {
 		campaign: { slug: string; name: string; tagline: string; cover: SceneArt; updatedLabel: string };
-		campaigns: { slug: string; name: string; tagline: string; cover: SceneArt; layout: LayoutId }[];
 		nav: NavGroup[];
 		bookmarks: EntryRef[];
 		relationCount?: number;
-		/** the world this campaign belongs to (its shared knowledge base) */
-		world?: { slug: string; name: string } | null;
 		role: 'gm' | 'player';
 		directory?: { title: string; showInSidebar: boolean; nodes: DirectoryNode[] } | null;
 		mode?: 'manage' | 'present' | 'player';
@@ -83,10 +77,6 @@
 		{/if}
 	</div>
 
-	{#if !rail}
-		<CampaignSwitcher {campaigns} current={campaign.slug} />
-	{/if}
-
 	<button class="search-btn" onclick={onSearch} aria-keyshortcuts="Control+K Meta+K /" title="Search ({shortcut})">
 		<Icon name="search" size={18} />
 		<span class="label">Search</span>
@@ -128,13 +118,6 @@
 					{#if relationCount}<span class="count label">{relationCount}</span>{/if}
 				</a>
 			</li>
-			{#if world}
-				<li>
-					<a class="ledger-nav-link" href="/worlds/{world.slug}" title={rail ? `World: ${world.name}` : undefined}>
-						<Icon name="globe" /><span class="label">World: {world.name}</span>
-					</a>
-				</li>
-			{/if}
 		</ul>
 
 		{#if directory && directory.showInSidebar}

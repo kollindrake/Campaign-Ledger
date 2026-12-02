@@ -81,9 +81,8 @@ async function session(viewport, name) {
 	console.log('\nJourney 2: session campaign');
 	await page.goto(BASE + '/c/long-spring');
 	await ready(page);
-	await page.getByRole('button', { name: 'Switch campaign' }).click();
-	await page.getByRole('link', { name: /The Ninefold Tide/ }).click();
-	await page.waitForURL('**/c/ninefold-tide');
+	await page.goto(BASE + '/c/ninefold-tide');
+	await ready(page);
 	const roster = page.getByRole('region', { name: /Who’s at the table/ });
 	await check('roster shows eight portraits with names', async () => (await roster.getByRole('link').count()) === 8);
 	await shot('2-roster');
@@ -103,9 +102,8 @@ async function session(viewport, name) {
 	await shot('2-calendars');
 
 	console.log('\nJourney 3: directory campaign');
-	await page.getByRole('button', { name: 'Switch campaign' }).click();
-	await page.getByRole('link', { name: /The Glass Prairie/ }).click();
-	await page.waitForURL('**/c/glass-prairie');
+	await page.goto(BASE + '/c/glass-prairie');
+	await ready(page);
 	await page.keyboard.press('Control+k');
 	const search = page.getByRole('dialog').getByRole('combobox');
 	await search.fill('Priya');
@@ -147,12 +145,8 @@ async function session(viewport, name) {
 	await check('hidden reference renders as Unknown', async () => page.getByText('Unknown').isVisible());
 	await check('GM-only entry is a 404 for the player', async () => (await page.goto(BASE + '/c/ninefold-tide/e/nt-vault')).status() === 404);
 	await check('non-member campaign is a 404', async () => (await page.goto(BASE + '/c/long-spring')).status() === 404);
-	await check('campaign switcher lists only her campaigns', async () => {
-		await page.goto(BASE + '/c/ninefold-tide');
-		await ready(page);
-		await page.getByRole('button', { name: 'Switch campaign' }).click();
-		return (await page.locator('#campaign-list a').count()) === 2;
-	});
+	await page.goto(BASE + '/c/ninefold-tide');
+	await ready(page);
 	await page.locator('aside').getByLabel('Viewing as').selectOption({ label: 'Inés Calder (GM)' });
 	await page.waitForLoadState('networkidle');
 	await check('no console errors on desktop', async () => errors.length === 0 || (console.log(errors), false));
@@ -176,16 +170,16 @@ async function session(viewport, name) {
 	await drawer.waitFor();
 	await check('drawer opens with focus inside', async () => page.evaluate(() => !!document.activeElement?.closest('dialog')));
 	await shot('4-drawer');
-	// tab to the campaign switcher
-	for (let i = 0; i < 12; i++) {
-		if ((await page.evaluate(() => document.activeElement?.textContent?.trim())).startsWith('Switch campaign')) break;
+	// tab to the Bookmarks link
+	for (let i = 0; i < 16; i++) {
+		if ((await page.evaluate(() => document.activeElement?.textContent?.trim())).startsWith('Bookmarks')) break;
 		await page.keyboard.press('Tab');
 	}
 	await page.keyboard.press('Enter');
-	await drawer.getByRole('link', { name: /The Ninefold Tide/ }).focus();
-	await page.keyboard.press('Enter');
-	await page.waitForURL('**/c/ninefold-tide');
+	await page.waitForURL('**/c/long-spring/bookmarks');
 	await check('drawer closes after navigating', async () => !(await drawer.isVisible()));
+	await page.goto(BASE + '/c/ninefold-tide');
+	await ready(page);
 	const pos = await page.evaluate(() => [...document.querySelectorAll('.calendars article')].map((a) => a.getBoundingClientRect().top + scrollY));
 	const rosterBottom = await page.evaluate(() => document.querySelector('.roster')?.getBoundingClientRect().bottom + scrollY);
 	await check('calendars stack consecutively after the roster', async () => pos.length === 2 && pos[0] > rosterBottom && pos[1] > pos[0]);
