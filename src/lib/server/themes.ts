@@ -152,14 +152,24 @@ const SIGNATURES: { ext: string; test: (b: Buffer) => boolean }[] = [
 	{ ext: 'webp', test: (b) => b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP' }
 ];
 
-export const CONTENT_TYPES: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
+// Windows icon files (only accepted for the site icon): reserved 0, type 1.
+const ICO = { ext: 'ico', test: (b: Buffer) => b.length > 6 && b[0] === 0 && b[1] === 0 && b[2] === 1 && b[3] === 0 && b[4] + b[5] > 0 };
+
+export const MAX_FAVICON = 1024 * 1024;
+
+export const CONTENT_TYPES: Record<string, string> = { ico: 'image/x-icon', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
+
+/** Store an uploaded site icon: an ICO file or any banner image type, up to 1 MB. */
+export function saveFaviconUpload(campaignId: string, bytes: Buffer) {
+	return saveBannerUpload(campaignId, bytes, MAX_FAVICON, true);
+}
 
 /** Store an uploaded banner. The type comes from the file's bytes, never its name; SVG is refused. */
-export function saveBannerUpload(campaignId: string, bytes: Buffer, maxBytes = MAX_UPLOAD): { file: string } | { error: string } {
+export function saveBannerUpload(campaignId: string, bytes: Buffer, maxBytes = MAX_UPLOAD, allowIco = false): { file: string } | { error: string } {
 	if (!bytes.length) return { error: 'Choose an image file.' };
 	if (bytes.length > maxBytes) return { error: `Images can be up to ${Math.round(maxBytes / 1024 / 1024)} MB.` };
-	const kind = SIGNATURES.find((s) => s.test(bytes));
-	if (!kind) return { error: 'Use a PNG, JPEG, WebP or GIF image.' };
+	const kind = (allowIco ? [ICO, ...SIGNATURES] : SIGNATURES).find((s) => s.test(bytes));
+	if (!kind) return { error: allowIco ? 'Use an ICO, PNG, JPEG, WebP or GIF image.' : 'Use a PNG, JPEG, WebP or GIF image.' };
 	const file = `${crypto.createHash('sha256').update(bytes).digest('hex').slice(0, 32)}.${kind.ext}`;
 	const dir = path.join(uploadsDir(), campaignId.replace(/[^a-z0-9_-]/gi, ''));
 	fs.mkdirSync(dir, { recursive: true });
@@ -168,7 +178,7 @@ export function saveBannerUpload(campaignId: string, bytes: Buffer, maxBytes = M
 }
 
 export function readBannerUpload(campaignId: string, file: string): { bytes: Buffer; type: string } | null {
-	const m = /^([a-f0-9]{16,64})\.(png|jpe?g|webp|gif)$/.exec(file);
+	const m = /^([a-f0-9]{16,64})\.(ico|png|jpe?g|webp|gif)$/.exec(file);
 	if (!m) return null;
 	try {
 		const bytes = fs.readFileSync(path.join(uploadsDir(), campaignId.replace(/[^a-z0-9_-]/gi, ''), file));

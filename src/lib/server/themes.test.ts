@@ -3,7 +3,7 @@ import { defaultTheme } from '#lib/theme';
 import type { LedgerData } from '#lib/types';
 import { createSeed } from './seed';
 import { __setData } from './store';
-import { discardDraft, draftFor, editorState, publish, publishedTheme, restorePrevious, saveBannerUpload, saveDraft, stylesheetFor } from './themes';
+import { discardDraft, draftFor, editorState, publish, publishedTheme, readBannerUpload, restorePrevious, saveBannerUpload, saveDraft, saveFaviconUpload, stylesheetFor } from './themes';
 
 let data: LedgerData;
 const ines = { id: 'u-ines', name: 'Inés Calder', handle: 'ines' };
@@ -63,5 +63,18 @@ describe('campaign themes', () => {
 	it('banner uploads are checked by content, not by name', () => {
 		expect(saveBannerUpload(GP, Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'))).toEqual({ error: 'Use a PNG, JPEG, WebP or GIF image.' });
 		expect(saveBannerUpload(GP, Buffer.alloc(6 * 1024 * 1024, 0xff))).toEqual({ error: 'Images can be up to 5 MB.' });
+	});
+	it('the site icon accepts ICO files, which banners refuse, and keeps the choice through publish', () => {
+		const ico = Buffer.concat([Buffer.from([0, 0, 1, 0, 1, 0]), Buffer.alloc(40, 7)]);
+		expect(saveBannerUpload(GP, ico)).toEqual({ error: 'Use a PNG, JPEG, WebP or GIF image.' });
+		const saved = saveFaviconUpload(GP, ico);
+		if (!('file' in saved)) throw new Error(saved.error);
+		expect(saved.file).toMatch(/\.ico$/);
+		expect(readBannerUpload(GP, saved.file)?.type).toBe('image/x-icon');
+		expect(saveFaviconUpload(GP, Buffer.alloc(2 * 1024 * 1024, 0xff))).toEqual({ error: 'Images can be up to 1 MB.' });
+		publish(GP, ines, { ...defaultTheme(), banner: { ...defaultTheme().banner, favicon: saved.file } });
+		expect(publishedTheme(data, GP).banner.favicon).toBe(saved.file);
+		publish(GP, ines, { ...defaultTheme(), banner: { ...defaultTheme().banner, favicon: '../x.ico' } });
+		expect(publishedTheme(data, GP).banner.favicon).toBeNull();
 	});
 });

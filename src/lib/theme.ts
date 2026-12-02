@@ -81,7 +81,8 @@ export function defaultTheme(): Theme {
 			gradientColor: null,
 			gradientStrength: 70,
 			border: 'none',
-			logo: null
+			logo: null,
+			favicon: null
 		},
 		type: {
 			headingFont: 'fraunces',
@@ -141,6 +142,7 @@ const num = (v: unknown, min: number, max: number, fallback: number, step = 0) =
 const oneOf = <T extends string>(v: unknown, opts: readonly T[], fallback: T): T => (opts.includes(v as T) ? (v as T) : fallback);
 const color = (v: unknown): string | null => (typeof v === 'string' && HEX.test(v) ? v.toLowerCase() : null);
 const IMAGE_NAME = /^[a-f0-9]{16,64}\.(png|jpe?g|webp|gif)$/;
+const FAVICON_NAME = /^[a-f0-9]{16,64}\.(ico|png|jpe?g|webp|gif)$/;
 
 /** Coerce anything (form JSON, stored data) into a valid Theme. Unknown keys are dropped. */
 export function normalizeTheme(input: unknown): Theme {
@@ -173,7 +175,8 @@ export function normalizeTheme(input: unknown): Theme {
 			gradientColor: color(b.gradientColor),
 			gradientStrength: num(b.gradientStrength, 0, 100, d.banner.gradientStrength, 1),
 			border: oneOf(b.border, ['none', 'line', 'double', 'frame'] as const, d.banner.border),
-			logo: typeof b.logo === 'string' && IMAGE_NAME.test(b.logo) ? b.logo : null
+			logo: typeof b.logo === 'string' && IMAGE_NAME.test(b.logo) ? b.logo : null,
+			favicon: typeof b.favicon === 'string' && FAVICON_NAME.test(b.favicon) ? b.favicon : null
 		},
 		type: {
 			headingFont: fontOk(ty.headingFont, false, d.type.headingFont),

@@ -156,10 +156,11 @@
 		if (await act('libraryDelete', fd)) await invalidateAll();
 	}
 	function useSaved(t: Theme, name: string) {
-		const keep = { image: theme.banner.image, logo: theme.banner.logo, bg: theme.background.image };
+		const keep = { image: theme.banner.image, logo: theme.banner.logo, favicon: theme.banner.favicon, bg: theme.background.image };
 		theme = structuredClone(t);
 		if (!theme.banner.image) theme.banner.image = keep.image;
 		if (!theme.banner.logo) theme.banner.logo = keep.logo;
+		if (!theme.banner.favicon) theme.banner.favicon = keep.favicon;
 		if (!theme.background.image) theme.background.image = keep.bg;
 		status = `“${name}” loaded into the editor. Preview or publish to use it.`;
 	}
@@ -196,12 +197,13 @@
 		theme.customCss = text.slice(0, 20000);
 		status = 'CSS imported. Check the problems list, then preview.';
 	}
-	async function uploadAsset(e: Event, apply: (file: string) => void) {
+	async function uploadAsset(e: Event, apply: (file: string) => void, kind = 'image') {
 		const input = e.currentTarget as HTMLInputElement;
 		const file = input.files?.[0];
 		if (!file) return;
 		const fd = new FormData();
 		fd.set('banner', file);
+		fd.set('kind', kind);
 		const out = await act('upload', fd);
 		input.value = '';
 		if (out?.file) apply(String(out.file));
@@ -355,6 +357,18 @@
 						{/if}
 						<label class="btn file-btn"><Icon name="image" size={16} /> {theme.banner.logo ? 'Replace logo' : 'Upload logo'}<input type="file" accept="image/png,image/webp,image/gif,image/jpeg" onchange={(e) => uploadAsset(e, (f) => (theme.banner.logo = f))} /></label>
 						<p class="hint">A PNG or WebP with a transparent background works best. Shown on the homepage banner, header and Logo block.</p>
+					</div>
+					<div class="field">
+						<span class="label">Site icon</span>
+						<div class="favicon-row">
+							<img class="favicon-prev" src={theme.banner.favicon ? `/c/${slug}/theme-assets/${theme.banner.favicon}` : '/favicon.ico'} alt={theme.banner.favicon ? 'Current site icon' : 'Default site icon'} />
+							<span class="hint">{theme.banner.favicon ? 'Custom icon' : 'Ledger default'}</span>
+							{#if theme.banner.favicon}
+								<button class="btn ghost tiny" onclick={() => (theme.banner.favicon = null)}>Reset to default</button>
+							{/if}
+						</div>
+						<label class="btn file-btn"><Icon name="image" size={16} /> {theme.banner.favicon ? 'Replace icon' : 'Upload icon'}<input type="file" accept=".ico,image/x-icon,image/vnd.microsoft.icon,image/png,image/webp,image/gif,image/jpeg" onchange={(e) => uploadAsset(e, (f) => (theme.banner.favicon = f), 'favicon')} /></label>
+						<p class="hint">The icon in the browser tab and bookmarks. An ICO file, or a square PNG of at least 64 px, up to 1 MB.</p>
 					</div>
 					{#if theme.banner.source !== 'none'}
 						<div class="field">
@@ -810,6 +824,19 @@
 		inset: 0;
 		opacity: 0;
 		cursor: pointer;
+	}
+	.favicon-row {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		margin-bottom: 0.4rem;
+	}
+	.favicon-prev {
+		width: 32px;
+		height: 32px;
+		object-fit: contain;
+		border-radius: 4px;
+		background: repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0 / 8px 8px;
 	}
 	.logo-prev {
 		max-height: 4rem;
