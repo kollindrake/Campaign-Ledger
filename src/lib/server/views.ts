@@ -1,3 +1,4 @@
+import { bodyText } from './world-search';
 import { dateFor, relativeDays } from '#lib/calendar';
 import { KINDS, NAV_GROUPS } from '#lib/nav';
 import { refIds } from '#lib/richtext';
@@ -198,6 +199,7 @@ export function search(data: LedgerData, viewer: User, campaign: Campaign, q: st
 		else if (player?.toLocaleLowerCase().split(' ').some((w) => w.startsWith(needle)) || player?.toLocaleLowerCase().includes(needle)) (score = 70), (matched = 'player');
 		else if ((e.summary + ' ' + (e.tags ?? []).join(' ') + ' ' + (e.character?.title ?? '') + ' ' + (e.timeline?.type ?? '')).toLocaleLowerCase().includes(needle)) score = 20;
 		else if (propText.get(e.id)?.toLocaleLowerCase().includes(needle)) score = 15;
+		else if (bodyText(e).toLocaleLowerCase().includes(needle)) score = 10;
 		if (score) scored.push({ score, hit: { ref: toRef(e), summary: e.summary, player, matched } });
 	}
 	return scored

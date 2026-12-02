@@ -15,6 +15,9 @@ import { readRelationForm, relationsFor } from './relations';
 import { createType, deleteType, readTypeForm, setTypeArchived, typesOf, updateType } from './relationship-types';
 import { createSeed } from './seed';
 import * as store from './store';
+import { worldSearch } from './world-search';
+import { worldCtx } from './world-views';
+import { worldRole } from './worlds';
 
 // Phase 3 (data version 9): relationship types, and later knowledge features.
 
@@ -261,5 +264,47 @@ describe('page templates', () => {
 		if ('error' in none) throw new Error(none.error);
 		const plain = createWorldPage(data, w, 'u-ines', none);
 		expect(store.db().entries.find((e) => e.id === plain.id)!.templateId ?? null).toBeNull();
+	});
+});
+
+describe('world search', () => {
+	const ctxFor = (uid: string) => {
+		const w = world(W);
+		const u = user(uid);
+		return worldCtx(data, u, w, worldRole(data, w, u)!);
+	};
+
+	it('finds words in names, text and fields, all words required, with a snippet', () => {
+		const gm = ctxFor('u-ines');
+		const r = worldSearch(gm, 'lamplit');
+		expect(r.hits[0].ref.id).toBe('nt-quay');
+		store.mutate((d) => (d.entries.find((e) => e.id === 'nt-abbey')!.body = doc('The bell-ropes are older than the abbey. Nobody counts the knots on the forty-first rope.')));
+		const t = worldSearch(gm, 'knots rope');
+		expect(t.hits.map((h) => h.ref.id)).toContain('nt-abbey');
+		expect(t.hits.find((h) => h.ref.id === 'nt-abbey')!.snippet).toContain('knots');
+		expect(worldSearch(gm, 'knots zeppelin').total).toBe(0);
+		expect(worldSearch(gm, 'constitution').hits.map((h) => h.ref.id)).toContain('nt-sabine'); // a field name
+	});
+
+	it('never finds hidden pages, other worlds or GM secrets', () => {
+		store.mutate((d) => (d.entries.find((e) => e.id === 'nt-quay')!.body = doc('Open text.\n\n:::secret\nThe smuggler-king sleeps here.\n:::')));
+		const player = ctxFor('u-dana');
+		expect(worldSearch(player, 'vault').hits.map((h) => h.ref.id)).not.toContain('nt-vault'); // GM only page
+		expect(worldSearch(player, 'varga').total).toBe(0); // another world
+		expect(worldSearch(player, 'smuggler-king').total).toBe(0);
+		expect(worldSearch(ctxFor('u-ines'), 'smuggler-king').total).toBe(0); // secrets aren't searchable text at all
+		expect(worldSearch(ctxFor('u-ines'), 'vault').hits.map((h) => h.ref.id)).toContain('nt-vault');
+	});
+
+	it('filters by kind, directory and scope', () => {
+		const gm = ctxFor('u-ines');
+		const all = worldSearch(gm, 'the');
+		const locs = worldSearch(gm, 'the', { kind: 'location' });
+		expect(locs.total).toBeGreaterThan(0);
+		expect(locs.hits.every((h) => h.ref.kind === 'location')).toBe(true);
+		expect(locs.total).toBeLessThan(all.total);
+		const dir = data.directories.find((d) => d.worldId === W && d.defaultKind === 'faction')!;
+		expect(worldSearch(gm, 'the', { directoryId: dir.id }).hits.every((h) => h.ref.kind === 'faction')).toBe(true);
+		expect(worldSearch(gm, 'the', { scope: camp('ninefold-tide').id }).hits.every((h) => data.entries.find((e) => e.id === h.ref.id)!.campaignId)).toBe(true);
 	});
 });
