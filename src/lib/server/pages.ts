@@ -1,6 +1,10 @@
 import { SLUG_RE, slugify, uniqueSlug } from '#lib/slug';
-import type { Campaign, Entry, EntryKind, LedgerData, SlugRedirect } from '#lib/types';
+import { CREATABLE } from '#lib/relations';
+import type { Campaign, Entry, EntryKind, LedgerData, SlugRedirect, Visibility, World } from '#lib/types';
+import { entryEvent } from './entries';
+import { newId } from './relations';
 import { mutate } from './store';
+import { emit } from './webhooks';
 import { campaignScopedByDefault } from './worldify';
 
 // Pages are entries (the universal Page of the world architecture). This
@@ -150,3 +154,65 @@ export function pageBySlug(data: LedgerData, worldId: string, slug: string): { p
 }
 
 export { slugify };
+
+/** Kinds a page can be created as from world administration (the others need a campaign's full form). */
+export const WORLD_CREATABLE: EntryKind[] = [...CREATABLE, 'timeline'];
+
+export interface WorldPageInput {
+	name: string;
+	summary: string;
+	kind: EntryKind;
+	directoryId: string | null;
+	parentId: string | null;
+	campaignId: string | null;
+	visibility: Visibility;
+}
+
+export function readWorldPageForm(data: LedgerData, world: World, form: FormData): WorldPageInput | { error: string } {
+	const s = (k: string) => String(form.get(k) ?? '').trim();
+	const name = s('name').replace(/\s+/g, ' ');
+	const summary = s('summary').replace(/\s+/g, ' ');
+	const kind = s('kind') as EntryKind;
+	if (!name) return { error: 'Give the page a name.' };
+	if (name.length > 120) return { error: 'Keep the name under 120 characters.' };
+	if (summary.length > 400) return { error: 'Keep the summary under 400 characters.' };
+	if (!WORLD_CREATABLE.includes(kind)) return { error: 'Pick what kind of page this is.' };
+	const directoryId = s('directoryId') || null;
+	if (directoryId && !data.directories.some((d) => d.id === directoryId && d.worldId === world.id)) return { error: 'That directory is not in this world.' };
+	const parentId = s('parentId') || null;
+	if (parentId && !data.entries.some((e) => e.id === parentId && e.worldId === world.id && !e.deletedAt)) return { error: 'That parent page is not in this world.' };
+	const scope = s('scope');
+	const campaignId = scope && scope !== 'world' ? scope : null;
+	if (campaignId && !data.campaigns.some((c) => c.id === campaignId && c.worldId === world.id)) return { error: 'That campaign is not in this world.' };
+	return { name, summary, kind, directoryId, parentId, campaignId, visibility: s('visibility') === 'members' ? 'members' : 'gm' };
+}
+
+/** A new page made from world administration: a name and summary to start from, edited further in a campaign. */
+export function createWorldPage(data: LedgerData, world: World, actorId: string, input: WorldPageInput): Entry {
+	const now = new Date().toISOString();
+	const entry: Entry = {
+		id: newId(world.slug.slice(0, 2)),
+		worldId: world.id,
+		campaignId: input.campaignId,
+		slug: uniqueSlug(input.name, (x) => slugTaken(data, world.id, x)),
+		directoryId: input.directoryId ?? defaultDirectoryFor(data, world.id, input.kind),
+		parentId: input.parentId,
+		kind: input.kind,
+		name: input.name,
+		summary: input.summary,
+		body: { type: 'doc', content: input.summary ? [{ type: 'paragraph', content: [{ type: 'text', text: input.summary }] }] : [] },
+		visibility: input.visibility,
+		deletedAt: null,
+		tags: [],
+		...(input.kind === 'character' ? { character: { role: 'npc' as const } } : {}),
+		...(input.kind === 'timeline' ? { timeline: { type: '', relatedIds: [] } } : {}),
+		createdAt: now,
+		updatedAt: now,
+		updatedBy: actorId
+	};
+	mutate((d) => d.entries.push(entry));
+	// every campaign that can see the new page hears about it
+	for (const c of data.campaigns.filter((x) => x.worldId === world.id && (!entry.campaignId || x.id === entry.campaignId)))
+		emit({ campaignId: c.id, event: 'entry.created', actorId, subject: entryEvent(c, entry) });
+	return entry;
+}

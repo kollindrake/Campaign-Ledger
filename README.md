@@ -97,6 +97,10 @@ Full details, the data model and limits are in [docs/worldbuilding.md](docs/worl
 - **Property Kits** (Configuration → Property Kits): reusable property sets, applied when creating an entry, to ticked entries, or in bulk from a list.
 - **Webhooks** (Campaign settings → Integrations): signed HTTPS posts to Discord, Slack or your own scripts when entries, properties, calendars, reminders or timelines change, with retries and a delivery history. Local and private network destinations are refused, and GM-only material is left out unless a hook includes it.
 - GMs create, edit and delete any entry ("New …" on each list, "Edit" on each entry). Deleted entries can be restored from their list.
+### Worlds
+
+Campaigns are played in worlds. A world's lore (places, factions, NPCs) is shared by every campaign in it, sorted into nested directories, and readable at `/worlds/{world}`; GMs organize it at `/admin`. Sessions and player characters stay with their campaign. See [docs/worlds.md](docs/worlds.md).
+
 ### World presentation
 
 A fourth dashboard layout presents the campaign as a world: a homepage built from rows, columns and 37 kinds of block (banner, world primer, entry cards, calendar, timeline, image map, galleries, callouts and more), a nested world directory over existing entries, and Present and As player viewing modes. GMs build it at **Campaign settings → Homepage builder** with a live preview at desktop, tablet and phone widths. Rich text gains tables, callouts, spoilers, collapsible sections, columns and images. See [docs/homepage.md](docs/homepage.md).
@@ -135,6 +139,7 @@ npm run dev
 node scripts/verify-journeys.mjs   # BASE_URL defaults to http://localhost:5173
 node scripts/verify-themes.mjs     # themes and the sample Foundry screens; start from fresh demo data
 node scripts/verify-worldbuilding.mjs  # timelines, calendars, properties, kits, webhooks; start from fresh demo data
+node scripts/verify-worlds.mjs     # world pages, administration, isolation; start from fresh demo data
 ```
 
-Screenshots land in `test-results/journeys/`, `test-results/themes/` and `test-results/worldbuilding/`.
+Screenshots land in `test-results/journeys/`, `test-results/themes/`, `test-results/worldbuilding/` and `test-results/worlds/`.

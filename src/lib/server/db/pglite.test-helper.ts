@@ -1,6 +1,6 @@
 import { PGlite } from '@electric-sql/pglite';
 import { Kysely, PostgresDialect, sql } from 'kysely';
-import { connect, migrateSchema, type Db } from './connect';
+import { connect, migrateSchema, migrator, type Db } from './connect';
 
 // Tests only. A real PostgreSQL for tests without Docker or native code:
 // PGlite is PostgreSQL compiled to WebAssembly, run in-process. Set
@@ -38,7 +38,13 @@ function pgliteDialect(pglite: PGlite) {
 	return new PostgresDialect({ pool: pool as never });
 }
 
-export async function testDb(): Promise<{ db: Db; close: () => Promise<void> }> {
+/** A migrated test database; `upTo` stops at that schema migration (for upgrade tests). */
+export async function testDb(opts: { upTo?: string } = {}): Promise<{ db: Db; close: () => Promise<void> }> {
+	const migrate = async (db: Db) => {
+		if (!opts.upTo) return void (await migrateSchema(db));
+		const { error } = await migrator(db).migrateTo(opts.upTo);
+		if (error) throw error;
+	};
 	const url = process.env.TEST_DATABASE_URL;
 	if (url) {
 		const admin = connect(url, { max: 1 });
@@ -47,7 +53,7 @@ export async function testDb(): Promise<{ db: Db; close: () => Promise<void> }> 
 		const u = new URL(url);
 		u.pathname = `/${name}`;
 		const db = connect(u.toString(), { max: 4 });
-		await migrateSchema(db);
+		await migrate(db);
 		return {
 			db,
 			close: async () => {
@@ -58,6 +64,6 @@ export async function testDb(): Promise<{ db: Db; close: () => Promise<void> }> 
 		};
 	}
 	const db: Db = new Kysely({ dialect: pgliteDialect(new PGlite()) });
-	await migrateSchema(db);
+	await migrate(db);
 	return { db, close: () => db.destroy() };
 }

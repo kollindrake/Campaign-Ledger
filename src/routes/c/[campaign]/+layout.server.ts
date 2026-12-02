@@ -55,6 +55,10 @@ export const load = ({ params, locals, cookies, url }) => {
 		nav: navFor(data, viewer, campaign),
 		bookmarks: bookmarksFor(data, viewer, campaign),
 		relationCount: relationsFor(data, viewer, campaign).length,
+		world: (() => {
+			const w = data.worlds.find((x) => x.id === campaign.worldId && !x.archivedAt);
+			return w ? { slug: w.slug, name: w.name } : null;
+		})(),
 		navCollapsed: cookies.get('ledger_nav') === 'collapsed',
 		theme: { css, banner: theme.banner, preview },
 		foundry: { connected: hasMockWorld(campaign) }

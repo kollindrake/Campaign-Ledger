@@ -107,6 +107,7 @@
 		nav: data.nav,
 		bookmarks: data.bookmarks,
 		relationCount: data.relationCount,
+		world: data.world,
 		role: data.role,
 		directory: data.directory,
 		mode: data.mode,

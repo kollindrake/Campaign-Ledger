@@ -12,7 +12,7 @@ import { timelineBacklinkIds } from './timelines';
 // viewer and goes through canView, so nothing hidden leaves the server.
 
 export function toRef(e: Entry): EntryRef {
-	return { id: e.id, name: e.name, kind: e.kind, image: e.image, visibility: e.visibility };
+	return { id: e.id, slug: e.slug, name: e.name, kind: e.kind, image: e.image, visibility: e.visibility };
 }
 
 /**

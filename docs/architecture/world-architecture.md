@@ -452,7 +452,7 @@ Each phase lands as one or more PRs stacked on the previous one, with tests, doc
 ### Implementation checklist (kept current)
 
 - [x] Phase 1: assessment and architecture (this document)
-- [ ] Phase 2: worlds, scope, directories, slugs, routes, migrations
+- [x] Phase 2: worlds, scope, directories, slugs, routes, migrations (docs/worlds.md; limitations listed there)
 - [ ] Phase 3: templates, relationship types, links, revisions, search
 - [ ] Phase 4: accounts, permission engine
 - [ ] Phase 5: world website

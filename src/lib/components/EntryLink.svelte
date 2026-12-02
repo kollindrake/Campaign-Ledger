@@ -14,7 +14,10 @@
 		showGm = true
 	}: { ref: EntryRef; label?: string; thumb?: boolean; thumbSize?: 'sm' | 'md'; class?: string; showGm?: boolean } = $props();
 
-	const href = $derived(`/c/${page.params.campaign}/e/${ref.id}`);
+	// Inside a campaign the campaign app's entry page; on the world pages the page's world address.
+	const href = $derived(
+		page.params.campaign ? `/c/${page.params.campaign}/e/${ref.id}` : page.params.world ? `/worlds/${page.params.world}/pages/${ref.slug ?? ref.id}` : `#${ref.id}`
+	);
 </script>
 
 <span class="entry-link {cls}" class:with-thumb={thumb}><a {href} class="el-a">{#if thumb}<Art art={ref.image} crop="face" class="thumb thumb-{thumbSize}" fallback={ref.name} />{/if}<span class="name">{label ?? ref.name}</span></a>{#if showGm && ref.visibility === 'gm'}<span class="chip gm" title="Only the GM can see this entry">GM only</span>{/if}</span>

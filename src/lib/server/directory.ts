@@ -1,3 +1,8 @@
+// The World directory: encyclopedia categories shown on the campaign website
+// (presentation). Not the folder tree that pages live in; that is
+// ./directories (data version 8). A category may list a page that lives in any
+// directory, and one page may appear in many categories.
+
 import { childrenOf, normalizeDirectory } from '#lib/home/directory';
 import type { DirectoryNode } from '#lib/home/view';
 import type { Campaign, DirectoryCategory, Entry, LedgerData, User, WorldDirectory } from '#lib/types';

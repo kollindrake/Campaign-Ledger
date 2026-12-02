@@ -308,6 +308,17 @@
 				<option value="gm">GM only</option>
 			</select>
 		</div>
+		{#if creating}
+			<div class="field">
+				<label for="ef-scope">Shared with</label>
+				<select id="ef-scope" name="scope" aria-describedby="ef-scope-hint">
+					<option value="">Default for the kind</option>
+					<option value="world">Every campaign in the world</option>
+					<option value="campaign">This campaign only</option>
+				</select>
+				<p class="hint" id="ef-scope-hint">By default sessions and player characters stay in this campaign; everything else is shared by the world.</p>
+			</div>
+		{/if}
 		{#if creating && options.kits.length}
 			<div class="field">
 				<label for="ef-kit">Property kit</label>

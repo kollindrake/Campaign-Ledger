@@ -619,6 +619,8 @@ export interface InventoryItem {
 
 export interface EntryRef {
 	id: string;
+	/** the page address in its world (/worlds/:world/pages/:slug) */
+	slug?: string;
 	name: string;
 	kind: EntryKind;
 	image?: Art;

@@ -13,5 +13,7 @@ export const POST = async ({ request, cookies }) => {
 	// Stay in the same campaign when the new viewer belongs to it; otherwise go home.
 	const slug = from.match(/^\/c\/([^/]+)/)?.[1];
 	const keep = user && slug && campaignsFor(data, user).some((c) => c.slug === slug);
+	// World pages and world administration answer 404 to anyone without access, so stay on them.
+	if (/^\/(worlds|admin)(\/[a-z0-9/_-]*)?$/i.test(from)) redirect(303, from);
 	redirect(303, keep ? `/c/${slug}` : '/');
 };

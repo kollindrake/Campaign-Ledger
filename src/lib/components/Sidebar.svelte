@@ -21,6 +21,7 @@
 		nav,
 		bookmarks,
 		relationCount = 0,
+		world = null,
 		role,
 		directory = null,
 		mode = 'manage',
@@ -38,6 +39,8 @@
 		nav: NavGroup[];
 		bookmarks: EntryRef[];
 		relationCount?: number;
+		/** the world this campaign belongs to (its shared knowledge base) */
+		world?: { slug: string; name: string } | null;
 		role: 'gm' | 'player';
 		directory?: { title: string; showInSidebar: boolean; nodes: DirectoryNode[] } | null;
 		mode?: 'manage' | 'present' | 'player';
@@ -125,6 +128,13 @@
 					{#if relationCount}<span class="count label">{relationCount}</span>{/if}
 				</a>
 			</li>
+			{#if world}
+				<li>
+					<a class="ledger-nav-link" href="/worlds/{world.slug}" title={rail ? `World: ${world.name}` : undefined}>
+						<Icon name="globe" /><span class="label">World: {world.name}</span>
+					</a>
+				</li>
+			{/if}
 		</ul>
 
 		{#if directory && directory.showInSidebar}

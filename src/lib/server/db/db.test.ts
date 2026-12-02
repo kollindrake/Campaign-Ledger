@@ -61,14 +61,21 @@ describe('JSON -> PostgreSQL import', () => {
 		expect((await loadLedger(db))!.data.version).toBe(CURRENT_VERSION);
 	});
 
-	it('reports broken references and cross-campaign links instead of importing them', async () => {
+	it('reports broken references and cross-world or cross-campaign links instead of importing them', async () => {
 		const d = createSeed();
-		const [a, b] = [d.entries.find((e) => e.campaignId === d.campaigns[0].id)!, d.entries.find((e) => e.campaignId === d.campaigns[1].id)!];
-		d.relations.push({ ...d.relations[0], id: 'rel-cross', campaignId: a.campaignId, fromId: a.id, toId: b.id });
+		const [w0, w1] = [d.worlds[0].id, d.worlds[1].id];
+		const a = d.entries.find((e) => e.worldId === w0 && e.campaignId === null)!;
+		const b = d.entries.find((e) => e.worldId === w1)!;
+		const session = d.entries.find((e) => e.worldId === w0 && e.campaignId !== null)!;
+		d.relations.push({ ...d.relations[0], id: 'rel-cross', worldId: w0, campaignId: null, fromId: a.id, toId: b.id });
+		// a world-level relation may not point at one campaign's session
+		d.relations.push({ ...d.relations[0], id: 'rel-into-campaign', worldId: w0, campaignId: null, fromId: a.id, toId: session.id });
 		d.bookmarks.push({ userId: 'u-nobody', campaignId: d.campaigns[0].id, entryId: 'missing', createdAt: '' });
 		const r = await importLedger(db, JSON.stringify(d));
 		expect(r.ok).toBe(false);
-		expect(r.issues.map((i) => i.problem).join('\n')).toMatch(/another campaign/);
+		const problems = r.issues.map((i) => `${i.id}: ${i.problem}`).join('\n');
+		expect(problems).toMatch(/rel-cross: toId points at entry .* in another world/);
+		expect(problems).toMatch(/rel-into-campaign: toId points at entry .* of another campaign/);
 		expect(r.issues.some((i) => i.table === 'bookmarks' && /unknown user/.test(i.problem))).toBe(true);
 		expect(Object.values(await tableCounts(db)).every((n) => n === 0)).toBe(true);
 	});
@@ -81,10 +88,10 @@ describe('JSON -> PostgreSQL import', () => {
 });
 
 describe('database constraints', () => {
-	it('keeps campaign isolation even if the app tried to cross it', async () => {
+	it('keeps worlds isolated even if the app tried to cross them', async () => {
 		await importLedger(db, seedText());
 		const data = (await loadLedger(db))!.data;
-		const other = data.entries.find((e) => e.campaignId !== data.relations[0].campaignId)!;
+		const other = data.entries.find((e) => e.worldId !== data.relations[0].worldId)!;
 		const prev = diff(data).next;
 		data.relations[0].toId = other.id;
 		await expect(db.transaction().execute((trx) => applyChanges(trx, diff(data, prev)))).rejects.toThrow();
