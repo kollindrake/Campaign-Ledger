@@ -122,6 +122,28 @@
 			</li>
 		</ul>
 
+		{#snippet navGroup(group: NavGroup)}
+			<div class="group" role="group" aria-labelledby="{inDrawer ? 'd' : 's'}-grp-{group.id}">
+				<p class="group-label kicker" id="{inDrawer ? 'd' : 's'}-grp-{group.id}">
+					<span class="label">{group.label}</span>
+				</p>
+				<ul class="nav-list">
+					{#each group.items as item (item.kind)}
+						{@const href = item.href}
+						<li>
+							<a class="ledger-nav-link" {href} aria-current={path.startsWith(href) ? 'page' : undefined} title={rail ? item.label : undefined}>
+								<Icon name={item.icon} /><span class="label">{item.label}</span>
+								<span class="count label">{item.count}</span>
+							</a>
+						</li>
+					{/each}
+				</ul>
+			</div>
+		{/snippet}
+
+		<!-- Sessions sits right under Relations, above the World -->
+		{#each nav.filter((g) => g.id === 'sessions') as group (group.id)}{@render navGroup(group)}{/each}
+
 		{#if worldTree}
 			<div class="group" role="group" aria-labelledby="{inDrawer ? 'd' : 's'}-grp-world">
 				<div class="group-head">
@@ -150,24 +172,7 @@
 			</div>
 		{/if}
 
-		{#each nav as group (group.id)}
-			<div class="group" role="group" aria-labelledby="{inDrawer ? 'd' : 's'}-grp-{group.id}">
-				<p class="group-label kicker" id="{inDrawer ? 'd' : 's'}-grp-{group.id}">
-					<span class="label">{group.label}</span>
-				</p>
-				<ul class="nav-list">
-					{#each group.items as item (item.kind)}
-						{@const href = item.href}
-						<li>
-							<a class="ledger-nav-link" {href} aria-current={path.startsWith(href) ? 'page' : undefined} title={rail ? item.label : undefined}>
-								<Icon name={item.icon} /><span class="label">{item.label}</span>
-								<span class="count label">{item.count}</span>
-							</a>
-						</li>
-					{/each}
-				</ul>
-			</div>
-		{/each}
+		{#each nav.filter((g) => g.id !== 'sessions') as group (group.id)}{@render navGroup(group)}{/each}
 
 		{#if role === 'gm'}
 			<p class="group-label kicker" id="{inDrawer ? 'd' : 's'}-grp-settings"><span class="label">Campaign settings</span></p>
