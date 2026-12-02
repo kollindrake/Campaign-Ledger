@@ -453,7 +453,7 @@ Each phase lands as one or more PRs stacked on the previous one, with tests, doc
 
 - [x] Phase 1: assessment and architecture (this document)
 - [x] Phase 2: worlds, scope, directories, slugs, routes, migrations (docs/worlds.md; limitations listed there)
-- [ ] Phase 3: templates, relationship types, links, revisions, search
+- [x] Phase 3: templates, relationship types, links, revisions, search (docs/knowledge.md; deferred items listed there)
 - [ ] Phase 4: accounts, permission engine
 - [ ] Phase 5: world website
 - [ ] Phase 6: campaign management, maps

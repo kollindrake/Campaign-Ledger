@@ -41,10 +41,10 @@
 		{/if}
 	</nav>
 	<div class="right">
-		{#if world && !admin}
+		{#if world && !admin && !page.url.pathname.endsWith('/search')}
 			<form method="GET" action="/worlds/{world.slug}/search" class="find" role="search">
 				<label for="world-find" class="visually-hidden">Search {world.name}</label>
-				<input id="world-find" name="q" type="search" placeholder="Search this world" value={page.url.pathname.endsWith('/search') ? (page.url.searchParams.get('q') ?? '') : ''} />
+				<input id="world-find" name="q" type="search" placeholder="Search this world" />
 			</form>
 		{/if}
 		{#if world && canAdmin && !admin}<a class="btn ghost" href="/admin/worlds/{world.id}"><Icon name="settings" size={16} /> Manage world</a>{/if}

@@ -5,6 +5,15 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 ## Unreleased
 
 ### Added
+- **Knowledge management** (data version 9, schema migration `0003_knowledge`). See docs/knowledge.md.
+  - **Relationship types** per world: wording in both directions, allowed kinds at each end, tone and fields. There are nine starting types. Relations also gain a note.
+  - **Markdown**: title links `[[Page title]]`, embeds `![[Page title]]` and a table of contents `[TOC]`.
+  - **Page history**: versions on every save, a line diff and restore.
+  - **World page templates**: fields with stable keys and starting text. Edits sync to every page that uses the template without losing values. Directories can set a default template, and property kits can be copied into templates.
+  - **World search**: names, page text and field values, with kind, directory and scope filters.
+- `scripts/verify-knowledge.mjs` Playwright journey.
+
+### Added (worlds)
 - **Worlds** (data version 8, schema migration `0002_worlds`). A world holds the lore and campaigns are played in it; several campaigns can share one world's places, factions and NPCs while keeping their own sessions and player characters. Each existing campaign becomes its own world on upgrade, so nobody sees anything different. Take a backup first (`export-json`); there is no automatic downgrade. See docs/worlds.md.
 - Recursive directories with addresses, landing text, sort modes, default kind, GM-only visibility that hides everything inside, archive/restore; parent pages.
 - Page addresses unique per world, with 308 redirects from old addresses.
@@ -20,6 +29,7 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 - Homepage builder, world directory and theme presets (PR 6) together with timelines, calendars, properties, kits and webhooks (PR 5) on one integration branch.
 
 ### Changed
+- Campaign search (Ctrl K) also matches words in page text.
 - Visibility, search, connections, fields, timelines and calendars use world/campaign scope (`inScope`) instead of campaign equality. A page under a GM-only directory or parent page is hidden from players.
 - The new entry form asks who shares the page (whole world or this campaign).
 - `npm run build` also builds the operations CLI.

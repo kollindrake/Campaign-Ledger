@@ -71,6 +71,11 @@
 	.search .field:not(.grow) {
 		flex: 0 1 12rem;
 	}
+	@media (max-width: 40rem) {
+		.search .field:not(.grow) {
+			flex: 1 1 100%;
+		}
+	}
 	.count {
 		margin: 1.2rem 0 0.4rem;
 		color: var(--ink-2);

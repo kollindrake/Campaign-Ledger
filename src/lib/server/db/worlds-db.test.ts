@@ -100,4 +100,29 @@ describe('schema 0002: worlds', () => {
 		b.slug = a.slug; // same world: refused at commit
 		await expect(t.db.transaction().execute((trx) => applyChanges(trx, diff(data, prev2)))).rejects.toThrow();
 	});
+
+	it('schema 0003: refuses a relationship type or template from another world and stores history', async () => {
+		const t = await testDb();
+		close = t.close;
+		await importLedger(t.db, JSON.stringify(createSeed()));
+		const data = (await loadLedger(t.db))!.data;
+		const prev = diff(data).next;
+		const r = data.relations[0];
+		r.typeId = data.relationshipTypes.find((x) => x.worldId !== r.worldId)!.id;
+		await expect(t.db.transaction().execute((trx) => applyChanges(trx, diff(data, prev)))).rejects.toThrow();
+
+		const d2 = (await loadLedger(t.db))!.data;
+		const p2 = diff(d2).next;
+		const e = d2.entries[0];
+		const other = d2.worlds.find((w) => w.id !== e.worldId)!;
+		d2.templates.push({ id: 'tpl-x', worldId: other.id, name: 'X', description: '', kind: e.kind, fields: [], body: { type: 'doc', content: [] }, archivedAt: null, createdAt: '', updatedAt: '', updatedBy: 'u-ines' });
+		e.templateId = 'tpl-x';
+		await expect(t.db.transaction().execute((trx) => applyChanges(trx, diff(d2, p2)))).rejects.toThrow();
+
+		const d3 = (await loadLedger(t.db))!.data;
+		const p3 = diff(d3).next;
+		d3.revisions.push({ id: 'rev-1', worldId: e.worldId, entryId: e.id, number: 1, name: e.name, summary: e.summary, body: e.body, createdAt: '2026-12-01T00:00:00Z', createdBy: 'u-ines' });
+		await t.db.transaction().execute((trx) => applyChanges(trx, diff(d3, p3)));
+		expect((await loadLedger(t.db))!.data.revisions.map((x) => x.id)).toEqual(['rev-1']);
+	});
 });

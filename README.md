@@ -101,6 +101,8 @@ Full details, the data model and limits are in [docs/worldbuilding.md](docs/worl
 
 Campaigns are played in worlds. A world's lore (places, factions, NPCs) is shared by every campaign in it, sorted into nested directories, and readable at `/worlds/{world}`; GMs organize it at `/admin`. Sessions and player characters stay with their campaign. See [docs/worlds.md](docs/worlds.md).
 
+Within a world, relationship types name relations both ways and record their details. Page templates give a kind of page its fields and starting text, and editing a template updates its pages without losing values. Markdown supports `[[Page title]]` links, `![[embeds]]` and `[TOC]`. Every page keeps a history with a diff and restore, and world search covers names, text and fields. See [docs/knowledge.md](docs/knowledge.md).
+
 ### World presentation
 
 A fourth dashboard layout presents the campaign as a world: a homepage built from rows, columns and 37 kinds of block (banner, world primer, entry cards, calendar, timeline, image map, galleries, callouts and more), a nested world directory over existing entries, and Present and As player viewing modes. GMs build it at **Campaign settings → Homepage builder** with a live preview at desktop, tablet and phone widths. Rich text gains tables, callouts, spoilers, collapsible sections, columns and images. See [docs/homepage.md](docs/homepage.md).
@@ -140,6 +142,7 @@ node scripts/verify-journeys.mjs   # BASE_URL defaults to http://localhost:5173
 node scripts/verify-themes.mjs     # themes and the sample Foundry screens; start from fresh demo data
 node scripts/verify-worldbuilding.mjs  # timelines, calendars, properties, kits, webhooks; start from fresh demo data
 node scripts/verify-worlds.mjs     # world pages, administration, isolation; start from fresh demo data
+node scripts/verify-knowledge.mjs  # relationship types, links and embeds, history, templates, search; fresh demo data
 ```
 
-Screenshots land in `test-results/journeys/`, `test-results/themes/`, `test-results/worldbuilding/` and `test-results/worlds/`.
+Screenshots land in `test-results/journeys/`, `test-results/themes/`, `test-results/worldbuilding/`, `test-results/worlds/` and `test-results/knowledge/`.
