@@ -2,10 +2,11 @@ import { blankTemplate, epochFor, gregorianTemplate, partsFor, toCampaignDay, va
 import { KINDS } from '#lib/nav';
 import { docFromShorthand, toShorthand } from '#lib/richtext';
 import type { CalendarDetail, Campaign, Entry, EntryKind, LedgerData, User, Visibility } from '#lib/types';
-import { canView, roleIn } from './access';
+import { canView, inScope, roleIn } from './access';
+import { placeNewPage, type PageScope } from './pages';
 import { newId, pickableEntries } from './relations';
 import { kitsFor } from './properties';
-import { mutate } from './store';
+import { db, mutate } from './store';
 import { emit } from './webhooks';
 
 // Entry mutation services. Every create, edit and delete of an entry goes
@@ -185,6 +186,9 @@ export interface EntryInput {
 	visibility: Visibility;
 	tags: string[];
 	detail: Partial<Pick<Entry, 'character' | 'calendar' | 'event' | 'session' | 'timeline'>>;
+	/** new entries only: shared by the whole world, or this campaign only (default by kind) */
+	scope?: PageScope | null;
+	directoryId?: string | null;
 }
 
 export function readEntryForm(data: LedgerData, viewer: User, campaign: Campaign, form: FormData, existing?: Entry): EntryInput | { error: string } {
@@ -249,14 +253,16 @@ export function readEntryForm(data: LedgerData, viewer: User, campaign: Campaign
 			break;
 		}
 	}
-	return { kind, name, summary, body, visibility, tags, detail };
+	const scopeRaw = str(form, 'scope');
+	const scope: PageScope | null = scopeRaw === 'world' || scopeRaw === 'campaign' ? scopeRaw : null;
+	return { kind, name, summary, body, visibility, tags, detail, scope, directoryId: str(form, 'directoryId') || null };
 }
 
-export function createEntry(campaign: Campaign, viewer: User, input: EntryInput): Entry {
+export function createEntry(campaign: Campaign, viewer: User, input: EntryInput, data: LedgerData = db()): Entry {
 	const now = new Date().toISOString();
 	const entry: Entry = {
 		id: newId(campaign.slug.slice(0, 2)),
-		campaignId: campaign.id,
+		...placeNewPage(data, campaign, { kind: input.kind, name: input.name, character: input.detail.character }, { scope: input.scope, directoryId: input.directoryId }),
 		kind: input.kind,
 		name: input.name,
 		summary: input.summary,
@@ -276,7 +282,7 @@ export function createEntry(campaign: Campaign, viewer: User, input: EntryInput)
 
 export function updateEntry(campaign: Campaign, viewer: User, id: string, input: EntryInput): Entry {
 	const updated = mutate((d) => {
-		const e = d.entries.find((x) => x.id === id && x.campaignId === campaign.id)!;
+		const e = d.entries.find((x) => x.id === id && inScope(x, campaign))!;
 		Object.assign(e, { name: input.name, summary: input.summary, body: input.body, visibility: input.visibility, tags: input.tags, ...input.detail, updatedAt: new Date().toISOString(), updatedBy: viewer.id });
 		return structuredClone(e);
 	});
@@ -296,7 +302,7 @@ export function saveEntryText(data: LedgerData, campaign: Campaign, viewer: User
 		return !!t && canView(viewer, campaign, t);
 	});
 	const updated = mutate((d) => {
-		const e = d.entries.find((x) => x.id === id && x.campaignId === campaign.id && !x.deletedAt);
+		const e = d.entries.find((x) => x.id === id && inScope(x, campaign) && !x.deletedAt);
 		if (!e) return null;
 		Object.assign(e, { body, updatedAt: new Date().toISOString(), updatedBy: viewer.id });
 		return structuredClone(e);
@@ -313,7 +319,7 @@ export function saveEntryText(data: LedgerData, campaign: Campaign, viewer: User
  */
 export function deleteEntry(campaign: Campaign, viewer: User, id: string): boolean {
 	const removed = mutate((d) => {
-		const e = d.entries.find((x) => x.id === id && x.campaignId === campaign.id && !x.deletedAt);
+		const e = d.entries.find((x) => x.id === id && inScope(x, campaign) && !x.deletedAt);
 		if (!e) return null;
 		e.deletedAt = new Date().toISOString();
 		e.updatedBy = viewer.id;
@@ -332,7 +338,7 @@ export function deleteEntry(campaign: Campaign, viewer: User, id: string): boole
 /** Undo a delete (GM only, from the entry list). */
 export function restoreEntry(campaign: Campaign, viewer: User, id: string): boolean {
 	const restored = mutate((d) => {
-		const e = d.entries.find((x) => x.id === id && x.campaignId === campaign.id && x.deletedAt);
+		const e = d.entries.find((x) => x.id === id && inScope(x, campaign) && x.deletedAt);
 		if (!e) return null;
 		e.deletedAt = null;
 		e.updatedAt = new Date().toISOString();

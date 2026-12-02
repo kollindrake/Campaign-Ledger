@@ -1,5 +1,5 @@
 import type { Campaign, Entry, LedgerData, Relation, RelationTone, RelationView, User, Visibility } from '#lib/types';
-import { canView, canViewRelation, roleIn, visibleEntries } from './access';
+import { canView, canViewRelation, roleIn, rowScope, visibleEntries } from './access';
 import { toRef } from './views';
 
 // Relations between entries: what each viewer may see, and the checks every
@@ -78,7 +78,7 @@ export function newId(prefix: string) {
 	return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
 }
 
-export function makeRelation(campaign: Campaign, viewer: User, input: RelationInput): Relation {
+export function makeRelation(data: LedgerData, viewer: User, input: RelationInput): Relation {
 	const now = new Date().toISOString();
-	return { id: newId('rel'), campaignId: campaign.id, ...input, createdAt: now, updatedAt: now, updatedBy: viewer.id };
+	return { id: newId('rel'), ...rowScope(data, input.fromId, input.toId), ...input, createdAt: now, updatedAt: now, updatedBy: viewer.id };
 }

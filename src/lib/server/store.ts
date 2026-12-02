@@ -130,6 +130,7 @@ export function initStore(opts: { db?: Db; exitOnWriteFailure?: boolean } = {}):
 			loaded = (await ledger.loadLedger(conn))!;
 		}
 		cache = loaded.data;
+		gen++;
 		pgState = { db: conn, snapshot: loaded.snapshot, tail: Promise.resolve(), failed: null, diff: ledger.diff, apply: ledger.applyChanges };
 		exitOnFailure = opts.exitOnWriteFailure ?? !opts.db;
 		if (!opts.db) process.once('sveltekit:shutdown', () => void closeStore());
@@ -224,12 +225,19 @@ export function db(): LedgerData {
 }
 
 let persist = true;
+let gen = 0;
+
+/** Bumped by every change; lets readers cache values derived from the whole ledger. */
+export function generation(): number {
+	return gen;
+}
 
 /** Apply a change and persist it. Synchronous on purpose: see the note above. */
 export function mutate<T>(fn: (data: LedgerData) => T): T {
 	const data = db();
 	if (pgState?.failed) throw new Error('The ledger is not accepting changes (an earlier save failed).');
 	const result = fn(data);
+	gen++;
 	if (pgState) queueWrite(data);
 	else if (persist) write(data);
 	return result;
@@ -242,6 +250,7 @@ export function uploadsDir(): string {
 
 /** Tests only: forget the cached data so the next db() reads the file again (simulates a restart). */
 export function __reload() {
+	gen++;
 	cache = null;
 	persist = true;
 	pgState = null;
@@ -250,6 +259,7 @@ export function __reload() {
 
 /** Tests only: swap in an in-memory dataset (and stop writing to disk). */
 export function __setData(data: LedgerData | null) {
+	gen++;
 	cache = data;
 	persist = data === null;
 }

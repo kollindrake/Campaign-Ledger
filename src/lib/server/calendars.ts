@@ -1,7 +1,7 @@
 import { addMonths, addYears, dateFor, daysInMonth, monthGrid, moonPhase, partsFor, relativeDays, seasonFor, toCampaignDay, validateDate } from '#lib/calendar';
 import { occurrences } from '#lib/reminders';
 import type { CalendarDateParts, CalendarDetail, Campaign, Entry, EntryRef, LedgerData, Reminder, ReminderRecurrence, User, Visibility } from '#lib/types';
-import { canView, roleIn, visibleEntries } from './access';
+import { canView, inScope, roleIn, visibleEntries } from './access';
 import { entryPath } from './entries';
 import { newId } from './relations';
 import { db, mutate } from './store';
@@ -194,7 +194,7 @@ export function upcoming(data: LedgerData, viewer: User, campaign: Campaign, cal
 const str = (form: FormData, k: string) => String(form.get(k) ?? '').trim();
 const num = (form: FormData, k: string) => (str(form, k) === '' ? NaN : Number(str(form, k)));
 
-export type ReminderInput = Omit<Reminder, 'id' | 'campaignId' | 'createdAt' | 'updatedAt' | 'updatedBy'>;
+export type ReminderInput = Omit<Reminder, 'id' | 'worldId' | 'campaignId' | 'createdAt' | 'updatedAt' | 'updatedBy'>;
 
 export function readReminderForm(data: LedgerData, viewer: User, campaign: Campaign, form: FormData): ReminderInput | { error: string } {
 	const cal = calendarEntry(data, viewer, campaign, str(form, 'calendarId'));
@@ -232,7 +232,7 @@ function reminderEvent(data: LedgerData, campaign: Campaign, r: Reminder) {
 
 export function createReminder(data: LedgerData, campaign: Campaign, viewer: User, input: ReminderInput): Reminder {
 	const now = new Date().toISOString();
-	const r: Reminder = { id: newId('rem'), campaignId: campaign.id, ...input, createdAt: now, updatedAt: now, updatedBy: viewer.id };
+	const r: Reminder = { id: newId('rem'), worldId: campaign.worldId, campaignId: campaign.id, ...input, createdAt: now, updatedAt: now, updatedBy: viewer.id };
 	mutate((d) => d.reminders.push(r));
 	emit({ campaignId: campaign.id, event: 'reminder.created', actorId: viewer.id, subject: reminderEvent(data, campaign, r), details: { recurrence: r.recurrence } });
 	return r;
@@ -333,7 +333,7 @@ export function runAutoAdvance(now = new Date()): { campaignId: string; calendar
 	const moved: { campaignId: string; calendarId: string; days: number }[] = [];
 	mutate((d) => {
 		for (const campaign of d.campaigns) {
-			const cals = d.entries.filter((e) => e.campaignId === campaign.id && !e.deletedAt && e.calendar?.autoAdvance?.enabled);
+			const cals = d.entries.filter((e) => inScope(e, campaign) && !e.deletedAt && e.calendar?.autoAdvance?.enabled);
 			let syncedDays = 0;
 			let syncedCal: Entry | null = null;
 			for (const e of cals) {

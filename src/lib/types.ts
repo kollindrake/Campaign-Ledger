@@ -29,6 +29,73 @@ export interface Member {
 	role: Role;
 }
 
+// ---------- worlds (data version 8) ----------
+// A World is the top container. Campaigns live inside a world; content rows
+// carry worldId and an optional campaignId (null = shared by every campaign
+// in the world). See docs/architecture/world-architecture.md.
+
+export type WorldRole = 'owner' | 'gm' | 'member';
+
+export interface WorldMember {
+	userId: string;
+	role: WorldRole;
+}
+
+export interface World {
+	id: string;
+	slug: string;
+	name: string;
+	summary: string;
+	/** explicit members; members of the world's campaigns are members too (see #lib/server/worlds) */
+	members: WorldMember[];
+	createdAt: string;
+	updatedAt: string;
+	archivedAt: string | null;
+}
+
+/** How a directory orders its pages and subdirectories. */
+export type DirectorySort = 'manual' | 'name' | 'updated' | 'created';
+
+/**
+ * A folder in a world's knowledge base. An organizational record, not a
+ * filesystem path: pages point at it by id, so renaming or moving it never
+ * changes a page's id, slug, links or relations.
+ */
+export interface Directory {
+	id: string;
+	worldId: string;
+	parentId: string | null;
+	name: string;
+	slug: string;
+	icon: string;
+	color: string | null;
+	description: string;
+	/** landing page text shown above the automatic index */
+	landing: DocNode;
+	/** list the directory's pages and subdirectories on its landing page */
+	showIndex: boolean;
+	sort: DirectorySort;
+	/** position among siblings (manual order) */
+	order: number;
+	/** kind preselected for new pages created here */
+	defaultKind: EntryKind | null;
+	/** 'gm' hides the directory and everything under it from players */
+	visibility: Visibility;
+	archivedAt: string | null;
+	createdAt: string;
+	updatedAt: string;
+	updatedBy: string;
+}
+
+/** An old slug kept after a rename so published URLs keep working. */
+export interface SlugRedirect {
+	worldId: string;
+	type: 'page' | 'directory';
+	slug: string;
+	targetId: string;
+	createdAt: string;
+}
+
 // ---------- artwork (generated SVG, see #lib/art) ----------
 
 export interface PortraitArt {
@@ -264,7 +331,16 @@ export interface LeftOpen {
 
 export interface Entry {
 	id: string;
-	campaignId: string;
+	worldId: string;
+	/** null: world-level, shared by every campaign in the world */
+	campaignId: string | null;
+	/** unique within the world; old slugs live in slugRedirects */
+	slug: string;
+	directoryId: string | null;
+	/** parent page, independent of the directory */
+	parentId: string | null;
+	/** position among siblings when the directory is sorted by hand */
+	order?: number;
 	kind: EntryKind;
 	name: string;
 	summary: string;
@@ -310,6 +386,7 @@ export type LayoutId = 'explore' | 'session' | 'directory' | 'world';
 
 export interface Campaign {
 	id: string;
+	worldId: string;
 	slug: string;
 	name: string;
 	tagline: string;
@@ -340,6 +417,10 @@ export interface Bookmark {
 export interface LedgerData {
 	version: number;
 	users: User[];
+	// ---- added in data version 8 (worlds) ----
+	worlds: World[];
+	directories: Directory[];
+	slugRedirects: SlugRedirect[];
 	campaigns: Campaign[];
 	entries: Entry[];
 	entryPlaces: EntryPlace[];
@@ -371,7 +452,9 @@ export type RelationTone = 'ally' | 'neutral' | 'rival';
  */
 export interface Relation {
 	id: string;
-	campaignId: string;
+	worldId: string;
+	/** null when both ends are world-level */
+	campaignId: string | null;
 	fromId: string;
 	toId: string;
 	label: string;
@@ -613,6 +696,7 @@ export type ReminderRecurrence = 'none' | 'yearly' | 'monthly' | 'weekly';
 
 export interface Reminder {
 	id: string;
+	worldId: string;
 	campaignId: string;
 	calendarId: string;
 	title: string;
@@ -637,7 +721,8 @@ export interface TimelineDetail {
 
 export interface TimelineEra {
 	id: string;
-	campaignId: string;
+	worldId: string;
+	campaignId: string | null;
 	timelineId: string;
 	name: string;
 	abbreviation: string;
@@ -654,7 +739,8 @@ export interface TimelineEra {
 
 export interface TimelineElement {
 	id: string;
-	campaignId: string;
+	worldId: string;
+	campaignId: string | null;
 	timelineId: string;
 	eraId: string | null;
 	name: string;
@@ -696,7 +782,9 @@ export interface PropertyConfig {
 
 export interface EntryProperty extends PropertyConfig {
 	id: string;
-	campaignId: string;
+	worldId: string;
+	/** follows the entry: null on world-level entries */
+	campaignId: string | null;
 	entryId: string;
 	value: PropertyValue;
 	order: number;

@@ -29,26 +29,55 @@ export function validateLedger(data: LedgerData): Issue[] {
 	}
 
 	const users = new Set(data.users.map((u) => u.id));
-	const campaigns = new Set(data.campaigns.map((c) => c.id));
-	const entryCampaign = new Map(data.entries.map((e) => [e.id, e.campaignId]));
+	const worlds = new Set((data.worlds ?? []).map((w) => w.id));
+	const campaignWorld = new Map(data.campaigns.map((c) => [c.id, c.worldId]));
+	const entryById = new Map(data.entries.map((e) => [e.id, e]));
+	const dirById = new Map((data.directories ?? []).map((d) => [d.id, d]));
 	const eras = new Set((data.timelineEras ?? []).map((e) => e.id));
 	const webhooks = new Set((data.webhooks ?? []).map((w) => w.id));
 
-	const entryIn = (table: string, id: string, campaignId: string, field: string, target: string | null | undefined, optional = false) => {
+	/** world exists; campaign (when set) exists and belongs to that world */
+	const scopeOk = (table: string, id: string, worldId: string, campaignId: string | null, campaignRequired = false) => {
+		if (!worlds.has(worldId)) add(table, id, `world ${worldId} does not exist`);
+		if (campaignId === null || campaignId === undefined) {
+			if (campaignRequired) add(table, id, 'campaign is empty');
+			return;
+		}
+		const w = campaignWorld.get(campaignId);
+		if (w === undefined) add(table, id, `campaign ${campaignId} does not exist`);
+		else if (w !== worldId) add(table, id, `campaign ${campaignId} belongs to another world`);
+	};
+	const campaignOk = (table: string, id: string, campaignId: string) => {
+		if (!campaignWorld.has(campaignId)) add(table, id, `campaign ${campaignId} does not exist`);
+	};
+	/**
+	 * The entry exists in the same world, and a campaign row never points at
+	 * another campaign's entry (world-level entries are fine from anywhere).
+	 */
+	const entryIn = (table: string, id: string, worldId: string, campaignId: string | null, field: string, target: string | null | undefined, optional = false) => {
 		if (target === null || target === undefined || target === '') {
 			if (!optional) add(table, id, `${field} is empty`);
 			return;
 		}
-		const c = entryCampaign.get(target);
-		if (c === undefined) add(table, id, `${field} points at missing entry ${target}`);
-		else if (c !== campaignId) add(table, id, `${field} points at entry ${target} in another campaign`);
-	};
-	const campaignOk = (table: string, id: string, campaignId: string) => {
-		if (!campaigns.has(campaignId)) add(table, id, `campaign ${campaignId} does not exist`);
+		const e = entryById.get(target);
+		if (!e) add(table, id, `${field} points at missing entry ${target}`);
+		else if (e.worldId !== worldId) add(table, id, `${field} points at entry ${target} in another world`);
+		else if (e.campaignId && e.campaignId !== campaignId) add(table, id, `${field} points at entry ${target} of another campaign`);
 	};
 
+	for (const w of data.worlds ?? []) {
+		if (!/^[a-z0-9][a-z0-9-]*$/.test(w.slug ?? '')) add('worlds', w.id, `slug "${w.slug}" is not lowercase letters, digits and dashes`);
+		const seen = new Set<string>();
+		for (const m of w.members ?? []) {
+			if (!users.has(m.userId)) add('world_members', `${w.id} / ${m.userId}`, 'member is not a known user');
+			if (!['owner', 'gm', 'member'].includes(m.role)) add('world_members', `${w.id} / ${m.userId}`, `role "${m.role}" is not owner, gm or member`);
+			if (seen.has(m.userId)) add('world_members', `${w.id} / ${m.userId}`, 'user listed twice');
+			seen.add(m.userId);
+		}
+	}
 	for (const c of data.campaigns) {
 		if (!/^[a-z0-9][a-z0-9-]*$/.test(c.slug ?? '')) add('campaigns', c.id, `slug "${c.slug}" is not lowercase letters, digits and dashes`);
+		if (!worlds.has(c.worldId)) add('campaigns', c.id, `world ${c.worldId} does not exist`);
 		const seen = new Set<string>();
 		for (const m of c.members ?? []) {
 			if (!users.has(m.userId)) add('campaign_members', `${c.id} / ${m.userId}`, 'member is not a known user');
@@ -57,42 +86,83 @@ export function validateLedger(data: LedgerData): Issue[] {
 			seen.add(m.userId);
 		}
 	}
-	for (const e of data.entries) campaignOk('entries', e.id, e.campaignId);
-	for (const p of data.entryPlaces ?? []) {
-		if (!entryCampaign.has(p.entryId)) add('entry_places', `${p.entryId} / ${p.locationId}`, `missing entry ${p.entryId}`);
-		if (!entryCampaign.has(p.locationId)) add('entry_places', `${p.entryId} / ${p.locationId}`, `missing location ${p.locationId}`);
+	const dirSlugs = new Set<string>();
+	for (const d of data.directories ?? []) {
+		if (!worlds.has(d.worldId)) add('directories', d.id, `world ${d.worldId} does not exist`);
+		if (!/^[a-z0-9][a-z0-9-]*$/.test(d.slug ?? '')) add('directories', d.id, `slug "${d.slug}" is not lowercase letters, digits and dashes`);
+		const k = `${d.worldId}/${d.slug}`;
+		if (dirSlugs.has(k)) add('directories', d.id, `slug "${d.slug}" is used twice in the world`);
+		dirSlugs.add(k);
+		if (d.parentId) {
+			const p = dirById.get(d.parentId);
+			if (!p) add('directories', d.id, `parent ${d.parentId} does not exist`);
+			else if (p.worldId !== d.worldId) add('directories', d.id, 'parent is in another world');
+		}
+		// a loop would make the tree endless
+		let c = d;
+		for (let n = 0; c?.parentId; n++) {
+			if (c.parentId === d.id || n > 1000) {
+				add('directories', d.id, 'is inside itself');
+				break;
+			}
+			c = dirById.get(c.parentId)!;
+		}
 	}
-	for (const n of data.gmNotes ?? []) if (!entryCampaign.has(n.entryId)) add('gm_notes', n.entryId, 'note for a missing entry');
+	const pageSlugs = new Set<string>();
+	for (const e of data.entries) {
+		scopeOk('entries', e.id, e.worldId, e.campaignId);
+		const k = `${e.worldId}/${e.slug}`;
+		if (!e.slug) add('entries', e.id, 'slug is empty');
+		else if (pageSlugs.has(k)) add('entries', e.id, `slug "${e.slug}" is used twice in the world`);
+		pageSlugs.add(k);
+		if (e.directoryId) {
+			const d = dirById.get(e.directoryId);
+			if (!d) add('entries', e.id, `directory ${e.directoryId} does not exist`);
+			else if (d.worldId !== e.worldId) add('entries', e.id, 'directory is in another world');
+		}
+		if (e.parentId) {
+			const p = entryById.get(e.parentId);
+			if (!p) add('entries', e.id, `parent page ${e.parentId} does not exist`);
+			else if (p.worldId !== e.worldId) add('entries', e.id, 'parent page is in another world');
+			else if (e.parentId === e.id) add('entries', e.id, 'is its own parent');
+		}
+	}
+	for (const r of data.slugRedirects ?? []) if (!worlds.has(r.worldId)) add('slug_redirects', `${r.worldId} / ${r.slug}`, `world ${r.worldId} does not exist`);
+	for (const p of data.entryPlaces ?? []) {
+		if (!entryById.has(p.entryId)) add('entry_places', `${p.entryId} / ${p.locationId}`, `missing entry ${p.entryId}`);
+		if (!entryById.has(p.locationId)) add('entry_places', `${p.entryId} / ${p.locationId}`, `missing location ${p.locationId}`);
+	}
+	for (const n of data.gmNotes ?? []) if (!entryById.has(n.entryId)) add('gm_notes', n.entryId, 'note for a missing entry');
 	for (const b of data.bookmarks ?? []) {
 		const id = `${b.userId} / ${b.entryId}`;
 		if (!users.has(b.userId)) add('bookmarks', id, 'unknown user');
 		campaignOk('bookmarks', id, b.campaignId);
-		entryIn('bookmarks', id, b.campaignId, 'entryId', b.entryId);
+		entryIn('bookmarks', id, campaignWorld.get(b.campaignId) ?? '', b.campaignId, 'entryId', b.entryId);
 	}
 	for (const t of data.themes ?? []) campaignOk('campaign_themes', t.campaignId, t.campaignId);
 	for (const r of data.relations ?? []) {
-		campaignOk('relations', r.id, r.campaignId);
-		entryIn('relations', r.id, r.campaignId, 'fromId', r.fromId);
-		entryIn('relations', r.id, r.campaignId, 'toId', r.toId);
+		scopeOk('relations', r.id, r.worldId, r.campaignId);
+		entryIn('relations', r.id, r.worldId, r.campaignId, 'fromId', r.fromId);
+		entryIn('relations', r.id, r.worldId, r.campaignId, 'toId', r.toId);
 	}
 	for (const k of data.propertyKits ?? []) campaignOk('property_kits', k.id, k.campaignId);
 	for (const p of data.properties ?? []) {
-		campaignOk('entry_properties', p.id, p.campaignId);
-		entryIn('entry_properties', p.id, p.campaignId, 'entryId', p.entryId);
+		scopeOk('entry_properties', p.id, p.worldId, p.campaignId);
+		entryIn('entry_properties', p.id, p.worldId, p.campaignId, 'entryId', p.entryId);
 	}
 	for (const r of data.reminders ?? []) {
-		campaignOk('reminders', r.id, r.campaignId);
-		entryIn('reminders', r.id, r.campaignId, 'calendarId', r.calendarId);
-		entryIn('reminders', r.id, r.campaignId, 'entryId', r.entryId, true);
+		scopeOk('reminders', r.id, r.worldId, r.campaignId, true);
+		entryIn('reminders', r.id, r.worldId, r.campaignId, 'calendarId', r.calendarId);
+		entryIn('reminders', r.id, r.worldId, r.campaignId, 'entryId', r.entryId, true);
 	}
 	for (const e of data.timelineEras ?? []) {
-		campaignOk('timeline_eras', e.id, e.campaignId);
-		entryIn('timeline_eras', e.id, e.campaignId, 'timelineId', e.timelineId);
+		scopeOk('timeline_eras', e.id, e.worldId, e.campaignId);
+		entryIn('timeline_eras', e.id, e.worldId, e.campaignId, 'timelineId', e.timelineId);
 	}
 	for (const e of data.timelineElements ?? []) {
-		campaignOk('timeline_elements', e.id, e.campaignId);
-		entryIn('timeline_elements', e.id, e.campaignId, 'timelineId', e.timelineId);
-		entryIn('timeline_elements', e.id, e.campaignId, 'entryId', e.entryId, true);
+		scopeOk('timeline_elements', e.id, e.worldId, e.campaignId);
+		entryIn('timeline_elements', e.id, e.worldId, e.campaignId, 'timelineId', e.timelineId);
+		entryIn('timeline_elements', e.id, e.worldId, e.campaignId, 'entryId', e.entryId, true);
 		if (e.eraId && !eras.has(e.eraId)) add('timeline_elements', e.id, `eraId points at missing era ${e.eraId}`);
 	}
 	for (const w of data.webhooks ?? []) campaignOk('webhooks', w.id, w.campaignId);

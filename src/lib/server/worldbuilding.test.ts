@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Entry, LedgerData, Webhook } from '#lib/types';
 import { createSeed } from './seed';
+import { toV7 } from './legacy.test-helper';
 
 // Server-side integration tests for the worldbuilding features: they run the
 // real services against an in-memory ledger (or a temporary file for the
@@ -13,7 +14,7 @@ const NOW = Date.parse('2026-12-01T00:00:00Z');
 
 /** A v6 ledger, shaped like one written by the build before this change. */
 function v6Ledger(): Record<string, unknown> {
-	const seed = createSeed(NOW);
+	const seed = toV7(createSeed(NOW)) as unknown as LedgerData;
 	const {
 		properties: _p,
 		propertyKits: _k,
@@ -58,9 +59,11 @@ describe('migration v6 → v7', () => {
 		const { migrate, CURRENT_VERSION } = await import('./migrations');
 		const v6 = v6Ledger() as unknown as LedgerData;
 		const before = structuredClone(v6);
-		const out = migrate(v6 as never)!;
-		expect(out.from).toBe(6);
-		expect(out.data.version).toBe(CURRENT_VERSION);
+		const full = migrate(v6 as never)!;
+		expect(full.from).toBe(6);
+		expect(full.data.version).toBe(CURRENT_VERSION);
+		// compare in the version 7 shape: the v7 -> v8 step is checked on its own
+		const out = { data: toV7(full.data) as unknown as LedgerData };
 		// every existing row survives
 		for (const key of ['users', 'bookmarks', 'relations', 'themes'] as const) expect(out.data[key]).toEqual(before[key]);
 		for (const e of before.entries) {
@@ -111,7 +114,7 @@ describe('persistence across a restart', () => {
 		fs.writeFileSync(file, JSON.stringify(v6Ledger()));
 		let s = await services();
 		const data = s.store.db();
-		expect(data.version).toBe(7);
+		expect(data.version).toBe(8);
 		expect(fs.existsSync(`${file}.v6.bak`)).toBe(true);
 
 		const campaign = data.campaigns.find((c) => c.slug === 'ninefold-tide')!;
@@ -286,7 +289,7 @@ describe('with the demo ledger', () => {
 			data.webhooks.push(h);
 			return h;
 		}
-		const subject = (e: Entry) => ({ campaignId: e.campaignId, event: 'entry.updated' as const, actorId: 'u-ines', subject: { type: 'entry', id: e.id, name: e.name, kind: e.kind, path: '/x', visibility: e.visibility, tags: e.tags ?? [] } });
+		const subject = (e: Entry) => ({ campaignId: data.campaigns.find((c) => c.worldId === e.worldId)!.id, event: 'entry.updated' as const, actorId: 'u-ines', subject: { type: 'entry', id: e.id, name: e.name, kind: e.kind, path: '/x', visibility: e.visibility, tags: e.tags ?? [] } });
 
 		it('refuses internal destinations', () => {
 			for (const u of ['http://example.com', 'https://localhost/x', 'https://127.0.0.1/', 'https://10.0.0.5/', 'https://[::1]/', 'https://169.254.169.254/latest', 'https://printer.local/', 'https://user:pw@example.com/'])

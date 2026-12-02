@@ -201,7 +201,141 @@ create index webhook_deliveries_due on webhook_deliveries(next_attempt_at) where
 	}
 };
 
+// 0002: worlds (data version 8). The hard isolation boundary moves from the
+// campaign to the world: rows that point at entries reference
+// entries(world_id, id), and a row's campaign must belong to its world
+// (world_id, campaign_id) -> campaigns(world_id, id). campaign_id becomes
+// optional on content (null = shared by the whole world).
+//
+// Existing rows are back-filled here (one world per campaign, w-<slug>, the
+// same ids the data upgrade uses), so every constraint holds the moment this
+// migration commits. The data upgrade that follows (upgradeStoredData) then
+// rewrites every object with its full world fields, slugs and directories.
+const m0002: Migration = {
+	async up(db) {
+		await exec(
+			db,
+			`
+-- run each constraint check as it happens, so the ALTERs below never meet
+-- deferred checks still pending from the UPDATEs before them
+set constraints all immediate;
+
+create table worlds (
+	id text primary key,
+	slug text not null unique check (slug ~ '^[a-z0-9][a-z0-9-]*$'),
+	name text not null,
+	archived_at timestamptz,
+	position integer not null,
+	doc jsonb not null
+);
+
+insert into worlds (id, slug, name, position, doc)
+select 'w-' || slug, slug, name, position,
+	jsonb_build_object('id', 'w-' || slug, 'slug', slug, 'name', name, 'summary', '', 'members', '[]'::jsonb, 'createdAt', now(), 'updatedAt', now(), 'archivedAt', null)
+from campaigns;
+
+create table world_members (
+	world_id text not null references worlds(id) on delete cascade ${deferred},
+	user_id text not null references users(id) on delete cascade ${deferred},
+	role text not null check (role in ('owner', 'gm', 'member')),
+	position integer not null,
+	primary key (world_id, user_id)
+);
+create index world_members_user on world_members(user_id);
+
+alter table campaigns add column world_id text references worlds(id) ${deferred};
+update campaigns set world_id = 'w-' || slug;
+alter table campaigns alter column world_id set not null;
+alter table campaigns add constraint campaigns_world_id_id_key unique (world_id, id);
+create index campaigns_world on campaigns(world_id);
+
+create table directories (
+	id text primary key,
+	world_id text not null references worlds(id) ${deferred},
+	parent_id text,
+	slug text not null check (slug ~ '^[a-z0-9][a-z0-9-]*$'),
+	visibility text not null check (visibility in ('members', 'gm')),
+	archived_at timestamptz,
+	position integer not null,
+	doc jsonb not null,
+	unique (world_id, id),
+	foreign key (world_id, parent_id) references directories(world_id, id) ${deferred},
+	constraint directories_world_slug unique (world_id, slug) ${deferred},
+	check (parent_id is null or parent_id <> id)
+);
+
+-- entries: world, optional campaign, slug, directory, parent page
+alter table entries add column world_id text;
+update entries e set world_id = c.world_id from campaigns c where c.id = e.campaign_id;
+alter table entries alter column world_id set not null;
+alter table entries add constraint entries_world_id_fkey foreign key (world_id) references worlds(id) ${deferred};
+alter table entries add constraint entries_world_id_id_key unique (world_id, id);
+alter table entries alter column campaign_id drop not null;
+alter table entries add column slug text;
+update entries set slug = id;
+alter table entries alter column slug set not null;
+alter table entries add constraint entries_world_slug unique (world_id, slug) ${deferred};
+alter table entries add column directory_id text;
+alter table entries add column parent_id text;
+alter table entries add constraint entries_campaign_in_world foreign key (world_id, campaign_id) references campaigns(world_id, id) ${deferred};
+alter table entries add constraint entries_directory_in_world foreign key (world_id, directory_id) references directories(world_id, id) ${deferred};
+alter table entries add constraint entries_parent_in_world foreign key (world_id, parent_id) references entries(world_id, id) ${deferred};
+alter table entries add constraint entries_not_own_parent check (parent_id is null or parent_id <> id);
+create index entries_world_kind on entries(world_id, kind) where deleted_at is null;
+create index entries_directory on entries(directory_id);
+create index entries_parent on entries(parent_id) where parent_id is not null;
+
+create table slug_redirects (
+	world_id text not null references worlds(id) ${deferred},
+	type text not null check (type in ('page', 'directory')),
+	slug text not null,
+	target_id text not null,
+	position integer not null,
+	doc jsonb not null,
+	primary key (world_id, type, slug)
+);
+create index slug_redirects_target on slug_redirects(target_id);
+`
+		);
+		// Content tables: add world_id, back-fill it from the campaign, and point
+		// entry references at (world_id, id) instead of (campaign_id, id).
+		const content: { table: string; optionalCampaign: boolean; refs: string[] }[] = [
+			{ table: 'relations', optionalCampaign: true, refs: ['from_id', 'to_id'] },
+			{ table: 'entry_properties', optionalCampaign: true, refs: ['entry_id'] },
+			{ table: 'timeline_eras', optionalCampaign: true, refs: ['timeline_id'] },
+			{ table: 'timeline_elements', optionalCampaign: true, refs: ['timeline_id', 'entry_id'] },
+			{ table: 'reminders', optionalCampaign: false, refs: ['calendar_id', 'entry_id'] },
+			{ table: 'bookmarks', optionalCampaign: false, refs: ['entry_id'] }
+		];
+		for (const t of content) {
+			const parts = [
+				`alter table ${t.table} add column world_id text`,
+				`update ${t.table} x set world_id = c.world_id from campaigns c where c.id = x.campaign_id`,
+				`alter table ${t.table} alter column world_id set not null`,
+				`alter table ${t.table} add constraint ${t.table}_world_id_fkey foreign key (world_id) references worlds(id) ${deferred}`,
+				`alter table ${t.table} add constraint ${t.table}_campaign_in_world foreign key (world_id, campaign_id) references campaigns(world_id, id) ${deferred}`,
+				...t.refs.flatMap((col) => [
+					`alter table ${t.table} drop constraint ${t.table}_campaign_id_${col}_fkey`,
+					`alter table ${t.table} add constraint ${t.table}_${col}_in_world foreign key (world_id, ${col}) references entries(world_id, id) ${deferred}`
+				]),
+				`create index ${t.table}_world on ${t.table}(world_id)`
+			];
+			if (t.optionalCampaign) parts.push(`alter table ${t.table} alter column campaign_id drop not null`);
+			await exec(db, parts.join(';\n') + ';');
+		}
+		// nothing references entries(campaign_id, id) any more
+		await exec(db, `alter table entries drop constraint entries_campaign_id_id_key;`);
+	},
+	async down() {
+		// Data version 8 rows cannot be represented in the 0001 schema (world-level
+		// content has no campaign). Roll back by restoring a backup or importing an
+		// export-json file taken before the upgrade.
+		throw new Error('0002_worlds cannot be reverted in place; restore a backup taken before the upgrade.');
+	}
+};
+
 /** In code rather than files, so the bundled server and CLI carry them. Names sort in order. */
 export const schemaMigrations: Record<string, Migration> = {
-	'0001_ledger_tables': m0001
+	'0001_ledger_tables': m0001,
+	'0002_worlds': m0002
 };

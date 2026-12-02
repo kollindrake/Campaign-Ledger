@@ -9,6 +9,7 @@ import { compareLedgers, importLedger } from './import';
 import { applyChanges, diff, loadLedger, tableCounts } from './ledger';
 import { testDb } from './pglite.test-helper';
 import { validateLedger } from './validate';
+import { toV7 } from '../legacy.test-helper';
 
 let db: Db;
 let close: () => Promise<void>;
@@ -51,7 +52,7 @@ describe('JSON -> PostgreSQL import', () => {
 	});
 
 	it('migrates an older data file in memory before importing', async () => {
-		const v6 = createSeed() as unknown as Record<string, unknown>;
+		const v6 = toV7(createSeed());
 		for (const k of ['properties', 'propertyKits', 'reminders', 'timelineEras', 'timelineElements', 'webhooks', 'webhookDeliveries']) delete v6[k];
 		v6.version = 6;
 		const r = await importLedger(db, JSON.stringify(v6));
@@ -64,7 +65,7 @@ describe('JSON -> PostgreSQL import', () => {
 		const d = createSeed();
 		const [a, b] = [d.entries.find((e) => e.campaignId === d.campaigns[0].id)!, d.entries.find((e) => e.campaignId === d.campaigns[1].id)!];
 		d.relations.push({ ...d.relations[0], id: 'rel-cross', campaignId: a.campaignId, fromId: a.id, toId: b.id });
-		d.bookmarks.push({ userId: 'u-nobody', campaignId: a.campaignId, entryId: 'missing', createdAt: '' });
+		d.bookmarks.push({ userId: 'u-nobody', campaignId: d.campaigns[0].id, entryId: 'missing', createdAt: '' });
 		const r = await importLedger(db, JSON.stringify(d));
 		expect(r.ok).toBe(false);
 		expect(r.issues.map((i) => i.problem).join('\n')).toMatch(/another campaign/);
@@ -108,7 +109,7 @@ describe('store on PostgreSQL', () => {
 		const entry = data.entries[0];
 		store.mutate((d) => {
 			d.entries.find((e) => e.id === entry.id)!.name = 'Renamed in a test';
-			d.bookmarks.push({ userId: d.users[0].id, campaignId: entry.campaignId, entryId: entry.id, createdAt: '2026-12-01T00:00:00.000Z' });
+			d.bookmarks.push({ userId: d.users[0].id, campaignId: d.campaigns.find((c) => c.worldId === entry.worldId)!.id, entryId: entry.id, createdAt: '2026-12-01T00:00:00.000Z' });
 		});
 		await store.flushWrites();
 		const reloaded = await boot();

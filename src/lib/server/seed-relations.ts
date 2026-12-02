@@ -1,4 +1,7 @@
-import type { Relation, RelationTone, Visibility } from '#lib/types';
+import type { Relation as Relation8, RelationTone, Visibility } from '#lib/types';
+
+// Written in the version 7 shape; ./worldify adds worlds (data version 8).
+type Relation = Omit<Relation8, 'worldId' | 'campaignId'> & { campaignId: string };
 
 // Sample relations. [campaign, from, label, to, reverse label (null = one-way), tone, visibility]
 type RelationSpec = [string, string, string, string, string | null, RelationTone, Visibility];

@@ -6,7 +6,7 @@ import type { EntryProperty, PropertyConfig } from './types';
 
 let n = 0;
 function prop(name: string, type: EntryProperty['type'], value: EntryProperty['value'], extra: Partial<EntryProperty> = {}): EntryProperty {
-	return { ...emptyConfig(type, name), id: `p${++n}`, campaignId: 'c', entryId: 'e', value, order: n, kitId: null, updatedAt: '', updatedBy: '', ...extra };
+	return { ...emptyConfig(type, name), id: `p${++n}`, worldId: 'w', campaignId: 'c', entryId: 'e', value, order: n, kitId: null, updatedAt: '', updatedBy: '', ...extra };
 }
 const all = { entryName: 'Sabine', canSee: () => true };
 const calc = (src: string, vars: Record<string, number> = {}) =>
@@ -108,7 +108,7 @@ describe('property kits', () => {
 		properties: [cfg('section', 'Vitals'), cfg('number', 'Level', { defaultValue: 1 }), cfg('number', 'HP', { defaultValue: 10 }), cfg('random', 'Rarity', { random: 'Common, Rare' }), cfg('random', 'Gold', { random: '1-100' })]
 	};
 	let ids = 0;
-	const opts = (replace = false, rng = () => 0.5) => ({ replace, rng, makeId: () => `new${++ids}`, base: { campaignId: 'c', entryId: 'e', updatedAt: 't', updatedBy: 'u' } });
+	const opts = (replace = false, rng = () => 0.5) => ({ replace, rng, makeId: () => `new${++ids}`, base: { worldId: 'w', campaignId: 'c', entryId: 'e', updatedAt: 't', updatedBy: 'u' } });
 
 	it('adds missing properties and keeps existing values by default', () => {
 		const existing = [prop('level', 'number', 7)];

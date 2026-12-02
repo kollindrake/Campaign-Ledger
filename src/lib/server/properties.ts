@@ -3,7 +3,7 @@ import { applyKit, clampForSave, coerceValue, displayValue, emptyConfig, evaluat
 import { doc } from '#lib/richtext';
 import type { Campaign, Entry, EntryKind, EntryProperty, EntryRef, LedgerData, RichBlock, PropertyConfig, PropertyKit, PropertyType, PropertyValue, User, Visibility } from '#lib/types';
 import { KINDS, MARKER_ICONS } from '#lib/nav';
-import { canView, roleIn } from './access';
+import { canView, inScope, roleIn } from './access';
 import { entryPath } from './entries';
 import { newId } from './relations';
 import { mutate } from './store';
@@ -104,7 +104,7 @@ export function propertyViews(data: LedgerData, viewer: User, campaign: Campaign
 /** Properties of other entries that point at this one, for backlinks. */
 export function propertyBacklinkIds(data: LedgerData, viewer: User, campaign: Campaign, targetId: string): string[] {
 	return data.properties
-		.filter((p) => p.campaignId === campaign.id && p.type === 'entry' && p.value === targetId)
+		.filter((p) => inScope(p, campaign) && p.type === 'entry' && p.value === targetId)
 		.filter((p) => {
 			const e = data.entries.find((x) => x.id === p.entryId);
 			return !!e && canSeeProperty(viewer, campaign, e, p);
@@ -208,7 +208,7 @@ export function addProperty(data: LedgerData, campaign: Campaign, viewer: User, 
 		if (v.value !== null || cfg.type === 'checkbox') value = v.value;
 	}
 	const now = new Date().toISOString();
-	const p: EntryProperty = { ...cfg, id: newId('prop'), campaignId: campaign.id, entryId: entry.id, value, order: list.reduce((m, x) => Math.max(m, x.order), -1) + 1, kitId: null, updatedAt: now, updatedBy: viewer.id };
+	const p: EntryProperty = { ...cfg, id: newId('prop'), worldId: entry.worldId, campaignId: entry.campaignId, entryId: entry.id, value, order: list.reduce((m, x) => Math.max(m, x.order), -1) + 1, kitId: null, updatedAt: now, updatedBy: viewer.id };
 	if (p.type === 'number' && typeof p.value === 'number') p.value = clampForSave([...list, p], p, p.value, entry.name);
 	mutate((d) => d.properties.push(p));
 	emitProperty(campaign, viewer, entry, p, { action: 'added' });
@@ -400,7 +400,7 @@ export function applyKitToEntries(data: LedgerData, campaign: Campaign, viewer: 
 	mutate((d) => {
 		for (const e of targets) {
 			const before = d.properties.filter((p) => p.entryId === e.id);
-			const r = applyKit(before, kit, { replace, rng, makeId: () => newId('prop'), base: { campaignId: campaign.id, entryId: e.id, updatedAt: now, updatedBy: viewer.id } });
+			const r = applyKit(before, kit, { replace, rng, makeId: () => newId('prop'), base: { worldId: e.worldId, campaignId: e.campaignId, entryId: e.id, updatedAt: now, updatedBy: viewer.id } });
 			if (!r.added && !r.replaced) {
 				report.kept += r.kept;
 				continue;

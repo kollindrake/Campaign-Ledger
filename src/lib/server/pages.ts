@@ -1,0 +1,152 @@
+import { SLUG_RE, slugify, uniqueSlug } from '#lib/slug';
+import type { Campaign, Entry, EntryKind, LedgerData, SlugRedirect } from '#lib/types';
+import { mutate } from './store';
+import { campaignScopedByDefault } from './worldify';
+
+// Pages are entries (the universal Page of the world architecture). This
+// module owns what data version 8 added to them: world and campaign scope,
+// slugs and their redirects, the directory a page lives in and its parent
+// page. Identity is always the id: a slug, directory or parent can change
+// without touching links, relations, properties or bookmarks.
+
+export type PageScope = 'world' | 'campaign';
+
+export type PagePlacement = Pick<Entry, 'worldId' | 'campaignId' | 'slug' | 'directoryId' | 'parentId'>;
+
+export function slugTaken(data: LedgerData, worldId: string, slug: string, exceptId?: string): boolean {
+	return data.entries.some((e) => e.worldId === worldId && e.slug === slug && e.id !== exceptId);
+}
+
+/** The directory a new page of this kind goes to: the first live directory that has it as default. */
+export function defaultDirectoryFor(data: LedgerData, worldId: string, kind: EntryKind): string | null {
+	return (
+		data.directories
+			.filter((d) => d.worldId === worldId && !d.archivedAt && d.defaultKind === kind)
+			.sort((a, b) => a.order - b.order)[0]?.id ?? null
+	);
+}
+
+/** World, campaign, slug, directory and parent for a page created from a campaign. */
+export function placeNewPage(
+	data: LedgerData,
+	campaign: Campaign,
+	page: Pick<Entry, 'kind' | 'name' | 'character'>,
+	opts: { scope?: PageScope | null; directoryId?: string | null; parentId?: string | null } = {}
+): PagePlacement {
+	const worldId = campaign.worldId;
+	const scope = opts.scope ?? (campaignScopedByDefault(page) ? 'campaign' : 'world');
+	const dir = opts.directoryId && data.directories.some((d) => d.id === opts.directoryId && d.worldId === worldId) ? opts.directoryId : null;
+	const parent = opts.parentId && data.entries.some((e) => e.id === opts.parentId && e.worldId === worldId) ? opts.parentId : null;
+	return {
+		worldId,
+		campaignId: scope === 'campaign' ? campaign.id : null,
+		slug: uniqueSlug(page.name, (s) => slugTaken(data, worldId, s)),
+		directoryId: dir ?? defaultDirectoryFor(data, worldId, page.kind),
+		parentId: parent
+	};
+}
+
+/** Would making `parentId` the parent of `id` create a loop? */
+export function parentLoop(data: LedgerData, id: string, parentId: string | null): boolean {
+	const byId = new Map(data.entries.map((e) => [e.id, e]));
+	for (let p = parentId, n = 0; p && n < 1000; n++) {
+		if (p === id) return true;
+		p = byId.get(p)?.parentId ?? null;
+	}
+	return false;
+}
+
+export function readSlug(raw: string): string | { error: string } {
+	const s = raw.trim().toLowerCase();
+	if (!s) return { error: 'Give the page an address.' };
+	if (!SLUG_RE.test(s) || s.length > 80) return { error: 'Use lowercase letters, digits and dashes for the address (up to 80), starting with a letter or digit.' };
+	return s;
+}
+
+/** Remember an old slug so its address keeps working, and drop redirects the new slug now owns. */
+export function rememberSlug(d: LedgerData, worldId: string, type: SlugRedirect['type'], oldSlug: string, newSlug: string, targetId: string) {
+	d.slugRedirects = d.slugRedirects.filter((r) => !(r.worldId === worldId && r.type === type && (r.slug === newSlug || (r.slug === oldSlug && r.targetId !== targetId))));
+	if (oldSlug !== newSlug && !d.slugRedirects.some((r) => r.worldId === worldId && r.type === type && r.slug === oldSlug))
+		d.slugRedirects.push({ worldId, type, slug: oldSlug, targetId, createdAt: new Date().toISOString() });
+}
+
+export interface PageMove {
+	slug?: string;
+	directoryId?: string | null;
+	parentId?: string | null;
+	scope?: { campaignId: string | null };
+}
+
+/**
+ * Change where a page lives or its address. Checks the world boundary, slug
+ * uniqueness and parent loops; keeps the old slug as a redirect. Relations,
+ * properties and timeline rows that point at the page follow a scope change.
+ */
+export function updatePagePlacement(data: LedgerData, actorId: string, id: string, change: PageMove): { error: string } | Entry {
+	const page = data.entries.find((e) => e.id === id);
+	if (!page) return { error: 'That page no longer exists.' };
+	if (change.slug !== undefined) {
+		const s = readSlug(change.slug);
+		if (typeof s !== 'string') return s;
+		if (slugTaken(data, page.worldId, s, id)) return { error: `Another page in this world already uses “${s}”.` };
+		change.slug = s;
+	}
+	if (change.directoryId) {
+		const dir = data.directories.find((d) => d.id === change.directoryId);
+		if (!dir || dir.worldId !== page.worldId) return { error: 'That directory is not in this world.' };
+	}
+	if (change.parentId) {
+		const parent = data.entries.find((e) => e.id === change.parentId);
+		if (!parent || parent.worldId !== page.worldId || parent.deletedAt) return { error: 'That parent page is not in this world.' };
+		if (parentLoop(data, id, change.parentId)) return { error: 'A page cannot sit inside itself or one of its own child pages.' };
+	}
+	if (change.scope && change.scope.campaignId !== null) {
+		const c = data.campaigns.find((x) => x.id === change.scope!.campaignId);
+		if (!c || c.worldId !== page.worldId) return { error: 'That campaign is not in this world.' };
+		const other = (eid: string | null) => {
+			const o = eid && eid !== id ? data.entries.find((e) => e.id === eid) : undefined;
+			return o && o.campaignId && o.campaignId !== c.id ? o : undefined;
+		};
+		const clash =
+			data.relations.filter((r) => r.fromId === id || r.toId === id).map((r) => other(r.fromId) ?? other(r.toId)).find(Boolean) ??
+			data.timelineElements.filter((x) => x.timelineId === id || x.entryId === id).map((x) => other(x.timelineId) ?? other(x.entryId)).find(Boolean);
+		if (clash) return { error: `“${page.name}” is connected to “${clash.name}”, which belongs to another campaign. Remove that connection first.` };
+	}
+	return mutate((d) => {
+		const e = d.entries.find((x) => x.id === id)!;
+		if (change.slug !== undefined && change.slug !== e.slug) {
+			rememberSlug(d, e.worldId, 'page', e.slug, change.slug, e.id);
+			e.slug = change.slug;
+		}
+		if (change.directoryId !== undefined) e.directoryId = change.directoryId;
+		if (change.parentId !== undefined) e.parentId = change.parentId;
+		if (change.scope && change.scope.campaignId !== e.campaignId) {
+			e.campaignId = change.scope.campaignId;
+			rescopeDependents(d, e.id);
+		}
+		e.updatedAt = new Date().toISOString();
+		e.updatedBy = actorId;
+		return structuredClone(e);
+	});
+}
+
+/** After a page changes scope, rows that point at it take the scope of all the pages they touch. */
+function rescopeDependents(d: LedgerData, pageId: string) {
+	const scopeOf = (...ids: (string | null)[]) =>
+		ids.map((x) => (x ? d.entries.find((e) => e.id === x)?.campaignId : null)).find((c) => !!c) ?? null;
+	for (const r of d.relations) if (r.fromId === pageId || r.toId === pageId) r.campaignId = scopeOf(r.fromId, r.toId);
+	for (const p of d.properties) if (p.entryId === pageId) p.campaignId = scopeOf(p.entryId);
+	for (const x of d.timelineEras) if (x.timelineId === pageId) x.campaignId = scopeOf(x.timelineId);
+	for (const x of d.timelineElements) if (x.timelineId === pageId || x.entryId === pageId) x.campaignId = scopeOf(x.timelineId, x.entryId);
+}
+
+/** Resolve a published page address: a live slug first, then an old slug (redirect). */
+export function pageBySlug(data: LedgerData, worldId: string, slug: string): { page: Entry; redirected: boolean } | null {
+	const live = data.entries.find((e) => e.worldId === worldId && e.slug === slug);
+	if (live) return { page: live, redirected: false };
+	const r = data.slugRedirects.find((x) => x.worldId === worldId && x.type === 'page' && x.slug === slug);
+	const target = r && data.entries.find((e) => e.id === r.targetId);
+	return target ? { page: target, redirected: true } : null;
+}
+
+export { slugify };

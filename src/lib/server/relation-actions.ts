@@ -1,6 +1,7 @@
 import { fail, type RequestEvent } from '@sveltejs/kit';
 import { campaignContext } from './context';
-import { canView } from './access';
+import { canView, inScope, rowScope } from './access';
+import { placeNewPage } from './pages';
 import { mutate } from './store';
 import { isGm, LABEL_MAX, makeRelation, newId, readRelationForm } from './relations';
 import { CREATABLE } from '#lib/relations';
@@ -21,7 +22,7 @@ export const relationActions = {
 		if (!isGm(campaign, viewer)) return fail(404);
 		const input = readRelationForm(data, viewer, campaign, await request.formData());
 		if ('error' in input) return fail(400, { relationError: input.error });
-		const r = makeRelation(campaign, viewer, input);
+		const r = makeRelation(data, viewer, input);
 		mutate((d) => d.relations.push(r));
 		return { relationSaved: r.id };
 	},
@@ -31,13 +32,13 @@ export const relationActions = {
 		if (!isGm(campaign, viewer)) return fail(404);
 		const form = await request.formData();
 		const id = String(form.get('id') ?? '');
-		const existing = data.relations.find((r) => r.id === id && r.campaignId === campaign.id);
+		const existing = data.relations.find((r) => r.id === id && inScope(r, campaign));
 		if (!existing) return fail(404);
 		const input = readRelationForm(data, viewer, campaign, form);
 		if ('error' in input) return fail(400, { relationError: input.error });
 		mutate((d) => {
 			const r = d.relations.find((x) => x.id === id)!;
-			Object.assign(r, input, { updatedAt: new Date().toISOString(), updatedBy: viewer.id });
+			Object.assign(r, input, rowScope(d, input.fromId, input.toId), { updatedAt: new Date().toISOString(), updatedBy: viewer.id });
 		});
 		return { relationSaved: id };
 	},
@@ -46,7 +47,7 @@ export const relationActions = {
 		const { data, campaign, viewer } = campaignContext(params.campaign, locals.viewer);
 		if (!isGm(campaign, viewer)) return fail(404);
 		const id = String((await request.formData()).get('id') ?? '');
-		if (!data.relations.some((r) => r.id === id && r.campaignId === campaign.id)) return fail(404);
+		if (!data.relations.some((r) => r.id === id && inScope(r, campaign))) return fail(404);
 		mutate((d) => (d.relations = d.relations.filter((r) => r.id !== id)));
 		return { relationRemoved: 1 };
 	},
@@ -57,7 +58,7 @@ export const relationActions = {
 		const form = await request.formData();
 		const op = String(form.get('op') ?? '');
 		const ids = new Set(form.getAll('ids').map(String));
-		const targets = data.relations.filter((r) => ids.has(r.id) && r.campaignId === campaign.id);
+		const targets = data.relations.filter((r) => ids.has(r.id) && inScope(r, campaign));
 		if (!targets.length) return fail(400, { bulkError: 'Tick at least one relation first.' });
 		if (!['share', 'hide', 'remove'].includes(op)) return fail(400, { bulkError: 'Choose what to do with the ticked relations.' });
 		const now = new Date().toISOString();
@@ -96,7 +97,7 @@ export const relationActions = {
 		const now = new Date().toISOString();
 		const entry: Entry = {
 			id: newId(campaign.slug.slice(0, 2)),
-			campaignId: campaign.id,
+			...placeNewPage(data, campaign, { kind, name, character: kind === 'character' ? { role: 'npc' } : undefined }),
 			kind,
 			name,
 			summary,
@@ -111,7 +112,7 @@ export const relationActions = {
 			d.entries.push(entry);
 			if (other)
 				d.relations.push(
-					makeRelation(campaign, viewer, {
+					makeRelation(d, viewer, {
 						fromId: entry.id,
 						toId: other.id,
 						label,

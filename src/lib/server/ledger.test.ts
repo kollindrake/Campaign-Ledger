@@ -106,12 +106,15 @@ describe('data migrations', () => {
 		const { migrate, CURRENT_VERSION } = await import('./migrations');
 		const { publishedTheme } = await import('./themes');
 		const { defaultTheme } = await import('#lib/theme');
-		const v4 = createSeed(Date.parse('2026-12-01T00:00:00Z'));
+		const { toV7 } = await import('./legacy.test-helper');
+		const v4 = toV7(createSeed(Date.parse('2026-12-01T00:00:00Z'))) as unknown as LedgerData;
 		const { themes: _, ...rest } = v4;
 		const v3 = { ...structuredClone(rest), version: 3, bookmarks: [{ userId: 'u-dana', campaignId: 'c-glass-prairie', entryId: 'gp-rook', createdAt: '2026-11-01T00:00:00Z' }] };
-		const out = migrate(v3 as never)!;
-		expect(out.from).toBe(3);
-		expect(out.data.version).toBe(CURRENT_VERSION);
+		const full = migrate(v3 as never)!;
+		expect(full.from).toBe(3);
+		expect(full.data.version).toBe(CURRENT_VERSION);
+		expect(full.data.worlds.length).toBe(v3.campaigns.length);
+		const out = { data: toV7(full.data) as unknown as LedgerData };
 		// v5 only appends a switched-off "Previously on" section
 		expect(out.data.campaigns.map((c) => ({ ...c, sections: c.sections.filter((x) => x.type !== 'last-session') }))).toEqual(
 			v3.campaigns.map((c) => ({ ...c, sections: c.sections.filter((x) => x.type !== 'last-session') }))
@@ -124,14 +127,16 @@ describe('data migrations', () => {
 	});
 	it('v4 -> v5 adds "Previously on" switched off, without touching anything else (then v6 adds relations)', async () => {
 		const { migrate } = await import('./migrations');
-		const seed = createSeed(Date.parse('2026-12-01T00:00:00Z'));
+		const { toV7 } = await import('./legacy.test-helper');
+		const seed = toV7(createSeed(Date.parse('2026-12-01T00:00:00Z'))) as unknown as LedgerData;
 		const v4 = {
 			...structuredClone(seed),
 			version: 4,
 			campaigns: seed.campaigns.map((c) => ({ ...structuredClone(c), sections: c.sections.filter((x) => x.type !== 'last-session') }))
 		};
-		const out = migrate(v4 as never)!;
-		expect(out.data.version).toBe(7);
+		const full = migrate(v4 as never)!;
+		expect(full.data.version).toBe(8);
+		const out = { data: toV7(full.data) as unknown as LedgerData };
 		for (const [i, c] of out.data.campaigns.entries()) {
 			expect(c.sections.slice(0, -1)).toEqual(v4.campaigns[i].sections);
 			expect(c.sections.at(-1)).toEqual({ id: 's-last-session', type: 'last-session', title: 'Previously on', enabled: false });

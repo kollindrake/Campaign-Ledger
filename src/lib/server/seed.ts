@@ -1,10 +1,10 @@
 import { doc } from '#lib/richtext';
 import type {
 	Art,
-	Campaign,
+
 	CalendarDetail,
 	EmblemArt,
-	Entry,
+	Entry as Entry8,
 	EntryKind,
 	EntryPlace,
 	GmNote,
@@ -17,6 +17,11 @@ import type {
 import { COVER_PRESETS } from '#lib/covers';
 import { seedRelations } from './seed-relations';
 import { seedWorldbuilding } from './seed-worldbuilding';
+import { worldify, type Pre8, type Pre8Campaign } from './worldify';
+
+// Written in the version 7 shape; worldify adds worlds (data version 8).
+type Entry = Pre8<Entry8>;
+type Campaign = Pre8Campaign;
 import { cinderAtlas } from './seed-world';
 
 // Demo content for four original campaigns (the fourth is in seed-world.ts). All names, lore and artwork are
@@ -559,8 +564,9 @@ export function createSeed(now = Date.now()): LedgerData {
 	const base = parts.flatMap((p) => p.entries);
 	const wb = seedWorldbuilding(base, now);
 	const entries = [...base.map((e) => (e.calendar && wb.calendarPatches[e.id] ? { ...e, calendar: { ...e.calendar, ...wb.calendarPatches[e.id] } } : e)), ...wb.entries];
-	return {
-		version: CURRENT_VERSION,
+	// Built in the version 7 shape, then given worlds the same way stored data is upgraded.
+	return worldify({
+		version: 7,
 		users,
 		campaigns,
 		entries,
@@ -576,5 +582,5 @@ export function createSeed(now = Date.now()): LedgerData {
 		timelineElements: wb.timelineElements,
 		webhooks: [],
 		webhookDeliveries: []
-	};
+	}, new Date(now).toISOString()) as unknown as LedgerData;
 }

@@ -1,6 +1,7 @@
 import type { Campaign, Entry, LedgerData } from '#lib/types';
 import { seedRelations } from './seed-relations';
 import { seedWorldbuilding } from './seed-worldbuilding';
+import { worldify, type Pre8 } from './worldify';
 
 // Versioned migrations for the ledger store. Each step takes the data at
 // version N and returns it at N + 1, keeping every existing campaign, entry,
@@ -10,7 +11,7 @@ import { seedWorldbuilding } from './seed-worldbuilding';
 // (themes: campaign_themes with a jsonb column), so the steps can be replayed
 // as SQL when the store moves to Postgres.
 
-export const CURRENT_VERSION = 7;
+export const CURRENT_VERSION = 8;
 
 type Raw = Record<string, unknown> & { version: number };
 
@@ -33,7 +34,7 @@ const steps: Record<number, (d: Raw) => Raw> = {
 	// v5 -> v6: relations between entries. The sample relations are added
 	// only where both ends are demo entries that still exist, so a ledger with
 	// its own entries starts with an empty Relations page.
-	5: (d) => ({ ...d, version: 6, relations: seedRelations((d.entries as Entry[]).filter((e) => !e.deletedAt)) }),
+	5: (d) => ({ ...d, version: 6, relations: seedRelations((d.entries as never as { id: string; campaignId: string; deletedAt?: string | null }[]).filter((e) => !e.deletedAt)) }),
 	// v6 -> v7: timelines, reminders, properties, property kits and webhooks.
 	// Seven new tables (each maps to its own PostgreSQL table keyed by
 	// campaign). Nothing existing is rewritten: entries, calendars and
@@ -42,7 +43,7 @@ const steps: Record<number, (d: Raw) => Raw> = {
 	// fill fields that are unset. The new "Configuration" navigation group is
 	// appended so GMs can reach Property Kits.
 	6: (d) => {
-		const entries = d.entries as Entry[];
+		const entries = d.entries as Pre8<Entry>[];
 		const wb = seedWorldbuilding(entries.filter((e) => !e.deletedAt));
 		const taken = new Set(entries.map((e) => e.id));
 		// a sample timeline whose id is already used is skipped with its rows
@@ -68,7 +69,11 @@ const steps: Record<number, (d: Raw) => Raw> = {
 			webhooks: [],
 			webhookDeliveries: []
 		};
-	}
+	},
+	// v7 -> v8: worlds. Each campaign becomes its own world; entries get a
+	// world, a slug and a directory; lore becomes world-level while sessions
+	// and player characters stay with their campaign. See ./worldify.
+	7: (d) => worldify(d) as Raw
 };
 
 export class MigrationError extends Error {}

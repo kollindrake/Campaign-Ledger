@@ -2,6 +2,7 @@ import { error, fail } from '@sveltejs/kit';
 import { COVER_PRESETS } from '#lib/covers';
 import { NAV_GROUPS } from '#lib/nav';
 import { campaignContext } from '#lib/server/context';
+import { inScope } from '#lib/server/access';
 import { mutate } from '#lib/server/store';
 import type { LayoutId, NavGroupId } from '#lib/types';
 
@@ -22,7 +23,7 @@ export const load = ({ params, locals }) => {
 			layout: campaign.layout,
 			calendarIds: campaign.calendarIds ?? null
 		},
-		calendars: data.entries.filter((e) => e.campaignId === campaign.id && e.kind === 'calendar' && !e.deletedAt).map((e) => ({ id: e.id, name: e.name })),
+		calendars: data.entries.filter((e) => inScope(e, campaign) && e.kind === 'calendar' && !e.deletedAt).map((e) => ({ id: e.id, name: e.name })),
 		covers: Object.entries(COVER_PRESETS).map(([key, v]) => ({ key, label: v.label, art: v.art })),
 		groups: NAV_GROUPS.map((g) => ({ id: g.id, label: g.label }))
 	};
@@ -47,7 +48,7 @@ export const actions = {
 			c.cover = COVER_PRESETS[cover].art;
 			c.layout = layout;
 			c.navGroups = groups;
-			const cals = form.getAll('calendar').map(String).filter((id) => d.entries.some((e) => e.id === id && e.campaignId === c.id && e.kind === 'calendar'));
+			const cals = form.getAll('calendar').map(String).filter((id) => d.entries.some((e) => e.id === id && inScope(e, c) && e.kind === 'calendar'));
 			if (cals.length) c.calendarIds = cals;
 			else delete c.calendarIds;
 			for (const s of c.sections) {

@@ -1,6 +1,12 @@
 import { doc } from '#lib/richtext';
-import type { Art, Campaign, CalendarDetail, CampaignTheme, DirectoryCategory, EmblemArt, Entry, EntryKind, EntryPlace, GmNote, HomeBlock, HomeBlockType, HomeRow, HomepageLayout, PortraitArt, SceneArt, Visibility, WorldDirectory } from '#lib/types';
+import type { Art, CalendarDetail, CampaignTheme, DirectoryCategory, EmblemArt, EntryKind, EntryPlace, GmNote, HomeBlock, HomeBlockType, HomeRow, HomepageLayout, PortraitArt, SceneArt, Visibility, WorldDirectory } from '#lib/types';
 import { COVER_PRESETS } from '#lib/covers';
+import type { Pre8, Pre8Campaign } from './worldify';
+import type { Entry as Entry8 } from '#lib/types';
+
+// Written in the version 7 shape; ./worldify adds worlds (data version 8).
+type Entry = Pre8<Entry8>;
+type Campaign = Pre8Campaign;
 import { newBlock } from '#lib/home/registry';
 import { applyPreset } from '#lib/theme-presets';
 import { defaultTheme } from '#lib/theme';

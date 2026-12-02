@@ -5,7 +5,7 @@ import { readRelationForm, relationsFor, relationsOf } from './relations';
 import { createSeed } from './seed';
 import { layoutWeb } from '#lib/web-layout';
 import { imagePdf } from '#lib/pdf';
-import type { LedgerData } from '#lib/types';
+import type { Entry, LedgerData } from '#lib/types';
 
 let data: LedgerData;
 const user = (id: string) => data.users.find((u) => u.id === id)!;
@@ -64,7 +64,9 @@ describe('relation form', () => {
 describe('migration to version 6', () => {
 	it('adds the sample relations only between existing demo entries', () => {
 		const { relations, ...rest } = data;
-		const v5 = { ...rest, version: 5, entries: data.entries.filter((e) => e.id !== 'nt-marr') };
+		// version 5 entries all belonged to a campaign
+		const home = (e: Entry) => ({ ...e, campaignId: e.campaignId ?? data.campaigns.find((c) => c.worldId === e.worldId)!.id });
+		const v5 = { ...rest, version: 5, entries: data.entries.filter((e) => e.id !== 'nt-marr').map(home) };
 		const out = migrate(v5 as never)!;
 		expect(out.data.version).toBeGreaterThanOrEqual(6);
 		expect(out.data.relations.length).toBeGreaterThan(10);

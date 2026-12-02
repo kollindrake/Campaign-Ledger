@@ -1,6 +1,7 @@
 import { error, fail } from '@sveltejs/kit';
 import { KINDS } from '#lib/nav';
 import { campaignContext } from '#lib/server/context';
+import { inScope } from '#lib/server/access';
 import { isGm, restoreEntry } from '#lib/server/entries';
 import { applyKitToEntries, kitsFor } from '#lib/server/properties';
 import { calendarViews, listByKind } from '#lib/server/views';
@@ -20,7 +21,7 @@ export const load = ({ params, locals }) => {
 		kits: gm ? kitsFor(data, viewer, campaign, kind).map((k) => ({ id: k.id, name: k.name })) : [],
 		deleted: gm
 			? data.entries
-					.filter((e) => e.campaignId === campaign.id && e.kind === kind && e.deletedAt)
+					.filter((e) => inScope(e, campaign) && e.kind === kind && e.deletedAt)
 					.sort((a, b) => (b.deletedAt ?? '').localeCompare(a.deletedAt ?? ''))
 					.slice(0, 10)
 					.map((e) => ({ id: e.id, name: e.name, deletedAt: e.deletedAt! }))

@@ -3,7 +3,7 @@ import { KINDS, NAV_GROUPS } from '#lib/nav';
 import { refIds } from '#lib/richtext';
 import { renderRich } from '#lib/render-doc';
 import type { BlockNode, Campaign, DocNode, Entry, EntryKind, EntryRef, InlineNode, LeftOpenLink, LeftOpenView, LedgerData, RichBlock, Segment, User } from '#lib/types';
-import { canView, gmNoteFor, roleIn, visibleEntries } from './access';
+import { canView, gmNoteFor, inScope, roleIn, visibleEntries } from './access';
 import { presentDay } from './calendars';
 import { propertyBacklinkIds } from './properties';
 import { timelineBacklinkIds } from './timelines';
@@ -183,7 +183,7 @@ export function search(data: LedgerData, viewer: User, campaign: Campaign, q: st
 	const isGm = roleIn(campaign, viewer) === 'gm';
 	const propText = new Map<string, string>();
 	for (const p of data.properties) {
-		if (p.campaignId !== campaign.id || (!isGm && p.visibility !== 'members') || typeof p.value !== 'string' || p.type === 'entry') continue;
+		if (!inScope(p, campaign) || (!isGm && p.visibility !== 'members') || typeof p.value !== 'string' || p.type === 'entry') continue;
 		propText.set(p.entryId, (propText.get(p.entryId) ?? '') + ' ' + p.value);
 	}
 	for (const e of visibleEntries(data, viewer, campaign)) {

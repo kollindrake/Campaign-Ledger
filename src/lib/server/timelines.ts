@@ -3,7 +3,7 @@ import { KINDS, MARKER_ICONS } from '#lib/nav';
 import { doc } from '#lib/richtext';
 import { eraForYear, sortElements, sortEras } from '#lib/timeline';
 import type { Campaign, Entry, EntryKind, EntryRef, LedgerData, RichBlock, TimelineElement, TimelineEra, User, Visibility } from '#lib/types';
-import { canView, roleIn } from './access';
+import { canView, inScope, roleIn, rowScope } from './access';
 import { entryPath } from './entries';
 import { newId } from './relations';
 import { mutate } from './store';
@@ -13,9 +13,9 @@ import { renderDoc, toRef } from './views';
 // Timelines: eras and elements, their visibility, the view model for the
 // central-axis page, and mutation services.
 
-export function canSeeTimelineRow(viewer: User, campaign: Campaign, row: { campaignId: string; visibility: Visibility }) {
+export function canSeeTimelineRow(viewer: User, campaign: Campaign, row: { worldId: string; campaignId: string | null; visibility: Visibility }) {
 	const role = roleIn(campaign, viewer);
-	return row.campaignId === campaign.id && !!role && (role === 'gm' || row.visibility === 'members');
+	return inScope(row, campaign) && !!role && (role === 'gm' || row.visibility === 'members');
 }
 
 function timelineEntry(data: LedgerData, viewer: User, campaign: Campaign, id: string): Entry | null {
@@ -243,7 +243,8 @@ export function saveEra(data: LedgerData, campaign: Campaign, viewer: User, time
 			const i = siblings.findIndex((e) => e.startYear !== null && e.startYear > input.startYear!);
 			if (i >= 0) at = i;
 		}
-		const era: TimelineEra = { id: newId('era'), campaignId: campaign.id, timelineId, ...input, order: at, sort: 'auto' };
+		const tl = d.entries.find((e) => e.id === timelineId)!;
+		const era: TimelineEra = { id: newId('era'), worldId: tl.worldId, campaignId: tl.campaignId, timelineId, ...input, order: at, sort: 'auto' };
 		siblings.splice(at, 0, era);
 		siblings.forEach((e, i) => (e.order = i));
 		d.timelineEras.push(era);
@@ -284,7 +285,7 @@ export function saveElement(data: LedgerData, campaign: Campaign, viewer: User, 
 			return el.id;
 		}
 		const order = d.timelineElements.filter((e) => e.timelineId === timelineId).reduce((m, e) => Math.max(m, e.order), -1) + 1;
-		const el: TimelineElement = { id: newId('tle'), campaignId: campaign.id, timelineId, ...input, order, createdAt: now, updatedAt: now };
+		const el: TimelineElement = { id: newId('tle'), ...rowScope(d, timelineId, input.entryId), timelineId, ...input, order, createdAt: now, updatedAt: now };
 		d.timelineElements.push(el);
 		return el.id;
 	});

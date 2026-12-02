@@ -236,7 +236,7 @@ export interface ApplyKitResult {
 export function applyKit(
 	existing: EntryProperty[],
 	kit: { id: string; properties: PropertyConfig[] },
-	opts: { replace: boolean; rng?: Rng; makeId: () => string; base: Pick<EntryProperty, 'campaignId' | 'entryId' | 'updatedAt' | 'updatedBy'> }
+	opts: { replace: boolean; rng?: Rng; makeId: () => string; base: Pick<EntryProperty, 'worldId' | 'campaignId' | 'entryId' | 'updatedAt' | 'updatedBy'> }
 ): ApplyKitResult {
 	const rng = opts.rng ?? Math.random;
 	const list = existing.map((p) => ({ ...p }));

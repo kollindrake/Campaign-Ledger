@@ -2,14 +2,22 @@ import { doc } from '#lib/richtext';
 import { emptyConfig } from '#lib/properties';
 import type {
 	CalendarDetail,
-	Entry,
-	EntryProperty,
+	Entry as Entry8,
+	EntryProperty as EntryProperty8,
 	PropertyConfig,
 	PropertyKit,
-	Reminder,
-	TimelineElement,
-	TimelineEra
+	Reminder as Reminder8,
+	TimelineElement as TimelineElement8,
+	TimelineEra as TimelineEra8
 } from '#lib/types';
+import type { Pre8 } from './worldify';
+
+// Written in the version 7 shape; ./worldify adds worlds (data version 8).
+type Entry = Pre8<Entry8>;
+type EntryProperty = Omit<EntryProperty8, 'worldId' | 'campaignId'> & { campaignId: string };
+type Reminder = Omit<Reminder8, 'worldId'>;
+type TimelineElement = Omit<TimelineElement8, 'worldId' | 'campaignId'> & { campaignId: string };
+type TimelineEra = Omit<TimelineEra8, 'worldId' | 'campaignId'> & { campaignId: string };
 
 // Sample timelines, reminders, properties and property kits for the demo
 // campaigns. Used by the seed and by the v6 -> v7 migration, which adds a row

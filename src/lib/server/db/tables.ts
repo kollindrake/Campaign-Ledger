@@ -39,7 +39,14 @@ const str = (v: unknown) => (v === undefined || v === null || v === '' ? null : 
 /** Parents before children, so the order also reads naturally in reports. */
 export const TABLES: TableSpec[] = [
 	primary('users', 'users', ['id'], (o) => ({ id: o.id, name: o.name ?? '', handle: o.handle ?? '' })),
-	primary('campaigns', 'campaigns', ['id'], (o) => ({ id: o.id, slug: o.slug, name: o.name ?? '' })),
+	primary('worlds', 'worlds', ['id'], (o) => ({ id: o.id, slug: o.slug, name: o.name ?? '', archived_at: str(o.archivedAt) })),
+	{
+		table: 'world_members',
+		key: ['world_id', 'user_id'],
+		field: null,
+		rows: (data) => list(data.worlds).flatMap((w) => list(w.members).map((m, i) => ({ world_id: w.id, user_id: m.userId, role: m.role, position: i })))
+	},
+	primary('campaigns', 'campaigns', ['id'], (o) => ({ id: o.id, world_id: o.worldId, slug: o.slug, name: o.name ?? '' })),
 	{
 		table: 'campaign_members',
 		key: ['campaign_id', 'user_id'],
@@ -47,32 +54,72 @@ export const TABLES: TableSpec[] = [
 		rows: (data) =>
 			data.campaigns.flatMap((c) => list(c.members).map((m, i) => ({ campaign_id: c.id, user_id: m.userId, role: m.role, position: i })))
 	},
+	primary('directories', 'directories', ['id'], (o) => ({
+		id: o.id,
+		world_id: o.worldId,
+		parent_id: str(o.parentId),
+		slug: o.slug,
+		visibility: o.visibility,
+		archived_at: str(o.archivedAt)
+	})),
 	primary('entries', 'entries', ['id'], (o) => ({
 		id: o.id,
-		campaign_id: o.campaignId,
+		world_id: o.worldId,
+		campaign_id: str(o.campaignId),
+		slug: o.slug,
+		directory_id: str(o.directoryId),
+		parent_id: str(o.parentId),
 		kind: o.kind,
 		name: o.name ?? '',
 		visibility: o.visibility,
 		deleted_at: str(o.deletedAt)
 	})),
+	primary('slug_redirects', 'slugRedirects', ['world_id', 'type', 'slug'], (o) => ({ world_id: o.worldId, type: o.type, slug: o.slug, target_id: o.targetId })),
 	primary('entry_places', 'entryPlaces', ['entry_id', 'location_id'], (o) => ({ entry_id: o.entryId, location_id: o.locationId })),
 	primary('gm_notes', 'gmNotes', ['entry_id'], (o) => ({ entry_id: o.entryId })),
-	primary('bookmarks', 'bookmarks', ['user_id', 'entry_id'], (o) => ({ user_id: o.userId, campaign_id: o.campaignId, entry_id: o.entryId })),
+	{
+		...primary('bookmarks', 'bookmarks', ['user_id', 'entry_id'], () => ({})),
+		rows: (data) => {
+			const world = new Map(data.campaigns.map((c) => [c.id, c.worldId]));
+			return list(data.bookmarks).map((o, i) => ({ user_id: o.userId, campaign_id: o.campaignId, world_id: world.get(o.campaignId) ?? null, entry_id: o.entryId, position: i, doc: o }));
+		}
+	},
 	primary('campaign_themes', 'themes', ['campaign_id'], (o) => ({ campaign_id: o.campaignId })),
-	primary('relations', 'relations', ['id'], (o) => ({ id: o.id, campaign_id: o.campaignId, from_id: o.fromId, to_id: o.toId, visibility: o.visibility })),
+	primary('relations', 'relations', ['id'], (o) => ({
+		id: o.id,
+		world_id: o.worldId,
+		campaign_id: str(o.campaignId),
+		from_id: o.fromId,
+		to_id: o.toId,
+		visibility: o.visibility
+	})),
 	primary('property_kits', 'propertyKits', ['id'], (o) => ({ id: o.id, campaign_id: o.campaignId })),
-	primary('entry_properties', 'properties', ['id'], (o) => ({ id: o.id, campaign_id: o.campaignId, entry_id: o.entryId, visibility: o.visibility })),
+	primary('entry_properties', 'properties', ['id'], (o) => ({
+		id: o.id,
+		world_id: o.worldId,
+		campaign_id: str(o.campaignId),
+		entry_id: o.entryId,
+		visibility: o.visibility
+	})),
 	primary('reminders', 'reminders', ['id'], (o) => ({
 		id: o.id,
+		world_id: o.worldId,
 		campaign_id: o.campaignId,
 		calendar_id: o.calendarId,
 		entry_id: str(o.entryId),
 		visibility: o.visibility
 	})),
-	primary('timeline_eras', 'timelineEras', ['id'], (o) => ({ id: o.id, campaign_id: o.campaignId, timeline_id: o.timelineId, visibility: o.visibility })),
+	primary('timeline_eras', 'timelineEras', ['id'], (o) => ({
+		id: o.id,
+		world_id: o.worldId,
+		campaign_id: str(o.campaignId),
+		timeline_id: o.timelineId,
+		visibility: o.visibility
+	})),
 	primary('timeline_elements', 'timelineElements', ['id'], (o) => ({
 		id: o.id,
-		campaign_id: o.campaignId,
+		world_id: o.worldId,
+		campaign_id: str(o.campaignId),
 		timeline_id: o.timelineId,
 		era_id: str(o.eraId),
 		entry_id: str(o.entryId),

@@ -6,7 +6,7 @@ import { normalizeDirectory, starterDirectory } from '#lib/home/directory';
 import { applyPreset, exportTheme, importTheme, THEME_PRESETS } from '#lib/theme-presets';
 import { defaultTheme, normalizeTheme, themeStylesheet } from '#lib/theme';
 import { tokenizeCss } from '#lib/css-highlight';
-import { realRoleIn, roleIn } from './access';
+import { inScope, realRoleIn, roleIn } from './access';
 import { categoryEntries, directoryTree, visibleCategories } from './directory';
 import { findVisibleBlock, publishedHomepage, randomPool, homeContext, resolveHomepage } from './homepage';
 import { createSeed } from './seed';
@@ -320,7 +320,7 @@ describe('world directory', () => {
 	it('lists hand-picked entries before automatic ones, once each', () => {
 		const c = camp('cinder-atlas');
 		const islands = c.directory!.categories.find((x) => x.id === 'cat-islands')!;
-		const list = categoryEntries(islands, data.entries.filter((e) => e.campaignId === c.id));
+		const list = categoryEntries(islands, data.entries.filter((e) => inScope(e, c)));
 		expect(list[0].id).toBe('ca-new-isle');
 		expect(new Set(list.map((e) => e.id)).size).toBe(list.length);
 	});
