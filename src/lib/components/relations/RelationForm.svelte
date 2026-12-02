@@ -2,12 +2,13 @@
 	import { enhance } from '$app/forms';
 	import { KINDS } from '#lib/nav';
 	import { TONE_INFO } from '#lib/relations';
-	import type { EntryKind, RelationTone, RelationView } from '#lib/types';
+	import type { EntryKind, RelationField, RelationTone, RelationView } from '#lib/types';
 
 	// Create or edit one relation. Posts to the Relations page's actions, so the
 	// list and the web share the same server checks.
 	let {
 		entries,
+		types = [],
 		relation = null,
 		fromId = '',
 		toId = '',
@@ -16,6 +17,8 @@
 		onCancel
 	}: {
 		entries: { id: string; name: string; kind: EntryKind; gmOnly: boolean }[];
+		/** the world's relationship types (live ones, plus the relation's own if archived) */
+		types?: { id: string; name: string; inverseName: string | null; tone: RelationTone; fromKinds: EntryKind[]; toKinds: EntryKind[]; fields: RelationField[]; archived?: boolean }[];
 		relation?: RelationView | null;
 		fromId?: string;
 		toId?: string;
@@ -31,7 +34,10 @@
 		twoWay: !!relation?.reverseLabel,
 		reverse: relation?.reverseLabel ?? '',
 		tone: (relation?.tone ?? 'neutral') as RelationTone,
-		shared: relation ? !relation.gmOnly : true
+		shared: relation ? !relation.gmOnly : true,
+		typeId: relation?.typeId ?? '',
+		description: relation?.description ?? '',
+		meta: Object.fromEntries(Object.entries(relation?.metadata ?? {}).map(([k, x]) => [k, x])) as Record<string, string | number | boolean>
 	});
 	let v = $state(init());
 	let error = $state('');
@@ -41,12 +47,22 @@
 	const endGmOnly = $derived(entries.some((e) => (e.id === v.from || e.id === v.to) && e.gmOnly));
 	const uid = $props.id();
 
-	// entries grouped by kind, so a long campaign stays scannable
-	const groups = $derived(
+	// an archived type stays available only to the relation that already uses it
+	const offered = $derived(types.filter((t) => !t.archived || t.id === relation?.typeId));
+	const type = $derived(offered.find((t) => t.id === v.typeId) ?? null);
+	function pickType(id: string) {
+		v.typeId = id;
+		const t = offered.find((x) => x.id === id);
+		if (t) v.tone = t.tone;
+	}
+
+	// entries grouped by kind, so a long campaign stays scannable; a type limits the kinds at each end
+	const grouped = (allowed: EntryKind[] | undefined, keep: string) =>
 		(Object.keys(KINDS) as EntryKind[])
-			.map((k) => ({ label: KINDS[k].label, items: entries.filter((e) => e.kind === k) }))
-			.filter((g) => g.items.length)
-	);
+			.map((k) => ({ label: KINDS[k].label, items: entries.filter((e) => e.kind === k && (!allowed?.length || allowed.includes(k) || e.id === keep)) }))
+			.filter((g) => g.items.length);
+	const fromGroups = $derived(grouped(type?.fromKinds, v.from));
+	const toGroups = $derived(grouped(type?.toKinds, v.to));
 </script>
 
 <form
@@ -69,12 +85,21 @@
 	}}
 >
 	{#if relation}<input type="hidden" name="id" value={relation.id} />{/if}
+	{#if offered.length}
+		<div class="type-field">
+			<label for="{uid}-type">Kind of relation</label>
+			<select id="{uid}-type" name="typeId" value={v.typeId} onchange={(e) => pickType(e.currentTarget.value)}>
+				<option value="">Describe it in my own words</option>
+				{#each offered as t (t.id)}<option value={t.id}>{t.name}{t.inverseName && t.inverseName !== t.name ? ` / ${t.inverseName}` : ''}</option>{/each}
+			</select>
+		</div>
+	{/if}
 	<div class="ends">
 		<div>
 			<label for="{uid}-from">From</label>
 			<select id="{uid}-from" name="fromId" bind:value={v.from} required>
 				<option value="" disabled>Choose an entry</option>
-				{#each groups as g (g.label)}
+				{#each fromGroups as g (g.label)}
 					<optgroup label={g.label}>
 						{#each g.items as e (e.id)}<option value={e.id}>{e.name}{e.gmOnly ? ' (GM only)' : ''}</option>{/each}
 					</optgroup>
@@ -82,14 +107,19 @@
 			</select>
 		</div>
 		<div class="label-field">
-			<label for="{uid}-label">is…</label>
-			<input id="{uid}-label" name="label" bind:value={v.label} maxlength="60" placeholder="rival of, works for, owes money to" autocomplete="off" required />
+			{#if type}
+				<span class="label-like">is…</span>
+				<p class="type-name">{type.name}</p>
+			{:else}
+				<label for="{uid}-label">is…</label>
+				<input id="{uid}-label" name="label" bind:value={v.label} maxlength="60" placeholder="rival of, works for, owes money to" autocomplete="off" required />
+			{/if}
 		</div>
 		<div>
 			<label for="{uid}-to">To</label>
 			<select id="{uid}-to" name="toId" bind:value={v.to} required>
 				<option value="" disabled>Choose an entry</option>
-				{#each groups as g (g.label)}
+				{#each toGroups as g (g.label)}
 					<optgroup label={g.label}>
 						{#each g.items as e (e.id)}<option value={e.id}>{e.name}{e.gmOnly ? ' (GM only)' : ''}</option>{/each}
 					</optgroup>
@@ -98,8 +128,34 @@
 		</div>
 	</div>
 
+	{#if type}
+		{#if type.inverseName}<p class="hint">{v.to ? name(v.to) : 'The other entry'} {type.inverseName} {v.from ? name(v.from) : 'the first entry'}.</p>{/if}
+		{#if type.fields.length}
+			<fieldset class="details">
+				<legend>Details</legend>
+				{#each type.fields as f (f.key)}
+					{#if f.type === 'checkbox'}
+						<label class="check"><input type="checkbox" name="meta.{f.key}" checked={v.meta[f.key] === true} /> {f.label}</label>
+					{:else}
+						<div class="detail">
+							<label for="{uid}-m-{f.key}">{f.label}</label>
+							{#if f.type === 'dropdown'}
+								<select id="{uid}-m-{f.key}" name="meta.{f.key}" value={String(v.meta[f.key] ?? '')}>
+									<option value="">Not set</option>
+									{#each f.options as o (o)}<option value={o}>{o}</option>{/each}
+								</select>
+							{:else}
+								<input id="{uid}-m-{f.key}" name="meta.{f.key}" type={f.type === 'number' ? 'number' : f.type === 'date' ? 'text' : 'text'} step="any" maxlength="200" value={String(v.meta[f.key] ?? '')} placeholder={f.type === 'date' ? 'Any date, in your world’s calendar' : ''} autocomplete="off" />
+							{/if}
+						</div>
+					{/if}
+				{/each}
+			</fieldset>
+		{/if}
+	{:else}
 	<label class="check"><input type="checkbox" name="twoWay" bind:checked={v.twoWay} /> It reads both ways</label>
-	{#if v.twoWay}
+	{/if}
+	{#if !type && v.twoWay}
 		<div class="reverse">
 			<label for="{uid}-rev">{v.to ? name(v.to) : 'The other entry'} is…</label>
 			<input id="{uid}-rev" name="reverseLabel" bind:value={v.reverse} maxlength="60" placeholder={v.label || 'the same, if left empty'} autocomplete="off" />
@@ -113,6 +169,11 @@
 			<label class="tone tone-{t}"><input type="radio" name="tone" value={t} bind:group={v.tone} /><svg width="28" height="10" aria-hidden="true"><line x1="2" y1="5" x2="26" y2="5" /></svg>{info.label}</label>
 		{/each}
 	</fieldset>
+
+	<div class="note">
+		<label for="{uid}-desc">Note <span class="hint">(optional)</span></label>
+		<textarea id="{uid}-desc" name="description" bind:value={v.description} maxlength="600" rows="2" placeholder="How it started, what it costs, what nobody says aloud"></textarea>
+	</div>
 
 	<label class="check"><input type="checkbox" name="shared" bind:checked={v.shared} /> Show this relation to players</label>
 	{#if v.shared && endGmOnly}
@@ -157,6 +218,7 @@
 		margin-bottom: 0.25rem;
 	}
 	select,
+	textarea,
 	input:not([type='checkbox']):not([type='radio']) {
 		width: 100%;
 		min-height: 2.5rem;
@@ -172,6 +234,35 @@
 		font-weight: 400;
 		font-size: 0.95rem;
 		margin: 0;
+	}
+	textarea {
+		font: inherit;
+		resize: vertical;
+	}
+	.label-like {
+		display: block;
+		font-weight: 700;
+		font-size: 0.85rem;
+		margin-bottom: 0.25rem;
+	}
+	.type-name {
+		margin: 0;
+		min-height: 2.5rem;
+		display: flex;
+		align-items: center;
+		font-weight: 700;
+	}
+	.details {
+		border: var(--border-w, 1px) solid var(--rule);
+		border-radius: var(--radius);
+		padding: 0.6rem 0.8rem 0.8rem;
+		margin: 0;
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+		gap: 0.5rem 0.8rem;
+	}
+	.details legend {
+		padding: 0 0.3rem;
 	}
 	.reverse {
 		display: grid;

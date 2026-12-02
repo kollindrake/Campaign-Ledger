@@ -48,7 +48,7 @@
 					<h2 id="rel-h">Connections</h2>
 					<ul class="plain">
 						{#each p.relations as r (r.id)}
-							<li><span class="label">{r.outgoing ? r.label : `${r.label} (from)`}</span> <EntryLink ref={r.other} />{#if r.gmOnly} <span class="chip gm">GM</span>{/if}</li>
+							<li><span class="label">{r.outgoing ? r.label : `${r.label} (from)`}</span> <EntryLink ref={r.other} />{#if r.gmOnly} <span class="chip gm">GM</span>{/if}{#if r.note}<br /><span class="note">{r.note}</span>{/if}</li>
 						{/each}
 					</ul>
 				</section>
@@ -144,5 +144,9 @@
 		color: var(--ink-3);
 		font-size: 0.85rem;
 		margin-top: 1.3rem;
+	}
+	.note {
+		font-size: 0.875rem;
+		color: var(--ink-3);
 	}
 </style>

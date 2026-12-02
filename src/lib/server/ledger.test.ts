@@ -135,7 +135,7 @@ describe('data migrations', () => {
 			campaigns: seed.campaigns.map((c) => ({ ...structuredClone(c), sections: c.sections.filter((x) => x.type !== 'last-session') }))
 		};
 		const full = migrate(v4 as never)!;
-		expect(full.data.version).toBe(8);
+		expect(full.data.version).toBe(9);
 		const out = { data: toV7(full.data) as unknown as LedgerData };
 		for (const [i, c] of out.data.campaigns.entries()) {
 			expect(c.sections.slice(0, -1)).toEqual(v4.campaigns[i].sections);

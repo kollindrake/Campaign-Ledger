@@ -334,8 +334,40 @@ create index slug_redirects_target on slug_redirects(target_id);
 	}
 };
 
+// Phase 3 (data version 9): relationship types. Relations may point at a type
+// of their own world; the type's fields live in its doc.
+const m0003: Migration = {
+	async up(db) {
+		await exec(
+			db,
+			`
+set constraints all immediate;
+
+create table relationship_types (
+	id text primary key,
+	world_id text not null references worlds(id) ${deferred},
+	name text not null,
+	archived_at timestamptz,
+	position integer not null,
+	doc jsonb not null,
+	unique (world_id, id)
+);
+create index relationship_types_world on relationship_types(world_id);
+
+alter table relations add column type_id text;
+alter table relations add constraint relations_type_in_world foreign key (world_id, type_id) references relationship_types(world_id, id) ${deferred};
+create index relations_type on relations(type_id) where type_id is not null;
+`
+		);
+	},
+	async down(db) {
+		await exec(db, `alter table relations drop column type_id; drop table relationship_types;`);
+	}
+};
+
 /** In code rather than files, so the bundled server and CLI carry them. Names sort in order. */
 export const schemaMigrations: Record<string, Migration> = {
 	'0001_ledger_tables': m0001,
-	'0002_worlds': m0002
+	'0002_worlds': m0002,
+	'0003_knowledge': m0003
 };

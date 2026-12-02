@@ -202,6 +202,7 @@
 						{#key selEdge.id}
 							<RelationForm
 								entries={data.pickable}
+								types={data.relationTypes}
 								relation={selEdge}
 								compact
 								onDone={(m) => {
@@ -215,6 +216,8 @@
 						<p class="sentence"><EntryLink ref={selEdge.from} /> <em>{selEdge.label}</em> <EntryLink ref={selEdge.to} /></p>
 						{#if selEdge.reverseLabel}<p class="sentence"><EntryLink ref={selEdge.to} /> <em>{selEdge.reverseLabel}</em> <EntryLink ref={selEdge.from} /></p>{/if}
 						<p class="chip tone-chip tone-{selEdge.tone}">{TONE_INFO[selEdge.tone].label}</p>
+						{#each selEdge.details as d (d.label)}<p class="sentence"><strong>{d.label}:</strong> {d.value}</p>{/each}
+						{#if selEdge.description}<p class="sentence">{selEdge.description}</p>{/if}
 					{/if}
 				{/if}
 			</aside>
@@ -227,6 +230,7 @@
 	<Modal open={modal === 'relation'} title="Connect two entries" onClose={() => (modal = null)}>
 		<RelationForm
 			entries={data.pickable}
+			types={data.relationTypes}
 			fromId={relFrom}
 			onDone={(m) => {
 				status = m;

@@ -17,6 +17,7 @@ import type {
 import { COVER_PRESETS } from '#lib/covers';
 import { seedRelations } from './seed-relations';
 import { seedWorldbuilding } from './seed-worldbuilding';
+import { knowledgeUpgrade } from './knowledge';
 import { worldify, type Pre8, type Pre8Campaign } from './worldify';
 
 // Written in the version 7 shape; worldify adds worlds (data version 8).
@@ -565,7 +566,7 @@ export function createSeed(now = Date.now()): LedgerData {
 	const wb = seedWorldbuilding(base, now);
 	const entries = [...base.map((e) => (e.calendar && wb.calendarPatches[e.id] ? { ...e, calendar: { ...e.calendar, ...wb.calendarPatches[e.id] } } : e)), ...wb.entries];
 	// Built in the version 7 shape, then given worlds the same way stored data is upgraded.
-	return worldify({
+	return knowledgeUpgrade(worldify({
 		version: 7,
 		users,
 		campaigns,
@@ -582,5 +583,5 @@ export function createSeed(now = Date.now()): LedgerData {
 		timelineElements: wb.timelineElements,
 		webhooks: [],
 		webhookDeliveries: []
-	}, new Date(now).toISOString()) as unknown as LedgerData;
+	}, new Date(now).toISOString()), new Date(now).toISOString()) as unknown as LedgerData;
 }

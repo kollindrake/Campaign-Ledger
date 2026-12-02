@@ -438,6 +438,8 @@ export interface LedgerData {
 	timelineElements: TimelineElement[];
 	webhooks: Webhook[];
 	webhookDeliveries: WebhookDelivery[];
+	// ---- added in data version 9 (knowledge management) ----
+	relationshipTypes: RelationshipType[];
 }
 
 // ---------- relations between entries ----------
@@ -461,6 +463,43 @@ export interface Relation {
 	reverseLabel: string | null;
 	tone: RelationTone;
 	visibility: Visibility;
+	// ---- added in data version 9 ----
+	/** relationship type; null for a free-text relation */
+	typeId: string | null;
+	/** longer note on this one relation */
+	description: string;
+	/** values for the type's fields, by field key */
+	metadata: Record<string, RelationFieldValue>;
+	createdAt: string;
+	updatedAt: string;
+	updatedBy: string;
+}
+
+export type RelationFieldType = 'text' | 'number' | 'date' | 'dropdown' | 'checkbox';
+export type RelationFieldValue = string | number | boolean;
+
+export interface RelationField {
+	/** stable: values are stored by key, so a field can be renamed */
+	key: string;
+	label: string;
+	type: RelationFieldType;
+	options: string[];
+}
+
+/** A world's named kind of relation ("member of" / "has member"), with its own fields. */
+export interface RelationshipType {
+	id: string;
+	worldId: string;
+	name: string;
+	/** how it reads from the other end; null when it reads one way only */
+	inverseName: string | null;
+	tone: RelationTone;
+	/** kinds allowed at each end; empty allows any */
+	fromKinds: EntryKind[];
+	toKinds: EntryKind[];
+	fields: RelationField[];
+	order: number;
+	archivedAt: string | null;
 	createdAt: string;
 	updatedAt: string;
 	updatedBy: string;
@@ -669,6 +708,12 @@ export interface RelationView {
 	label: string;
 	reverseLabel: string | null;
 	tone: RelationTone;
+	typeId: string | null;
+	typeName: string | null;
+	description: string;
+	/** the type's fields with this relation's values, in the type's order */
+	details: { label: string; value: string }[];
+	metadata: Record<string, RelationFieldValue>;
 	gmOnly: boolean;
 	/** false when the relation, or either end, is GM only: players don't see it */
 	playersSee: boolean;

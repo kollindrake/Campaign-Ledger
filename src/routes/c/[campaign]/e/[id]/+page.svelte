@@ -338,6 +338,9 @@
 									<span class="rel-text">{r.label} {e.ref.name}</span>
 								{/if}
 								{#if !r.playersSee}<span class="chip gm" title="Players don’t see this relation">GM only</span>{/if}
+								{#if r.details.length || r.description}
+									<span class="rel-more">{r.details.map((d) => `${d.label}: ${d.value}`).join(' · ')}{r.details.length && r.description ? ' · ' : ''}{r.description}</span>
+								{/if}
 							</li>
 						{/each}
 					</ul>
@@ -728,5 +731,9 @@
 		.head :global(.hero-portrait) {
 			width: 9rem;
 		}
+	}
+	.rel-more {
+		font-size: 0.8125rem;
+		color: var(--ink-3);
 	}
 </style>

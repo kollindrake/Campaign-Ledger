@@ -38,7 +38,10 @@ export const relationActions = {
 		if ('error' in input) return fail(400, { relationError: input.error });
 		mutate((d) => {
 			const r = d.relations.find((x) => x.id === id)!;
-			Object.assign(r, input, rowScope(d, input.fromId, input.toId), { updatedAt: new Date().toISOString(), updatedBy: viewer.id });
+			// values of fields the type no longer has are kept, in case the field comes back
+			const t = input.typeId && input.typeId === r.typeId ? d.relationshipTypes.find((x) => x.id === r.typeId) : undefined;
+			const kept = t ? Object.fromEntries(Object.entries(r.metadata ?? {}).filter(([k]) => !t.fields.some((f) => f.key === k))) : {};
+			Object.assign(r, input, { metadata: { ...kept, ...input.metadata } }, rowScope(d, input.fromId, input.toId), { updatedAt: new Date().toISOString(), updatedBy: viewer.id });
 		});
 		return { relationSaved: id };
 	},
@@ -119,7 +122,10 @@ export const relationActions = {
 						reverseLabel: null,
 						tone: 'neutral',
 						// a relation is never more visible than the new entry
-						visibility
+						visibility,
+						typeId: null,
+						description: '',
+						metadata: {}
 					})
 				);
 		});

@@ -1,5 +1,6 @@
-import type { Campaign, Entry, LedgerData, Relation, RelationTone, RelationView, User, Visibility } from '#lib/types';
+import type { Campaign, Entry, LedgerData, Relation, RelationFieldValue, RelationTone, RelationView, User, Visibility } from '#lib/types';
 import { canView, canViewRelation, roleIn, rowScope, visibleEntries } from './access';
+import { DESCRIPTION_MAX, detailsOf, kindAllowed, labelsOf, readMetadata, typesOf } from './relationship-types';
 import { toRef } from './views';
 
 // Relations between entries: what each viewer may see, and the checks every
@@ -10,6 +11,7 @@ export const TONES: RelationTone[] = ['ally', 'neutral', 'rival'];
 
 export function relationsFor(data: LedgerData, viewer: User, campaign: Campaign): RelationView[] {
 	const byId = new Map(data.entries.map((e) => [e.id, e]));
+	const types = new Map(data.relationshipTypes.map((t) => [t.id, t]));
 	return data.relations
 		.filter((r) => canViewRelation(data, viewer, campaign, r))
 		.map((r) => ({
@@ -19,11 +21,30 @@ export function relationsFor(data: LedgerData, viewer: User, campaign: Campaign)
 			label: r.label,
 			reverseLabel: r.reverseLabel,
 			tone: r.tone,
+			typeId: r.typeId ?? null,
+			typeName: (r.typeId && types.get(r.typeId)?.name) || null,
+			description: r.description ?? '',
+			details: detailsOf(r.typeId ? types.get(r.typeId) : undefined, r.metadata ?? {}),
+			metadata: r.metadata ?? {},
 			gmOnly: r.visibility === 'gm',
 			playersSee: r.visibility === 'members' && byId.get(r.fromId)!.visibility === 'members' && byId.get(r.toId)!.visibility === 'members',
 			updatedAt: r.updatedAt
 		}))
 		.sort((a, b) => a.from.name.localeCompare(b.from.name) || a.to.name.localeCompare(b.to.name));
+}
+
+/** The world's relationship types for the relation form (archived ones only so a relation using one can keep it). */
+export function relationTypesFor(data: LedgerData, campaign: Campaign) {
+	return typesOf(data, campaign.worldId, { includeArchived: true }).map((t) => ({
+		id: t.id,
+		name: t.name,
+		inverseName: t.inverseName,
+		tone: t.tone,
+		fromKinds: t.fromKinds,
+		toKinds: t.toKinds,
+		fields: t.fields,
+		archived: !!t.archivedAt
+	}));
 }
 
 /** Relations that touch one entry, for the entry page. */
@@ -45,6 +66,9 @@ export interface RelationInput {
 	reverseLabel: string | null;
 	tone: RelationTone;
 	visibility: Visibility;
+	typeId: string | null;
+	description: string;
+	metadata: Record<string, RelationFieldValue>;
 }
 
 const clean = (v: FormDataEntryValue | null) => String(v ?? '').trim().replace(/\s+/g, ' ');
@@ -59,15 +83,37 @@ export function readRelationForm(data: LedgerData, viewer: User, campaign: Campa
 	const to = endpoint(clean(form.get('toId')));
 	if (!from || !to) return { error: 'Pick an entry for both ends.' };
 	if (from.id === to.id) return { error: 'An entry can’t be related to itself. Pick two different entries.' };
+	const toneRaw = clean(form.get('tone'));
+	const tone: RelationTone = (TONES as string[]).includes(toneRaw) ? (toneRaw as RelationTone) : 'neutral';
+	const visibility: Visibility = form.get('shared') === 'on' ? 'members' : 'gm';
+	const description = String(form.get('description') ?? '').trim();
+	if (description.length > DESCRIPTION_MAX) return { error: `Keep the note under ${DESCRIPTION_MAX} characters.` };
+
+	// a relationship type sets the wording and brings its own fields
+	const typeId = clean(form.get('typeId'));
+	if (typeId) {
+		const t = data.relationshipTypes.find((x) => x.id === typeId && x.worldId === campaign.worldId);
+		if (!t) return { error: 'That relationship type is no longer available. Pick another.' };
+		if (!kindAllowed(t.fromKinds, from.kind) || !kindAllowed(t.toKinds, to.kind))
+			return { error: `“${t.name}” links ${kindList(t.fromKinds)} to ${kindList(t.toKinds)}. Pick other entries or another type.` };
+		const m = readMetadata(t, form);
+		if ('error' in m) return m;
+		return { fromId: from.id, toId: to.id, ...labelsOf(t), tone, visibility, typeId: t.id, description, metadata: m.metadata };
+	}
+
 	const label = clean(form.get('label'));
 	if (!label) return { error: 'Describe the relation, for example “owes money to”.' };
 	const twoWay = form.get('twoWay') === 'on';
 	const reverseLabel = twoWay ? clean(form.get('reverseLabel')) || label : null;
 	if (label.length > LABEL_MAX || (reverseLabel?.length ?? 0) > LABEL_MAX) return { error: `Keep each description under ${LABEL_MAX} characters.` };
-	const toneRaw = clean(form.get('tone'));
-	const tone: RelationTone = (TONES as string[]).includes(toneRaw) ? (toneRaw as RelationTone) : 'neutral';
-	const visibility: Visibility = form.get('shared') === 'on' ? 'members' : 'gm';
-	return { fromId: from.id, toId: to.id, label, reverseLabel, tone, visibility };
+	return { fromId: from.id, toId: to.id, label, reverseLabel, tone, visibility, typeId: null, description, metadata: {} };
+}
+
+const KIND_WORDS: Record<string, string> = { character: 'characters', location: 'locations', faction: 'factions', article: 'lore', calendar: 'calendars', event: 'events', session: 'sessions', timeline: 'timelines' };
+function kindList(kinds: string[]) {
+	if (!kinds.length) return 'anything';
+	const w = kinds.map((k) => KIND_WORDS[k] ?? k);
+	return w.length === 1 ? w[0] : `${w.slice(0, -1).join(', ')} or ${w[w.length - 1]}`;
 }
 
 export function isGm(campaign: Campaign, viewer: User) {

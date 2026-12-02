@@ -18,7 +18,7 @@
 		return data.relations.filter(
 			(r) =>
 				(!tone || r.tone === tone) &&
-				(!needle || [r.from.name, r.to.name, r.label, r.reverseLabel ?? ''].some((s) => s.toLocaleLowerCase().includes(needle)))
+				(!needle || [r.from.name, r.to.name, r.label, r.reverseLabel ?? '', r.description].some((s) => s.toLocaleLowerCase().includes(needle)))
 		);
 	});
 
@@ -126,6 +126,8 @@
 							<span class="line" aria-hidden="true"><svg width="100%" height="10" preserveAspectRatio="none"><line x1="0" y1="5" x2="100%" y2="5" /></svg>{#if r.reverseLabel}<span class="arrow both">⟷</span>{:else}<span class="arrow">→</span>{/if}</span>
 							<span class="label">{r.label}</span>
 							{#if r.reverseLabel && r.reverseLabel !== r.label}<span class="rev">back: {r.reverseLabel}</span>{/if}
+							{#if r.details.length}<span class="rev">{r.details.map((d) => `${d.label}: ${d.value}`).join(' · ')}</span>{/if}
+							{#if r.description}<span class="rev note">{r.description}</span>{/if}
 						</div>
 						<div class="to"><EntryLink ref={r.to} thumb showGm={false} /><span class="kind">{KINDS[r.to.kind].singular}</span></div>
 						<div class="meta">
@@ -157,6 +159,7 @@
 		{#key editing}
 			<RelationForm
 				entries={data.entries}
+				types={data.relationTypes}
 				relation={editing === 'new' ? null : editing}
 				onDone={(m) => ((status = m), (editing = null))}
 				onCancel={() => (editing = null)}

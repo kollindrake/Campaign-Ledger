@@ -1,3 +1,4 @@
+import { detailsOf } from './relationship-types';
 import { displayValue, evaluateProperties } from '#lib/properties';
 import { doc, refIds } from '#lib/richtext';
 import { renderRich } from '#lib/render-doc';
@@ -96,7 +97,9 @@ function pageRelations(ctx: WorldCtx, id: string) {
 		.map((r) => {
 			const outgoing = r.fromId === id;
 			const other = ctx.byId.get(outgoing ? r.toId : r.fromId)!;
-			return { id: r.id, label: outgoing ? r.label : (r.reverseLabel ?? r.label), outgoing: outgoing || !!r.reverseLabel, other: toRef(other), tone: r.tone, gmOnly: r.visibility === 'gm' };
+			const t = r.typeId ? data.relationshipTypes.find((x) => x.id === r.typeId) : undefined;
+			const details = detailsOf(t, r.metadata ?? {}).map((d) => `${d.label}: ${d.value}`);
+			return { id: r.id, label: outgoing ? r.label : (r.reverseLabel ?? r.label), outgoing: outgoing || !!r.reverseLabel, other: toRef(other), tone: r.tone, gmOnly: r.visibility === 'gm', note: [...details, r.description ?? ''].filter(Boolean).join(' · ') };
 		});
 }
 

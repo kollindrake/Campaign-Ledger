@@ -114,7 +114,7 @@ describe('persistence across a restart', () => {
 		fs.writeFileSync(file, JSON.stringify(v6Ledger()));
 		let s = await services();
 		const data = s.store.db();
-		expect(data.version).toBe(8);
+		expect(data.version).toBe(9);
 		expect(fs.existsSync(`${file}.v6.bak`)).toBe(true);
 
 		const campaign = data.campaigns.find((c) => c.slug === 'ninefold-tide')!;

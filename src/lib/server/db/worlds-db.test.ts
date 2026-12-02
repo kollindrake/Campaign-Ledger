@@ -43,13 +43,13 @@ describe('schema 0002: worlds', () => {
 		close = t.close;
 		const v7 = toV7(createSeed(Date.parse('2026-12-01T00:00:00Z')));
 		await writeV7(t.db, v7);
-		expect(await pendingMigrations(t.db)).toEqual(['0002_worlds']);
+		expect(await pendingMigrations(t.db)).toEqual(['0002_worlds', '0003_knowledge']);
 
-		expect(await migrateSchema(t.db)).toEqual(['0002_worlds']);
+		expect(await migrateSchema(t.db)).toEqual(['0002_worlds', '0003_knowledge']);
 		expect(await upgradeStoredData(t.db)).toBe(7);
 		const back = (await loadLedger(t.db))!.data;
 
-		expect(back.version).toBe(8);
+		expect(back.version).toBe(9);
 		expect(validateLedger(back)).toEqual([]);
 		expect(back.worlds.map((w) => w.id).sort()).toEqual((v7.campaigns as { slug: string }[]).map((c) => `w-${c.slug}`).sort());
 		// stripping the world fields again gives exactly the stored version 7 data

@@ -1,6 +1,7 @@
 import type { Campaign, Entry, LedgerData } from '#lib/types';
 import { seedRelations } from './seed-relations';
 import { seedWorldbuilding } from './seed-worldbuilding';
+import { knowledgeUpgrade } from './knowledge';
 import { worldify, type Pre8 } from './worldify';
 
 // Versioned migrations for the ledger store. Each step takes the data at
@@ -11,7 +12,7 @@ import { worldify, type Pre8 } from './worldify';
 // (themes: campaign_themes with a jsonb column), so the steps can be replayed
 // as SQL when the store moves to Postgres.
 
-export const CURRENT_VERSION = 8;
+export const CURRENT_VERSION = 9;
 
 type Raw = Record<string, unknown> & { version: number };
 
@@ -73,7 +74,10 @@ const steps: Record<number, (d: Raw) => Raw> = {
 	// v7 -> v8: worlds. Each campaign becomes its own world; entries get a
 	// world, a slug and a directory; lore becomes world-level while sessions
 	// and player characters stay with their campaign. See ./worldify.
-	7: (d) => worldify(d) as Raw
+	7: (d) => worldify(d) as Raw,
+	// v8 -> v9: knowledge management. Relationship types per world; relations
+	// gain a type, description and fields. See ./knowledge.
+	8: (d) => knowledgeUpgrade(d) as Raw
 };
 
 export class MigrationError extends Error {}

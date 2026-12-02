@@ -1,6 +1,6 @@
 import { campaignContext } from '#lib/server/context';
 import { visibleEntries } from '#lib/server/access';
-import { pickableEntries, relationsFor } from '#lib/server/relations';
+import { pickableEntries, relationsFor, relationTypesFor } from '#lib/server/relations';
 import { relationActions } from '#lib/server/relation-actions';
 
 export const load = ({ params, locals }) => {
@@ -18,6 +18,7 @@ export const load = ({ params, locals }) => {
 		relations,
 		entries: [...entries, ...extra],
 		pickable: role === 'gm' ? pickableEntries(data, viewer, campaign) : [],
+		relationTypes: role === 'gm' ? relationTypesFor(data, campaign) : [],
 		isGm: role === 'gm'
 	};
 };

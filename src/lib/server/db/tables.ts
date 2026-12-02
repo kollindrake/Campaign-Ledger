@@ -84,6 +84,7 @@ export const TABLES: TableSpec[] = [
 			return list(data.bookmarks).map((o, i) => ({ user_id: o.userId, campaign_id: o.campaignId, world_id: world.get(o.campaignId) ?? null, entry_id: o.entryId, position: i, doc: o }));
 		}
 	},
+	primary('relationship_types', 'relationshipTypes', ['id'], (o) => ({ id: o.id, world_id: o.worldId, name: o.name ?? '', archived_at: str(o.archivedAt) })),
 	primary('campaign_themes', 'themes', ['campaign_id'], (o) => ({ campaign_id: o.campaignId })),
 	primary('relations', 'relations', ['id'], (o) => ({
 		id: o.id,
@@ -91,6 +92,7 @@ export const TABLES: TableSpec[] = [
 		campaign_id: str(o.campaignId),
 		from_id: o.fromId,
 		to_id: o.toId,
+		type_id: str(o.typeId),
 		visibility: o.visibility
 	})),
 	primary('property_kits', 'propertyKits', ['id'], (o) => ({ id: o.id, campaign_id: o.campaignId })),

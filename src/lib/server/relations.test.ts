@@ -47,7 +47,7 @@ describe('relation visibility', () => {
 describe('relation form', () => {
 	it('accepts two entries the GM can see', () => {
 		const r = readRelationForm(data, user('u-ines'), camp('ninefold-tide'), form({ fromId: 'nt-wren', toId: 'nt-oriel', label: 'sells oil to', tone: 'ally', twoWay: 'on', shared: 'on' }));
-		expect(r).toEqual({ fromId: 'nt-wren', toId: 'nt-oriel', label: 'sells oil to', reverseLabel: 'sells oil to', tone: 'ally', visibility: 'members' });
+		expect(r).toEqual({ fromId: 'nt-wren', toId: 'nt-oriel', label: 'sells oil to', reverseLabel: 'sells oil to', tone: 'ally', visibility: 'members', typeId: null, description: '', metadata: {} });
 	});
 	it('rejects self-relations, missing labels and entries from another campaign', () => {
 		const c = camp('ninefold-tide');
