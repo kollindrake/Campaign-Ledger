@@ -140,6 +140,14 @@ export function validateLedger(data: LedgerData): Issue[] {
 		entryIn('bookmarks', id, campaignWorld.get(b.campaignId) ?? '', b.campaignId, 'entryId', b.entryId);
 	}
 	for (const t of data.themes ?? []) campaignOk('campaign_themes', t.campaignId, t.campaignId);
+	const templates = new Map((data.templates ?? []).map((t) => [t.id, t]));
+	for (const t of data.templates ?? []) if (!worlds.has(t.worldId)) add('page_templates', t.id, `world ${t.worldId} does not exist`);
+	for (const e of data.entries ?? [])
+		if (e.templateId) {
+			const t = templates.get(e.templateId);
+			if (!t) add('entries', e.id, `template ${e.templateId} does not exist`);
+			else if (t.worldId !== e.worldId) add('entries', e.id, 'template is in another world');
+		}
 	for (const r of data.revisions ?? []) {
 		const e = entryById.get(r.entryId);
 		if (!e) add('revisions', r.id, `page ${r.entryId} does not exist`);

@@ -164,6 +164,8 @@ export interface DirectoryInput {
 	visibility: Visibility;
 	sort: DirectorySort;
 	showIndex: boolean;
+	/** only when the form has the field */
+	defaultTemplateId?: string | null;
 }
 
 const COLOR_RE = /^#[0-9a-f]{6}$/i;
@@ -192,7 +194,8 @@ export function readDirectoryForm(form: FormData): DirectoryInput | { error: str
 		visibility: s('visibility') === 'gm' ? 'gm' : 'members',
 		sort,
 		// a hidden 'false' followed by the checkbox: checked sends both
-		showIndex: form.getAll('showIndex').length ? form.getAll('showIndex').some((v) => v === 'on' || v === 'true') : true
+		showIndex: form.getAll('showIndex').length ? form.getAll('showIndex').some((v) => v === 'on' || v === 'true') : true,
+		...(form.has('defaultTemplateId') ? { defaultTemplateId: s('defaultTemplateId') || null } : {})
 	};
 }
 
@@ -249,6 +252,11 @@ export function updateDirectory(data: LedgerData, id: string, actorId: string, i
 	const slug = input.slug ?? dir.slug;
 	if (slug !== dir.slug && data.directories.some((d) => d.worldId === dir.worldId && d.slug === slug && d.id !== id))
 		return { error: `Another directory in this world already uses “${slug}”.` };
+	if (input.defaultTemplateId) {
+		const t = data.templates.find((x) => x.id === input.defaultTemplateId);
+		if (!t || t.worldId !== dir.worldId) return { error: 'That template is not in this world.' };
+		if (input.defaultKind && t.kind !== input.defaultKind) return { error: `“${t.name}” is for another kind of page than this directory’s default.` };
+	}
 	return mutate((d) => {
 		const x = d.directories.find((y) => y.id === id)!;
 		if (slug !== x.slug) rememberSlug(d, x.worldId, 'directory', x.slug, slug, x.id);

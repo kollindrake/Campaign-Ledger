@@ -45,7 +45,7 @@
 	}: {
 		values: Values;
 		creating: boolean;
-		options: { entries: (Mentionable & { gmOnly: boolean })[]; calendars: CalendarOption[]; factions: { id: string; name: string }[]; players: { id: string; name: string }[]; kits: { id: string; name: string; count: number }[] };
+		options: { entries: (Mentionable & { gmOnly: boolean })[]; calendars: CalendarOption[]; factions: { id: string; name: string }[]; players: { id: string; name: string }[]; kits: { id: string; name: string; count: number }[]; templates?: { id: string; name: string; count: number }[] };
 		eventDates?: Record<string, CalendarDateParts>;
 		error?: string | null;
 		kinds: EntryKind[];
@@ -317,6 +317,17 @@
 					<option value="campaign">This campaign only</option>
 				</select>
 				<p class="hint" id="ef-scope-hint">By default sessions and player characters stay in this campaign; everything else is shared by the world.</p>
+			</div>
+		{/if}
+		{#if creating && options.templates?.length}
+			<div class="field">
+				<label for="ef-tpl">Template</label>
+				<select id="ef-tpl" name="templateId" aria-describedby="ef-tpl-hint">
+					<option value="">Default for the directory</option>
+					<option value="none">No template</option>
+					{#each options.templates as t (t.id)}<option value={t.id}>{t.name} ({t.count} {t.count === 1 ? 'field' : 'fields'})</option>{/each}
+				</select>
+				<p class="hint" id="ef-tpl-hint">The world’s fields and starting text for this kind of page. Editing the template later updates the page too.</p>
 			</div>
 		{/if}
 		{#if creating && options.kits.length}

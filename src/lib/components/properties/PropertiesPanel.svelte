@@ -154,7 +154,7 @@
 							<span class="value"><PropertyValue {p} editable={d.canEditValues && (d.canConfigure || !['paragraph', 'entry'].includes(p.type))} /></span>
 							<span class="flags">
 								{#if p.gmOnly}<span class="chip gm" title="Players never see this property">GM only</span>{/if}
-								{#if p.kit}<span class="chip" title="Added by a property kit">{p.kit}</span>{/if}
+								{#if p.kit}<span class="chip" title={p.kit.startsWith('Template') || p.kit.startsWith('No longer') || p.kit.startsWith('From a template') ? 'Field from a page template' : 'Added by a property kit'}>{p.kit}</span>{/if}
 							</span>
 							{#if d.canConfigure}
 								<span class="tools">

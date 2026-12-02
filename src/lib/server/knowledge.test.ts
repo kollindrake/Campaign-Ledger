@@ -4,7 +4,10 @@ import { doc, plainText, refIds, toMarkdown } from '#lib/richtext';
 import { diffLines, recordRevision, REVISIONS_KEPT, revisionsOf } from './revisions';
 import { resolveTitleLinks } from '#lib/wikilinks';
 import { validateLedger } from './db/validate';
-import { restoreRevision, saveEntryText } from './entries';
+import { createEntry, readEntryForm, restoreRevision, saveEntryText } from './entries';
+import { createWorldPage, readWorldPageForm } from './pages';
+import { propertyViews } from './properties';
+import { createTemplate, deleteTemplate, readTemplateForm, setPageTemplate, templateFromKit, updateTemplate } from './templates';
 import { renderDoc } from './views';
 import { toV8 } from './legacy.test-helper';
 import { migrate } from './migrations';
@@ -189,5 +192,74 @@ describe('page history', () => {
 			{ op: 'same', text: 'c' },
 			{ op: 'add', text: 'd' }
 		]);
+	});
+});
+
+describe('page templates', () => {
+	const tplForm = (fields: object[], extra: Record<string, string> = {}) => form({ name: 'Harbour NPC', kind: 'character', description: '', properties: JSON.stringify(fields), body: '## Appearance\n\n## Secrets', ...extra });
+	const field = (name: string, type = 'text', more: object = {}) => ({ name, type, description: '', visibility: 'members', pinned: false, icon: '', min: '', max: '', defaultValue: '', formula: '', options: [], random: '', ...more });
+	const propsOf = (id: string) => data.properties.filter((p) => p.entryId === id).sort((a, b) => a.order - b.order);
+
+	it('creates pages from a template and keeps values through renames, new and removed fields', () => {
+		const w = world(W);
+		const input = readTemplateForm(data, w, tplForm([field('Vitals', 'section'), field('Trade'), field('Debt', 'number', { defaultValue: '0' })]));
+		if ('error' in input) throw new Error(input.error);
+		expect(input.fields.map((f) => f.key)).toEqual(['section-vitals', 'trade', 'debt']);
+		const t = createTemplate(w, 'u-ines', input);
+
+		const tide = camp('ninefold-tide');
+		const fresh = readEntryForm(data, user('u-ines'), tide, form({ kind: 'character', name: 'Net-mender', role: 'npc', visibility: 'members', templateId: t.id }));
+		if ('error' in fresh) throw new Error(fresh.error);
+		const e = createEntry(tide, user('u-ines'), fresh);
+		expect(e.templateId).toBe(t.id);
+		expect(propsOf(e.id).map((p) => [p.name, p.fieldKey, p.value])).toEqual([['Vitals', 'section-vitals', null], ['Trade', 'trade', null], ['Debt', 'debt', 0]]);
+		expect(plainText(e.body)).toBe('Appearance\n\nSecrets');
+		store.mutate((d) => (d.properties.find((p) => p.entryId === e.id && p.fieldKey === 'trade')!.value = 'Nets'));
+
+		// rename Trade, drop Debt, add Rumour
+		const edit = readTemplateForm(data, w, tplForm([{ ...field('Vitals', 'section'), key: 'section-vitals' }, { ...field('Craft'), key: 'trade' }, field('Rumour')]), t);
+		if ('error' in edit) throw new Error(edit.error);
+		expect(updateTemplate(t.id, 'u-ines', edit)).toEqual({ pages: 1, added: 1, updated: 1 });
+		const after = propsOf(e.id);
+		expect(after.map((p) => [p.name, p.fieldKey, p.value])).toEqual([['Vitals', 'section-vitals', null], ['Craft', 'trade', 'Nets'], ['Rumour', 'rumour', null], ['Debt', 'debt', 0]]);
+		const views = propertyViews(data, user('u-ines'), tide, data.entries.find((x) => x.id === e.id)!);
+		const list = views.groups.flatMap((g) => g.items);
+		expect(list.find((p) => p.name === 'Debt')?.kit).toBe('No longer in Harbour NPC');
+		expect(list.find((p) => p.name === 'Craft')?.kit).toBe('Template: Harbour NPC');
+		expect(validateLedger(data)).toEqual([]);
+	});
+
+	it('adopts fields a page already has, checks kind and world, and keeps used templates from deletion', () => {
+		const w = world(W);
+		const input = readTemplateForm(data, w, tplForm([field('Level', 'number')]));
+		if ('error' in input) throw new Error(input.error);
+		const t = createTemplate(w, 'u-ines', input);
+		// Sabine has a Level property from a kit: it is adopted, not duplicated
+		const before = propsOf('nt-sabine').length;
+		expect(setPageTemplate(data, 'u-ines', 'nt-sabine', t.id)).toEqual({ added: 0 });
+		expect(propsOf('nt-sabine')).toHaveLength(before);
+		expect(propsOf('nt-sabine').find((p) => p.name === 'Level')).toMatchObject({ fieldKey: 'level', value: 4 });
+		expect(setPageTemplate(data, 'u-ines', 'nt-quay', t.id)).toHaveProperty('error'); // a location
+		expect(setPageTemplate(data, 'u-ines', 'ls-varga', t.id)).toHaveProperty('error'); // another world
+		expect(deleteTemplate(data, t.id)).toHaveProperty('error');
+		expect(readTemplateForm(data, w, tplForm([], { name: 'harbour npc' }))).toHaveProperty('error'); // name taken (any case)
+		expect(validateLedger(data)).toEqual([]);
+	});
+
+	it('uses the directory default for new pages and copies kits', () => {
+		const w = world(W);
+		const kit = data.propertyKits.find((k) => k.campaignId === camp('ninefold-tide').id)!;
+		const t = templateFromKit(data, w, 'u-ines', kit, 'character');
+		expect(t.fields.map((f) => f.name)).toEqual(kit.properties.map((p) => p.name));
+		const dir = data.directories.find((d) => d.worldId === W && d.defaultKind === 'character')!;
+		store.mutate((d) => (d.directories.find((x) => x.id === dir.id)!.defaultTemplateId = t.id));
+		const input = readWorldPageForm(data, w, form({ name: 'Lock-keeper', kind: 'character', scope: 'world', visibility: 'gm' }));
+		if ('error' in input) throw new Error(input.error);
+		const p = createWorldPage(data, w, 'u-ines', input);
+		expect(data.entries.find((e) => e.id === p.id)!.templateId).toBe(t.id);
+		const none = readWorldPageForm(data, w, form({ name: 'Plain', kind: 'character', templateId: 'none' }));
+		if ('error' in none) throw new Error(none.error);
+		const plain = createWorldPage(data, w, 'u-ines', none);
+		expect(store.db().entries.find((e) => e.id === plain.id)!.templateId ?? null).toBeNull();
 	});
 });

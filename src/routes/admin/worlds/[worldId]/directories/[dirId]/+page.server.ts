@@ -17,6 +17,7 @@ import {
 	subtreeIds,
 	updateDirectory
 } from '#lib/server/directories';
+import { templatesOf } from '#lib/server/templates';
 import { worldAdminContext } from '#lib/server/worlds';
 
 const DIRECTORY_ICONS = [...new Set(['book', 'globe', 'user', 'pin', 'flag', 'scroll', 'calendar', 'clock', 'timeline', 'dice', ...MARKER_ICONS])];
@@ -41,6 +42,7 @@ export const load = ({ params, locals }) => {
 			color: dir.color,
 			description: dir.description,
 			defaultKind: dir.defaultKind,
+			defaultTemplateId: dir.defaultTemplateId ?? null,
 			visibility: dir.visibility,
 			sort: dir.sort,
 			showIndex: dir.showIndex,
@@ -57,7 +59,8 @@ export const load = ({ params, locals }) => {
 		previewSlug: data.campaigns.find((c) => c.worldId === world.id)?.slug ?? '',
 		kinds: Object.values(KINDS).map((k) => ({ value: k.kind, label: k.singular })),
 		sorts: DIRECTORY_SORTS,
-		icons: DIRECTORY_ICONS
+		icons: DIRECTORY_ICONS,
+		templates: templatesOf(data, world.id).map((t) => ({ id: t.id, name: t.name, kind: KINDS[t.kind].singular }))
 	};
 };
 

@@ -9,6 +9,7 @@ import { newId, pickableEntries } from './relations';
 import { kitsFor } from './properties';
 import { db, mutate } from './store';
 import { recordRevision } from './revisions';
+import { defaultTemplateFor, setPageTemplate, templatesOf } from './templates';
 import { emit } from './webhooks';
 
 // Entry mutation services. Every create, edit and delete of an entry goes
@@ -191,6 +192,8 @@ export interface EntryInput {
 	/** new entries only: shared by the whole world, or this campaign only (default by kind) */
 	scope?: PageScope | null;
 	directoryId?: string | null;
+	/** new entries only: a template id, 'none', or unset for the directory's default */
+	templateId?: string | null;
 }
 
 export function readEntryForm(data: LedgerData, viewer: User, campaign: Campaign, form: FormData, existing?: Entry): EntryInput | { error: string } {
@@ -257,7 +260,9 @@ export function readEntryForm(data: LedgerData, viewer: User, campaign: Campaign
 	}
 	const scopeRaw = str(form, 'scope');
 	const scope: PageScope | null = scopeRaw === 'world' || scopeRaw === 'campaign' ? scopeRaw : null;
-	return { kind, name, summary, body, visibility, tags, detail, scope, directoryId: str(form, 'directoryId') || null };
+	const tpl = str(form, 'templateId');
+	if (tpl && tpl !== 'none' && !templatesOf(data, campaign.worldId, { kind }).some((t) => t.id === tpl)) return { error: 'That template is not available for this kind of page.' };
+	return { kind, name, summary, body, visibility, tags, detail, scope, directoryId: str(form, 'directoryId') || null, templateId: tpl || null };
 }
 
 export function createEntry(campaign: Campaign, viewer: User, input: EntryInput, data: LedgerData = db()): Entry {
@@ -278,6 +283,11 @@ export function createEntry(campaign: Campaign, viewer: User, input: EntryInput,
 		updatedBy: viewer.id
 	};
 	mutate((d) => d.entries.push(entry));
+	const templateId = input.templateId === 'none' ? null : (input.templateId ?? defaultTemplateFor(data, entry.worldId, entry.kind, entry.directoryId));
+	if (templateId) {
+		setPageTemplate(db(), viewer.id, entry.id, templateId);
+		Object.assign(entry, db().entries.find((e) => e.id === entry.id));
+	}
 	emit({ campaignId: campaign.id, event: 'entry.created', actorId: viewer.id, subject: entryEvent(campaign, entry) });
 	return entry;
 }
@@ -380,6 +390,7 @@ export function entryFormOptions(data: LedgerData, viewer: User, campaign: Campa
 		factions: entries.filter((e) => e.kind === 'faction'),
 		players: campaign.members.filter((m) => m.role === 'player').map((m) => ({ id: m.userId, name: data.users.find((u) => u.id === m.userId)?.name ?? m.userId })),
 		kits: kitsFor(data, viewer, campaign, kind).map((k) => ({ id: k.id, name: k.name, count: k.properties.length })),
+		templates: templatesOf(data, campaign.worldId, { kind }).map((t) => ({ id: t.id, name: t.name, count: t.fields.filter((f) => f.type !== 'section').length })),
 		campaignDay: campaign.currentDay ?? 0
 	};
 }

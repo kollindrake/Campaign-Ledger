@@ -5,6 +5,7 @@
 	const base = $derived(`/admin/worlds/${data.world.id}`);
 	const tabs = $derived([
 		{ href: base, label: 'Explorer', match: (p: string) => p === base || p.startsWith(`${base}/directories`) || p.startsWith(`${base}/pages`) },
+		{ href: `${base}/templates`, label: 'Templates', match: (p: string) => p.startsWith(`${base}/templates`) },
 		{ href: `${base}/relationship-types`, label: 'Relationship types', match: (p: string) => p.startsWith(`${base}/relationship-types`) }
 	]);
 </script>

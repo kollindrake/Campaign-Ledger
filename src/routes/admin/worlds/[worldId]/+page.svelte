@@ -77,6 +77,7 @@
 
 	const scopeName = (cid: string | null) => (cid ? (data.campaigns.find((c) => c.id === cid)?.name ?? 'a campaign') : null);
 	const base = $derived(`/admin/worlds/${data.world.id}`);
+	let newKind = $state('character');
 </script>
 
 <svelte:head><title>Manage {data.world.name}</title></svelte:head>
@@ -159,7 +160,7 @@
 				<div class="row">
 					<div class="field">
 						<label for="np-kind">Kind</label>
-						<select id="np-kind" name="kind">{#each data.kinds as k (k.value)}<option value={k.value}>{k.label}</option>{/each}</select>
+						<select id="np-kind" name="kind" bind:value={newKind}>{#each data.kinds as k (k.value)}<option value={k.value}>{k.label}</option>{/each}</select>
 					</div>
 					<div class="field">
 						<label for="np-dir">Directory</label>
@@ -170,6 +171,16 @@
 					</div>
 				</div>
 				<div class="field"><label for="np-summary">Summary</label><input id="np-summary" name="summary" maxlength="400" /></div>
+				{#if data.templates.some((t) => t.kind === newKind)}
+					<div class="field">
+						<label for="np-tpl">Template</label>
+						<select id="np-tpl" name="templateId">
+							<option value="">Default for the directory</option>
+							<option value="none">No template</option>
+							{#each data.templates.filter((t) => t.kind === newKind) as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
+						</select>
+					</div>
+				{/if}
 				<div class="row">
 					<div class="field">
 						<label for="np-scope">Who shares it</label>

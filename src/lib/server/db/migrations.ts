@@ -335,7 +335,8 @@ create index slug_redirects_target on slug_redirects(target_id);
 };
 
 // Phase 3 (data version 9): relationship types (relations may point at a type
-// of their own world; the type's fields live in its doc) and page revisions.
+// of their own world; the type's fields live in its doc), page templates and
+// page revisions.
 const m0003: Migration = {
 	async up(db) {
 		await exec(
@@ -358,6 +359,22 @@ alter table relations add column type_id text;
 alter table relations add constraint relations_type_in_world foreign key (world_id, type_id) references relationship_types(world_id, id) ${deferred};
 create index relations_type on relations(type_id) where type_id is not null;
 
+create table page_templates (
+	id text primary key,
+	world_id text not null references worlds(id) ${deferred},
+	kind text not null,
+	name text not null,
+	archived_at timestamptz,
+	position integer not null,
+	doc jsonb not null,
+	unique (world_id, id)
+);
+create index page_templates_world on page_templates(world_id);
+
+alter table entries add column template_id text;
+alter table entries add constraint entries_template_in_world foreign key (world_id, template_id) references page_templates(world_id, id) ${deferred};
+create index entries_template on entries(template_id) where template_id is not null;
+
 create table revisions (
 	id text primary key,
 	world_id text not null references worlds(id) ${deferred},
@@ -373,7 +390,7 @@ create table revisions (
 		);
 	},
 	async down(db) {
-		await exec(db, `drop table revisions; alter table relations drop column type_id; drop table relationship_types;`);
+		await exec(db, `drop table revisions; alter table entries drop column template_id; drop table page_templates; alter table relations drop column type_id; drop table relationship_types;`);
 	}
 };
 

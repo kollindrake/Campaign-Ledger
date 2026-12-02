@@ -5,6 +5,7 @@ import { entryEvent } from './entries';
 import { newId } from './relations';
 import { mutate } from './store';
 import { emit } from './webhooks';
+import { defaultTemplateFor, setPageTemplate, templatesOf } from './templates';
 import { campaignScopedByDefault } from './worldify';
 
 // Pages are entries (the universal Page of the world architecture). This
@@ -166,6 +167,8 @@ export interface WorldPageInput {
 	parentId: string | null;
 	campaignId: string | null;
 	visibility: Visibility;
+	/** a template id, 'none', or null for the directory's default */
+	templateId: string | null;
 }
 
 export function readWorldPageForm(data: LedgerData, world: World, form: FormData): WorldPageInput | { error: string } {
@@ -184,7 +187,9 @@ export function readWorldPageForm(data: LedgerData, world: World, form: FormData
 	const scope = s('scope');
 	const campaignId = scope && scope !== 'world' ? scope : null;
 	if (campaignId && !data.campaigns.some((c) => c.id === campaignId && c.worldId === world.id)) return { error: 'That campaign is not in this world.' };
-	return { name, summary, kind, directoryId, parentId, campaignId, visibility: s('visibility') === 'members' ? 'members' : 'gm' };
+	const templateId = s('templateId') || null;
+	if (templateId && templateId !== 'none' && !templatesOf(data, world.id, { kind }).some((t) => t.id === templateId)) return { error: 'That template is not available for this kind of page.' };
+	return { name, summary, kind, directoryId, parentId, campaignId, visibility: s('visibility') === 'members' ? 'members' : 'gm', templateId };
 }
 
 /** A new page made from world administration: a name and summary to start from, edited further in a campaign. */
@@ -211,6 +216,8 @@ export function createWorldPage(data: LedgerData, world: World, actorId: string,
 		updatedBy: actorId
 	};
 	mutate((d) => d.entries.push(entry));
+	const templateId = input.templateId === 'none' ? null : (input.templateId ?? defaultTemplateFor(data, world.id, entry.kind, entry.directoryId));
+	if (templateId) setPageTemplate(data, actorId, entry.id, templateId);
 	// every campaign that can see the new page hears about it
 	for (const c of data.campaigns.filter((x) => x.worldId === world.id && (!entry.campaignId || x.id === entry.campaignId)))
 		emit({ campaignId: c.id, event: 'entry.created', actorId, subject: entryEvent(c, entry) });

@@ -2,6 +2,7 @@ import { error, fail } from '@sveltejs/kit';
 import { KINDS } from '#lib/nav';
 import { directoryOptions } from '#lib/server/directories';
 import { parentLoop, updatePagePlacement, type PageMove } from '#lib/server/pages';
+import { setPageTemplate, templatesOf } from '#lib/server/templates';
 import { campaignsOfWorld, worldAdminContext } from '#lib/server/worlds';
 
 // Where a page lives: its address, directory, parent page and who shares it.
@@ -27,8 +28,12 @@ export const load = ({ params, locals, url }) => {
 			directoryId: page.directoryId,
 			parentId: page.parentId,
 			campaignId: page.campaignId,
-			visibility: page.visibility
+			visibility: page.visibility,
+			templateId: page.templateId ?? null
 		},
+		templates: templatesOf(data, world.id, { kind: page.kind, includeArchived: true })
+			.filter((t) => !t.archivedAt || t.id === page.templateId)
+			.map((t) => ({ id: t.id, name: t.name, archived: !!t.archivedAt })),
 		directories: directoryOptions(data, world.id),
 		parents: data.entries
 			.filter((e) => e.worldId === world.id && !e.deletedAt && e.id !== page.id && !parentLoop(data, page.id, e.id))
@@ -54,5 +59,12 @@ export const actions = {
 		const r = updatePagePlacement(data, viewer.id, page.id, change);
 		if ('error' in r) return fail(400, { error: r.error });
 		return { saved: true };
+	},
+	template: async ({ params, locals, request }) => {
+		const { data, page, viewer } = context(params, locals.viewer);
+		const id = String((await request.formData()).get('templateId') ?? '') || null;
+		const r = setPageTemplate(data, viewer.id, page.id, id);
+		if ('error' in r) return fail(400, { templateError: r.error });
+		return { templateSaved: true, added: r.added };
 	}
 };

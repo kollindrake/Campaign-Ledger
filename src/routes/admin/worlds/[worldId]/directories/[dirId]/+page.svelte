@@ -54,6 +54,10 @@
 					<select id="d-kind" name="defaultKind"><option value="">No default</option>{#each data.kinds as k (k.value)}<option value={k.value} selected={k.value === d.defaultKind}>{k.label}</option>{/each}</select>
 				</div>
 				<div class="field">
+					<label for="d-tpl">Template for new pages</label>
+					<select id="d-tpl" name="defaultTemplateId"><option value="">None</option>{#each data.templates as t (t.id)}<option value={t.id} selected={t.id === d.defaultTemplateId}>{t.name} ({t.kind})</option>{/each}</select>
+				</div>
+				<div class="field">
 					<label for="d-sort">Sort pages</label>
 					<select id="d-sort" name="sort">{#each data.sorts as s (s.value)}<option value={s.value} selected={s.value === d.sort}>{s.label}</option>{/each}</select>
 				</div>

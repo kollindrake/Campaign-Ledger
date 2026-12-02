@@ -54,6 +54,25 @@
 		</form>
 	</section>
 
+	<section class="panel" aria-labelledby="tpl-h">
+		<h2 id="tpl-h">Template</h2>
+		<form method="POST" action="?/template" class="ledger-form" use:enhance={() => async ({ update }) => update({ reset: false })}>
+			<div class="field">
+				<label for="p-tpl">Fields and starting text from</label>
+				<select id="p-tpl" name="templateId" aria-describedby="p-tpl-hint">
+					<option value="" selected={!p.templateId}>No template</option>
+					{#each data.templates as t (t.id)}<option value={t.id} selected={t.id === p.templateId}>{t.name}{t.archived ? ' (archived)' : ''}</option>{/each}
+				</select>
+				<p class="hint" id="p-tpl-hint">
+					{#if data.templates.length}Choosing a template adds its fields; values already on the page are kept. Removing it keeps every field.{:else}This world has no templates for this kind of page yet. <a href="{base}/templates">Make one</a>.{/if}
+				</p>
+			</div>
+			{#if form?.templateError}<p class="form-error" role="alert">{form.templateError}</p>{/if}
+			{#if form?.templateSaved}<p class="ok" role="status">Template saved{form.added ? `; ${form.added} ${form.added === 1 ? 'field' : 'fields'} added` : ''}.</p>{/if}
+			<div class="actions"><button class="btn">Use this template</button></div>
+		</form>
+	</section>
+
 	<section class="panel" aria-labelledby="open-h">
 		<h2 id="open-h">Open</h2>
 		<ul class="plain">

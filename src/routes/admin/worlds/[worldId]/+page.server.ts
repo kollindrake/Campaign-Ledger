@@ -1,3 +1,4 @@
+import { templatesOf } from '#lib/server/templates';
 import { fail, redirect } from '@sveltejs/kit';
 import { KINDS } from '#lib/nav';
 import { createDirectory, directoriesOf, directoryOptions, directoryPath, directoryTreeOf, moveDirectory, readDirectoryForm, setArchived } from '#lib/server/directories';
@@ -23,7 +24,8 @@ export const load = ({ params, locals, url }) => {
 		kinds: WORLD_CREATABLE.map((k) => ({ value: k, label: KINDS[k].singular })),
 		allKinds: Object.values(KINDS).map((k) => ({ value: k.kind, label: k.singular })),
 		newParent: parent && data.directories.some((d) => d.id === parent && d.worldId === world.id) ? parent : null,
-		pageCount: pages.length
+		pageCount: pages.length,
+		templates: templatesOf(data, world.id).map((t) => ({ id: t.id, name: t.name, kind: t.kind }))
 	};
 };
 

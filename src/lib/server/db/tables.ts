@@ -62,6 +62,7 @@ export const TABLES: TableSpec[] = [
 		visibility: o.visibility,
 		archived_at: str(o.archivedAt)
 	})),
+	primary('page_templates', 'templates', ['id'], (o) => ({ id: o.id, world_id: o.worldId, kind: o.kind, name: o.name ?? '', archived_at: str(o.archivedAt) })),
 	primary('entries', 'entries', ['id'], (o) => ({
 		id: o.id,
 		world_id: o.worldId,
@@ -69,6 +70,7 @@ export const TABLES: TableSpec[] = [
 		slug: o.slug,
 		directory_id: str(o.directoryId),
 		parent_id: str(o.parentId),
+		template_id: str(o.templateId),
 		kind: o.kind,
 		name: o.name ?? '',
 		visibility: o.visibility,

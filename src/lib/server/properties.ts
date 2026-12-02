@@ -1,3 +1,4 @@
+import { fieldOrigin } from './templates';
 import { FormulaError, parseFormula } from '#lib/formula';
 import { applyKit, clampForSave, coerceValue, displayValue, emptyConfig, evaluateProperties, groupBySection, NAME_MAX, parseRangeSyntax, PROPERTY_TYPES, rollRandom, validateRandomSpec } from '#lib/properties';
 import { doc } from '#lib/richtext';
@@ -88,7 +89,7 @@ export function propertyViews(data: LedgerData, viewer: User, campaign: Campaign
 			icon: p.icon,
 			options: p.options,
 			config: isGm ? { formula: p.formula, random: p.random, min: p.min, max: p.max, defaultValue: p.defaultValue } : null,
-			kit: isGm && p.kitId ? (data.propertyKits.find((k) => k.id === p.kitId)?.name ?? null) : null,
+			kit: isGm ? (fieldOrigin(data, entry, p) ?? (p.kitId ? (data.propertyKits.find((k) => k.id === p.kitId)?.name ?? null) : null)) : null,
 			order: p.order
 		};
 	});

@@ -79,6 +79,8 @@ export interface Directory {
 	order: number;
 	/** kind preselected for new pages created here */
 	defaultKind: EntryKind | null;
+	/** template for new pages here (data version 9) */
+	defaultTemplateId?: string | null;
 	/** 'gm' hides the directory and everything under it from players */
 	visibility: Visibility;
 	archivedAt: string | null;
@@ -345,6 +347,8 @@ export interface Entry {
 	parentId: string | null;
 	/** position among siblings when the directory is sorted by hand */
 	order?: number;
+	/** world template that shapes this page's fields (data version 9); unset means none */
+	templateId?: string | null;
 	kind: EntryKind;
 	name: string;
 	summary: string;
@@ -445,6 +449,28 @@ export interface LedgerData {
 	// ---- added in data version 9 (knowledge management) ----
 	relationshipTypes: RelationshipType[];
 	revisions: Revision[];
+	templates: PageTemplate[];
+}
+
+export interface TemplateField extends PropertyConfig {
+	/** stable: pages keep their values by key when a field is renamed or moved */
+	key: string;
+}
+
+/** A world's page template: fields (with section headings) and starting text for one kind of page. */
+export interface PageTemplate {
+	id: string;
+	worldId: string;
+	name: string;
+	description: string;
+	kind: EntryKind;
+	fields: TemplateField[];
+	/** starting text for new pages */
+	body: DocNode;
+	archivedAt: string | null;
+	createdAt: string;
+	updatedAt: string;
+	updatedBy: string;
 }
 
 /** A saved version of a page's text (GM only: the body includes secrets). */
@@ -862,6 +888,8 @@ export interface EntryProperty extends PropertyConfig {
 	order: number;
 	/** kit that added it, so "re-apply kit" can find it later */
 	kitId: string | null;
+	/** the template field it fills (data version 9); kept when the field leaves the template */
+	fieldKey?: string | null;
 	updatedAt: string;
 	updatedBy: string;
 }
