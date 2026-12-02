@@ -97,15 +97,26 @@ export interface GmNote {
 
 // Rich text, a Tiptap-compatible document. A reference stores only the target id;
 // the title is resolved at read time for the viewer. Block node names follow
-// Tiptap's (heading, bulletList, orderedList, listItem, blockquote, image,
-// table/tableRow/tableHeader/tableCell, horizontalRule, details); callout,
-// spoiler and columns are Ledger extensions with the same shape. There is no
-// HTML node: every document is structured data, rendered by Svelte templates.
-export type MarkType = 'bold' | 'italic' | 'underline' | 'strike' | 'code';
+// Tiptap's (heading, bulletList, orderedList, listItem, taskList, taskItem,
+// blockquote, codeBlock, image, table/tableRow/tableHeader/tableCell,
+// horizontalRule, details, hardBreak) and so do the marks (bold, italic,
+// underline, strike, code, highlight, superscript, subscript, link); callout,
+// spoiler, secret, columns and footnote are Ledger extensions with the same
+// shape. There is no HTML node: every document is structured data, rendered by
+// Svelte templates. Authors edit it as Markdown (see #lib/richtext).
+export type MarkType = 'bold' | 'italic' | 'underline' | 'strike' | 'code' | 'highlight' | 'superscript' | 'subscript' | 'link';
+/** A mark. Only `link` has attributes: an http(s), mailto, in-app (/...) or #anchor address. */
+export interface Mark {
+	type: MarkType;
+	attrs?: { href: string };
+}
 export type TextAlign = 'left' | 'center' | 'right' | 'justify';
 export type InlineNode =
-	| { type: 'text'; text: string; marks?: { type: MarkType }[] }
-	| { type: 'ref'; attrs: { entryId: string | null; label: string | null } };
+	| { type: 'text'; text: string; marks?: Mark[] }
+	| { type: 'ref'; attrs: { entryId: string | null; label: string | null } }
+	| { type: 'hardBreak' }
+	/** a footnote; its text lives where it is cited and is listed at the end when read */
+	| { type: 'footnote'; content: InlineNode[] };
 export interface ParagraphNode {
 	type: 'paragraph';
 	attrs?: { textAlign?: TextAlign };
@@ -118,6 +129,11 @@ export interface HeadingNode {
 }
 export interface ListItemNode {
 	type: 'listItem';
+	content: BlockNode[];
+}
+export interface TaskItemNode {
+	type: 'taskItem';
+	attrs: { checked: boolean };
 	content: BlockNode[];
 }
 export interface TableCellNode {
@@ -138,12 +154,16 @@ export type BlockNode =
 	| HeadingNode
 	| { type: 'bulletList'; content: ListItemNode[] }
 	| { type: 'orderedList'; attrs?: { start?: number }; content: ListItemNode[] }
+	| { type: 'taskList'; content: TaskItemNode[] }
 	| { type: 'blockquote'; attrs?: { cite?: string }; content: BlockNode[] }
+	| { type: 'codeBlock'; attrs?: { language?: string }; content: { type: 'text'; text: string }[] }
 	/** src is the file name of an image uploaded to this campaign (never a URL) */
 	| { type: 'image'; attrs: { src: string; alt: string; caption?: string; align?: 'center' | 'wide' | 'left' | 'right' } }
 	| { type: 'table'; content: TableRowNode[] }
 	| { type: 'callout'; attrs: { tone: CalloutTone; title?: string }; content: BlockNode[] }
 	| { type: 'spoiler'; attrs: { label: string }; content: BlockNode[] }
+	/** only the GM ever receives what is inside */
+	| { type: 'secret'; content: BlockNode[] }
 	| { type: 'details'; attrs: { summary: string; open?: boolean }; content: BlockNode[] }
 	| { type: 'horizontalRule' }
 	| { type: 'columns'; content: ColumnNode[] };
@@ -523,9 +543,12 @@ export interface EntryRef {
 }
 
 export type Segment =
-	| { t: 'text'; text: string; bold?: boolean; italic?: boolean; underline?: boolean; strike?: boolean; code?: boolean }
+	| { t: 'text'; text: string; bold?: boolean; italic?: boolean; underline?: boolean; strike?: boolean; code?: boolean; highlight?: boolean; sup?: boolean; sub?: boolean; href?: string }
 	| { t: 'link'; ref: EntryRef; label: string }
-	| { t: 'hidden'; label: string | null };
+	| { t: 'hidden'; label: string | null }
+	| { t: 'br' }
+	/** a footnote marker; n is its number in the notes listed after the text */
+	| { t: 'fn'; n: number };
 
 export type Paragraph = Segment[];
 
@@ -542,7 +565,13 @@ export type RichBlock =
 	| { t: 'spoiler'; label: string; blocks: RichBlock[] }
 	| { t: 'details'; summary: string; open: boolean; blocks: RichBlock[] }
 	| { t: 'hr' }
-	| { t: 'cols'; cols: RichBlock[][] };
+	| { t: 'cols'; cols: RichBlock[][] }
+	| { t: 'tasks'; items: { checked: boolean; blocks: RichBlock[] }[] }
+	| { t: 'code'; text: string; lang?: string }
+	/** GM-only text; never sent to players */
+	| { t: 'secret'; blocks: RichBlock[] }
+	/** footnotes, always last */
+	| { t: 'notes'; items: Segment[][] };
 
 /** A link the viewer may follow, 'unknown' for one they can't see (same rule as rich text), or null when unset. */
 export type LeftOpenLink = EntryRef | 'unknown' | null;

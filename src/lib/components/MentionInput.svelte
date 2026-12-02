@@ -2,7 +2,7 @@
 	import { KINDS } from '#lib/nav';
 	import type { EntryKind } from '#lib/types';
 
-	// A textarea that understands the Ledger's reference shorthand. Typing @
+	// A textarea that understands the Ledger's reference syntax. Typing @ or [[
 	// opens a searchable list of entries; picking one inserts [[id|Name]],
 	// which the server turns into a reference node (and drops if the entry
 	// isn't in this campaign or the author can't see it).
@@ -21,10 +21,33 @@
 		rows = 6,
 		label,
 		describedby,
-		placeholder = ''
-	}: { id: string; name: string; value?: string; entries: Mentionable[]; rows?: number; label?: string; describedby?: string; placeholder?: string } = $props();
+		placeholder = '',
+		textarea = $bindable(),
+		onkeys,
+		class: cls = '',
+		required = false
+	}: {
+		id: string;
+		name: string;
+		value?: string;
+		entries: Mentionable[];
+		rows?: number;
+		label?: string;
+		describedby?: string;
+		placeholder?: string;
+		/** the underlying textarea, for editors that build on this one */
+		textarea?: HTMLTextAreaElement;
+		/** extra key handling, called when the mention list isn't open */
+		onkeys?: (ev: KeyboardEvent) => void;
+		class?: string;
+		required?: boolean;
+	} = $props();
 
-	let ta: HTMLTextAreaElement;
+	let ta = $state<HTMLTextAreaElement>();
+	$effect(() => {
+		textarea = ta;
+	});
+	let end = 0;
 	let query = $state<string | null>(null);
 	let start = 0;
 	let active = $state(0);
@@ -37,30 +60,41 @@
 	});
 
 	function update() {
+		if (!ta) return;
 		const pos = ta.selectionStart;
-		const before = value.slice(0, pos);
-		const m = /(^|\s)@([^\s@[\]]{0,30})$/.exec(before);
-		if (m) {
-			query = m[2];
-			start = pos - m[2].length - 1;
+		const before = ta.value.slice(0, pos);
+		const at = /(^|[\s(])@([^\s@[\]]{0,30})$/.exec(before);
+		const br = /\[\[([^\]|\n[]{0,30})$/.exec(before);
+		if (at) {
+			query = at[2];
+			start = pos - at[2].length - 1;
+			active = 0;
+		} else if (br) {
+			query = br[1];
+			start = pos - br[1].length - 2;
 			active = 0;
 		} else query = null;
+		end = pos;
 	}
 
 	function pick(e: Mentionable) {
-		const end = ta.selectionStart;
-		const token = `[[${e.id}|${e.name}]]`;
-		value = value.slice(0, start) + token + value.slice(end);
+		if (!ta) return;
+		const token = `[[${e.id}|${e.name.replace(/[\]|]/g, ' ')}]]`;
+		// a following ]] that the author already typed is replaced too
+		const tail = ta.value.slice(end, end + 2) === ']]' ? 2 : 0;
+		ta.focus();
+		ta.setSelectionRange(start, end + tail);
+		// insertText keeps the browser's undo history; fall back where it isn't supported
+		if (!document.execCommand?.('insertText', false, token)) {
+			ta.setRangeText(token, start, end + tail, 'end');
+			ta.dispatchEvent(new Event('input', { bubbles: true }));
+		}
+		value = ta.value;
 		query = null;
-		requestAnimationFrame(() => {
-			ta.focus();
-			const caret = start + token.length;
-			ta.setSelectionRange(caret, caret);
-		});
 	}
 
 	function onkeydown(ev: KeyboardEvent) {
-		if (query === null || !matches.length) return;
+		if (query === null || !matches.length) return onkeys?.(ev);
 		if (ev.key === 'ArrowDown') {
 			ev.preventDefault();
 			active = (active + 1) % matches.length;
@@ -85,6 +119,8 @@
 		{name}
 		{rows}
 		{placeholder}
+		{required}
+		class={cls}
 		aria-label={label}
 		aria-describedby={describedby}
 		role="combobox"

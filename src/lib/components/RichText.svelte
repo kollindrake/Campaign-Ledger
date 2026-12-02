@@ -2,16 +2,29 @@
 	import type { RichBlock, Segment } from '#lib/types';
 	import EntryLink from './EntryLink.svelte';
 
-	// Renders a structured rich-text document (see renderDoc in #lib/server/views).
+	// Renders a structured rich-text document (see renderRich in #lib/render-doc).
 	// There is no {@html}: every node maps to a Svelte template, so stored text can
 	// never become markup or script.
 	let { body, headingOffset = 0 }: { body: RichBlock[]; headingOffset?: number } = $props();
 
+	const uid = $props.id();
 	const tag = (level: number) => `h${Math.min(6, level + headingOffset)}`;
 	let revealed = $state<Record<string, boolean>>({});
+	type TextSeg = Extract<Segment, { t: 'text' }>;
+	const external = (href: string) => /^(https?:|mailto:)/i.test(href);
 </script>
 
-{#snippet segs(list: Segment[])}{#each list as seg}{#if seg.t === 'text'}{@const t = seg.text}{#if seg.code}<code>{t}</code>{:else if seg.bold && seg.italic}<strong><em>{t}</em></strong>{:else if seg.bold}<strong>{t}</strong>{:else if seg.italic}<em>{t}</em>{:else if seg.underline}<u>{t}</u>{:else if seg.strike}<s>{t}</s>{:else}{t}{/if}{:else if seg.t === 'link'}<EntryLink ref={seg.ref} label={seg.label} showGm={false} />{:else}<span class="hidden-ref" title="This entry is hidden from you">{seg.label ?? 'Unknown'}</span>{/if}{/each}{/snippet}
+<!-- Each style wraps the next, so any combination of marks renders correctly. -->
+{#snippet t0(s: TextSeg)}{#if s.code}<code>{s.text}</code>{:else}{s.text}{/if}{/snippet}
+{#snippet t1(s: TextSeg)}{#if s.sup}<sup>{@render t0(s)}</sup>{:else if s.sub}<sub>{@render t0(s)}</sub>{:else}{@render t0(s)}{/if}{/snippet}
+{#snippet t2(s: TextSeg)}{#if s.highlight}<mark>{@render t1(s)}</mark>{:else}{@render t1(s)}{/if}{/snippet}
+{#snippet t3(s: TextSeg)}{#if s.strike}<s>{@render t2(s)}</s>{:else}{@render t2(s)}{/if}{/snippet}
+{#snippet t4(s: TextSeg)}{#if s.underline}<u>{@render t3(s)}</u>{:else}{@render t3(s)}{/if}{/snippet}
+{#snippet t5(s: TextSeg)}{#if s.italic}<em>{@render t4(s)}</em>{:else}{@render t4(s)}{/if}{/snippet}
+{#snippet t6(s: TextSeg)}{#if s.bold}<strong>{@render t5(s)}</strong>{:else}{@render t5(s)}{/if}{/snippet}
+{#snippet styled(s: TextSeg)}{#if s.href}<a class="rt-a" href={s.href} target={external(s.href) ? '_blank' : undefined} rel={external(s.href) ? 'noopener noreferrer nofollow' : undefined}>{@render t6(s)}</a>{:else}{@render t6(s)}{/if}{/snippet}
+
+{#snippet segs(list: Segment[])}{#each list as seg}{#if seg.t === 'text'}{@render styled(seg)}{:else if seg.t === 'link'}<EntryLink ref={seg.ref} label={seg.label} showGm={false} />{:else if seg.t === 'br'}<br />{:else if seg.t === 'fn'}<sup class="rt-fn"><a href="#{uid}-fn-{seg.n}" id="{uid}-fnref-{seg.n}" aria-label="Footnote {seg.n}">{seg.n}</a></sup>{:else}<span class="hidden-ref" title="This entry is hidden from you">{seg.label ?? 'Unknown'}</span>{/if}{/each}{/snippet}
 
 {#snippet blocks(list: RichBlock[], path: string)}
 	{#each list as b, i}
@@ -28,11 +41,22 @@
 			<ol class="rt-list" start={b.start}>
 				{#each b.items as it, j}<li>{@render blocks(it, `${key}.${j}`)}</li>{/each}
 			</ol>
+		{:else if b.t === 'tasks'}
+			<ul class="rt-list rt-tasks">
+				{#each b.items as it, j}
+					<li class:done={it.checked}>
+						<span class="rt-check" role="img" aria-label={it.checked ? 'Done' : 'Not done'}>{it.checked ? '✓' : ''}</span>
+						<div class="rt-task-body">{@render blocks(it.blocks, `${key}.${j}`)}</div>
+					</li>
+				{/each}
+			</ul>
 		{:else if b.t === 'quote'}
 			<figure class="rt-quote">
 				<blockquote>{@render blocks(b.blocks, key)}</blockquote>
 				{#if b.cite}<figcaption>— {b.cite}</figcaption>{/if}
 			</figure>
+		{:else if b.t === 'code'}
+			<pre class="rt-code" data-lang={b.lang}><code>{b.text}</code></pre>
 		{:else if b.t === 'img'}
 			<figure class="rt-img align-{b.align}">
 				<img src={b.url} alt={b.alt} loading="lazy" decoding="async" />
@@ -58,6 +82,11 @@
 				{#if b.title}<p class="rt-callout-title">{b.title}</p>{/if}
 				{@render blocks(b.blocks, key)}
 			</aside>
+		{:else if b.t === 'secret'}
+			<aside class="rt-secret" aria-label="GM secret">
+				<p class="rt-secret-title">GM secret · players never see this</p>
+				{@render blocks(b.blocks, key)}
+			</aside>
 		{:else if b.t === 'spoiler'}
 			<div class="rt-spoiler" class:open={revealed[key]}>
 				<button class="rt-spoiler-btn" aria-expanded={!!revealed[key]} onclick={() => (revealed = { ...revealed, [key]: !revealed[key] })}>
@@ -76,6 +105,14 @@
 			<div class="rt-cols" style="--cols:{b.cols.length}">
 				{#each b.cols as col, j}<div class="rt-col">{@render blocks(col, `${key}.${j}`)}</div>{/each}
 			</div>
+		{:else if b.t === 'notes'}
+			<section class="rt-notes" aria-label="Footnotes">
+				<ol>
+					{#each b.items as note, j}
+						<li id="{uid}-fn-{j + 1}">{@render segs(note)} <a class="rt-back" href="#{uid}-fnref-{j + 1}" aria-label="Back to the text">↩</a></li>
+					{/each}
+				</ol>
+			</section>
 		{/if}
 	{/each}
 {/snippet}
@@ -272,6 +309,103 @@
 			max-width: 100%;
 			margin: 0;
 		}
+	}
+	.rt-tasks {
+		list-style: none;
+		padding-left: 0.2em;
+	}
+	.rt-tasks > li {
+		display: flex;
+		gap: 0.55em;
+		align-items: flex-start;
+	}
+	.rt-check {
+		flex: none;
+		display: inline-grid;
+		place-items: center;
+		width: 1.05em;
+		height: 1.05em;
+		margin-top: 0.22em;
+		border: 1.5px solid var(--rule-strong);
+		border-radius: 4px;
+		font-size: 0.85em;
+		line-height: 1;
+		font-family: var(--font-ui);
+	}
+	.rt-tasks > li.done > .rt-check {
+		background: var(--accent);
+		border-color: var(--accent);
+		color: var(--on-accent, #fff);
+	}
+	.rt-tasks > li.done > .rt-task-body {
+		color: var(--ink-3);
+		text-decoration: line-through;
+	}
+	.rt-task-body {
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.3em;
+	}
+	.rt-code {
+		margin: 0;
+		padding: 0.75rem 0.9rem;
+		overflow-x: auto;
+		border-radius: var(--radius-sm);
+		background: var(--surface-2);
+		font-size: 0.875rem;
+		line-height: 1.5;
+	}
+	.rt-code code {
+		padding: 0;
+		background: none;
+	}
+	.rt-secret {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5em;
+		padding: 0.7rem 0.9rem;
+		border: var(--border-w, 1px) dashed var(--tone-rival, #a33);
+		border-radius: var(--radius-sm);
+		background: color-mix(in srgb, var(--tone-rival, #a33) 6%, var(--surface));
+	}
+	.rt-secret-title {
+		font-family: var(--font-ui);
+		font-size: 0.8125rem;
+		font-weight: 700;
+		color: var(--tone-rival, #a33);
+	}
+	mark {
+		background: color-mix(in srgb, var(--highlight, #f2d257) 55%, transparent);
+		color: inherit;
+		padding: 0 0.1em;
+		border-radius: 2px;
+	}
+	.rt-a {
+		text-decoration: underline;
+		text-underline-offset: 0.15em;
+	}
+	.rt-fn a {
+		text-decoration: none;
+		font-family: var(--font-ui);
+		padding: 0 0.1em;
+	}
+	.rt-notes {
+		margin-top: 0.6em;
+		padding-top: 0.6em;
+		border-top: var(--border-w, 1px) solid var(--rule);
+		font-size: 0.875em;
+		color: var(--ink-2);
+	}
+	.rt-notes ol {
+		margin: 0;
+		padding-left: 1.4em;
+		display: flex;
+		flex-direction: column;
+		gap: 0.25em;
+	}
+	.rt-back {
+		text-decoration: none;
 	}
 	code {
 		font-size: 0.9em;

@@ -5,6 +5,8 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 ## Unreleased
 
 ### Added
+- Read / Edit mode on every entry page. Pages open for reading; GMs switch to a Markdown editor in place, with a toolbar, live side-by-side preview, @ and [[ entry links, image upload, list continuation and keyboard shortcuts (docs/markdown.md). The full entry editor uses the same editor.
+- Markdown: nested lists, task lists, web links, highlight, superscript, subscript, footnotes, code blocks, line breaks, escapes, `:::aside`, collapsibles that start open, and `:::secret` blocks that only GMs receive. Stored as Tiptap-compatible JSON as before; no data migration.
 - PostgreSQL storage (set `DATABASE_URL`). The ledger is loaded at startup and every change is committed before the response. Schema migration `0001_ledger_tables`; data version stays 7.
 - `import-json` (dry run, validation report, backup copy, read-back verification), `export-json`, `migrate` and `status` commands in `build-cli/ledger.js`.
 - Dockerfile, `compose.yaml` (PostgreSQL 17, one-shot migrate job, web), `.env.example`, `/healthz`, graceful shutdown.

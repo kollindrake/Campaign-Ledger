@@ -12,6 +12,9 @@ import { propertyActions } from '#lib/server/actions/property-actions';
 import { calendarActions } from '#lib/server/actions/calendar-actions';
 import { timelineActions } from '#lib/server/actions/timeline-actions';
 import { timeAgo } from '#lib/time';
+import { toMarkdown } from '#lib/richtext';
+import { saveEntryText } from '#lib/server/entries';
+import { saveBannerUpload } from '#lib/server/themes';
 
 function context(slug: string, viewerId: string) {
 	const data = db();
@@ -61,6 +64,8 @@ export const load = ({ params, locals, url }) => {
 		// what the GM's editors need to pick from
 		editing: gm
 			? {
+					/** the entry's text as Markdown, for the in-page editor */
+					source: toMarkdown(entry.body),
 					entries: pickableEntries(data, viewer, campaign),
 					calendars: pickableEntries(data, viewer, campaign)
 						.filter((e) => e.kind === 'calendar')
@@ -127,6 +132,27 @@ export const actions = {
 			e.updatedBy = viewer.id;
 		});
 		return { leftOpenSaved: clue ? 'saved' : 'cleared' };
+	},
+	/** Save the entry's text from the in-page Markdown editor (GMs only). */
+	text: async ({ params, locals, request }) => {
+		const { data, campaign, viewer } = context(params.campaign, locals.viewer.id);
+		const entry = data.entries.find((e) => e.id === params.id);
+		if (!entry || !canView(viewer, campaign, entry) || roleIn(campaign, viewer) !== 'gm') return fail(404);
+		const markdown = String((await request.formData()).get('body') ?? '');
+		const err = saveEntryText(data, campaign, viewer, entry.id, markdown);
+		if (err) return fail(400, { textError: err, textDraft: markdown });
+		return { textSaved: true };
+	},
+	/** An image for the entry's text; stored with the campaign's other uploads (GMs only). */
+	upload: async ({ params, locals, request }) => {
+		const { data, campaign, viewer } = context(params.campaign, locals.viewer.id);
+		const entry = data.entries.find((e) => e.id === params.id);
+		if (!entry || !canView(viewer, campaign, entry) || roleIn(campaign, viewer) !== 'gm') return fail(404, { message: 'Not found.' });
+		const file = (await request.formData()).get('file');
+		if (!(file instanceof File)) return fail(400, { message: 'Choose an image file.' });
+		const saved = saveBannerUpload(campaign.id, Buffer.from(await file.arrayBuffer()), 8 * 1024 * 1024);
+		if ('error' in saved) return fail(400, { message: saved.error });
+		return { file: saved.file };
 	},
 	bookmark: async ({ params, locals }) => {
 		const { data, campaign, viewer } = context(params.campaign, locals.viewer.id);

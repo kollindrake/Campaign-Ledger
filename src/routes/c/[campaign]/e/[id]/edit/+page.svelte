@@ -17,7 +17,7 @@
 </nav>
 <h1>Edit {KINDS[data.entry.kind].singular.toLowerCase()}</h1>
 
-<EntryForm values={data.values} creating={false} options={data.options} eventDates={data.eventDates} kinds={[data.entry.kind]} error={form?.error ?? null} />
+<EntryForm values={data.values} creating={false} options={data.options} eventDates={data.eventDates} kinds={[data.entry.kind]} error={form?.error ?? null} uploadAction="?/upload" />
 
 <section class="danger panel" aria-labelledby="del-h">
 	<h2 id="del-h">Delete this entry</h2>

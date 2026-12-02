@@ -1,0 +1,51 @@
+# Markdown edit mode
+
+Every entry page (characters, locations, factions, articles, sessions, events, calendars, timelines…) opens in **Read** mode. A GM sees a **Read | Edit** switch next to Bookmark:
+
+- **Edit** turns the text into a Markdown editor in place: a toolbar, the source, and a live preview drawn exactly as readers will see it. Choose **Write**, **Split** (side by side, on wide screens) or **Preview**; the choice is remembered in this browser.
+- **Save** (or Ctrl+S) saves and keeps you editing. **Save and read** / **Done** returns to Read mode. Switching to Read with unsaved changes asks whether to save, discard or keep editing, and the browser warns before you leave the page.
+- `?mode=edit` on an entry address opens it straight in Edit mode.
+- **Name, summary and settings** goes to the full editor (name, tags, visibility, kind-specific fields), which uses the same Markdown editor for the text.
+
+Players never see the switch, the editor, or the Markdown source. The save action (`?/text`) and image upload (`?/upload`) refuse anyone who isn't a GM of the campaign with a 404.
+
+## What you can write
+
+| Type | To get |
+| --- | --- |
+| `## Heading`, `### Smaller`, `#### Smallest` | Headings (`#` is treated as `##`: the page title is the only top-level heading) |
+| `**bold**`, `*italic*` or `_italic_`, `++underline++`, `~~strike~~` | Text styles, which can be nested: `**bold *and italic***` |
+| `==highlight==`, `x^2^`, `H~2~O`, `` `code` `` | Highlight, superscript, subscript, inline code |
+| `[text](https://example.com)` | Web link (http, https, mailto, in-app `/…` paths and `#anchors` only) |
+| `@name` or `[[name` then pick, stored as `[[entry-id\|Label]]` | Entry link; "Unknown" to readers who can't see the entry |
+| `- item`, `1. item`, `- [ ] task`, `- [x] done` | Bulleted, numbered and check lists; indent two spaces to nest |
+| `> quote` then `> — Author` | Quotation with attribution |
+| `\| A \| B \|` then `\| --- \| --- \|` | Table; the `---` row makes the row above a header |
+| `:::callout lore Title` … `:::` (or `:::aside`) | Callout box: note, lore, warning, danger, success |
+| `:::spoiler Label` … `:::` | Hidden until the reader clicks |
+| `:::details Summary` … `:::` | Collapsible section; `{open}` after the summary starts it open |
+| `:::secret` … `:::` | **GM secret.** Only GMs receive it; see below |
+| `:::columns` … `+++` … `:::` | Up to four side-by-side columns |
+| ```` ``` ```` … ```` ``` ```` | Code block |
+| `text[^1]` and, anywhere, `[^1]: The note` | Footnote, numbered and listed after the text |
+| `{center} Paragraph`, `## {right} Heading` (or at the end of the line) | Alignment: left, center, right, justify |
+| `---` | Divider |
+| Image button | Uploads a picture: `![Alt](file.webp "Caption"){wide}` (`left`, `right` float beside the text) |
+| `\` at the end of a line | Line break inside a paragraph |
+| `\*` | A literal character that would otherwise format text |
+
+Keys: Ctrl+B, Ctrl+I, Ctrl+U, Ctrl+K (link), Ctrl+Shift+X (strike), Ctrl+S (save); ⌘ on a Mac. Enter continues a list (Enter on an empty item ends it or moves it out a level); Tab and Shift+Tab nest list items. Every toolbar action is an ordinary text edit, so Ctrl+Z undoes it.
+
+The homepage builder's text blocks accept the same Markdown.
+
+## GM secrets
+
+A `:::secret` block is removed on the server before a page is built for anyone who isn't a GM (`renderRich` in `src/lib/render-doc.ts`, called by `renderDoc`). Links inside a secret don't count as "Mentioned in" for players, and secrets are left out of plain-text summaries, like spoilers. Footnotes cited only inside a secret are numbered only for the GM.
+
+## Storage
+
+Text is still stored as Tiptap-compatible JSON, not Markdown (`DocNode` in `src/lib/types.ts`), so nothing needed migrating and existing entries are unchanged. New node types: `taskList`/`taskItem`, `codeBlock`, `hardBreak`, `secret` and `footnote`; new marks: `highlight`, `superscript`, `subscript` and `link` (with a checked `href`). `normalizeDoc` validates all of them.
+
+`toMarkdown` (`src/lib/richtext.ts`) writes a document out for editing and `doc` parses it back. The tests in `src/lib/richtext.test.ts` check that every seeded entry, and a set of awkward inputs, come back identical after a round trip, and that text which merely looks like Markdown is escaped so it stays text.
+
+No HTML is ever stored or rendered: the reader view maps each node to a Svelte template.

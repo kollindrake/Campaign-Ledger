@@ -68,23 +68,7 @@ The choice is a per-campaign cookie. There is no anonymous access: every page st
 
 ## Rich text
 
-Entry bodies and text blocks store Tiptap-compatible JSON. The editor accepts a shorthand:
-
-| Write | Get |
-| --- | --- |
-| `## Heading`, `### Subheading` | Headings (with anchors for On this page) |
-| `**bold**`, `_italic_`, `++underline++`, `~~strike~~`, `` `code` `` | Inline marks |
-| `[[entry-id]]` or `[[entry-id\|label]]` | Link to an entry (shown as "Unknown" to viewers who can't see it) |
-| `- item`, `1. item` | Lists |
-| `> quote` then `> — Author` | Quote with attribution |
-| `---` | Divider |
-| `![alt](file "caption"){wide}` | Uploaded image (files only, no outside URLs) |
-| `\| a \| b \|` rows | Table (first row is the header when followed by `\| --- \|`) |
-| `{center}` or `{right}` at the end of a paragraph | Alignment |
-| `:::callout lore Title` … `:::` | Callout (note, lore, warning, danger, success) |
-| `:::spoiler Label` … `:::` | Spoiler, hidden until clicked |
-| `:::details Summary` … `:::` | Collapsible section |
-| `:::columns` … `+++` … `:::` | Side-by-side columns |
+Entry bodies and text blocks store Tiptap-compatible JSON and are edited as Markdown. The full syntax, the entry page's Read / Edit mode and GM secrets are described in [markdown.md](markdown.md).
 
 No HTML is ever stored or rendered, and nothing in rich text can run script.
 

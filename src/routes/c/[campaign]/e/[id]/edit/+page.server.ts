@@ -4,6 +4,7 @@ import { canView } from '#lib/server/access';
 import { campaignContext } from '#lib/server/context';
 import { deleteEntry, entryFormOptions, entryFormValues, isGm, readEntryForm, updateEntry } from '#lib/server/entries';
 import type { CalendarDateParts } from '#lib/types';
+import { saveBannerUpload } from '#lib/server/themes';
 
 function editable(slug: string, viewer: App.Locals['viewer'], id: string) {
 	const ctx = campaignContext(slug, viewer);
@@ -31,6 +32,15 @@ export const actions = {
 		if ('error' in input) return fail(400, { error: input.error });
 		updateEntry(campaign, viewer, entry.id, input);
 		redirect(303, `/c/${campaign.slug}/e/${entry.id}?saved=1`);
+	},
+	/** An image for the entry's text, stored with the campaign's other uploads. */
+	upload: async ({ params, locals, request }) => {
+		const { campaign } = editable(params.campaign, locals.viewer, params.id);
+		const file = (await request.formData()).get('file');
+		if (!(file instanceof File)) return fail(400, { message: 'Choose an image file.' });
+		const saved = saveBannerUpload(campaign.id, Buffer.from(await file.arrayBuffer()), 8 * 1024 * 1024);
+		if ('error' in saved) return fail(400, { message: saved.error });
+		return { file: saved.file };
 	},
 	delete: async ({ params, locals }) => {
 		const { campaign, viewer, entry } = editable(params.campaign, locals.viewer, params.id);

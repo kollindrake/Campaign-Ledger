@@ -13,8 +13,11 @@
 	import PropertiesPanel from '#lib/components/properties/PropertiesPanel.svelte';
 	import Modal from '#lib/components/relations/Modal.svelte';
 	import TimelineView from '#lib/components/timeline/TimelineView.svelte';
+	import MarkdownEditor from '#lib/components/markdown/MarkdownEditor.svelte';
 	import { KINDS } from '#lib/nav';
 	import { formatDate } from '#lib/time';
+	import { beforeNavigate, replaceState } from '$app/navigation';
+	import { tick } from 'svelte';
 
 	let { data, form } = $props();
 	const e = $derived(data.entry);
@@ -33,7 +36,63 @@
 	let addingReminder = $state(false);
 	const notice = $derived(page.url.searchParams.has('created') ? 'Entry created.' : page.url.searchParams.has('saved') ? 'Changes saved.' : '');
 	const fm = $derived((form ?? null) as Record<string, unknown> | null);
+
+	// ----- Read / Edit: the text opens for reading; a GM can switch it to the Markdown editor -----
+	const canWrite = $derived(e.isGm && !!data.editing);
+	let writing = $state(false);
+	let draft = $state('');
+	let saved = $state('');
+	let textPending = $state(false);
+	let textStatus = $state('');
+	let textError = $state('');
+	let leaving = $state<null | 'read'>(null);
+	let textForm = $state<HTMLFormElement>();
+	let afterSave: 'stay' | 'read' = 'stay';
+	const dirty = $derived(writing && draft !== saved);
+
+	function setModeParam(edit: boolean) {
+		const url = new URL(page.url.href);
+		if (edit) url.searchParams.set('mode', 'edit');
+		else url.searchParams.delete('mode');
+		url.searchParams.delete('saved');
+		url.searchParams.delete('created');
+		replaceState(url, page.state);
+	}
+	async function startWriting() {
+		if (!canWrite || writing) return;
+		draft = saved = data.editing?.source ?? '';
+		textStatus = textError = '';
+		writing = true;
+		setModeParam(true);
+		await tick();
+		document.getElementById('entry-md')?.focus();
+	}
+	function stopWriting(force = false) {
+		if (dirty && !force) {
+			leaving = 'read';
+			return;
+		}
+		leaving = null;
+		writing = false;
+		setModeParam(false);
+	}
+	function save(then: 'stay' | 'read') {
+		afterSave = then;
+		textForm?.requestSubmit();
+	}
+	$effect(() => {
+		if (canWrite && page.url.searchParams.get('mode') === 'edit' && !writing) startWriting();
+	});
+	beforeNavigate((nav) => {
+		if (dirty && nav.type !== 'leave' && nav.to && nav.to.url.pathname !== page.url.pathname && !confirm('Leave without saving your changes to the text?')) nav.cancel();
+	});
 </script>
+
+<svelte:window
+	onbeforeunload={(ev) => {
+		if (dirty) ev.preventDefault();
+	}}
+/>
 
 <svelte:head><title>{e.ref.name} · {data.campaign.name}</title></svelte:head>
 
@@ -74,8 +133,12 @@
 						{e.bookmarked ? 'Bookmarked' : 'Bookmark'}
 					</button>
 				</form>
-				{#if e.isGm}
-					<a class="btn" href="/c/{data.campaign.slug}/e/{e.ref.id}/edit"><Icon name="edit" size={18} /> Edit</a>
+				{#if canWrite}
+					<div class="mode" role="group" aria-label="Page mode">
+						<button type="button" aria-pressed={!writing} onclick={() => stopWriting()}>Read</button>
+						<button type="button" aria-pressed={writing} onclick={startWriting}><Icon name="edit" size={16} /> Edit</button>
+					</div>
+					<a class="details-link" href="/c/{data.campaign.slug}/e/{e.ref.id}/edit">Name, summary and settings</a>
 				{/if}
 				<span class="edited">Edited {e.updatedLabel}{e.editor ? ` by ${e.editor}` : ''}</span>
 			</div>
@@ -84,7 +147,7 @@
 		</div>
 	</header>
 
-	<div class="cols">
+	<div class="cols" class:writing>
 		<div class="main">
 			{#if e.facts.length || e.eventDates.length}
 				<dl class="facts">
@@ -163,9 +226,53 @@
 				{/if}
 			{/if}
 
-			<div class="lore body">
-				<RichText body={e.body} />
-			</div>
+			{#if writing && data.editing}
+				<form
+					class="text-editor"
+					method="POST"
+					action="?/text"
+					bind:this={textForm}
+					use:enhance={() => {
+						textPending = true;
+						textStatus = '';
+						const sent = draft;
+						return async ({ result, update }) => {
+							await update({ reset: false, invalidateAll: true });
+							textPending = false;
+							if (result.type === 'success') {
+								saved = sent;
+								textError = '';
+								textStatus = `Saved at ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`;
+								if (afterSave === 'read' && draft === saved) stopWriting(true);
+							} else if (result.type === 'failure') textError = String(result.data?.textError ?? 'Could not save the text. Try again.');
+							else textError = 'Could not save the text. Try again.';
+						};
+					}}
+				>
+					<MarkdownEditor id="entry-md" name="body" bind:value={draft} entries={data.editing.entries} slug={data.campaign.slug} uploadAction="?/upload" label="Text of {e.ref.name}" onsave={() => save('stay')} />
+					{#if textError}<p class="form-error" role="alert">{textError}</p>{/if}
+					{#if leaving}
+						<div class="leave panel" role="alertdialog" aria-labelledby="leave-q">
+							<p id="leave-q">You have unsaved changes to the text.</p>
+							<button type="button" class="btn primary small" disabled={textPending} onclick={() => save('read')}>Save and read</button>
+							<button type="button" class="btn small" onclick={() => stopWriting(true)}>Discard changes</button>
+							<button type="button" class="btn ghost small" onclick={() => (leaving = null)}>Keep editing</button>
+						</div>
+					{/if}
+					<div class="text-actions">
+						<button class="btn primary" disabled={textPending || !dirty} onclick={() => (afterSave = 'stay')}>Save</button>
+						<button type="button" class="btn" disabled={textPending} onclick={() => (dirty ? save('read') : stopWriting(true))}>{dirty ? 'Save and read' : 'Done'}</button>
+						<span class="status" role="status">{textPending ? 'Saving…' : dirty ? 'Unsaved changes' : textStatus}</span>
+					</div>
+				</form>
+			{:else}
+				<div class="lore body">
+					<RichText body={e.body} />
+					{#if canWrite && !e.body.length}
+						<p class="empty-text">No text yet. <button type="button" class="linkish" onclick={startWriting}>Start writing</button></p>
+					{/if}
+				</div>
+			{/if}
 
 			{#if data.calendar}
 				<CalendarView cal={data.calendar} calendarId={e.ref.id} gm={e.isGm} editing={data.editing} form={fm} />
@@ -402,6 +509,77 @@
 	.edited {
 		font-size: 0.8125rem;
 		color: var(--ink-3);
+	}
+	.mode {
+		display: inline-flex;
+		border: var(--border-w, 1px) solid var(--rule-strong);
+		border-radius: var(--radius-sm);
+		overflow: hidden;
+	}
+	.mode button {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		min-height: 2.5rem;
+		padding: 0.35rem 0.9rem;
+		border: 0;
+		background: var(--surface);
+		color: var(--ink);
+		font: 600 0.9375rem var(--font-ui);
+		cursor: pointer;
+	}
+	.mode button + button {
+		border-left: var(--border-w, 1px) solid var(--rule-strong);
+	}
+	.mode button[aria-pressed='true'] {
+		background: var(--accent);
+		color: var(--on-accent, #fff);
+	}
+	.mode button:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: -3px;
+	}
+	.details-link {
+		font-size: 0.875rem;
+	}
+	.text-editor {
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+	}
+	.text-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.6rem;
+	}
+	.leave {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.7rem 0.9rem;
+	}
+	.leave p {
+		flex-basis: 100%;
+		font-weight: 600;
+	}
+	.empty-text {
+		color: var(--ink-3);
+		font-style: italic;
+	}
+	.linkish {
+		border: 0;
+		background: none;
+		padding: 0;
+		color: var(--link, var(--accent));
+		font: inherit;
+		font-style: normal;
+		text-decoration: underline;
+		cursor: pointer;
+	}
+	.cols.writing {
+		grid-template-columns: minmax(0, 1fr);
 	}
 	.status {
 		font-size: 0.875rem;

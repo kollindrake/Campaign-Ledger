@@ -285,6 +285,28 @@ export function updateEntry(campaign: Campaign, viewer: User, id: string, input:
 }
 
 /**
+ * Save only an entry's text, from Markdown (the in-page editor's Save). The
+ * author's references are kept only if they can see the target, as with the
+ * full editor. Returns an error message, or null when saved.
+ */
+export function saveEntryText(data: LedgerData, campaign: Campaign, viewer: User, id: string, markdown: string): string | null {
+	if (markdown.length > BODY_MAX) return 'The text is too long.';
+	const body = docFromShorthand(markdown, (rid) => {
+		const t = data.entries.find((e) => e.id === rid);
+		return !!t && canView(viewer, campaign, t);
+	});
+	const updated = mutate((d) => {
+		const e = d.entries.find((x) => x.id === id && x.campaignId === campaign.id && !x.deletedAt);
+		if (!e) return null;
+		Object.assign(e, { body, updatedAt: new Date().toISOString(), updatedBy: viewer.id });
+		return structuredClone(e);
+	});
+	if (!updated) return 'This entry no longer exists.';
+	emit({ campaignId: campaign.id, event: 'entry.updated', actorId: viewer.id, subject: entryEvent(campaign, updated) });
+	return null;
+}
+
+/**
  * Soft delete: the row stays (deletedAt is set) so references to it keep
  * their label and simply stop resolving for everyone, the same as a hidden
  * entry. Properties, reminders and timeline elements pointing at it survive.

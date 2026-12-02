@@ -467,7 +467,7 @@ function resolveBlock(ctx: Ctx, b: HomeBlock): BlockView {
 							day: items.length,
 							date: [el.yearLabel, el.calendarLabel].filter(Boolean).join(' · '),
 							summary: segmentsOf(el.description)
-								.map((x) => (x.t === 'text' ? x.text : x.t === 'link' ? x.label : (x.label ?? 'Unknown')))
+								.map((x) => (x.t === 'text' ? x.text : x.t === 'link' ? x.label : x.t === 'hidden' ? (x.label ?? 'Unknown') : x.t === 'br' ? ' ' : ''))
 								.join('')
 								.slice(0, 220),
 							past: null,

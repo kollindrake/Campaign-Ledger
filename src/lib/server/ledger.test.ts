@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { dateFor } from '#lib/calendar';
 import { canView, campaignsFor, gmNoteFor } from './access';
 import { createSeed } from './seed';
+import { doc } from '#lib/richtext';
 import { activity, calendarViews, entryDetail, lastSession, renderDoc, search, segmentsOf } from './views';
 import type { LedgerData } from '#lib/types';
 
@@ -191,5 +192,28 @@ describe('previously on', () => {
 		const c = camp('long-spring');
 		expect(lastSession(data, user('u-ines'), c, '2026-12-01')!.leftOpen).not.toBeNull();
 		expect(lastSession(data, user('u-mira'), c, '2026-12-01')!.leftOpen).toBeNull();
+	});
+});
+
+describe('Markdown text: secrets and footnotes', () => {
+	it('sends GM secrets, and links inside them, only to the GM', () => {
+		const c = camp('ninefold-tide');
+		const mags = data.entries.find((e) => e.id === 'nt-mags')!;
+		mags.body = doc('Open text.[^1]\n\n:::secret\nShe sold the map to [[nt-vault|the Vault]].[^2]\n:::\n\n[^1]: Public note.\n[^2]: Secret note.');
+		const asPlayer = renderDoc(data, user('u-dana'), c, mags.body);
+		const asGm = renderDoc(data, user('u-ines'), c, mags.body);
+		expect(JSON.stringify(asPlayer)).not.toMatch(/Vault|sold|Secret note/);
+		expect(asPlayer.map((b) => b.t)).toEqual(['p', 'notes']);
+		expect(asPlayer[1].t === 'notes' && asPlayer[1].items).toHaveLength(1);
+		expect(asGm.map((b) => b.t)).toEqual(['p', 'secret', 'notes']);
+		expect(asGm[2].t === 'notes' && asGm[2].items).toHaveLength(2);
+	});
+	it('does not reveal a link inside a secret as a mention to players', () => {
+		const c = camp('ninefold-tide');
+		const mags = data.entries.find((e) => e.id === 'nt-mags')!;
+		mags.body = doc(':::secret\nMeets [[nt-quay|the quay]] at night.\n:::');
+		const linked = (viewer: string) => entryDetail(data, user(viewer), c, 'nt-quay')!.backlinks.map((r) => r.id);
+		expect(linked('u-ines')).toContain('nt-mags');
+		expect(linked('u-dana')).not.toContain('nt-mags');
 	});
 });
