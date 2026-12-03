@@ -120,6 +120,15 @@
 					{#if relationCount}<span class="count label">{relationCount}</span>{/if}
 				</a>
 			</li>
+			<!-- Session logs sit with the main links, no heading of their own -->
+			{#each nav.filter((g) => g.id === 'sessions').flatMap((g) => g.items) as item (item.kind)}
+				<li>
+					<a class="ledger-nav-link" href={item.href} aria-current={path.startsWith(item.href) ? 'page' : undefined} title={rail ? item.label : undefined}>
+						<Icon name={item.icon} /><span class="label">{item.label}</span>
+						<span class="count label">{item.count}</span>
+					</a>
+				</li>
+			{/each}
 		</ul>
 
 		{#snippet navGroup(group: NavGroup)}
@@ -140,9 +149,6 @@
 				</ul>
 			</div>
 		{/snippet}
-
-		<!-- Sessions sits right under Relations, above the World -->
-		{#each nav.filter((g) => g.id === 'sessions') as group (group.id)}{@render navGroup(group)}{/each}
 
 		{#if worldTree}
 			<div class="group" role="group" aria-labelledby="{inDrawer ? 'd' : 's'}-grp-world">
