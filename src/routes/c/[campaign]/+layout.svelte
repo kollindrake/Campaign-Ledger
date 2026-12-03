@@ -4,7 +4,6 @@
 	import Sidebar from '#lib/components/Sidebar.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import AccountBox from '#lib/components/AccountBox.svelte';
-	import ModeSwitch from '#lib/components/ModeSwitch.svelte';
 	import { accentVars } from '#lib/color';
 	import { setThemeContext, type PreviewMessage } from '#lib/theme-context';
 	import type { ThemeBanner } from '#lib/types';
@@ -54,12 +53,7 @@
 	// Admin pages (settings, appearance, Foundry) keep the plain Ledger look,
 	// so a broken theme can always be fixed from them.
 	const adminPage = $derived(/\/(settings|appearance|foundry|integrations)(\/|$)/.test(page.route.id ?? ''));
-	// Presentation mode: no sidebar or admin controls, full-width pages, the
-	// campaign's background behind everything. Admin pages always keep the
-	// management shell so settings can be reached.
-	const presenting = $derived(data.mode === 'present' && !adminPage);
 	const previewingAsPlayer = $derived(data.mode === 'player' && data.realRole === 'gm');
-	const presentNav = $derived(data.nav.flatMap((g) => g.items));
 	const base = $derived(`/c/${data.campaign.slug}`);
 	const scope = $derived(data.campaign.id);
 
@@ -119,7 +113,7 @@
 <svelte:window onkeydown={onKeydown} />
 
 
-<div class="shell layout-{data.campaign.layout}" class:collapsed class:presenting class:ledger-presentation={presenting}>
+<div class="shell layout-{data.campaign.layout}" class:collapsed>
 	<a class="skip-link" href="#main">Skip to content</a>
 
 	{#if previewingAsPlayer}
@@ -133,21 +127,6 @@
 		</div>
 	{/if}
 
-	{#if presenting}
-		<header class="present-bar themed" data-ledger-theme={scope}>
-			<a class="present-name" href={base}>{data.campaign.name}</a>
-			<nav class="present-nav" aria-label="Campaign">
-				<a href={base} aria-current={page.url.pathname === base ? 'page' : undefined}>Home</a>
-				{#if data.worldTree}<a href="{base}/w" aria-current={page.url.pathname.startsWith(`${base}/w`) ? 'page' : undefined}>World</a>{/if}
-				{#each presentNav as item (item.kind)}
-					<a href="{base}/k/{item.kind}" aria-current={page.url.pathname === `${base}/k/${item.kind}` ? 'page' : undefined}>{item.label}</a>
-				{/each}
-				{#if data.relationCount}<a href="{base}/relations" aria-current={page.url.pathname.startsWith(`${base}/relations`) ? 'page' : undefined}>Relations</a>{/if}
-			</nav>
-			<button class="top-btn present-search" onclick={openSearch} aria-label="Search {data.campaign.name}"><Icon name="search" /></button>
-			<ModeSwitch slug={data.campaign.slug} mode={data.mode} isGm={data.realRole === 'gm'} compact />
-		</header>
-	{/if}
 
 	<header class="topbar themed" data-ledger-theme={scope}>
 		<button bind:this={menuButton} class="top-btn" onclick={() => drawer.showModal()} aria-label="Open menu" aria-haspopup="dialog">
@@ -241,70 +220,6 @@
 		padding: var(--main-pad-top) var(--main-pad-x) 4rem;
 		container: main / inline-size;
 	}
-	/* ---- presentation mode ---- */
-	.presenting,
-	.presenting.collapsed {
-		grid-template-columns: minmax(0, 1fr);
-	}
-	.presenting .desktop-nav,
-	.presenting .topbar {
-		display: none;
-	}
-	.presenting main {
-		--main-pad-x: clamp(1rem, 5vw, 4rem);
-	}
-	.presenting :global(.gm-marker),
-	.presenting :global([data-admin]) {
-		display: none !important;
-	}
-	.present-bar {
-		position: sticky;
-		top: 0;
-		z-index: 25;
-		display: flex;
-		align-items: center;
-		gap: 1rem;
-		padding: 0.5rem clamp(1rem, 5vw, 4rem);
-		background: color-mix(in srgb, var(--paper) 88%, transparent);
-		backdrop-filter: blur(10px);
-		border-bottom: var(--border-w, 1px) solid var(--rule);
-	}
-	.present-name {
-		font-family: var(--font-display);
-		font-weight: 700;
-		font-size: 1.15rem;
-		color: var(--heading, var(--ink));
-		text-decoration: none;
-		white-space: nowrap;
-	}
-	.present-nav {
-		flex: 1;
-		display: flex;
-		gap: 0.25rem;
-		overflow-x: auto;
-		scrollbar-width: thin;
-	}
-	.present-nav a {
-		padding: 0.35rem 0.65rem;
-		border-radius: 999px;
-		color: var(--ink-2);
-		text-decoration: none;
-		font-weight: 700;
-		font-size: 0.875rem;
-		white-space: nowrap;
-	}
-	.present-nav a:hover {
-		color: var(--ink);
-		background: var(--surface-2);
-	}
-	.present-nav a[aria-current='page'] {
-		color: var(--accent);
-		background: var(--accent-soft);
-	}
-	.present-search {
-		display: grid !important;
-		flex: none;
-	}
 	.player-preview {
 		grid-column: 1 / -1;
 		position: sticky;
@@ -331,9 +246,6 @@
 	}
 	.shell:has(.player-preview) {
 		grid-template-rows: auto 1fr;
-	}
-	.present-bar {
-		grid-column: 1 / -1;
 	}
 	main:focus {
 		outline: none;
@@ -418,14 +330,6 @@
 			--main-pad-x: 1rem;
 			--main-pad-top: 1rem;
 			padding: 1rem 1rem 3rem;
-		}
-		.present-bar {
-			flex-wrap: wrap;
-			gap: 0.4rem 0.75rem;
-		}
-		.present-nav {
-			order: 3;
-			flex-basis: 100%;
 		}
 	}
 </style>

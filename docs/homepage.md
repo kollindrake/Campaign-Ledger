@@ -53,11 +53,7 @@ Counts and lists only include entries the viewer can see.
 
 ## Viewing modes
 
-The sidebar's **View** switch (GM sees all three, players see the first two):
-
-- **Manage**: the normal app with sidebar and GM controls.
-- **Present**: a clean reading layout with a top bar instead of the sidebar, without admin buttons or the "GM only" labels. It still shows whatever *you* can see, so a GM sharing their screen with players should use **As player** instead.
-- **As player**: the GM sees the campaign exactly as a player would. This is enforced on the server (the GM's role is treated as player for that campaign while the mode is on), not just hidden in the page. A banner offers **Exit player preview**.
+Present mode and the sidebar's **View** switch (Manage / Present / As player) have been removed. Every page shows the normal app. **Player preview** (the GM seeing the campaign exactly as a player, enforced on the server) still exists underneath, and a preview already switched on shows its **Exit player preview** banner, but there is currently no button to start one.
 
 The choice is a per-campaign cookie. There is no anonymous access: every page still requires a campaign member.
 

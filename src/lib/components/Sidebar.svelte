@@ -4,7 +4,6 @@
 	import Art from './Art.svelte';
 	import EntryLink from './EntryLink.svelte';
 	import Icon from './Icon.svelte';
-	import ModeSwitch from './ModeSwitch.svelte';
 	import WorldTree from './WorldTree.svelte';
 	import type { SidebarEntry, SidebarFolder } from '#lib/server/directory';
 
@@ -39,7 +38,7 @@
 		role: 'gm' | 'player';
 		/** the World section (directories from Directory Manager); null when switched off */
 		worldTree?: { folders: SidebarFolder[]; loose: SidebarEntry[] } | null;
-		mode?: 'manage' | 'present' | 'player';
+		mode?: 'manage' | 'player';
 		isGm?: boolean;
 		hasCharacter?: boolean;
 		collapsed?: boolean;
@@ -85,7 +84,6 @@
 		<kbd class="label">{shortcut}</kbd>
 	</button>
 
-	{#if !rail}<ModeSwitch slug={campaign.slug} {mode} {isGm} />{/if}
 
 	<nav id={inDrawer ? 'drawer-nav' : 'desktop-nav'} aria-label="Campaign">
 		<ul class="nav-list">

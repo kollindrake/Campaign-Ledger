@@ -431,5 +431,4 @@ export const THEME_SELECTORS: { selector: string; what: string }[] = [
 	{ selector: '.ledger-directory', what: 'The world directory tree (homepage block and directory pages)' },
 	{ selector: '.ledger-widget', what: 'Calendar, timeline, map and statistics widgets' },
 	{ selector: '.rich-text', what: 'Rich text; .rt-callout, .rt-spoiler, .rt-details, .rt-table, .rt-quote inside it' },
-	{ selector: '.ledger-presentation', what: 'The shell in Presentation mode (no sidebar)' }
 ];

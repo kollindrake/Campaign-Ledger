@@ -75,6 +75,5 @@ Documented selectors:
 | `.ledger-directory` | The world directory tree |
 | `.ledger-widget` | Calendar, timeline, map and statistics widgets |
 | `.rich-text` | Rich text; `.rt-callout`, `.rt-spoiler`, `.rt-details`, `.rt-table`, `.rt-quote` inside it |
-| `.ledger-presentation` | The page shell in Present mode |
 
 The theme's custom properties (`--paper`, `--surface`, `--ink`, `--ink-3`, `--accent`, `--primary`, `--secondary`, `--radius`, `--btn-radius`, `--card-opacity`, `--border-w`, `--space`, `--font-ui`…) can be overridden too.

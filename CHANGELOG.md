@@ -14,6 +14,8 @@ No data version bump and no schema migration: existing data is kept as it is. Se
 - **Directory selector** in the entry editor (new and edit) and in the relations web's quick "New entry", with the full path. Moving an entry keeps its id, so links, relations, fields, bookmarks and timeline, calendar and Foundry references all hold; who may see it follows the new directory at once.
 - The `/c/{campaign}/w` World pages show directories with their landing text; homepage directory blocks and links use directories. Legacy encyclopedia categories still referenced by a homepage keep working read-only.
 - Dashboard Settings can rename the campaign and edit its tagline and introduction. Page templates and Relationship types are linked from the sidebar's Configuration group.
+- **Sidebar**: Session logs sit with Dashboard, Bookmarks and Relations above the World; the Sessions heading is gone.
+- **Removed: Present mode and the View switch** (Manage / Present / As player). A stale Present cookie reads as the normal view. Player preview remains on the server, with its Exit banner, but has no entry point for now.
 - `scripts/verify-single-campaign.mjs` Playwright journey.
 
 
