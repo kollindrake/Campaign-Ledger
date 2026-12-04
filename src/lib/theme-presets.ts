@@ -137,7 +137,7 @@ export function applyPreset(current: Theme, presetId: string): Theme {
 	if (!p) return current;
 	const d = defaultTheme();
 	return normalizeTheme({
-		banner: { ...current.banner, ...p.theme.banner, image: current.banner.image, logo: current.banner.logo, source: current.banner.source },
+		banner: { ...current.banner, ...p.theme.banner, image: current.banner.image, logo: current.banner.logo, favicon: current.banner.favicon, source: current.banner.source },
 		type: { ...d.type, ...p.theme.type },
 		colors: { ...d.colors, ...p.theme.colors },
 		shape: { ...d.shape, contentWidth: current.shape.contentWidth, ...p.theme.shape },
@@ -154,7 +154,7 @@ export function exportTheme(theme: Theme, name: string): string {
 			format: 'campaign-ledger-theme',
 			version: 1,
 			name,
-			theme: { ...t, banner: { ...t.banner, image: null, logo: null, source: t.banner.source === 'upload' ? 'cover' : t.banner.source }, background: { ...t.background, image: null } }
+			theme: { ...t, banner: { ...t.banner, image: null, logo: null, favicon: null, source: t.banner.source === 'upload' ? 'cover' : t.banner.source }, background: { ...t.background, image: null } }
 		},
 		null,
 		2
@@ -173,6 +173,7 @@ export function importTheme(text: string, current: Theme): { theme: Theme; name:
 	const t = normalizeTheme(parsed.theme);
 	t.banner.image = current.banner.image;
 	t.banner.logo = current.banner.logo;
+	t.banner.favicon = current.banner.favicon;
 	if (t.banner.source === 'upload' && !t.banner.image) t.banner.source = 'cover';
 	t.background.image = current.background.image;
 	return { theme: normalizeTheme(t), name: typeof parsed.name === 'string' ? parsed.name.slice(0, 60) : 'Imported theme' };

@@ -657,6 +657,8 @@ export interface ThemeBanner {
 	border: 'none' | 'line' | 'double' | 'frame';
 	/** uploaded campaign logo (file name), shown on the banner and the Logo block */
 	logo: string | null;
+	/** uploaded browser-tab icon (file name); null uses the Ledger default favicon */
+	favicon: string | null;
 }
 
 export interface ThemeBackground {

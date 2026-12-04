@@ -1,6 +1,6 @@
 import { error, fail } from '@sveltejs/kit';
 import { configContext } from '#lib/server/context';
-import { deleteFromLibrary, discardDraft, editorState, libraryFor, publish, restorePrevious, saveBannerUpload, saveDraft, saveToLibrary, stylesheetFor } from '#lib/server/themes';
+import { deleteFromLibrary, discardDraft, editorState, libraryFor, publish, restorePrevious, saveBannerUpload, saveDraft, saveFaviconUpload, saveToLibrary, stylesheetFor } from '#lib/server/themes';
 import { normalizeTheme, FONTS, THEME_SELECTORS } from '#lib/theme';
 import { scopeCustomCss } from '#lib/theme-css';
 
@@ -84,9 +84,11 @@ export const actions = {
 	},
 	upload: async ({ params, locals, request }) => {
 		const { campaign } = gmOnly(params.campaign, locals.viewer);
-		const file = (await request.formData()).get('banner');
+		const form = await request.formData();
+		const file = form.get('banner');
 		if (!(file instanceof File)) return fail(400, { message: 'Choose an image file.' });
-		const saved = saveBannerUpload(campaign.id, Buffer.from(await file.arrayBuffer()));
+		const bytes = Buffer.from(await file.arrayBuffer());
+		const saved = form.get('kind') === 'favicon' ? saveFaviconUpload(campaign.id, bytes) : saveBannerUpload(campaign.id, bytes);
 		if ('error' in saved) return fail(400, { message: saved.error });
 		return { done: 'upload', file: saved.file };
 	}
