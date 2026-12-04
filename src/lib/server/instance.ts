@@ -4,6 +4,7 @@ import type { Campaign, LedgerData } from '#lib/types';
 import { CURRENT_VERSION } from './migrations';
 import { createSeed } from './seed';
 import { starterCategories } from './maps/defaults';
+import { demoSetting } from './env';
 
 // One deployment is one campaign (one knowledge base). More campaigns run as
 // separate Docker Compose stacks, each with its own database and storage.
@@ -14,7 +15,7 @@ import { starterCategories } from './maps/defaults';
 //   campaign's GM. No directories, entries, templates, relationship types or
 //   genre content are created.
 // - Demo content exists only when demonstration mode is switched on
-//   (LEDGER_DEMO=true, or the slug of one demo campaign). The demo is a single
+//   (DEMO_MODE=true, formerly LEDGER_DEMO, or the slug of one demo campaign). The demo is a single
 //   campaign too.
 // - A ledger from before this release may hold several campaigns. Nothing is
 //   deleted: the deployment serves its primary campaign (LEDGER_CAMPAIGN, else
@@ -26,7 +27,7 @@ const DEFAULT_DEMO = 'long-spring';
 
 /** The demo campaign to seed, or null when demonstration mode is off. */
 export function demoMode(env: Record<string, string | undefined> = process.env): string | null {
-	const v = (env.LEDGER_DEMO ?? '').trim().toLowerCase();
+	const v = (demoSetting(env) ?? '').toLowerCase();
 	if ((DEMO_CAMPAIGNS as readonly string[]).includes(v)) return v;
 	if (v === 'true' || v === '1' || v === 'yes' || env.LEDGER_DEMO_SEED === 'true') return DEFAULT_DEMO;
 	return null;

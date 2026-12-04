@@ -3,7 +3,7 @@
 // redeeming an invitation, single-use links, player permissions, player
 // preview and sign out.
 // Usage: start the app on a NEW, empty data file with setup switched on, e.g.
-//   LEDGER_DATA=/tmp/auth/ledger.json GM_SETUP_ENABLED=true npm run dev
+//   LEDGER_DATA=/tmp/auth/ledger.json INITIAL_SETUP_ENABLED=true INITIAL_SETUP_TOKEN=verify-setup-code-0000 npm run dev
 // then
 //   BASE_URL=http://localhost:5173 node scripts/verify-auth.mjs
 // Needs Playwright with Chromium. Writes screenshots to ./test-results/auth.
@@ -15,6 +15,8 @@ const { chromium } = require('playwright');
 const { TOTP, Secret } = require('otpauth');
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:5173';
+// the server must be started with the same INITIAL_SETUP_TOKEN (the /setup code)
+const SETUP_CODE = process.env.INITIAL_SETUP_TOKEN ?? 'verify-setup-code-0000';
 const OUT = 'test-results/auth';
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -98,6 +100,16 @@ await shot(admin, '1-login-setup-link');
 // ---- Campaign Owner setup ----
 await admin.click('text=Create Campaign Owner Account');
 await ready(admin);
+await admin.waitForURL('**/setup');
+await check('setup asks for the one-time code from the server log', async () => (await admin.locator('#code').inputValue({ timeout: 5000 })) === '');
+await admin.fill('#code', 'WRONG-CODE-0000-0000-0000');
+await admin.fill('#username', 'ada');
+await admin.fill('#email', 'ada@example.test');
+await admin.fill('#password', ADMIN_PW);
+await admin.fill('#confirm', ADMIN_PW);
+await admin.click('button.primary');
+await check('setup refuses a wrong setup code', async () => (await admin.locator('#e-code').innerText()).includes("isn't right"));
+await admin.fill('#code', SETUP_CODE);
 await admin.fill('#username', 'ada');
 await admin.fill('#email', 'ada@example.test');
 await admin.fill('#password', ADMIN_PW);
@@ -118,7 +130,7 @@ await admin.getByRole('button', { name: 'Sign out' }).first().click();
 await admin.waitForURL('**/login?done=signedout');
 await ready(admin);
 await check('the setup link is gone once the Owner exists', async () => !(await admin.getByRole('link', { name: 'Create Campaign Owner Account' }).count()));
-await admin.goto(`${BASE}/setup`);
+await admin.goto(`${BASE}/setup?code=${SETUP_CODE}`);
 await ready(admin);
 await check('setup closes once the Owner exists', async () => (await admin.locator('.notice').innerText()).includes('already exists'));
 

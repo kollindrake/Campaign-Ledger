@@ -1,14 +1,45 @@
-# Keep secrets, local data and build output out of the image context.
+# Keep secrets, local data, dependencies and build output out of the build context.
 .git
+.github
+.gitignore
+.dockerignore
 node_modules
 build
 build-cli
 .svelte-kit
-data
-backups
+coverage
 test-results
+playwright-report
+
+# local data, uploads, databases and backups
+data
+uploads
+backups
+*.db
+*.sqlite
+*.sql
+*.dump
+*.bak
+*.log
+
+# credentials and local configuration
 .env
 .env.*
 !.env.example
-*.bak
-*.log
+*.pem
+*.key
+.npmrc.local
+
+# editor and OS files
+.vscode
+.idea
+.DS_Store
+Thumbs.db
+
+# deployment files and docs are not needed inside the image
+compose*.yml
+compose*.yaml
+Dockerfile
+deploy
+docs
+*.md

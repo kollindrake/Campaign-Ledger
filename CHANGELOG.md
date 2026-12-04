@@ -4,6 +4,18 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Added: Docker and Portainer deployment with PostgreSQL
+No data version or schema migration. See DEPLOYMENT.md.
+- **Two independent stacks** for Portainer's web editor: `compose.app.yml` (the app, published image, no build) and `compose.db.yml` (PostgreSQL 17, app account without superuser rights, no host port), joined by the external network `campaign-ledger`; `compose.yml` runs both in one stack with the same names. `compose.yaml` and its one-shot migrate service are gone: the app migrates on start.
+- **Production needs PostgreSQL**: with `NODE_ENV=production` the app checks its settings at start-up (database, `ORIGIN`, `ENCRYPTION_KEY`, formats) and never uses the JSON file. Database from `DATABASE_URL` or `POSTGRES_HOST`/`_PORT`/`_DB`/`_USER`/`_PASSWORD` (`DATABASE_URL` wins).
+- **Start-up sequence**: connect with backoff, writer lock (waits for an old container to stop), migrations (`MIGRATE_ON_START`), schema check, data upgrade, encryption key check (refuses a different key than the database was set up with), then serve. Saves retry connection errors for about 30 seconds.
+- **`/api/health`** (liveness) and **`/api/ready`** (readiness; the Docker health check). `/healthz` still works.
+- **One-time setup code**: creating the Campaign Owner needs the code printed in the server log (or `INITIAL_SETUP_TOKEN`).
+- **New setting names** with the old ones still read: `INITIAL_SETUP_ENABLED` (`GM_SETUP_ENABLED`), `ENCRYPTION_KEY` (`LEDGER_SECRET_KEY`), `DEMO_MODE` (`LEDGER_DEMO`), `UPLOAD_DIR` (`LEDGER_UPLOADS`); new `MAX_UPLOAD_SIZE_MB`, `LOG_LEVEL` (log lines are scrubbed of passwords and keys), `TZ`, `HOST`.
+- **Image**: multi-stage, non-root, read-only filesystem, uploads in `/app/uploads`, no npm in the runtime image, fonts no longer shipped twice; built for amd64 and arm64. **GitHub Actions** (`container.yml`, replacing `release.yml`) publishes `ghcr.io/kollindrake/campaign-ledger` as `dev` (develop), `vX.Y.Z`/`X.Y.Z`/`X.Y`/`latest` (tags) and `sha-…`, after checks, tests, PostgreSQL migrations and a container smoke test.
+- **JSON import** can now replace the empty starter campaign a first start creates (still refuses anything with accounts or content, and a second import).
+- **Backups**: `deploy/backup.sh` (pg_dump + uploads, while running, checksums, optional key) and `deploy/restore.sh` (one transaction, asks first).
+
 ### Added: Campaign Owner, required two-factor per account (phase II, part 1)
 **Data version 15** and **schema migration `0008_campaign_owner`** (role and status checks widened; unique index `users_one_owner`). See docs/authentication.md.
 - **Campaign Owner** above Game Master, Assistant Game Master and Player: exactly one, made at setup (`GM_SETUP_ENABLED` as before; setup closes once the Owner exists). It can't be deleted, suspended, disabled, demoted or have its two-factor reset through User Management. **Upgrade:** the Game Master who ran setup (else the earliest active Game Master with a password) becomes the Owner; every account, password and enrolment is kept.

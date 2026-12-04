@@ -7,10 +7,11 @@ import { CURRENT_VERSION } from '#lib/server/migrations';
 import { WRITER_LOCK } from '#lib/server/store';
 import { keepOneCampaign } from '#lib/server/instance';
 import { sql } from 'kysely';
+import { databaseUrl } from '#lib/server/env';
 
 // Operations command line, bundled to build-cli/ledger.js (npm run build).
 //
-//   node build-cli/ledger.js migrate                  schema + data migrations (stop the web service first)
+//   node build-cli/ledger.js migrate                  schema + data migrations (the web app also runs them on start)
 //   node build-cli/ledger.js status                   schema, data version and row counts
 //   node build-cli/ledger.js import-json FILE [--dry-run]
 //   node build-cli/ledger.js export-json FILE         database -> JSON data file (rollback path)
@@ -18,13 +19,13 @@ import { sql } from 'kysely';
 //                                                     JSON data file -> one campaign's own JSON data file
 //                                                     (no database needed; import OUT into that campaign's stack)
 //
-// DATABASE_URL selects the database. Nothing here prints it.
+// DATABASE_URL (or POSTGRES_HOST and friends) selects the database. Nothing here prints it.
 
 const USAGE = `Usage: ledger <migrate|status|import-json FILE [--dry-run]|export-json FILE|split-campaign FILE SLUG OUT>`;
 
 function database(): Db {
-	const url = process.env.DATABASE_URL;
-	if (!url) throw new Error('DATABASE_URL is not set.');
+	const url = databaseUrl();
+	if (!url) throw new Error('No database configured: set DATABASE_URL, or POSTGRES_HOST with POSTGRES_USER, POSTGRES_PASSWORD and POSTGRES_DB.');
 	return connect(url, { max: 2, applicationName: 'campaign-ledger-cli' });
 }
 
@@ -32,7 +33,7 @@ function database(): Db {
 async function withWriterLock<T>(db: Db, fn: () => Promise<T>): Promise<T> {
 	return db.connection().execute(async (conn) => {
 		const r = await sql<{ ok: boolean }>`select pg_try_advisory_lock(${WRITER_LOCK}) as ok`.execute(conn);
-		if (!r.rows[0].ok) throw new Error('A Campaign Ledger web process is running against this database. Stop it first (docker compose stop campaign-ledger).');
+		if (!r.rows[0].ok) throw new Error('A Campaign Ledger web process is running against this database. Stop the app container first (Portainer: Stop; or docker stop campaign-ledger).');
 		try {
 			return await fn();
 		} finally {
@@ -52,6 +53,7 @@ function printReport(r: ImportReport) {
 		if (r.issues.length > 200) console.log(`  … and ${r.issues.length - 200} more`);
 	}
 	if (r.verified?.mismatches.length) for (const m of r.verified.mismatches) console.log(`  mismatch: ${m}`);
+	if (r.replacedBlank) console.log('Replaced the empty starter campaign the app created on its first start.');
 	console.log(r.ok ? (r.dryRun ? 'Dry run OK: nothing was written.' : 'Import OK: every row read back identically.') : `Import FAILED: ${r.error}`);
 }
 
@@ -118,11 +120,16 @@ async function main(argv: string[]) {
 				if ((await pendingMigrations(db)).length) throw new Error('Run "migrate" before importing.');
 				if (!dryRun) {
 					// Keep an untouched copy before anything else; the source is never modified.
+					// (best effort: the source may sit on a read-only mount, and is only ever read)
 					const dir = process.env.LEDGER_BACKUP_DIR ?? path.dirname(path.resolve(file));
-					fs.mkdirSync(dir, { recursive: true });
 					const copy = path.join(dir, `${path.basename(file)}.pre-postgres-${new Date().toISOString().replace(/[:.]/g, '-')}.bak`);
-					fs.writeFileSync(copy, text, { flag: 'wx', mode: 0o600 });
-					console.log(`Backed up the source to ${copy}`);
+					try {
+						fs.mkdirSync(dir, { recursive: true });
+						fs.writeFileSync(copy, text, { flag: 'wx', mode: 0o600 });
+						console.log(`Backed up the source to ${copy}`);
+					} catch (e) {
+						console.log(`Could not write a backup copy to ${dir} (${(e as NodeJS.ErrnoException).code}); the source file is left untouched.`);
+					}
 				}
 				const report = await withWriterLock(db, () => importLedger(db, text, { dryRun, source: path.basename(file) }));
 				printReport(report);

@@ -6,41 +6,68 @@ import { readMode, withPlayerPreview } from '#lib/server/view-mode';
 import { autoAdvanceTick } from '#lib/server/calendars';
 import { startWebhookWorker } from '#lib/server/webhooks';
 import { ANONYMOUS, ownerExists } from '#lib/server/auth/accounts';
-import { gmSetupEnabled, usesLegacySetupVar } from '#lib/server/auth/config';
+import { gmSetupEnabled } from '#lib/server/auth/config';
+import { setupCode } from '#lib/server/auth/setup-code';
+import { databaseSource, isProduction, setupVarName, validateEnv } from '#lib/server/env';
 import { clearSessionCookie, resolveSession, SESSION_COOKIE } from '#lib/server/auth/sessions';
 import { mfaEnabled } from '#lib/server/auth/mfa';
 import { mfaRequiredFor } from '#lib/server/auth/policy';
 import { legacyConfigPath } from '#lib/config-nav';
 import { campaignBase } from '#lib/server/instance';
 
-// Load the ledger (from PostgreSQL when DATABASE_URL is set) before the
-// first request. Background work that must survive restarts starts after
-// that: queued webhook deliveries are stored in the ledger and resumed here,
-// and calendars set to advance on their own catch up on missed days (checked
-// at most once a minute, on requests).
+// Start-up, before the first request (adapter-node listens only after this
+// resolves): check the configuration, then initStore() runs the database
+// sequence (connect with backoff, writer lock, migrations, schema check,
+// encryption key check, load). Background work that must survive restarts
+// starts after that: queued webhook deliveries are stored in the ledger and
+// resumed here, and calendars set to advance on their own catch up on missed
+// days (checked at most once a minute, on requests). Any failure stops the
+// process with a message, so Docker restarts it rather than serving half-ready.
 export const init: ServerInit = async () => {
+	const env = validateEnv();
+	for (const w of env.warnings) console.warn(`[config] ${w}`);
+	if (env.errors.length) {
+		for (const e of env.errors) console.error(`[config] ${e}`);
+		throw new Error(`Campaign Ledger can't start: ${env.errors.length} configuration problem(s), listed above.`);
+	}
+	const source = databaseSource();
+	console.log(`[startup] ${isProduction() ? 'production' : 'development'} mode; storage: ${source ? `PostgreSQL (from ${source.from})` : 'JSON file (development only)'}`);
 	await initStore();
 	startWebhookWorker();
 	const data = db();
-	if (usesLegacySetupVar()) console.warn('[auth] ADMIN_SETUP_ENABLED is now called GM_SETUP_ENABLED. The old name still works; please rename it.');
-	if (gmSetupEnabled() && ownerExists(data))
-		console.warn('[auth] GM_SETUP_ENABLED is true but the Campaign Owner account already exists. Set it to false; setup stays closed.');
-	if (!gmSetupEnabled() && !ownerExists(data))
-		console.warn('[auth] No Campaign Owner account yet. Set GM_SETUP_ENABLED=true and open /setup to create one.');
+	const setupVar = setupVarName();
+	if (gmSetupEnabled() && ownerExists(data)) console.warn(`[auth] ${setupVar} is true but the Campaign Owner account already exists. Set it to false; setup stays closed.`);
+	else if (gmSetupEnabled()) {
+		const code = setupCode();
+		console.log(
+			[
+				'[setup] ============================================================',
+				'[setup] No Campaign Owner yet. Open /setup in the browser and enter',
+				`[setup] this one-time setup code:  ${code}`,
+				'[setup] It changes on every restart and stops working once the Owner exists.',
+				'[setup] ============================================================'
+			].join('\n')
+		);
+	} else if (!ownerExists(data)) console.warn('[auth] No Campaign Owner account yet. Set INITIAL_SETUP_ENABLED=true, restart, and open /setup to create one.');
+	console.log('[startup] ready');
 };
 
 // Pages anyone may open without signing in. Everything else needs a session.
-const PUBLIC = [/^\/login\/?$/, /^\/login\/mfa\/?$/, /^\/logout\/?$/, /^\/setup\/?$/, /^\/invite\/[^/]+\/?$/, /^\/healthz\/?$/, /^\/favicon\.(ico|svg|png)$/, /^\/robots\.txt$/];
+const PUBLIC = [/^\/login\/?$/, /^\/login\/mfa\/?$/, /^\/logout\/?$/, /^\/setup\/?$/, /^\/invite\/[^/]+\/?$/, /^\/healthz\/?$/, /^\/api\/(health|ready)\/?$/, /^\/favicon\.(ico|svg|png)$/, /^\/robots\.txt$/];
 
 // What an account that must still set up two-factor may open.
-const ENROLL_OK = [/^\/account\/two-factor\/?$/, /^\/logout\/?$/, /^\/avatars\//, /^\/healthz\/?$/, /^\/favicon\.(ico|svg|png)$/, /^\/robots\.txt$/];
+const ENROLL_OK = [/^\/account\/two-factor\/?$/, /^\/logout\/?$/, /^\/avatars\//, /^\/healthz\/?$/, /^\/api\/(health|ready)\/?$/, /^\/favicon\.(ico|svg|png)$/, /^\/robots\.txt$/];
 
 // Authentication: a server-side session from the ledger_session cookie (see
 // #lib/server/auth/sessions). Everything downstream reads locals.viewer (an
 // account, or a member of nothing when signed out) and locals.user (the
 // signed-in account or null). Signed-out visitors are sent to /login, or get
 // 401 from non-page requests.
+const PROBES = /^\/(api\/(health|ready)|healthz)\/?$/;
+
 export const handle: Handle = async ({ event, resolve }) => {
+	// Health probes touch no session, ledger data or background work.
+	if (PROBES.test(event.url.pathname)) return resolve(event);
 	autoAdvanceTick();
 	const data = db();
 	const token = event.cookies.get(SESSION_COOKIE);

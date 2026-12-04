@@ -1,0 +1,77 @@
+# Campaign Ledger: application stack (Stack 1 of 2).
+# Portainer: Stacks > Add stack > Web editor, paste this file, then add the
+# environment variables (Advanced mode accepts a pasted .env; see .env.example).
+# Uses the published image; nothing is built. See DEPLOYMENT.md.
+#
+# Needs the shared network "campaign-ledger" (created once, see compose.db.yml)
+# and a PostgreSQL database: the PostgreSQL stack (compose.db.yml), or your
+# own server via DATABASE_URL or POSTGRES_HOST.
+#
+# Required variables: ORIGIN, ENCRYPTION_KEY, and POSTGRES_PASSWORD (or DATABASE_URL).
+#
+# Updating: pull the new image and redeploy this stack (Portainer: "Update the
+# stack" with "Re-pull image"). Migrations run on start. PostgreSQL and the
+# uploads volume are untouched.
+
+name: campaign-ledger
+
+services:
+  campaign-ledger:
+    image: ${LEDGER_IMAGE:-ghcr.io/kollindrake/campaign-ledger}:${LEDGER_TAG:-latest}
+    container_name: campaign-ledger
+    restart: unless-stopped
+    environment:
+      HOST: 0.0.0.0
+      PORT: ${PORT:-3000}
+      ORIGIN: ${ORIGIN:?set ORIGIN to the address people open, e.g. https://ledger.example.com}
+      # Database: DATABASE_URL wins; otherwise the POSTGRES_* parts are used.
+      DATABASE_URL: ${DATABASE_URL:-}
+      POSTGRES_HOST: ${POSTGRES_HOST:-campaign-ledger-db}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      POSTGRES_DB: ${POSTGRES_DB:-campaign_ledger}
+      POSTGRES_USER: ${POSTGRES_USER:-ledger}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      POSTGRES_SSLMODE: ${POSTGRES_SSLMODE:-}
+      # Encrypts two-factor secrets. Generate once, back it up, never change it.
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?set ENCRYPTION_KEY (openssl rand -base64 32)}
+      # Campaign Owner setup: true for the first start only (the setup code is in the logs).
+      INITIAL_SETUP_ENABLED: ${INITIAL_SETUP_ENABLED:-false}
+      INITIAL_SETUP_TOKEN: ${INITIAL_SETUP_TOKEN:-}
+      GM_SETUP_ENABLED: ${GM_SETUP_ENABLED:-}
+      DEMO_MODE: ${DEMO_MODE:-false}
+      LEDGER_CAMPAIGN_NAME: ${LEDGER_CAMPAIGN_NAME:-}
+      UPLOAD_DIR: /app/uploads
+      MAX_UPLOAD_SIZE_MB: ${MAX_UPLOAD_SIZE_MB:-50}
+      INVITE_EXPIRY_HOURS: ${INVITE_EXPIRY_HOURS:-72}
+      SESSION_DAYS: ${SESSION_DAYS:-14}
+      SESSION_IDLE_HOURS: ${SESSION_IDLE_HOURS:-168}
+      MIGRATE_ON_START: ${MIGRATE_ON_START:-true}
+      TZ: ${TZ:-UTC}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      # Behind a reverse proxy (see DEPLOYMENT.md, "Reverse proxies")
+      ADDRESS_HEADER: ${ADDRESS_HEADER:-}
+      XFF_DEPTH: ${XFF_DEPTH:-}
+      PROTOCOL_HEADER: ${PROTOCOL_HEADER:-}
+      HOST_HEADER: ${HOST_HEADER:-}
+    ports:
+      - '${LEDGER_BIND:-0.0.0.0}:${LEDGER_PORT:-3000}:${PORT:-3000}'
+    volumes:
+      - uploads:/app/uploads
+    networks:
+      - campaign-ledger
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 40s
+
+volumes:
+  uploads:
+    name: campaign-ledger-uploads
+
+networks:
+  campaign-ledger:
+    external: true

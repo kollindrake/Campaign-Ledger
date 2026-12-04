@@ -26,7 +26,7 @@ To release:
 2. Merge `develop` into `main` with a pull request.
 3. Tag `main`: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 
-The release workflow then runs the checks, tests and PostgreSQL migration tests again, publishes `ghcr.io/kollindrake/campaign-ledger:X.Y.Z` (plus `X.Y` and `latest`), and creates the GitHub release.
+The container workflow (`.github/workflows/container.yml`) then runs the checks, tests, PostgreSQL migration tests and a container smoke test again, publishes `ghcr.io/kollindrake/campaign-ledger:vX.Y.Z` (plus `X.Y.Z`, `X.Y`, `latest` and `sha-…`, for amd64 and arm64), and creates the GitHub release. Every push to `develop` publishes `:dev`.
 
 ## Data versions and migrations
 

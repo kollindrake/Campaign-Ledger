@@ -5,13 +5,18 @@ import { CURRENT_VERSION, migrate } from './migrations';
 import { createInitial } from './instance';
 import type { Db } from './db/connect';
 import type { Snapshot } from './db/ledger';
+import { databaseUrl, isProduction, truthy, uploadDirSetting } from './env';
 
 // The ledger store. The whole ledger is held in memory and read
 // synchronously through db(); every change goes through mutate(). Two
 // backends persist it:
 //
-// - PostgreSQL (when DATABASE_URL is set): the production path. initStore()
-//   loads the ledger at startup; each mutate() turns the change into a change
+// - PostgreSQL (DATABASE_URL, or POSTGRES_HOST and friends; see ./env): the
+//   only store in production (NODE_ENV=production refuses to start without
+//   it, and never falls back to the file). initStore() runs the start-up
+//   sequence (wait for the database, take the writer lock, apply pending
+//   migrations, verify the schema, check the encryption key) and loads the
+//   ledger; each mutate() turns the change into a change
 //   set (rows that differ from the last save) and queues it. The queue writes
 //   one transaction per change, in order. The request hook awaits
 //   flushWrites() before sending a response, so nothing is reported saved
@@ -21,8 +26,8 @@ import type { Snapshot } from './db/ledger';
 //   doesn't have. An advisory lock keeps a second web process off the same
 //   database. See docs/production/architecture.md.
 //
-// - JSON file (no DATABASE_URL): local development and the original
-//   behaviour. data/ledger.json by default, rewritten after every change.
+// - JSON file (no database configured, not production): local development
+//   only (`npm run dev`). data/ledger.json by default, rewritten after every change.
 //   Older files are migrated in place after a copy is saved next to them as
 //   ledger.json.v<N>.bak. A file from a newer build is never overwritten.
 //
@@ -35,7 +40,7 @@ const FILE = process.env.LEDGER_DATA ?? path.resolve('data/ledger.json');
 let cache: LedgerData | null = null;
 
 export type Backend = 'json' | 'postgres';
-export const backend: Backend = process.env.DATABASE_URL ? 'postgres' : 'json';
+export const backend: Backend = databaseUrl() ? 'postgres' : 'json';
 
 // ---------- JSON file ----------
 
@@ -102,42 +107,97 @@ let initPromise: Promise<void> | null = null;
 /** Advisory lock key held by the one web process that owns the ledger ("LEDGER" in ASCII). */
 export const WRITER_LOCK = 0x4c4544474552;
 
+/** Startup steps, for logs and the readiness endpoint. */
+export type StartupStep = 'idle' | 'connecting' | 'locking' | 'migrating' | 'verifying' | 'loading' | 'ready' | 'failed';
+let step: StartupStep = 'idle';
+export const startupStep = () => step;
+
+const log = (msg: string) => console.log(`[startup] ${msg}`);
+
 /**
- * Load the ledger before serving. With PostgreSQL this connects (with
- * retries), refuses to run on an unmigrated schema, takes the writer lock and
- * reads everything into memory. With the JSON file it just loads it.
+ * Load the ledger before serving. With PostgreSQL this is the start-up
+ * sequence: wait for the database (bounded exponential backoff), take the
+ * writer lock (waiting for a container that is still shutting down), apply
+ * pending schema migrations (MIGRATE_ON_START, default on; Kysely holds its
+ * own migration lock), verify the schema, bring stored data up to this
+ * build's data version, check the encryption key and read everything into
+ * memory. With the JSON file (development only) it just loads it.
  */
-export function initStore(opts: { db?: Db; exitOnWriteFailure?: boolean } = {}): Promise<void> {
+export function initStore(opts: { db?: Db; exitOnWriteFailure?: boolean; migrate?: boolean; checkKey?: boolean } = {}): Promise<void> {
 	initPromise ??= (async () => {
 		if (backend === 'json' && !opts.db) {
+			if (isProduction()) throw new Error('No database configured. Production never uses the JSON file store (see DEPLOYMENT.md).');
 			db();
+			step = 'ready';
 			return;
 		}
-		const { connect, waitForDb, pendingMigrations } = await import('./db/connect');
-		const ledger = await import('./db/ledger');
-		const { upgradeStoredData, writeFresh } = await import('./db/import');
-		const conn = opts.db ?? connect(process.env.DATABASE_URL!, { applicationName: 'campaign-ledger-web' });
-		await waitForDb(conn);
-		const pending = await pendingMigrations(conn);
-		if (pending.length) throw new Error(`Database schema is not up to date (pending: ${pending.join(', ')}). Run the migrate command first.`);
-		if (!opts.db) await holdWriterLock();
-		const from = await upgradeStoredData(conn);
-		if (from !== null) console.log(`[ledger] upgraded stored data from version ${from} to ${CURRENT_VERSION}`);
-		let loaded = await ledger.loadLedger(conn);
-		if (!loaded) {
-			// An empty database is a new installation: start blank (or the demo in demonstration mode).
-			const { data: fresh, demo } = createInitial();
-			await writeFresh(conn, fresh);
-			console.log(demo ? `[ledger] demonstration mode: wrote the ${demo} demo campaign to an empty database` : '[ledger] new installation: started an empty campaign');
-			loaded = (await ledger.loadLedger(conn))!;
+		try {
+			await startPostgres(opts);
+			step = 'ready';
+		} catch (e) {
+			step = 'failed';
+			throw e;
 		}
-		cache = loaded.data;
-		gen++;
-		pgState = { db: conn, snapshot: loaded.snapshot, tail: Promise.resolve(), failed: null, diff: ledger.diff, apply: ledger.applyChanges };
-		exitOnFailure = opts.exitOnWriteFailure ?? !opts.db;
-		if (!opts.db) process.once('sveltekit:shutdown', () => void closeStore());
 	})();
 	return initPromise;
+}
+
+async function startPostgres(opts: { db?: Db; exitOnWriteFailure?: boolean; migrate?: boolean; checkKey?: boolean }) {
+	const { connect, waitForDb, pendingMigrations, migrateSchema, verifySchema } = await import('./db/connect');
+	const ledger = await import('./db/ledger');
+	const { upgradeStoredData, writeFresh } = await import('./db/import');
+	const url = databaseUrl();
+	step = 'connecting';
+	const conn = opts.db ?? connect(url!, { applicationName: 'campaign-ledger-web', max: Number(process.env.DATABASE_POOL_MAX) || 10 });
+	await waitForDb(conn, { attempts: Number(process.env.DATABASE_CONNECT_RETRIES) || 30 });
+	if (!opts.db) {
+		step = 'locking';
+		await holdWriterLock(url!);
+	}
+	const migrate = opts.migrate ?? (!opts.db && (!process.env.MIGRATE_ON_START?.trim() || truthy(process.env.MIGRATE_ON_START)));
+	if (migrate) {
+		step = 'migrating';
+		const applied = await migrateSchema(conn);
+		log(applied.length ? `applied schema migrations: ${applied.join(', ')}` : 'schema is up to date');
+	}
+	step = 'verifying';
+	const pending = await pendingMigrations(conn);
+	if (pending.length) throw new Error(`Database schema is not up to date (pending: ${pending.join(', ')}). Run the migrate command, or leave MIGRATE_ON_START on.`);
+	await verifySchema(conn);
+	step = 'loading';
+	const from = await upgradeStoredData(conn);
+	if (from !== null) log(`upgraded stored data from version ${from} to ${CURRENT_VERSION}`);
+	let loaded = await ledger.loadLedger(conn);
+	if (!loaded) {
+		// An empty database is a new installation: start blank (or the demo in demonstration mode).
+		const { data: fresh, demo } = createInitial();
+		await writeFresh(conn, fresh);
+		log(demo ? `demonstration mode: wrote the ${demo} demo campaign to an empty database` : 'new installation: started an empty campaign');
+		loaded = (await ledger.loadLedger(conn))!;
+	}
+	if (opts.checkKey ?? !opts.db) await checkEncryptionKey(conn, ledger);
+	cache = loaded.data;
+	gen++;
+	pgState = { db: conn, snapshot: loaded.snapshot, tail: Promise.resolve(), failed: null, diff: ledger.diff, apply: ledger.applyChanges };
+	exitOnFailure = opts.exitOnWriteFailure ?? !opts.db;
+	if (!opts.db) process.once('sveltekit:shutdown', () => void closeStore());
+}
+
+/**
+ * The first start stores a value sealed with the encryption key; later
+ * starts refuse to run with a key that can't open it. Two-factor secrets
+ * sealed with the old key would otherwise stop working without warning.
+ */
+async function checkEncryptionKey(conn: Db, ledger: typeof import('./db/ledger')) {
+	const { keyCheckValue, keyMatches } = await import('./auth/secret-box');
+	// stored as an object: a bare JSON string would come back already parsed
+	const stored = await ledger.getMeta<{ sealed: string }>(conn, 'encryption_key_check');
+	if (stored === null) {
+		await ledger.setMeta(conn, 'encryption_key_check', { sealed: keyCheckValue() });
+		log('recorded a check value for the encryption key');
+	} else if (!keyMatches(stored.sealed)) {
+		throw new Error('ENCRYPTION_KEY does not match the key this database was set up with. Use the original key (see DEPLOYMENT.md, "Encryption key").');
+	}
 }
 
 let exitOnFailure = true;
@@ -157,21 +217,48 @@ export async function closeStore(): Promise<void> {
 	}
 }
 
-/** A dedicated connection holding a session-level advisory lock for the life of the process. */
-async function holdWriterLock() {
+/**
+ * A dedicated connection holding a session-level advisory lock for the life
+ * of the process. While another process holds it (an old container still
+ * shutting down during an update) keep trying for WRITER_LOCK_WAIT_SECONDS
+ * (default 90) before giving up.
+ */
+async function holdWriterLock(url: string) {
 	const pg = (await import('pg')).default;
-	const client = new pg.Client({ connectionString: process.env.DATABASE_URL, application_name: 'campaign-ledger-writer-lock' });
-	await client.connect();
-	const r = await client.query('select pg_try_advisory_lock($1) as ok', [WRITER_LOCK]);
-	if (!r.rows[0].ok) {
+	const waitMs = (Number(process.env.WRITER_LOCK_WAIT_SECONDS) || 90) * 1000;
+	const until = Date.now() + waitMs;
+	for (let attempt = 1; ; attempt++) {
+		const client = new pg.Client({ connectionString: url, application_name: 'campaign-ledger-writer-lock' });
+		await client.connect();
+		const r = await client.query('select pg_try_advisory_lock($1) as ok', [WRITER_LOCK]);
+		if (r.rows[0].ok) {
+			// Losing this connection means another process could take over: stop.
+			client.on('error', (e) => !closing && fail(new Error(`writer lock connection lost: ${e.message}`)));
+			client.on('end', () => !closing && pgState && !pgState.failed && fail(new Error('writer lock connection closed')));
+			lockClient = client;
+			return;
+		}
 		await client.end();
-		throw new Error('Another Campaign Ledger web process already owns this database. Run one web container per database.');
+		if (Date.now() >= until) throw new Error('Another Campaign Ledger web process already owns this database. Run one web container per database.');
+		if (attempt === 1) log('another Campaign Ledger process holds the database; waiting for it to stop');
+		await new Promise((r) => setTimeout(r, 3000));
 	}
-	// Losing this connection means another process could take over: stop.
-	client.on('error', (e) => !closing && fail(new Error(`writer lock connection lost: ${e.message}`)));
-	client.on('end', () => !closing && pgState && !pgState.failed && fail(new Error('writer lock connection closed')));
-	lockClient = client;
 }
+
+/**
+ * Errors worth retrying: the connection dropped or the server is restarting
+ * (SQLSTATE classes 08 and 57P, or a network error with no SQLSTATE).
+ * Constraint violations and other data errors are not retried.
+ */
+export function isTransient(e: unknown): boolean {
+	const code = (e as { code?: unknown })?.code;
+	if (typeof code !== 'string') return true;
+	if (/^[0-9A-Z]{5}$/.test(code)) return code.startsWith('08') || code.startsWith('57P') || code === '53300';
+	return true; // ECONNREFUSED, ECONNRESET, ETIMEDOUT, ...
+}
+
+/** Delays between attempts when a save meets a transient error (about 30 s in all). */
+export const SAVE_RETRY_MS = [500, 1000, 2000, 4000, 8000, 15000];
 
 function fail(e: Error) {
 	if (!pgState || pgState.failed) return;
@@ -188,10 +275,20 @@ function queueWrite(data: LedgerData) {
 	s.snapshot = changes.next;
 	s.tail = s.tail.then(async () => {
 		if (s.failed) return;
-		try {
-			await s.db.transaction().execute((trx) => s.apply(trx, changes));
-		} catch (e) {
-			fail(e as Error);
+		for (let attempt = 0; ; attempt++) {
+			try {
+				await s.db.transaction().execute((trx) => s.apply(trx, changes));
+				if (attempt) console.log(`[ledger] saved after ${attempt} retr${attempt === 1 ? 'y' : 'ies'}`);
+				return;
+			} catch (e) {
+				if (attempt < SAVE_RETRY_MS.length && isTransient(e)) {
+					console.warn(`[ledger] save failed (${(e as Error).message}); retrying in ${SAVE_RETRY_MS[attempt]} ms`);
+					await new Promise((r) => setTimeout(r, SAVE_RETRY_MS[attempt]));
+					continue;
+				}
+				fail(e as Error);
+				return;
+			}
 		}
 	});
 }
@@ -206,7 +303,7 @@ export async function flushWrites(): Promise<void> {
 /** For the health check. */
 export async function storeHealth(): Promise<{ ok: boolean; backend: Backend; detail: string }> {
 	if (backend === 'json' && !pgState) return { ok: !!cache, backend, detail: cache ? 'loaded' : 'not loaded' };
-	if (!pgState) return { ok: false, backend: 'postgres', detail: 'starting' };
+	if (!pgState) return { ok: false, backend: 'postgres', detail: step === 'failed' ? 'start-up failed' : 'starting' };
 	if (pgState.failed) return { ok: false, backend: 'postgres', detail: 'a save failed' };
 	try {
 		await pgState.db.selectNoFrom((eb) => eb.lit(1).as('ok')).execute();
@@ -245,9 +342,9 @@ export function mutate<T>(fn: (data: LedgerData) => T): T {
 	return result;
 }
 
-/** Directory for uploaded files (banner images), next to the data file. */
+/** Directory for uploaded files (UPLOAD_DIR; by default next to the JSON data file). */
 export function uploadsDir(): string {
-	return process.env.LEDGER_UPLOADS ?? path.join(path.dirname(FILE), 'uploads');
+	return uploadDirSetting() ?? path.join(path.dirname(FILE), 'uploads');
 }
 
 /** Tests only: forget the cached data so the next db() reads the file again (simulates a restart). */
@@ -257,6 +354,7 @@ export function __reload() {
 	persist = true;
 	pgState = null;
 	initPromise = null;
+	step = 'idle';
 }
 
 /** Tests only: swap in an in-memory dataset (and stop writing to disk). */

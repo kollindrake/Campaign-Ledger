@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { uploadsDir } from '../store';
+import { maxUploadBytes } from '../env';
 
 // The map asset store: map images and marker images, on disk next to the
 // other uploads (uploads/maps/<world id>/<content hash>.<ext>). Files are
@@ -14,6 +15,8 @@ import { uploadsDir } from '../store';
 // refused (it can carry script).
 
 export const MAX_MAP_IMAGE = 24 * 1024 * 1024;
+/** The map image limit: 24 MB, or MAX_UPLOAD_SIZE_MB when that is lower. */
+export const maxMapImage = () => Math.min(MAX_MAP_IMAGE, maxUploadBytes() ?? MAX_MAP_IMAGE);
 export const MAX_MARKER_IMAGE = 5 * 1024 * 1024;
 /** Above this many pixels the browser can struggle; tiled rendering (later phase) takes over. */
 export const MAX_MAP_PIXELS = 400_000_000;
@@ -81,7 +84,7 @@ function sized(ext: ImageInfo['ext'], width: number, height: number): ImageInfo 
 const worldDir = (worldId: string) => path.join(uploadsDir(), 'maps', worldId.replace(/[^a-z0-9_-]/gi, ''));
 
 /** Store an uploaded image. Returns its file name and size, or a message for the person uploading. */
-export function saveMapAsset(worldId: string, bytes: Buffer, maxBytes = MAX_MAP_IMAGE): ({ file: string; bytes: number } & ImageInfo) | { error: string } {
+export function saveMapAsset(worldId: string, bytes: Buffer, maxBytes = maxMapImage()): ({ file: string; bytes: number } & ImageInfo) | { error: string } {
 	if (!bytes.length) return { error: 'Choose an image file.' };
 	if (bytes.length > maxBytes) return { error: `Images can be up to ${Math.round(maxBytes / 1024 / 1024)} MB.` };
 	const info = imageInfo(bytes);

@@ -11,12 +11,16 @@ import { newId } from '#lib/server/auth/tokens';
 import { endSession, SESSION_COOKIE } from '#lib/server/auth/sessions';
 import { completeSignIn } from '#lib/server/auth/signin';
 import { ensureAvatar } from '#lib/server/avatars';
+import { retireSetupCode, setupCodeMatches } from '#lib/server/auth/setup-code';
 
-// Campaign Owner setup (the first account). Exists only while GM_SETUP_ENABLED=true (or the old
-// ADMIN_SETUP_ENABLED); otherwise
+// Campaign Owner setup (the first account). Exists only while
+// INITIAL_SETUP_ENABLED=true (or the older GM_SETUP_ENABLED/ADMIN_SETUP_ENABLED); otherwise
 // both the page and its form answer 404, exactly like a page that doesn't
 // exist. Even when enabled it closes for good once the Campaign Owner account
 // exists (checked again inside the write, so two submissions can't both win).
+// Creating the Owner also needs the one-time setup code printed in the server
+// log (or INITIAL_SETUP_TOKEN), so only someone who runs the server can claim
+// it (see #lib/server/auth/setup-code).
 //
 // A ledger from before accounts has a game master profile with no password;
 // setup takes it over, so their memberships, bookmarks and drafts carry on.
@@ -27,7 +31,7 @@ function guard() {
 	if (!gmSetupEnabled()) error(404, 'Not found');
 }
 
-export const load = ({ locals }) => {
+export const load = ({ locals, url }) => {
 	guard();
 	const data = db();
 	const claim = setupClaim(data);
@@ -36,7 +40,8 @@ export const load = ({ locals }) => {
 		closed: ownerExists(data),
 		signedIn: !!locals.user,
 		claimName: claim?.name ?? null,
-		minLength: minLength()
+		minLength: minLength(),
+		code: url.searchParams.get('code') ?? ''
 	};
 };
 
@@ -46,10 +51,15 @@ export const actions = {
 		const ip = clientIp(event);
 		const wait = limits.setup.hit(ip);
 		const form = await event.request.formData();
-		const values = { username: normUsername(form.get('username')), email: normEmail(form.get('email')) };
+		const code = String(form.get('code') ?? '');
+		const values = { username: normUsername(form.get('username')), email: normEmail(form.get('email')), code };
 		if (wait) return fail(429, { values, errors: {} as Record<string, string>, error: waitMessage(wait) });
 		const data = db();
 		if (ownerExists(data)) return fail(409, { values, errors: {} as Record<string, string>, error: CLOSED });
+		if (!setupCodeMatches(code)) {
+			const message = code.trim() ? "That setup code isn't right. Copy it from the server log again." : 'Enter the setup code from the server log.';
+			return fail(403, { values: { ...values, code: '' }, errors: { code: message } as Record<string, string>, error: null });
+		}
 
 		const claim = setupClaim(data);
 		const name = claim?.name ?? values.username;
@@ -80,6 +90,7 @@ export const actions = {
 			return user;
 		});
 		if (result === 'closed') return fail(409, { values, errors: {} as Record<string, string>, error: CLOSED });
+		retireSetupCode();
 		// signed straight in, then on to two-factor setup: the Campaign Owner
 		// can open nothing else until it's done (see hooks.server.ts)
 		endSession(event.cookies.get(SESSION_COOKIE));

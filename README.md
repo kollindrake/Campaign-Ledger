@@ -13,11 +13,11 @@ npm install
 npm run dev          # http://localhost:5173
 ```
 
-Open **http://localhost:5173/**. You'll get the sign-in page. A new installation has no accounts, so the first time start it with `GM_SETUP_ENABLED=true npm run dev` and use **Create Game Master Account** on the sign-in page. See [Accounts and sign-in](#accounts-and-sign-in).
+Open **http://localhost:5173/**. You'll get the sign-in page. A new installation has no accounts, so the first time start it with `INITIAL_SETUP_ENABLED=true npm run dev`, use **Create Campaign Owner Account** on the sign-in page, and enter the setup code printed in the terminal. See [Accounts and sign-in](#accounts-and-sign-in).
 
 ### Production (PostgreSQL and Docker)
 
-Without `DATABASE_URL` the app keeps everything in `data/ledger.json`, as before. With it, PostgreSQL is the store. To self-host with Docker Compose or Portainer, and to move an existing `ledger.json` into PostgreSQL, see [docs/production/deployment.md](docs/production/deployment.md). Design and decisions: [docs/production/architecture.md](docs/production/architecture.md); P0 status: [docs/production/gap-analysis.md](docs/production/gap-analysis.md).
+In production (the Docker image) PostgreSQL is the only store. `npm run dev` without a database keeps using `data/ledger.json` for development. To self-host with Portainer or Docker Compose (separate app and database stacks, published image `ghcr.io/kollindrake/campaign-ledger`), move an existing `ledger.json` into PostgreSQL, and back up or restore, see [DEPLOYMENT.md](DEPLOYMENT.md). Design and decisions: [docs/production/architecture.md](docs/production/architecture.md); P0 status: [docs/production/gap-analysis.md](docs/production/gap-analysis.md).
 
 Put it behind HTTPS (a reverse proxy) before exposing it to the internet.
 
