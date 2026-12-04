@@ -53,6 +53,7 @@ function printReport(r: ImportReport) {
 		if (r.issues.length > 200) console.log(`  … and ${r.issues.length - 200} more`);
 	}
 	if (r.verified?.mismatches.length) for (const m of r.verified.mismatches) console.log(`  mismatch: ${m}`);
+	if (r.replacedBlank) console.log('Replaced the empty starter campaign the app created on its first start.');
 	console.log(r.ok ? (r.dryRun ? 'Dry run OK: nothing was written.' : 'Import OK: every row read back identically.') : `Import FAILED: ${r.error}`);
 }
 
@@ -119,11 +120,16 @@ async function main(argv: string[]) {
 				if ((await pendingMigrations(db)).length) throw new Error('Run "migrate" before importing.');
 				if (!dryRun) {
 					// Keep an untouched copy before anything else; the source is never modified.
+					// (best effort: the source may sit on a read-only mount, and is only ever read)
 					const dir = process.env.LEDGER_BACKUP_DIR ?? path.dirname(path.resolve(file));
-					fs.mkdirSync(dir, { recursive: true });
 					const copy = path.join(dir, `${path.basename(file)}.pre-postgres-${new Date().toISOString().replace(/[:.]/g, '-')}.bak`);
-					fs.writeFileSync(copy, text, { flag: 'wx', mode: 0o600 });
-					console.log(`Backed up the source to ${copy}`);
+					try {
+						fs.mkdirSync(dir, { recursive: true });
+						fs.writeFileSync(copy, text, { flag: 'wx', mode: 0o600 });
+						console.log(`Backed up the source to ${copy}`);
+					} catch (e) {
+						console.log(`Could not write a backup copy to ${dir} (${(e as NodeJS.ErrnoException).code}); the source file is left untouched.`);
+					}
 				}
 				const report = await withWriterLock(db, () => importLedger(db, text, { dryRun, source: path.basename(file) }));
 				printReport(report);

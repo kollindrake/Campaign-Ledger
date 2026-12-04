@@ -123,7 +123,7 @@ const log = (msg: string) => console.log(`[startup] ${msg}`);
  * build's data version, check the encryption key and read everything into
  * memory. With the JSON file (development only) it just loads it.
  */
-export function initStore(opts: { db?: Db; exitOnWriteFailure?: boolean; migrate?: boolean } = {}): Promise<void> {
+export function initStore(opts: { db?: Db; exitOnWriteFailure?: boolean; migrate?: boolean; checkKey?: boolean } = {}): Promise<void> {
 	initPromise ??= (async () => {
 		if (backend === 'json' && !opts.db) {
 			if (isProduction()) throw new Error('No database configured. Production never uses the JSON file store (see DEPLOYMENT.md).');
@@ -142,7 +142,7 @@ export function initStore(opts: { db?: Db; exitOnWriteFailure?: boolean; migrate
 	return initPromise;
 }
 
-async function startPostgres(opts: { db?: Db; exitOnWriteFailure?: boolean; migrate?: boolean }) {
+async function startPostgres(opts: { db?: Db; exitOnWriteFailure?: boolean; migrate?: boolean; checkKey?: boolean }) {
 	const { connect, waitForDb, pendingMigrations, migrateSchema, verifySchema } = await import('./db/connect');
 	const ledger = await import('./db/ledger');
 	const { upgradeStoredData, writeFresh } = await import('./db/import');
@@ -175,7 +175,7 @@ async function startPostgres(opts: { db?: Db; exitOnWriteFailure?: boolean; migr
 		log(demo ? `demonstration mode: wrote the ${demo} demo campaign to an empty database` : 'new installation: started an empty campaign');
 		loaded = (await ledger.loadLedger(conn))!;
 	}
-	if (!opts.db) await checkEncryptionKey(conn, ledger);
+	if (opts.checkKey ?? !opts.db) await checkEncryptionKey(conn, ledger);
 	cache = loaded.data;
 	gen++;
 	pgState = { db: conn, snapshot: loaded.snapshot, tail: Promise.resolve(), failed: null, diff: ledger.diff, apply: ledger.applyChanges };
@@ -190,11 +190,12 @@ async function startPostgres(opts: { db?: Db; exitOnWriteFailure?: boolean; migr
  */
 async function checkEncryptionKey(conn: Db, ledger: typeof import('./db/ledger')) {
 	const { keyCheckValue, keyMatches } = await import('./auth/secret-box');
-	const stored = await ledger.getMeta<string>(conn, 'encryption_key_check');
+	// stored as an object: a bare JSON string would come back already parsed
+	const stored = await ledger.getMeta<{ sealed: string }>(conn, 'encryption_key_check');
 	if (stored === null) {
-		await ledger.setMeta(conn, 'encryption_key_check', keyCheckValue());
+		await ledger.setMeta(conn, 'encryption_key_check', { sealed: keyCheckValue() });
 		log('recorded a check value for the encryption key');
-	} else if (!keyMatches(stored)) {
+	} else if (!keyMatches(stored.sealed)) {
 		throw new Error('ENCRYPTION_KEY does not match the key this database was set up with. Use the original key (see DEPLOYMENT.md, "Encryption key").');
 	}
 }

@@ -5,7 +5,7 @@
 // Management, the audit log, the dashboard (activity, roster) and page
 // history; a player manages their own avatar too.
 // Usage: start the app on a NEW data file with the demo and setup switched on, e.g.
-//   LEDGER_DATA=/tmp/avatars/ledger.json LEDGER_DEMO=true GM_SETUP_ENABLED=true npm run dev
+//   LEDGER_DATA=/tmp/avatars/ledger.json LEDGER_DEMO=true INITIAL_SETUP_ENABLED=true INITIAL_SETUP_TOKEN=verify-setup-code-0000 npm run dev
 // then
 //   BASE_URL=http://localhost:5173 node scripts/verify-avatars.mjs
 // Needs Playwright with Chromium. Writes screenshots to ./test-results/avatars.
@@ -16,6 +16,8 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:5173';
+// the server must be started with the same INITIAL_SETUP_TOKEN (the /setup code)
+const SETUP_CODE = process.env.INITIAL_SETUP_TOKEN ?? 'verify-setup-code-0000';
 const OUT = 'test-results/avatars';
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -64,7 +66,7 @@ const PW = 'a long admin passphrase';
 
 // ---- Game Master setup (takes over the demo's game master profile) ----
 const gm = await newPage();
-await gm.goto(`${BASE}/setup`);
+await gm.goto(`${BASE}/setup?code=${SETUP_CODE}`);
 await ready(gm);
 await gm.fill('#username', 'ada');
 await gm.fill('#email', 'ada@example.test');

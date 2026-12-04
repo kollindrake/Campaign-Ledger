@@ -6,7 +6,7 @@
 // two-factor reset, suspension, refusing privilege escalation and two-factor
 // bypass through direct requests, and the progressive sign-in pause.
 // Usage: start the app on a NEW, empty data file with setup switched on, e.g.
-//   LEDGER_DATA=/tmp/sec/ledger.json GM_SETUP_ENABLED=true npm run dev
+//   LEDGER_DATA=/tmp/sec/ledger.json INITIAL_SETUP_ENABLED=true INITIAL_SETUP_TOKEN=verify-setup-code-0000 npm run dev
 // then
 //   BASE_URL=http://localhost:5173 node scripts/verify-security.mjs
 // Needs Playwright with Chromium. Writes screenshots to ./test-results/security.
@@ -20,6 +20,8 @@ const { chromium } = require('playwright');
 const { TOTP, Secret } = require('otpauth');
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:5173';
+// the server must be started with the same INITIAL_SETUP_TOKEN (the /setup code)
+const SETUP_CODE = process.env.INITIAL_SETUP_TOKEN ?? 'verify-setup-code-0000';
 const OUT = 'test-results/security';
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -108,7 +110,7 @@ const PW = 'a long owner passphrase';
 
 // ---- Campaign Owner setup with the password rules ----
 const gm = await newPage();
-await gm.goto(`${BASE}/setup`);
+await gm.goto(`${BASE}/setup?code=${SETUP_CODE}`);
 await ready(gm);
 await check('setup is for the Campaign Owner', async () => (await gm.locator('h1').innerText()).includes('Campaign Owner'));
 await gm.fill('#username', 'ada');
@@ -126,7 +128,7 @@ await check('the minimum length is 8, and the page counts what is missing', asyn
 	(await gm.locator('#password').getAttribute('minlength')) === '8' && (await gm.locator('p.live').innerText()).includes('1 more character needed (at least 8)')
 );
 await check('the server refuses 7 characters too', async () => {
-	const r = await act(gm, `${BASE}/setup`, { username: 'ada', email: 'ada@example.test', password: 'Zq7!wb3', confirm: 'Zq7!wb3' });
+	const r = await act(gm, `${BASE}/setup`, { code: SETUP_CODE, username: 'ada', email: 'ada@example.test', password: 'Zq7!wb3', confirm: 'Zq7!wb3' });
 	return refused(r) && JSON.stringify(r).includes('at least 8');
 });
 await check('a long password is not cut short: no maxlength on the field', async () => (await gm.locator('#password').getAttribute('maxlength')) === null);

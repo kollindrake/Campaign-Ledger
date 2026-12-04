@@ -1,46 +1,67 @@
 # syntax=docker/dockerfile:1
-# Campaign Ledger: one image, two roles (web; ops CLI for migrate/import/export).
-# Base images are pinned to exact versions; bump them deliberately.
+# Campaign Ledger production image: ghcr.io/kollindrake/campaign-ledger
+#
+# One image, two uses:
+#   web app (default command)   node scripts/start.js
+#   operations CLI              node build-cli/ledger.js <migrate|status|import-json|export-json>
+#
+# The build stages run on the build machine's own platform: the app and all
+# its dependencies are JavaScript or WebAssembly (.npmrc cpu=wasm32, no native
+# binaries), so their output is the same for amd64 and arm64. Only the small
+# runtime stage is per-platform. Base images are pinned; bump them on purpose.
 
 ARG NODE_IMAGE=node:22.23.5-bookworm-slim
 
 # ---- build: install everything from the lockfile and build server + CLI ----
-FROM ${NODE_IMAGE} AS build
+FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS build
 WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 # .npmrc installs WebAssembly tool builds (cpu=wasm32): the same tooling as on
-# Windows machines that block native binaries. No install scripts run.
+# Windows machines that block native binaries.
 RUN npm ci --no-audit --no-fund
 COPY . .
 RUN npm run build
 
-# ---- prod-deps: runtime dependencies only ----
-FROM ${NODE_IMAGE} AS prod-deps
+# ---- prod-deps: runtime dependencies only (no dev tools in the image) ----
+FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS prod-deps
 WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 
 # ---- runtime ----
 FROM ${NODE_IMAGE} AS runtime
+ARG VERSION=dev
+ARG REVISION=unknown
+LABEL org.opencontainers.image.title="Campaign Ledger" \
+      org.opencontainers.image.source="https://github.com/kollindrake/Campaign-Ledger" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${REVISION}"
 ENV NODE_ENV=production \
+    HOST=0.0.0.0 \
     PORT=3000 \
-    LEDGER_UPLOADS=/data/uploads \
-    LEDGER_KEY_FILE=/data/keys/secret.key \
-    LEDGER_BACKUP_DIR=/backups
+    UPLOAD_DIR=/app/uploads \
+    LEDGER_BACKUP_DIR=/tmp \
+    LEDGER_VERSION=${VERSION}
 WORKDIR /app
 COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/build ./build
 COPY --from=build --chown=node:node /app/build-cli ./build-cli
 COPY --chown=node:node package.json ./
 COPY --chown=node:node scripts/start.js ./scripts/start.js
-RUN mkdir -p /data/uploads /data/keys /backups && chown -R node:node /data /backups
+# The only writable place the app needs: uploaded images (mount a volume here).
+# npm and corepack are not needed to run the app: drop them (size, attack surface).
+RUN mkdir -p /app/uploads && chown node:node /app/uploads \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+           /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 # Run as the unprivileged "node" user (uid 1000) from the base image.
 USER node
-VOLUME ["/data"]
+VOLUME ["/app/uploads"]
 EXPOSE 3000
-HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
-# adapter-node shuts down gracefully on SIGTERM; the store then commits queued
-# changes and disconnects (see src/lib/server/store.ts).
+# Healthy = started, migrations applied, and PostgreSQL answering (/api/ready).
+# /api/health answers as long as the process runs.
+HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=3 \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+# adapter-node finishes in-flight requests on SIGTERM; the store then commits
+# queued changes and disconnects (src/lib/server/store.ts).
 STOPSIGNAL SIGTERM
 CMD ["node", "scripts/start.js"]

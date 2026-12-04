@@ -8,27 +8,28 @@ Code: `src/lib/server/auth/` (accounts, sessions, invitations, passwords, two-fa
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `GM_SETUP_ENABLED` | `false` | `true` serves `/setup` and, while no Campaign Owner account exists, shows **Create Campaign Owner Account** on the sign-in page. Anything else: no link, and the page and its form answer 404. The old name `ADMIN_SETUP_ENABLED` is still read when `GM_SETUP_ENABLED` is unset (the server log suggests renaming it). |
+| `INITIAL_SETUP_ENABLED` | `false` | `true` serves `/setup` and, while no Campaign Owner account exists, shows **Create Campaign Owner Account** on the sign-in page. Anything else: no link, and the page and its form answer 404. The earlier names `GM_SETUP_ENABLED` and `ADMIN_SETUP_ENABLED` are still read when the newer ones are unset. |
+| `INITIAL_SETUP_TOKEN` | random | The one-time **setup code** `/setup` asks for. Unset: a random code is printed in the server log at start-up (new on every restart). |
 | `INVITE_EXPIRY_HOURS` | `72` | Default lifetime of invitation and password-reset links. Game Masters can also pick 1, 3, 7 or 14 days per link. |
 | `SESSION_DAYS` | `14` | Default for the longest sign-in, in days. |
 | `SESSION_IDLE_HOURS` | `168` | Default for signing out after this many hours without use. |
-| `LEDGER_SECRET_KEY` | unset | Key that encrypts two-factor secrets: 32 bytes as base64 or hex (`openssl rand -base64 32`). Unset: a random key is made in `LEDGER_KEY_FILE`. |
-| `LEDGER_KEY_FILE` | `secret.key` next to the data file; `/data/keys/secret.key` in Docker | Where that key is kept when `LEDGER_SECRET_KEY` is unset. Compose keeps it in the `keys` volume. |
+| `ENCRYPTION_KEY` | unset; **required in production** | Key that encrypts two-factor secrets: 32 bytes as base64 or hex (`openssl rand -base64 32`). Older name `LEDGER_SECRET_KEY`. Outside production, unset means a random key is made in `ENCRYPTION_KEY_FILE`. With PostgreSQL the app refuses to start with a key other than the one the database was set up with. |
+| `ENCRYPTION_KEY_FILE` | `secret.key` next to the data file | Where that key is kept when `ENCRYPTION_KEY` is unset (older name `LEDGER_KEY_FILE`). In production it must already exist. |
 | `PASSWORD_BLOCKLIST_FILE` | unset | Extra passwords to refuse, one per line. |
 | `ADDRESS_HEADER`, `XFF_DEPTH` | unset | Behind a reverse proxy: the header with the client's address (`X-Forwarded-For`) and how many proxies sit in front. Sign-in limits and the audit log use this address, so set it only when the proxy overwrites the header. |
 
 `SESSION_DAYS`, `SESSION_IDLE_HOURS` and `INVITE_EXPIRY_HOURS` are defaults: the Campaign Owner can change each one under Configuration → User Management → **Security**, and that setting wins.
 
-In Docker Compose they go in `.env` (see `.env.example`); `compose.yaml` passes them to the web container.
+In Docker they go in the app stack's environment (see `.env.example` and DEPLOYMENT.md).
 
 ## The Campaign Owner
 
 There is exactly one **Campaign Owner**, above every Game Master. It is the account made at setup.
 
-1. Start with `GM_SETUP_ENABLED=true`.
-2. On the sign-in page choose **Create Campaign Owner Account**: username, email address, password, confirm password.
+1. Start with `INITIAL_SETUP_ENABLED=true`. The server log shows a one-time **setup code**.
+2. On the sign-in page choose **Create Campaign Owner Account**: the setup code, username, email address, password, confirm password.
 3. You are signed in and taken straight to two-factor setup (an authenticator app, then your recovery codes). The Owner always uses two-factor; nothing else opens until it is set up.
-4. Start again with `GM_SETUP_ENABLED=false` (or unset).
+4. Start again with `INITIAL_SETUP_ENABLED=false` (or unset).
 
 Setup refuses once the Owner exists (and the link disappears), checked on the server inside the same write that creates the account, so two submissions can't both succeed. The data enforces it too: in PostgreSQL a unique index (`users_one_owner`) allows one `campaign_owner` row. The server log warns at start-up if setup is still enabled after the Owner exists, or if there is no Owner and setup is off.
 
