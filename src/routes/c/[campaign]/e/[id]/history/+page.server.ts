@@ -5,6 +5,7 @@ import { restoreRevision } from '#lib/server/entries';
 import { diffLines, revisionsOf, versionText } from '#lib/server/revisions';
 import { renderDoc } from '#lib/server/views';
 import { timeAgo } from '#lib/time';
+import { avatarFor } from '#lib/server/avatars';
 
 // A page's history: GM only, because versions include GM secrets.
 function context(params: { campaign: string; id: string }, viewer: App.Locals['viewer']) {
@@ -31,6 +32,7 @@ export const load = ({ params, locals, url }) => {
 			when: timeAgo(r.createdAt, now),
 			at: r.createdAt,
 			by: nameOf(r.createdBy),
+			avatar: avatarFor(data, r.createdBy, nameOf(r.createdBy)),
 			current: i === 0 && versionText(r) === current,
 			restoredFrom: r.restoredFrom ?? null
 		})),
