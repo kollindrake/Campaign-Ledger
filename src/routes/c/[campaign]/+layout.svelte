@@ -104,6 +104,7 @@
 		worldTree: data.worldTree,
 		mode: data.mode,
 		isGm: data.realRole === 'gm',
+		canConfigure: data.canConfigure,
 		hasCharacter: data.role === 'player',
 		shortcut,
 		onSearch: openSearch

@@ -13,17 +13,17 @@ import {
 	normUsername,
 	removeAccount,
 	syncMembership,
-	wouldRemoveLastAdmin
+	wouldRemoveLastGameMaster
 } from '#lib/server/auth/accounts';
 import { expiryChoices, inviteExpiryHours } from '#lib/server/auth/config';
 import { issueInvitation, openInvitation, revokeInvitations } from '#lib/server/auth/invitations';
-import { can, ROLE_LABEL, STATUS_LABEL, statusOf, systemRoleOf } from '#lib/server/auth/permissions';
+import { actorLabel, can, isRole, ROLE_LABEL, ROLES, STATUS_LABEL, statusOf, systemRoleOf } from '#lib/server/auth/permissions';
 import { clientIp } from '#lib/server/auth/request';
 import { revokeSessions } from '#lib/server/auth/sessions';
 import { newId } from '#lib/server/auth/tokens';
 
-// Configuration → User Management. Administrators only: everyone else,
-// including a GM previewing as a player, gets the same 404 as a page that
+// Configuration → User Management. Game Masters only: everyone else,
+// Assistant Game Masters and a GM previewing as a player included, gets the same 404 as a page that
 // doesn't exist. Every action checks again on the server, runs inside one
 // synchronous write (so its checks can't race another request) and is
 // written to the audit log.
@@ -40,7 +40,10 @@ function adminContext(slug: string, viewer: User) {
 export const load = ({ params, locals }) => {
 	const { data, campaign } = adminContext(params.campaign, locals.viewer);
 	const now = Date.now();
-	const nameOf = (id: string | null) => (id ? (data.users.find((u) => u.id === id)?.name ?? 'Deleted account') : 'System');
+	const nameOf = (id: string | null) => {
+		const u = id ? data.users.find((x) => x.id === id) : undefined;
+		return u ? u.name || u.handle : 'Deleted account';
+	};
 	const users = data.users.map((u) => {
 		const inv = openInvitation(data, u.id, now);
 		return {
@@ -60,11 +63,19 @@ export const load = ({ params, locals }) => {
 	const auditLog = (data.auditLog ?? [])
 		.slice(-100)
 		.reverse()
-		.map((a) => ({ id: a.id, at: a.at, action: a.action, actor: nameOf(a.actorId), target: a.targetId ? nameOf(a.targetId) : '', detail: a.detail }));
+		.map((a) => ({
+			id: a.id,
+			at: a.at,
+			action: a.action,
+			// "Display Name (Role)" as they were when it happened; null actor = System
+			actor: a.actorId ? actorLabel(a.actorName ?? nameOf(a.actorId), a.actorRole) : 'System',
+			target: a.targetId ? (a.targetName ?? nameOf(a.targetId)) : '',
+			detail: a.detail
+		}));
 	return {
 		users,
 		auditLog,
-		roles: Object.entries(ROLE_LABEL).map(([id, label]) => ({ id, label })),
+		roles: ROLES.map((id) => ({ id, label: ROLE_LABEL[id] })),
 		statuses: Object.entries(STATUS_LABEL).map(([id, label]) => ({ id, label })),
 		expiry: { choices: expiryChoices(), default: inviteExpiryHours() },
 		campaignName: campaign.name
@@ -80,7 +91,7 @@ async function begin(event: Ev) {
 	return { form, actor: viewer, ip: clientIp(event) };
 }
 
-const roleOf = (v: FormDataEntryValue | null): SystemRole | null => (v === 'admin' || v === 'player' ? v : null);
+const roleOf = (v: FormDataEntryValue | null): SystemRole | null => (isRole(v) ? v : null);
 const hoursOf = (v: FormDataEntryValue | null) => {
 	const n = Number(v);
 	return expiryChoices().some((c) => c.hours === n) ? n : inviteExpiryHours();
@@ -92,7 +103,7 @@ function target(data: LedgerData, id: FormDataEntryValue | null): User | null {
 	return data.users.find((u) => u.id === String(id ?? '')) ?? null;
 }
 
-const LAST_ADMIN = 'This is the only active administrator. Make another account an administrator first.';
+const LAST_GM = 'This is the only active Game Master. Make another account a Game Master first.';
 
 export const actions = {
 	create: async (event) => {
@@ -136,8 +147,8 @@ export const actions = {
 			const role = values.role!;
 			const changes: string[] = [];
 			if (role !== systemRoleOf(u)) {
-				if (u.id === actor.id) return { errors: { role: "You can't change your own role. Ask another administrator." } };
-				if (role !== 'admin' && statusOf(u) === 'active' && wouldRemoveLastAdmin(data, u.id)) return { errors: { role: LAST_ADMIN } };
+				if (u.id === actor.id) return { errors: { role: "You can't change your own role. Ask another Game Master." } };
+				if (role !== 'game_master' && statusOf(u) === 'active' && wouldRemoveLastGameMaster(data, u.id)) return { errors: { role: LAST_GM } };
 				changes.push(`role ${ROLE_LABEL[systemRoleOf(u)]} → ${ROLE_LABEL[role]}`);
 			}
 			if (u.handle !== values.username) changes.push(`username ${u.handle} → ${values.username}`);
@@ -214,7 +225,7 @@ export const actions = {
 			if (!u) return { error: 'That account no longer exists.' };
 			if (u.id === actor.id) return { error: "You can't disable your own account." };
 			if (statusOf(u) === 'disabled') return { error: `${u.name} is already disabled.` };
-			if (wouldRemoveLastAdmin(data, u.id)) return { error: LAST_ADMIN };
+			if (wouldRemoveLastGameMaster(data, u.id)) return { error: LAST_GM };
 			u.status = 'disabled';
 			const sessions = revokeSessions(data, u.id);
 			revokeInvitations(data, u.id);
@@ -245,10 +256,10 @@ export const actions = {
 			const u = target(data, form.get('id'));
 			if (!u) return { error: 'That account no longer exists.' };
 			if (u.id === actor.id) return { error: "You can't delete your own account." };
-			if (wouldRemoveLastAdmin(data, u.id)) return { error: LAST_ADMIN };
+			if (wouldRemoveLastGameMaster(data, u.id)) return { error: LAST_GM };
 			if (String(form.get('confirm') ?? '').trim().toLowerCase() !== u.handle) return { error: `Type the username ${u.handle} to confirm.` };
 			removeAccount(data, u.id);
-			audit(data, { actor, action: 'account.deleted', target: u.id, detail: `${u.name} (@${u.handle})`, ip });
+			audit(data, { actor, action: 'account.deleted', target: u.id, targetName: u.name || u.handle, detail: `@${u.handle}`, ip });
 			return { message: `Deleted ${u.name}.` };
 		});
 		if ('error' in res) return fail(400, { error: res.error, deleting: String(form.get('id') ?? '') });

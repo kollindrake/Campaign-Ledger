@@ -1,11 +1,14 @@
 import type { AuditEvent, LedgerData, User } from '#lib/types';
 import { primaryCampaign } from '../instance';
 import { campaignRoleFor, statusOf, systemRoleOf } from './permissions';
+
+/** Display name, falling back to the username. */
+export const displayName = (u: User) => u.name?.trim() || u.handle;
 import { newId } from './tokens';
 
-// Accounts: validation, the version 10 data upgrade, campaign membership and
-// the rules that keep an installation administrable (never zero active
-// administrators). Everything here runs inside mutate(), synchronously, so a
+// Accounts: validation, campaign membership, the audit log and the rules
+// that keep an installation manageable (never zero active Game Masters).
+// Everything here runs inside mutate(), synchronously, so a
 // check and the write that depends on it can't interleave with another request.
 
 /** The viewer for requests without a sign-in: a member of nothing, so every campaign answers 404. */
@@ -53,41 +56,38 @@ export function accountProblems(data: LedgerData, f: AccountFields, self?: strin
 	return errors;
 }
 
-// ---------- administrators ----------
+// ---------- Game Masters ----------
 
 export const hasPassword = (data: LedgerData, userId: string) => (data.credentials ?? []).some((c) => c.userId === userId);
 
-export const activeAdmins = (data: LedgerData) => data.users.filter((u) => systemRoleOf(u) === 'admin' && statusOf(u) === 'active');
+export const activeGameMasters = (data: LedgerData) => data.users.filter((u) => systemRoleOf(u) === 'game_master' && statusOf(u) === 'active');
 
 /**
- * An administrator account exists once one has a password (active or
+ * A Game Master account exists once one has a password (active or
  * disabled). A game master profile carried over from before accounts existed
  * has none, so it doesn't count: setup takes it over (see setupClaim).
  */
-export const adminExists = (data: LedgerData) => data.users.some((u) => systemRoleOf(u) === 'admin' && hasPassword(data, u.id));
+export const gameMasterExists = (data: LedgerData) => data.users.some((u) => systemRoleOf(u) === 'game_master' && hasPassword(data, u.id));
 
-/** The pre-accounts game master profile that administrator setup takes over, if any. */
+/** The pre-accounts game master profile that Game Master setup takes over, if any. */
 export function setupClaim(data: LedgerData): User | null {
 	const c = primaryCampaign(data);
 	const gmIds = new Set(c?.members.filter((m) => m.role === 'gm').map((m) => m.userId) ?? []);
-	const candidates = data.users.filter((u) => systemRoleOf(u) === 'admin' && statusOf(u) === 'pending' && !hasPassword(data, u.id));
+	const candidates = data.users.filter((u) => systemRoleOf(u) === 'game_master' && statusOf(u) === 'pending' && !hasPassword(data, u.id));
 	return candidates.find((u) => gmIds.has(u.id)) ?? candidates[0] ?? null;
 }
 
-/**
- * Would this change leave no active administrator? `change` is what happens
- * to `userId`: it stops being an active administrator.
- */
-export function wouldRemoveLastAdmin(data: LedgerData, userId: string): boolean {
-	const admins = activeAdmins(data);
-	return admins.length <= 1 && admins.some((u) => u.id === userId);
+/** Would `userId` stop being an active Game Master leave none? (Used before demoting, disabling or deleting.) */
+export function wouldRemoveLastGameMaster(data: LedgerData, userId: string): boolean {
+	const gms = activeGameMasters(data);
+	return gms.length <= 1 && gms.some((u) => u.id === userId);
 }
 
 // ---------- membership ----------
 
 /**
  * Give the account the campaign role that matches its system role in the
- * deployment's campaign (administrator = GM, player = player), and keep an
+ * deployment's campaign (Game Master and Assistant Game Master = gm, player = player), and keep an
  * explicit world role from outranking it.
  */
 export function syncMembership(data: LedgerData, user: User, opts: { worldOwner?: boolean } = {}) {
@@ -102,6 +102,9 @@ export function syncMembership(data: LedgerData, user: User, opts: { worldOwner?
 	const wm = world.members.find((x) => x.userId === user.id);
 	if (role === 'player') {
 		if (wm && wm.role !== 'member') world.members = world.members.filter((x) => x.userId !== user.id);
+	} else if (systemRoleOf(user) !== 'game_master') {
+		// an Assistant Game Master never owns the world
+		if (wm?.role === 'owner') wm.role = 'gm';
 	} else if (opts.worldOwner) {
 		if (wm) wm.role = 'owner';
 		else world.members.push({ userId: user.id, role: 'owner' });
@@ -123,10 +126,23 @@ export function removeAccount(data: LedgerData, userId: string) {
 
 export const AUDIT_KEEP = 5000;
 
-export function audit(data: LedgerData, e: { actor: User | null; action: string; target?: User | string | null; detail?: string; ip?: string | null }) {
+export function audit(data: LedgerData, e: { actor: User | null; action: string; target?: User | string | null; targetName?: string; detail?: string; ip?: string | null }) {
 	ensureAuthTables(data);
-	const target = typeof e.target === 'string' ? e.target : (e.target?.id ?? null);
-	const row: AuditEvent = { id: newId('a'), at: new Date().toISOString(), actorId: e.actor?.id ?? null, action: e.action, targetId: target, detail: e.detail ?? '', ip: e.ip ?? null };
+	const target = typeof e.target === 'string' ? data.users.find((u) => u.id === e.target) : e.target;
+	const targetId = typeof e.target === 'string' ? e.target : (e.target?.id ?? null);
+	// who did it and in what role, as they were at that moment
+	const row: AuditEvent = {
+		id: newId('a'),
+		at: new Date().toISOString(),
+		actorId: e.actor?.id ?? null,
+		actorName: e.actor ? displayName(e.actor) : null,
+		actorRole: e.actor ? systemRoleOf(e.actor) : null,
+		action: e.action,
+		targetId,
+		targetName: target ? displayName(target) : (e.targetName ?? null),
+		detail: e.detail ?? '',
+		ip: e.ip ?? null
+	};
 	data.auditLog.push(row);
 	if (data.auditLog.length > AUDIT_KEEP) data.auditLog.splice(0, data.auditLog.length - AUDIT_KEEP);
 }

@@ -43,8 +43,8 @@ const write = (name: string, fields: Record<string, string> = {}) => {
 /** A blank ledger with a player added, as a GM would after inviting one. */
 function blankWithPlayer(): LedgerData {
 	const d = createBlank({ campaignName: 'The Hollow Coast', now: Date.parse('2026-12-02T00:00:00Z') });
-	// what administrator setup does on a blank install (see routes/setup)
-	d.users.push({ id: 'u-admin', name: 'Game Master', handle: 'admin', systemRole: 'admin', status: 'active' });
+	// what Game Master setup does on a blank install (see routes/setup)
+	d.users.push({ id: 'u-admin', name: 'Game Master', handle: 'admin', systemRole: 'game_master', status: 'active' });
 	d.campaigns[0].members.push({ userId: 'u-admin', role: 'gm' });
 	d.users.push({ id: 'u-pat', name: 'Pat', handle: 'pat' });
 	d.campaigns[0].members.push({ userId: 'u-pat', role: 'player' });
@@ -65,7 +65,7 @@ describe('a new installation', () => {
 		const d = createBlank();
 		expect(d.campaigns).toHaveLength(1);
 		expect(d.worlds).toHaveLength(1);
-		// no default accounts: the first administrator is made on /setup
+		// no default accounts: the first Game Master is made on /setup
 		expect(d.users).toHaveLength(0);
 		expect(d.credentials).toHaveLength(0);
 		expect(d.campaigns[0].members).toEqual([]);

@@ -1,4 +1,4 @@
-// In-memory rate limiting for sign-in, invitation links and administrator
+// In-memory rate limiting for sign-in, invitation links and Game Master
 // setup. One web process owns the ledger (see #lib/server/store), so memory
 // is the right place; limits reset on restart, which is acceptable for
 // throttling guesses. Fixed windows per key.
@@ -54,7 +54,7 @@ export const limits = {
 	loginAccount: new RateLimiter(8, MIN15),
 	/** opening or submitting invitation and reset links, per address */
 	invite: new RateLimiter(30, MIN15),
-	/** administrator setup submissions, per address */
+	/** Game Master setup submissions, per address */
 	setup: new RateLimiter(10, MIN15)
 };
 

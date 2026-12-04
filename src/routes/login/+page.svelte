@@ -5,7 +5,7 @@
 	let { data, form } = $props();
 	let busy = $state(false);
 	const notices: Record<string, string> = {
-		setup: 'Administrator account created. Sign in to continue.',
+		setup: 'Game Master account created. Sign in to continue.',
 		activated: 'Your account is ready. Sign in with your new password.',
 		reset: 'Your password was changed. Sign in with the new one.',
 		signedout: 'You are signed out.'
@@ -40,8 +40,8 @@
 		{#if form?.error}<p class="error" id="login-error" role="alert">{form.error}</p>{/if}
 		<button class="btn primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
 	</form>
-	<p class="hint">Accounts are created by your administrator. Use the invitation link they sent you to set your password.</p>
+	<p class="hint">Accounts are created by your Game Master. Use the invitation link they sent you to set your password.</p>
 	{#if data.setupLink}
-		<p class="alt"><a href="/setup">Create Administrator Account</a></p>
+		<p class="alt"><a href="/setup">Create Game Master Account</a></p>
 	{/if}
 </AuthPage>

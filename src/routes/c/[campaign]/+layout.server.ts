@@ -39,8 +39,10 @@ export const load = ({ params, locals, cookies, url }) => {
 		mode,
 		worldTree: world,
 		viewer: { id: viewer.id, name: viewer.name, username: viewer.handle, roleLabel: ROLE_LABEL[systemRoleOf(viewer)] },
-		// User Management (Configuration): administrators only, and not while previewing as a player
+		// User Management (Configuration): Game Masters only, and not while previewing as a player
 		canManageUsers: role === 'gm' && can(viewer, 'users.manage'),
+		// Dashboard settings, Appearance, Foundry, Integrations: Game Masters only
+		canConfigure: role === 'gm' && can(viewer, 'system.configure'),
 		campaign: {
 			id: campaign.id,
 			slug: campaign.slug,

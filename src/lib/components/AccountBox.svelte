@@ -20,7 +20,7 @@
 <div class="account">
 	<p class="kicker">Signed in</p>
 	<p class="who"><strong>{viewer.name}</strong> <span class="handle">@{viewer.username}</span></p>
-	<p class="note">{viewer.roleLabel} · {realRole === 'gm' ? 'game master of this campaign' : 'player'}</p>
+	<p class="note">{viewer.roleLabel}</p>
 	<div class="row">
 		{#if realRole === 'gm'}
 			<form method="POST" action="{base}/mode">

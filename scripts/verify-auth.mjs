@@ -1,9 +1,9 @@
-// End-to-end check of accounts and sign-in: administrator setup, sign in,
+// End-to-end check of accounts and sign-in: Game Master setup, sign in,
 // User Management (create, invite, search/filter/sort, disable, delete),
 // redeeming an invitation, single-use links, player permissions, player
 // preview and sign out.
 // Usage: start the app on a NEW, empty data file with setup switched on, e.g.
-//   LEDGER_DATA=/tmp/auth/ledger.json ADMIN_SETUP_ENABLED=true npm run dev
+//   LEDGER_DATA=/tmp/auth/ledger.json GM_SETUP_ENABLED=true npm run dev
 // then
 //   BASE_URL=http://localhost:5173 node scripts/verify-auth.mjs
 // Needs Playwright with Chromium. Writes screenshots to ./test-results/auth.
@@ -57,12 +57,12 @@ const admin = await newPage();
 await admin.goto(BASE);
 await ready(admin);
 await check('signed-out visitors land on the sign-in page', () => new URL(admin.url()).pathname === '/login');
-await check('the sign-in page links to administrator setup while it is enabled', async () => (await admin.getByRole('link', { name: 'Create Administrator Account' }).count()) === 1);
+await check('the sign-in page links to Game Master setup while it is enabled', async () => (await admin.getByRole('link', { name: 'Create Game Master Account' }).count()) === 1);
 await check('no public sign-up', async () => !(await admin.getByText(/sign ?up|register/i).count()));
 await shot(admin, '1-login-setup-link');
 
-// ---- administrator setup ----
-await admin.click('text=Create Administrator Account');
+// ---- Game Master setup ----
+await admin.click('text=Create Game Master Account');
 await ready(admin);
 await admin.fill('#username', 'ada');
 await admin.fill('#email', 'ada@example.test');
@@ -74,10 +74,11 @@ await shot(admin, '2-setup-error');
 await admin.fill('#password', ADMIN_PW);
 await admin.fill('#confirm', ADMIN_PW);
 await Promise.all([admin.waitForURL('**/login?done=setup'), admin.click('button.primary')]);
-await check('setup ends on sign in with a confirmation', async () => (await admin.locator('.notice').innerText()).includes('Administrator account created'));
+await check('setup ends on sign in with a confirmation', async () => (await admin.locator('.notice').innerText()).includes('Game Master account created'));
+await check('the setup link is gone once a Game Master exists', async () => !(await admin.getByRole('link', { name: 'Create Game Master Account' }).count()));
 await admin.goto(`${BASE}/setup`);
 await ready(admin);
-await check('setup closes once an administrator exists', async () => (await admin.locator('.notice').innerText()).includes('already exists'));
+await check('setup closes once a Game Master exists', async () => (await admin.locator('.notice').innerText()).includes('already exists'));
 
 // ---- sign in ----
 await signIn(admin, 'ada', 'wrong password!!');
@@ -85,10 +86,10 @@ await check('a wrong password is refused without saying which part was wrong', a
 await signIn(admin, 'ADA@example.test', ADMIN_PW);
 const base = new URL(admin.url()).pathname.match(/^\/c\/[^/]+/)?.[0];
 await check('signing in with the email address opens the campaign', () => !!base);
-await check('the account box shows who is signed in', async () => (await admin.locator('.account').first().innerText()).includes('Administrator'));
+await check('the account box shows who is signed in', async () => (await admin.locator('.account').first().innerText()).includes('Game Master'));
 
 // ---- User Management ----
-await check('Configuration lists User Management for administrators', async () => (await admin.getByRole('link', { name: /User Management/ }).count()) > 0);
+await check('Configuration lists User Management for Game Masters', async () => (await admin.getByRole('link', { name: /User Management/ }).count()) > 0);
 await admin.goto(`${BASE}${base}/settings/users`);
 await ready(admin);
 await check('the settings tabs include User Management', async () => (await admin.locator('.admin-tabs a').allInnerTexts()).includes('User Management'));
@@ -102,20 +103,25 @@ const createAccount = async (username, name, email, role = 'player') => {
 	await admin.fill('#new-email', email);
 	await admin.selectOption('#new-role', role);
 	await admin.click('text=Create and get invitation link');
-	await admin.locator('.panel.link').waitFor();
+	await admin.locator('.panel.link', { hasText: `Created ${name}` }).waitFor();
 	return admin.locator('.panel.link input.value').inputValue();
 };
 const pipLink = await createAccount('pip', 'Pip Tallow', 'pip@example.test');
 await check('creating an account gives a one-time invitation link', () => /\/invite\/[A-Za-z0-9_-]{43}$/.test(pipLink));
 await shot(admin, '3-user-management-link');
 await createAccount('bea', 'Bea Marsh', 'bea@example.test');
+const gilLink = await createAccount('gil', 'Gil Ashby', 'gil@example.test', 'assistant_game_master');
+await check('role badges use the new names', async () => (await admin.locator('tr', { hasText: 'Gil Ashby' }).innerText()).includes('Assistant Game Master'));
 await check('new accounts are Pending', async () => (await admin.locator('tr', { hasText: 'Pip Tallow' }).locator('.status').innerText()) === 'Pending');
 await admin.fill('input[aria-label="Search accounts"]', 'marsh');
 await admin.waitForTimeout(200);
 await check('search narrows the table', async () => { const t = await admin.locator('table.users tbody tr').allInnerTexts(); if (t.length !== 1) console.log(t); return t.length === 1; });
 await admin.fill('input[aria-label="Search accounts"]', '');
-await admin.selectOption('.filters label:has-text("Role") select', 'admin');
-await check('the role filter shows only administrators', async () => (await admin.locator('table.users tbody tr').allInnerTexts()).every((t) => t.includes('Administrator')));
+await admin.selectOption('.filters label:has-text("Role") select', 'game_master');
+await check('the role filter shows only Game Masters', async () => {
+	const rows = await admin.locator('table.users tbody tr').allInnerTexts();
+	return rows.length === 1 && rows[0].includes('ada');
+});
 await admin.selectOption('.filters label:has-text("Role") select', '');
 await admin.click('th button:has-text("Username")');
 await check('sorting by username flips the order', async () => (await admin.locator('table.users tbody tr td:first-child').first().innerText()).startsWith('pip'));
@@ -150,7 +156,7 @@ await check('the player can sign in and opens the campaign', () => new URL(pip.u
 await check('players have no User Management', async () => !(await pip.getByRole('link', { name: /User Management/ }).count()));
 const r = await pip.goto(`${BASE}${base}/settings/users`);
 await check('the User Management page answers 404 to players', () => r.status() === 404);
-const post = await pip.request.post(`${BASE}${base}/settings/users?/create`, { form: { username: 'evil', name: 'Evil', email: 'e@example.test', role: 'admin' }, headers: { origin: BASE } });
+const post = await pip.request.post(`${BASE}${base}/settings/users?/create`, { form: { username: 'evil', name: 'Evil', email: 'e@example.test', role: 'game_master' }, headers: { origin: BASE } });
 await check('a player posting to the admin actions is refused', async () => post.status() === 404 || (await post.text()).includes('"status":404'));
 
 // ---- admin sees the activation; disables Pip; Pip is signed out ----
@@ -161,6 +167,10 @@ await check('Pip is now Active with a last login', async () => {
 	return (await row.locator('.status').innerText()) === 'Active' && !(await row.innerText()).includes('Never');
 });
 await check('the audit log records the invitation being redeemed', async () => (await admin.locator('.audit').innerText()).includes('Invitation redeemed: Pip Tallow'));
+await check('the audit log names who did it, with their role', async () => {
+	const t = await admin.locator('.audit').innerText();
+	return t.includes('by Pip Tallow (Player)') && t.includes('by ada (Game Master)') && t.includes('Game Master account initialized');
+});
 await check('you cannot disable or delete your own account', async () => {
 	await admin.locator('tr', { hasText: 'ada@example.test' }).getByRole('button', { name: 'Manage' }).click();
 	const panel = admin.locator('.manage-row');
@@ -221,6 +231,31 @@ await check('signing out ends the session', async () => {
 	await admin.goto(`${BASE}${base}`);
 	return new URL(admin.url()).pathname === '/login';
 });
+
+// ---- an Assistant Game Master: content yes, configuration and accounts no ----
+const gil = await newPage();
+await gil.goto(gilLink);
+await ready(gil);
+await gil.fill('#password', 'gils assistant words');
+await gil.fill('#confirm', 'gils assistant words');
+await Promise.all([gil.waitForURL('**/login?done=activated'), gil.click('button.primary')]);
+await signIn(gil, 'gil', 'gils assistant words');
+await check('an Assistant Game Master signs in to the campaign', () => new URL(gil.url()).pathname.startsWith(base));
+await check('they see Directory Manager but no configuration or User Management links', async () => {
+	const side = await gil.locator('aside').innerText();
+	return side.includes('Directory Manager') && !side.includes('Dashboard settings') && !side.includes('Integrations') && !side.includes('User Management');
+});
+for (const p of ['settings', 'settings/integrations', 'appearance', 'appearance/homepage', 'foundry', 'settings/users']) {
+	const res = await gil.goto(`${BASE}${base}/${p}`);
+	await check(`/${p} answers 404 to an Assistant Game Master`, () => res.status() === 404);
+}
+const dm = await gil.goto(`${BASE}${base}/appearance/directory`);
+await check('Directory Manager opens for an Assistant Game Master', () => dm.status() === 200);
+const nw = await gil.goto(`${BASE}${base}/new`);
+await check('an Assistant Game Master can write entries', () => nw.status() === 200);
+const esc = await gil.request.post(`${BASE}${base}/settings/users?/update`, { form: { id: 'x', username: 'gil', name: 'Gil', email: 'gil@example.test', role: 'game_master' }, headers: { origin: BASE } });
+await check('an Assistant Game Master cannot promote anyone through the API', async () => esc.status() === 404 || (await esc.text()).includes('"status":404'));
+await shot(gil, '7-assistant-gm');
 
 // ---- phone ----
 const phone = await newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });

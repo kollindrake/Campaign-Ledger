@@ -11,7 +11,7 @@ npm install
 npm run dev          # http://localhost:5173
 ```
 
-Open **http://localhost:5173/**. You'll get the sign-in page. A new installation has no accounts, so the first time start it with `ADMIN_SETUP_ENABLED=true npm run dev` and use **Create Administrator Account** on the sign-in page. See [Accounts and sign-in](#accounts-and-sign-in).
+Open **http://localhost:5173/**. You'll get the sign-in page. A new installation has no accounts, so the first time start it with `GM_SETUP_ENABLED=true npm run dev` and use **Create Game Master Account** on the sign-in page. See [Accounts and sign-in](#accounts-and-sign-in).
 
 ### Production (PostgreSQL and Docker)
 
@@ -54,7 +54,7 @@ npm start            # http://localhost:3000 (set PORT / ORIGIN to change)
 
 One Campaign Ledger deployment is one campaign (one knowledge base). Run more campaigns as separate Docker Compose stacks, each with its own database and storage. See [docs/single-campaign.md](docs/single-campaign.md).
 
-A new installation starts **empty**: one campaign, no accounts, and no directories, entries, templates or relationship types. Create the administrator on `/setup` (see below), then build the World in **Campaign settings → Directory Manager**. `LEDGER_CAMPAIGN_NAME` names the campaign on first start.
+A new installation starts **empty**: one campaign, no accounts, and no directories, entries, templates or relationship types. Create the Game Master on `/setup` (see below), then build the World in **Campaign settings → Directory Manager**. `LEDGER_CAMPAIGN_NAME` names the campaign on first start.
 
 Without `DATABASE_URL` the ledger is a JSON file, `data/ledger.json` (git-ignored), created on first start. Uploaded images go in `data/uploads/`. An older file is migrated in place on start (`src/lib/server/migrations.ts`) after a copy is saved as `ledger.json.v<N>.bak`; nothing is deleted. A file from a newer build is never overwritten.
 
@@ -66,13 +66,15 @@ Without `DATABASE_URL` the ledger is a JSON file, `data/ledger.json` (git-ignore
 
 Everything needs a sign-in. There is no public sign-up and no default account. Full details: [docs/authentication.md](docs/authentication.md).
 
-1. **First administrator.** Start with `ADMIN_SETUP_ENABLED=true` (an environment variable; in Docker Compose, in `.env`). The sign-in page shows **Create Administrator Account**: username, email, password and confirmation. It closes for good once an administrator exists. Then start without the variable (or with `false`): the link, the page and its form are gone (404).
-2. **Players.** In **Configuration → User Management** (also a tab in Campaign settings) the administrator creates accounts (username, display name, email, role) and gets a one-time invitation link to send. The player opens it, sees their account, chooses a password, and signs in.
-3. From the same table: search, filter and sort; edit accounts and roles; regenerate or revoke invitations; start a password reset (another one-time link); disable and reactivate (disabling signs them out everywhere); delete. The audit log underneath records every change.
+1. **First Game Master.** Start with `GM_SETUP_ENABLED=true` (an environment variable; in Docker Compose, in `.env`; the old name `ADMIN_SETUP_ENABLED` still works). The sign-in page shows **Create Game Master Account**: username, email, password and confirmation. It closes for good once a Game Master account exists. Then start without the variable (or with `false`): the link, the page and its form are gone (404).
+2. **Players and assistants.** In **Configuration → User Management** (also a tab in Campaign settings) the Game Master creates accounts (username, display name, email, role: Game Master, Assistant Game Master or Player) and gets a one-time invitation link to send. The player opens it, sees their account, chooses a password, and signs in.
+3. From the same table: search, filter and sort; edit accounts and roles; regenerate or revoke invitations; start a password reset (another one-time link); disable and reactivate (disabling signs them out everywhere); delete. The audit log underneath records every change and who made it, as "Display Name (Role)".
+
+**Roles.** *Game Master*: everything, including settings, integrations and accounts. *Assistant Game Master*: campaign content (entries, directories, kits, templates, GM-only material) but no settings or accounts. *Player*: what's shared with players.
 
 The sidebar's account box shows who is signed in, has **Sign out**, and for game masters **Preview as player**.
 
-Upgrading a ledger from before accounts: everyone in it becomes a *pending* account with no password (game masters as administrators). Run once with `ADMIN_SETUP_ENABLED=true`: setup takes over the existing game master profile, keeping its campaign and bookmarks. Then invite the players from User Management.
+Upgrading a ledger from before accounts: everyone in it becomes a *pending* account with no password (game masters as Game Masters). Run once with `GM_SETUP_ENABLED=true`: setup takes over the existing game master profile, keeping its campaign and bookmarks. Then invite the players from User Management.
 
 ### Demo campaigns (demonstration mode)
 

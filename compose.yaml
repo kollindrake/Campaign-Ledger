@@ -10,8 +10,8 @@
 #   campaign-ledger          the web app; starts only after the migration succeeded
 #
 # Accounts: a new stack has NO accounts and no default credentials. Set
-# ADMIN_SETUP_ENABLED=true in .env for the first start, open /setup (linked
-# from the sign-in page) to create the administrator, then set it back to
+# GM_SETUP_ENABLED=true in .env for the first start, open /setup (linked
+# from the sign-in page) to create the Game Master, then set it back to
 # false and run `docker compose up -d` again. See docs/authentication.md.
 # Serve it over HTTPS (a reverse proxy) before exposing it to the internet.
 
@@ -25,7 +25,8 @@ x-ledger-env: &ledger-env
   LEDGER_DEMO_SEED: ${LEDGER_DEMO_SEED:-false}
   LEDGER_CAMPAIGN_NAME: ${LEDGER_CAMPAIGN_NAME:-}
   # accounts (docs/authentication.md)
-  ADMIN_SETUP_ENABLED: ${ADMIN_SETUP_ENABLED:-false}
+  # GM_SETUP_ENABLED was ADMIN_SETUP_ENABLED; the old name still works when the new one is unset
+  GM_SETUP_ENABLED: ${GM_SETUP_ENABLED:-${ADMIN_SETUP_ENABLED:-false}}
   INVITE_EXPIRY_HOURS: ${INVITE_EXPIRY_HOURS:-72}
   SESSION_DAYS: ${SESSION_DAYS:-14}
   LEDGER_CAMPAIGN: ${LEDGER_CAMPAIGN:-}

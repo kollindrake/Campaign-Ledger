@@ -3,7 +3,7 @@ import { seedRelations } from './seed-relations';
 import { seedWorldbuilding } from './seed-worldbuilding';
 import { knowledgeUpgrade } from './knowledge';
 import { worldify, type Pre8 } from './worldify';
-import { accountsUpgrade } from './auth/upgrade';
+import { accountsUpgrade, gmRolesUpgrade } from './auth/upgrade';
 
 // Versioned migrations for the ledger store. Each step takes the data at
 // version N and returns it at N + 1, keeping every existing campaign, entry,
@@ -13,7 +13,7 @@ import { accountsUpgrade } from './auth/upgrade';
 // (themes: campaign_themes with a jsonb column), so the steps can be replayed
 // as SQL when the store moves to Postgres.
 
-export const CURRENT_VERSION = 10;
+export const CURRENT_VERSION = 11;
 
 type Raw = Record<string, unknown> & { version: number };
 
@@ -80,9 +80,12 @@ const steps: Record<number, (d: Raw) => Raw> = {
 	// gain a type, description and fields. See ./knowledge.
 	8: (d) => knowledgeUpgrade(d) as Raw,
 	// v9 -> v10: accounts and sign-in. Users become pending accounts (GMs as
-	// administrators) with no password; four new tables for password hashes,
+	// Game Masters) with no password; four new tables for password hashes,
 	// invitation links, sessions and the audit log. See ./auth/upgrade.
-	9: (d) => accountsUpgrade(d)
+	9: (d) => accountsUpgrade(d),
+	// v10 -> v11: Game Master, Assistant Game Master and Player replace
+	// Administrator and Player; audit entries keep who did it and in what role.
+	10: (d) => gmRolesUpgrade(d)
 };
 
 export class MigrationError extends Error {}

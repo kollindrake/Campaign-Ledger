@@ -25,8 +25,12 @@ export type NavGroupId = 'world' | 'time' | 'sessions' | 'config';
 // stored only as hashes in `invitations` and `sessions`. See
 // docs/authentication.md and #lib/server/auth.
 
-/** System-wide role. Campaign roles (gm/player) live in Campaign.members. */
-export type SystemRole = 'admin' | 'player';
+/**
+ * System-wide role (data version 11; version 10 had 'admin' | 'player').
+ * Campaign roles (gm/player) live in Campaign.members and follow from this
+ * (see syncMembership in #lib/server/auth/accounts).
+ */
+export type SystemRole = 'game_master' | 'assistant_game_master' | 'player';
 export type AccountStatus = 'pending' | 'active' | 'disabled';
 
 export interface User {
@@ -79,7 +83,14 @@ export interface AuthSession {
 export interface AuditEvent {
 	id: string;
 	at: string;
+	/** null = a system action */
 	actorId: string | null;
+	// ---- snapshots taken when the event happened (data version 11), so the
+	// log stays accurate after renames, role changes and deletions ----
+	/** display name, else username */
+	actorName?: string | null;
+	actorRole?: SystemRole | null;
+	targetName?: string | null;
 	action: string;
 	targetId: string | null;
 	detail: string;

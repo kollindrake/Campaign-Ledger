@@ -58,7 +58,7 @@ export const TABLES: TableSpec[] = [
 		revoked_at: str(o.revokedAt)
 	})),
 	primary('auth_sessions', 'sessions', ['id'], (o) => ({ id: o.id, user_id: o.userId, expires_at: o.expiresAt })),
-	primary('audit_log', 'auditLog', ['id'], (o) => ({ id: o.id, at: o.at, actor_id: str(o.actorId), action: o.action, target_id: str(o.targetId) })),
+	primary('audit_log', 'auditLog', ['id'], (o) => ({ id: o.id, at: o.at, actor_id: str(o.actorId), actor_role: str(o.actorRole), action: o.action, target_id: str(o.targetId) })),
 	primary('worlds', 'worlds', ['id'], (o) => ({ id: o.id, slug: o.slug, name: o.name ?? '', archived_at: str(o.archivedAt) })),
 	{
 		table: 'world_members',

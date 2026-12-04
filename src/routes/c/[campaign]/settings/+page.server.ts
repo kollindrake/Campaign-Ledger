@@ -1,14 +1,14 @@
 import { error, fail } from '@sveltejs/kit';
 import { COVER_PRESETS } from '#lib/covers';
 import { NAV_GROUPS } from '#lib/nav';
-import { campaignContext } from '#lib/server/context';
+import { configContext } from '#lib/server/context';
 import { inScope } from '#lib/server/access';
 import { mutate } from '#lib/server/store';
 import type { LayoutId, NavGroupId } from '#lib/types';
 
 function gmOnly(slug: string, viewer: App.Locals['viewer']) {
-	const ctx = campaignContext(slug, viewer);
-	if (ctx.role !== 'gm') error(404, 'Not found');
+	// Game Masters only (not Assistant Game Masters): see configContext
+	const ctx = configContext(slug, viewer);
 	return ctx;
 }
 

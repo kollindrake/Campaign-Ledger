@@ -9,14 +9,14 @@
 	const err = (k: string) => (errors[k] ? `e-${k}` : undefined);
 </script>
 
-<AuthPage title="Create administrator account" campaign={data.campaign}>
-	<h1>Create administrator account</h1>
+<AuthPage title="Create Game Master account" campaign={data.campaign}>
+	<h1>Create Game Master account</h1>
 	{#if data.closed}
-		<p class="notice bad" role="status">An administrator account already exists, so setup is closed. Ask the server owner to set <code>ADMIN_SETUP_ENABLED</code> to <code>false</code>.</p>
+		<p class="notice bad" role="status">A Game Master account already exists, so setup is closed. Ask the server owner to set <code>GM_SETUP_ENABLED</code> to <code>false</code>.</p>
 		<p class="alt"><a href="/login">Go to sign in</a></p>
 	{:else}
 		<p class="lead">
-			The administrator runs this ledger: they create player accounts, send invitations and change settings.
+			The Game Master runs this ledger: they create accounts for players and assistant GMs, send invitations, and change settings.
 			{#if data.claimName}This ledger already has a game master profile, <strong>{data.claimName}</strong>; your account takes it over, with its campaign and bookmarks.{/if}
 		</p>
 		<form
@@ -51,7 +51,7 @@
 				{#if errors.confirm}<p class="error" id="e-confirm">{errors.confirm}</p>{/if}
 			</div>
 			{#if form?.error}<p class="error" role="alert">{form.error}</p>{/if}
-			<button class="btn primary" disabled={busy}>{busy ? 'Creating…' : 'Create administrator account'}</button>
+			<button class="btn primary" disabled={busy}>{busy ? 'Creating…' : 'Create Game Master account'}</button>
 		</form>
 		<p class="alt"><a href="/login">Back to sign in</a></p>
 	{/if}

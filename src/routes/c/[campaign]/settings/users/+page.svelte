@@ -88,7 +88,7 @@
 	};
 	const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 	const ACTION_LABEL: Record<string, string> = {
-		'admin.setup': 'Administrator set up',
+		'gm.setup': 'Game Master account initialized',
 		'account.created': 'Account created',
 		'account.updated': 'Account edited',
 		'account.role-changed': 'Role changed',
@@ -121,8 +121,9 @@
 		{#if !creating}<button class="btn primary" onclick={() => (creating = true)}><Icon name="plus" size={18} /> New account</button>{/if}
 	</div>
 	<p class="lede">
-		Accounts for everyone at this table. You create an account and send its invitation link; the player chooses their own password. Administrators manage accounts and settings
-		and are game masters of the campaign; players see what's shared with players.
+		Accounts for everyone at this table. You create an account and send its invitation link; they choose their own password. <strong>Game Masters</strong> run everything,
+		including settings and accounts. <strong>Assistant Game Masters</strong> write and organise campaign content, GM-only material included, but can't change settings or
+		accounts. <strong>Players</strong> see what's shared with players.
 	</p>
 
 	{#if form && 'link' in form && form.link}
@@ -219,7 +220,7 @@
 							<td data-label="Username"><strong>{u.username}</strong>{#if u.self}<span class="chip">You</span>{/if}</td>
 							<td data-label="Display Name">{u.name}</td>
 							<td data-label="Email" class="email">{u.email || '—'}</td>
-							<td data-label="Role"><span class="chip" class:accent={u.role === 'admin'}>{roleLabel(u.role)}</span></td>
+							<td data-label="Role"><span class="chip role-{u.role}" class:accent={u.role === 'game_master'}>{roleLabel(u.role)}</span></td>
 							<td data-label="Status">
 								<span class="status {u.status}">{statusLabel(u.status)}</span>
 								{#if u.invite}<span class="sub-note">{u.invite.purpose === 'reset' ? 'reset link' : 'invited'}, expires {timeUntil(u.invite.expiresAt)}</span>
@@ -518,7 +519,11 @@
 		color: var(--ink-3);
 	}
 	.email {
-		overflow-wrap: anywhere;
+		overflow-wrap: break-word;
+	}
+	td[data-label='Created'],
+	td[data-label='Last Login'] {
+		white-space: nowrap;
 	}
 	td .chip {
 		margin-left: 0.35rem;
@@ -547,6 +552,11 @@
 	}
 	.status.disabled::before {
 		background: var(--hidden);
+	}
+	.chip.role-assistant_game_master {
+		background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+		color: var(--accent);
+		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
 	}
 	.sub-note {
 		display: block;

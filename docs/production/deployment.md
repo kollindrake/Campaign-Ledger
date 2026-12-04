@@ -1,6 +1,6 @@
 # Deploying with Docker Compose
 
-> **Accounts.** Every page needs a sign-in, and a new stack has no accounts. Create the administrator with `ADMIN_SETUP_ENABLED=true` (below), then turn it off. Serve the app over HTTPS through a reverse proxy before exposing it to the internet, so the sign-in cookie is marked `Secure`. Details: [docs/authentication.md](../authentication.md).
+> **Accounts.** Every page needs a sign-in, and a new stack has no accounts. Create the Game Master with `GM_SETUP_ENABLED=true` (below), then turn it off. Serve the app over HTTPS through a reverse proxy before exposing it to the internet, so the sign-in cookie is marked `Secure`. Details: [docs/authentication.md](../authentication.md).
 
 ## What runs
 
@@ -23,25 +23,25 @@ docker compose ps          # campaign-ledger should become "healthy"
 
 With an empty database the web service starts a new, blank campaign (name it with `LEDGER_CAMPAIGN_NAME`) and no accounts.
 
-### Create the administrator
+### Create the Game Master
 
 ```sh
 # in .env
-ADMIN_SETUP_ENABLED=true
+GM_SETUP_ENABLED=true
 docker compose up -d
 ```
 
-Open `ORIGIN`, choose **Create Administrator Account** on the sign-in page, and fill in username, email and password. Then switch setup off again, which removes the link, the page and its form:
+Open `ORIGIN`, choose **Create Game Master Account** on the sign-in page, and fill in username, email and password. Then switch setup off again, which removes the link, the page and its form:
 
 ```sh
 # in .env
-ADMIN_SETUP_ENABLED=false
+GM_SETUP_ENABLED=false
 docker compose up -d          # recreates the web container with the new setting
 ```
 
-Setup also refuses on its own once an administrator exists; turning it off just removes the page entirely. Invite players from **Configuration → User Management**. Optional: `INVITE_EXPIRY_HOURS` (default 72) and `SESSION_DAYS` (default 14).
+Setup also refuses on its own once a Game Master account exists (and the link is hidden then); turning it off just removes the page entirely. Invite players and Assistant Game Masters from **Configuration → User Management**. Stacks that still set `ADMIN_SETUP_ENABLED` keep working; rename it when convenient. Optional: `INVITE_EXPIRY_HOURS` (default 72) and `SESSION_DAYS` (default 14).
 
-Upgrading a stack from before accounts: the `migrate` job adds the account tables (schema `0004_accounts`) and the web app upgrades the data to version 10. Existing users become pending accounts without passwords, so do the steps above once: setup takes over the existing game master profile. To import existing data instead, import it (below) before the first start. To try the demo campaign, set `LEDGER_DEMO=true` in `.env` before the first start. One stack is one campaign: for a second campaign, run a second stack with its own project name, database volume and port (see docs/single-campaign.md).
+Upgrading a stack from before accounts: the `migrate` job adds the account tables (schemas `0004_accounts` and `0005_gm_roles`) and the web app upgrades the data to version 11. A stack already on accounts keeps every account, password and invitation; Administrators become Game Masters. Existing users become pending accounts without passwords, so do the steps above once: setup takes over the existing game master profile. To import existing data instead, import it (below) before the first start. To try the demo campaign, set `LEDGER_DEMO=true` in `.env` before the first start. One stack is one campaign: for a second campaign, run a second stack with its own project name, database volume and port (see docs/single-campaign.md).
 
 ## Moving your existing ledger.json into PostgreSQL
 

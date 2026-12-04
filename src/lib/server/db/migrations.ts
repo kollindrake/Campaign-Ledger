@@ -462,10 +462,41 @@ create index audit_log_at on audit_log(at);
 	}
 };
 
+// Game Master roles (data version 11): 'admin' becomes 'game_master' and
+// 'assistant_game_master' is allowed. The users rows are relabelled here so
+// the new check holds; the web app's data upgrade then rewrites each doc to
+// match. Audit entries gain the actor's role at the time (actor_role).
+const m0005: Migration = {
+	async up(db) {
+		await exec(
+			db,
+			`
+alter table users drop constraint users_system_role_check;
+update users set system_role = 'game_master' where system_role = 'admin';
+alter table users add constraint users_system_role_check check (system_role in ('game_master', 'assistant_game_master', 'player'));
+alter table audit_log add column actor_role text check (actor_role in ('game_master', 'assistant_game_master', 'player'));
+`
+		);
+	},
+	async down(db) {
+		await exec(
+			db,
+			`
+alter table audit_log drop column actor_role;
+alter table users drop constraint users_system_role_check;
+update users set system_role = 'admin' where system_role = 'game_master';
+update users set system_role = 'player' where system_role = 'assistant_game_master';
+alter table users add constraint users_system_role_check check (system_role in ('admin', 'player'));
+`
+		);
+	}
+};
+
 /** In code rather than files, so the bundled server and CLI carry them. Names sort in order. */
 export const schemaMigrations: Record<string, Migration> = {
 	'0001_ledger_tables': m0001,
 	'0002_worlds': m0002,
 	'0003_knowledge': m0003,
-	'0004_accounts': m0004
+	'0004_accounts': m0004,
+	'0005_gm_roles': m0005
 };

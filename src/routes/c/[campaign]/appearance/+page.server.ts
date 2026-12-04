@@ -1,5 +1,5 @@
 import { error, fail } from '@sveltejs/kit';
-import { campaignContext } from '#lib/server/context';
+import { configContext } from '#lib/server/context';
 import { deleteFromLibrary, discardDraft, editorState, libraryFor, publish, restorePrevious, saveBannerUpload, saveDraft, saveToLibrary, stylesheetFor } from '#lib/server/themes';
 import { normalizeTheme, FONTS, THEME_SELECTORS } from '#lib/theme';
 import { scopeCustomCss } from '#lib/theme-css';
@@ -8,8 +8,8 @@ import { scopeCustomCss } from '#lib/theme-css';
 // published. Custom CSS that doesn't parse can't be published.
 
 function gmOnly(slug: string, viewer: App.Locals['viewer']) {
-	const ctx = campaignContext(slug, viewer);
-	if (ctx.role !== 'gm') error(404, 'Not found');
+	// Game Masters only (not Assistant Game Masters): see configContext
+	const ctx = configContext(slug, viewer);
 	return ctx;
 }
 

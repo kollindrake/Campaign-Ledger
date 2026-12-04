@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 
-	// Shell for the pages outside every campaign (sign in, administrator setup,
+	// Shell for the pages outside every campaign (sign in, Game Master setup,
 	// invitations): plain Ledger styling, never a campaign theme.
 	let { title, campaign, children }: { title: string; campaign: string; children: Snippet } = $props();
 </script>

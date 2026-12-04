@@ -8,8 +8,16 @@ function num(v: string | undefined, fallback: number, min: number, max: number):
 	return Number.isFinite(n) && n >= min && n <= max ? n : fallback;
 }
 
-/** ADMIN_SETUP_ENABLED=true opens /setup (create the first administrator). Off unless set. */
-export const adminSetupEnabled = (env: Record<string, string | undefined> = process.env) => truthy(env.ADMIN_SETUP_ENABLED);
+/**
+ * GM_SETUP_ENABLED=true opens /setup (create the first Game Master). Off
+ * unless set. ADMIN_SETUP_ENABLED, its name before the Game Master roles, is
+ * still read when GM_SETUP_ENABLED is not set at all.
+ */
+export const gmSetupEnabled = (env: Record<string, string | undefined> = process.env) =>
+	truthy(env.GM_SETUP_ENABLED !== undefined && env.GM_SETUP_ENABLED !== '' ? env.GM_SETUP_ENABLED : env.ADMIN_SETUP_ENABLED);
+
+/** True when only the old variable name is set (for a start-up notice). */
+export const usesLegacySetupVar = (env: Record<string, string | undefined> = process.env) => !env.GM_SETUP_ENABLED && !!env.ADMIN_SETUP_ENABLED;
 
 /** Default lifetime of a new invitation or password-reset link, in hours (INVITE_EXPIRY_HOURS, default 72). */
 export const inviteExpiryHours = (env: Record<string, string | undefined> = process.env) => num(env.INVITE_EXPIRY_HOURS, 72, 1, 24 * 90);
@@ -17,7 +25,7 @@ export const inviteExpiryHours = (env: Record<string, string | undefined> = proc
 /** How long a sign-in lasts, in days (SESSION_DAYS, default 14). */
 export const sessionDays = (env: Record<string, string | undefined> = process.env) => num(env.SESSION_DAYS, 14, 1, 365);
 
-/** Invitation lifetimes an administrator can pick, in hours. The configured default is always offered. */
+/** Invitation lifetimes a Game Master can pick, in hours. The configured default is always offered. */
 export function expiryChoices(env: Record<string, string | undefined> = process.env): { hours: number; label: string }[] {
 	const base = [24, 72, 168, 336];
 	const def = inviteExpiryHours(env);

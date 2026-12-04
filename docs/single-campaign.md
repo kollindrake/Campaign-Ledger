@@ -9,7 +9,7 @@ The app gives you the tools; you decide the structure. Nothing about genre, game
 The first start on an empty data file or empty database creates:
 
 - one campaign, named by `LEDGER_CAMPAIGN_NAME` (default "My Campaign"), with its address taken from the name;
-- no accounts: the first administrator is created on `/setup` while `ADMIN_SETUP_ENABLED=true` and becomes the campaign's GM (see docs/authentication.md).
+- no accounts: the first Game Master is created on `/setup` while `GM_SETUP_ENABLED=true` and becomes the campaign's GM (see docs/authentication.md).
 
 Nothing else: no directories, entries, characters, locations, factions, templates, relationship types or sample content. Rename the campaign later in **Campaign settings → Dashboard Settings**.
 

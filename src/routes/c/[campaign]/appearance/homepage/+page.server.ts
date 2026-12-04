@@ -1,5 +1,5 @@
 import { error, fail } from '@sveltejs/kit';
-import { campaignContext } from '#lib/server/context';
+import { configContext } from '#lib/server/context';
 import { directoryOf, folderOptions } from '#lib/server/directory';
 import { discardHomepageDraft, homepageEditorState, publishHomepage, saveHomepageDraft } from '#lib/server/homepage';
 import { mutate } from '#lib/server/store';
@@ -11,8 +11,8 @@ import { visibleEntries } from '#lib/server/access';
 // private draft; Publish makes it the campaign's homepage.
 
 function gmOnly(slug: string, viewer: App.Locals['viewer']) {
-	const ctx = campaignContext(slug, viewer);
-	if (ctx.role !== 'gm') error(404, 'Not found');
+	// Game Masters only (not Assistant Game Masters): see configContext
+	const ctx = configContext(slug, viewer);
 	return ctx;
 }
 

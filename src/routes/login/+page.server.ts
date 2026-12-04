@@ -1,8 +1,8 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { db, mutate } from '#lib/server/store';
 import { primaryCampaign } from '#lib/server/instance';
-import { findByLogin, normUsername } from '#lib/server/auth/accounts';
-import { adminSetupEnabled } from '#lib/server/auth/config';
+import { findByLogin, gameMasterExists, normUsername } from '#lib/server/auth/accounts';
+import { gmSetupEnabled } from '#lib/server/auth/config';
 import { burnVerify, hashPassword, needsRehash, verifyPassword } from '#lib/server/auth/password';
 import { limits, waitMessage } from '#lib/server/auth/rate-limit';
 import { clientIp, safeNext } from '#lib/server/auth/request';
@@ -14,9 +14,11 @@ import { statusOf } from '#lib/server/auth/permissions';
 
 export const load = ({ locals, url }) => {
 	if (locals.user) redirect(303, safeNext(url.searchParams.get('next')));
+	const data = db();
 	return {
-		campaign: primaryCampaign(db())?.name ?? 'Campaign Ledger',
-		setupLink: adminSetupEnabled(),
+		campaign: primaryCampaign(data)?.name ?? 'Campaign Ledger',
+		// only while setup is on and there is no Game Master yet
+		setupLink: gmSetupEnabled() && !gameMasterExists(data),
 		next: safeNext(url.searchParams.get('next'), ''),
 		notice: url.searchParams.get('done')
 	};
@@ -55,8 +57,8 @@ export const actions = {
 		}
 		// the password was right: now it's safe to say why the account can't sign in
 		const fresh = db().users.find((u) => u.id === user.id);
-		if (!fresh || statusOf(fresh) === 'disabled') return fail(403, { values, error: 'This account is disabled. Contact your administrator.' });
-		if (statusOf(fresh) !== 'active') return fail(403, { values, error: 'This account is not activated yet. Use the invitation link from your administrator.' });
+		if (!fresh || statusOf(fresh) === 'disabled') return fail(403, { values, error: 'This account is disabled. Contact your Game Master.' });
+		if (statusOf(fresh) !== 'active') return fail(403, { values, error: 'This account is not activated yet. Use the invitation link from your Game Master.' });
 		limits.loginAccount.reset(key);
 
 		if (needsRehash(cred.passwordHash)) {

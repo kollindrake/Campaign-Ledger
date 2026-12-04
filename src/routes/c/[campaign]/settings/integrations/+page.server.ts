@@ -1,6 +1,6 @@
 import { error, fail } from '@sveltejs/kit';
 import { KINDS } from '#lib/nav';
-import { campaignContext } from '#lib/server/context';
+import { configContext } from '#lib/server/context';
 import {
 	attempt,
 	DEFAULT_TEMPLATE,
@@ -19,8 +19,8 @@ import {
 // Webhooks are campaign configuration: GM only, and a non-GM gets the same
 // 404 as a missing campaign. Secrets are shown once, right after they're made.
 function gmContext(slug: string, viewer: App.Locals['viewer']) {
-	const ctx = campaignContext(slug, viewer);
-	if (ctx.role !== 'gm') error(404, 'Not found');
+	// Game Masters only (not Assistant Game Masters): see configContext
+	const ctx = configContext(slug, viewer);
 	return ctx;
 }
 

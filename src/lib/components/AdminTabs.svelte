@@ -5,11 +5,16 @@
 	// and Directory Manager (the knowledge base hierarchy).
 	let { slug }: { slug: string } = $props();
 	const tabs = $derived([
-		{ href: `/c/${slug}/settings`, label: 'Dashboard Settings', nested: false },
-		{ href: `/c/${slug}/appearance`, label: 'Theme', nested: false },
-		{ href: `/c/${slug}/appearance/homepage`, label: 'Homepage Builder', nested: false },
+		// configuration: Game Masters only (Assistant Game Masters get Directory Manager)
+		...(page.data.canConfigure
+			? [
+					{ href: `/c/${slug}/settings`, label: 'Dashboard Settings', nested: false },
+					{ href: `/c/${slug}/appearance`, label: 'Theme', nested: false },
+					{ href: `/c/${slug}/appearance/homepage`, label: 'Homepage Builder', nested: false }
+				]
+			: []),
 		{ href: `/c/${slug}/appearance/directory`, label: 'Directory Manager', nested: true },
-		// Configuration → User Management, administrators only (the page itself checks on the server)
+		// Configuration → User Management, Game Masters only (the page itself checks on the server)
 		...(page.data.canManageUsers ? [{ href: `/c/${slug}/settings/users`, label: 'User Management', nested: false }] : [])
 	]);
 </script>

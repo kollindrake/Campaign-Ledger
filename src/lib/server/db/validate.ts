@@ -195,7 +195,7 @@ export function validateLedger(data: LedgerData): Issue[] {
 	const emails = new Set<string>();
 	for (const u of data.users) {
 		if (u.status && !['pending', 'active', 'disabled'].includes(u.status)) add('users', u.id, `status "${u.status}" is not valid`);
-		if (u.systemRole && !['admin', 'player'].includes(u.systemRole)) add('users', u.id, `system role "${u.systemRole}" is not valid`);
+		if (u.systemRole && !['game_master', 'assistant_game_master', 'player'].includes(u.systemRole)) add('users', u.id, `system role "${u.systemRole}" is not valid`);
 		if (u.email) {
 			const e = u.email.toLowerCase();
 			if (emails.has(e)) add('users', u.id, `email ${e} is used by another account`);

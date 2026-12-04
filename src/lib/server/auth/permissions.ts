@@ -7,44 +7,52 @@ import type { AccountStatus, Campaign, SystemRole, User } from '#lib/types';
 // 1. Account: the session must belong to an account whose status is
 //    'active' (see ./sessions). Pending and disabled accounts can't sign in,
 //    and disabling an account deletes its sessions.
-// 2. System role (User.systemRole): what the account may do to the
-//    installation itself. Expressed as capabilities, so a new system role is a
-//    new row in SYSTEM_CAPABILITIES rather than new checks in routes.
-// 3. Campaign role (Campaign.members[].role, 'gm' | 'player'): what the
-//    account may read and change inside a campaign. Every read goes through
-//    #lib/server/access (canView, roleIn). A system administrator is made GM of
-//    the campaign when the account is created or promoted (see
-//    syncMembership in ./accounts).
+// 2. System role (User.systemRole) -> capabilities. Routes and actions ask
+//    for a capability (can(user, 'users.manage')), never for a role name, so
+//    a new role or a finer split is one row in SYSTEM_CAPABILITIES.
+// 3. Campaign role (Campaign.members[].role, 'gm' | 'player') through
+//    #lib/server/access (roleIn, canView): what the account may read and
+//    change inside the campaign. Game Masters and Assistant Game Masters are
+//    'gm' there (they write content and see GM-only material); players are
+//    'player'. syncMembership in ./accounts keeps it in step with layer 2.
 //
-// Room to grow without a rewrite:
-// - campaign-specific roles: add values to Role and to campaign membership;
-//   roleIn() stays the single source.
-// - character assignments: already modelled by Foundry links / character
-//   entries owned by a user; a `grants` collection keyed by
-//   (subject userId, resource kind, resource id, permission) can hold explicit
-//   assignments and be consulted by canView next to the role rule.
-// - directory and per-entry permissions: the same grants, checked in
-//   restrictedForPlayers / canView, which already walk directories and parents.
-// Capabilities below are the seam for routes; they never test role strings.
+// Game Master            every capability.
+// Assistant Game Master  campaign content only: entries, directories, kits,
+//                        templates, relationship types, GM-only material.
+//                        No configuration, integrations or accounts.
+// Player                 what is shared with players, their own character.
+//
+// Room to grow without a rewrite: explicit grants (subject, resource kind,
+// resource id, permission) for character assignments, directory and page
+// permissions, consulted by canView / restrictedForPlayers next to the role
+// rule. "Access to Game Master content according to assigned permissions"
+// for Assistant Game Masters narrows there; today it is all GM content.
 
 export type Capability =
 	/** create, edit, invite, disable and delete accounts; assign roles */
 	| 'users.manage'
-	/** read the administrative audit log */
+	/** read the audit log */
 	| 'audit.read'
-	/** change installation-wide settings */
-	| 'system.configure';
+	/** dashboard settings, theme, homepage, Foundry, integrations and webhooks */
+	| 'system.configure'
+	/** create and change campaign content (entries, directories, kits, templates, relationship types) */
+	| 'content.manage';
+
+export const ROLES: readonly SystemRole[] = ['game_master', 'assistant_game_master', 'player'];
 
 const SYSTEM_CAPABILITIES: Record<SystemRole, readonly Capability[]> = {
-	admin: ['users.manage', 'audit.read', 'system.configure'],
+	game_master: ['users.manage', 'audit.read', 'system.configure', 'content.manage'],
+	assistant_game_master: ['content.manage'],
 	player: []
 };
 
-export const ROLE_LABEL: Record<SystemRole, string> = { admin: 'Administrator', player: 'Player' };
+export const ROLE_LABEL: Record<SystemRole, string> = { game_master: 'Game Master', assistant_game_master: 'Assistant Game Master', player: 'Player' };
 export const STATUS_LABEL: Record<AccountStatus, string> = { pending: 'Pending', active: 'Active', disabled: 'Disabled' };
 
+export const isRole = (v: unknown): v is SystemRole => typeof v === 'string' && (ROLES as readonly string[]).includes(v);
 export const statusOf = (u: User): AccountStatus => u.status ?? 'pending';
-export const systemRoleOf = (u: User): SystemRole => u.systemRole ?? 'player';
+/** Version 10 stored 'admin': it reads as Game Master until the data upgrade rewrites it. */
+export const systemRoleOf = (u: User): SystemRole => ((u.systemRole as string) === 'admin' ? 'game_master' : isRole(u.systemRole) ? u.systemRole : 'player');
 
 export function can(user: User | null | undefined, capability: Capability): boolean {
 	if (!user || statusOf(user) !== 'active') return false;
@@ -52,4 +60,7 @@ export function can(user: User | null | undefined, capability: Capability): bool
 }
 
 /** The campaign role an account of this system role gets in the deployment's campaign. */
-export const campaignRoleFor = (role: SystemRole): Campaign['members'][number]['role'] => (role === 'admin' ? 'gm' : 'player');
+export const campaignRoleFor = (role: SystemRole): Campaign['members'][number]['role'] => (role === 'player' ? 'player' : 'gm');
+
+/** "Kollin Drake (Game Master)": display name, else username, with the role. */
+export const actorLabel = (name: string | null | undefined, role: SystemRole | null | undefined) => `${name || 'Unknown account'}${role ? ` (${ROLE_LABEL[role]})` : ''}`;

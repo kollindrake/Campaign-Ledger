@@ -1,12 +1,12 @@
 import { error, fail } from '@sveltejs/kit';
-import { campaignContext } from '#lib/server/context';
+import { configContext } from '#lib/server/context';
 import { ACTOR_ID, hasMockWorld, MOCK_INVITATIONS, MOCK_NOTICE, MOCK_WORLD, mockGmRows } from '#lib/server/foundry-mock';
 
 // GM: Foundry connection, player links, sync controls and invitations.
 // SAMPLE ONLY: every action returns a canned result and saves nothing.
 function gmOnly(slug: string, viewer: App.Locals['viewer']) {
-	const ctx = campaignContext(slug, viewer);
-	if (ctx.role !== 'gm') error(404, 'Not found');
+	// Game Masters only (not Assistant Game Masters): see configContext
+	const ctx = configContext(slug, viewer);
 	return ctx;
 }
 

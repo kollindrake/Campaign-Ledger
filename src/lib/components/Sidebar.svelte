@@ -23,6 +23,7 @@
 		worldTree = null,
 		mode = 'manage',
 		isGm = false,
+		canConfigure = false,
 		hasCharacter = false,
 		collapsed = false,
 		inDrawer = false,
@@ -40,6 +41,8 @@
 		worldTree?: { folders: SidebarFolder[]; loose: SidebarEntry[] } | null;
 		mode?: 'manage' | 'player';
 		isGm?: boolean;
+		/** Game Master (not Assistant): dashboard settings, appearance, Foundry, integrations */
+		canConfigure?: boolean;
 		hasCharacter?: boolean;
 		collapsed?: boolean;
 		inDrawer?: boolean;
@@ -181,6 +184,7 @@
 		{#if role === 'gm'}
 			<p class="group-label kicker" id="{inDrawer ? 'd' : 's'}-grp-settings"><span class="label">Campaign settings</span></p>
 			<ul class="nav-list" aria-labelledby="{inDrawer ? 'd' : 's'}-grp-settings">
+				{#if canConfigure}
 				<li>
 					<a class="ledger-nav-link" href="{base}/settings" aria-current={current(`${base}/settings`)} title={rail ? 'Dashboard settings' : undefined}>
 						<Icon name="settings" /><span class="label">Dashboard settings</span>
@@ -191,11 +195,13 @@
 						<Icon name="palette" /><span class="label">Appearance</span>
 					</a>
 				</li>
+				{/if}
 				<li>
 					<a class="ledger-nav-link" href="{base}/appearance/directory" aria-current={path.startsWith(`${base}/appearance/directory`) ? 'page' : undefined} title={rail ? 'Directory Manager' : undefined}>
 						<Icon name="list" /><span class="label">Directory Manager</span>
 					</a>
 				</li>
+				{#if canConfigure}
 				<li>
 					<a class="ledger-nav-link" href="{base}/foundry" aria-current={current(`${base}/foundry`)} title={rail ? 'Foundry and players' : undefined}>
 						<Icon name="link" /><span class="label">Foundry and players</span>
@@ -206,6 +212,7 @@
 						<Icon name="plug" /><span class="label">Integrations</span>
 					</a>
 				</li>
+				{/if}
 			</ul>
 		{/if}
 	</nav>
