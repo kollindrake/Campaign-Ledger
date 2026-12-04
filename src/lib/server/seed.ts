@@ -32,6 +32,7 @@ import { cinderAtlas } from './seed-world';
 export { CURRENT_VERSION as SEED_VERSION } from './migrations';
 import { CURRENT_VERSION } from './migrations';
 import { accountsUpgrade, gmRolesUpgrade } from './auth/upgrade';
+import { avatarsUpgrade } from './avatars';
 
 const users: User[] = [
 	{ id: 'u-ines', name: 'Inés Calder', handle: 'ines' },
@@ -567,7 +568,7 @@ export function createSeed(now = Date.now()): LedgerData {
 	const wb = seedWorldbuilding(base, now);
 	const entries = [...base.map((e) => (e.calendar && wb.calendarPatches[e.id] ? { ...e, calendar: { ...e.calendar, ...wb.calendarPatches[e.id] } } : e)), ...wb.entries];
 	// Built in the version 7 shape, then given worlds the same way stored data is upgraded.
-	return gmRolesUpgrade(accountsUpgrade(knowledgeUpgrade(worldify({
+	return avatarsUpgrade(gmRolesUpgrade(accountsUpgrade(knowledgeUpgrade(worldify({
 		version: 7,
 		users,
 		campaigns,
@@ -584,5 +585,5 @@ export function createSeed(now = Date.now()): LedgerData {
 		timelineElements: wb.timelineElements,
 		webhooks: [],
 		webhookDeliveries: []
-	}, new Date(now).toISOString()), new Date(now).toISOString()) as never, new Date(now).toISOString())) as unknown as LedgerData;
+	}, new Date(now).toISOString()), new Date(now).toISOString()) as never, new Date(now).toISOString()))) as unknown as LedgerData;
 }

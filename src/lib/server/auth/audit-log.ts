@@ -1,5 +1,6 @@
 import type { LedgerData } from '#lib/types';
 import { actorLabel } from './permissions';
+import { avatarFor } from '../avatars';
 
 /** The newest audit events first, for Configuration → User Management → Audit Log. */
 export function auditRows(data: LedgerData, limit = 100) {
@@ -16,6 +17,7 @@ export function auditRows(data: LedgerData, limit = 100) {
 			action: a.action,
 			// "Display Name (Role)" as they were when it happened; null actor = System
 			actor: a.actorId ? actorLabel(a.actorName ?? nameOf(a.actorId), a.actorRole) : 'System',
+			actorAvatar: a.actorId ? avatarFor(data, a.actorId, a.actorName ?? nameOf(a.actorId)) : null,
 			target: a.targetId ? (a.targetName ?? nameOf(a.targetId)) : '',
 			detail: a.detail
 		}));

@@ -11,6 +11,7 @@ import { relationsFor } from '#lib/server/relations';
 import { servedCampaign } from '#lib/server/instance';
 import { ROLE_LABEL, systemRoleOf } from '#lib/server/auth/permissions';
 import { configNavFor } from '#lib/server/config';
+import { avatarSrc } from '#lib/server/avatars';
 
 export const load = ({ params, locals, cookies, url }) => {
 	const data = db();
@@ -39,7 +40,7 @@ export const load = ({ params, locals, cookies, url }) => {
 		realRole: realRoleIn(campaign, viewer)!,
 		mode,
 		worldTree: world,
-		viewer: { id: viewer.id, name: viewer.name, username: viewer.handle, roleLabel: ROLE_LABEL[systemRoleOf(viewer)] },
+		viewer: { id: viewer.id, name: viewer.name, username: viewer.handle, roleLabel: ROLE_LABEL[systemRoleOf(viewer)], src: avatarSrc(viewer) },
 		// the sidebar's Configuration entry: shown when at least one tab is open to this viewer
 		hasConfig: configNavFor(data, viewer, campaign, role).length > 0,
 		campaign: {

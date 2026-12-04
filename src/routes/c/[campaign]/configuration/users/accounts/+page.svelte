@@ -1,4 +1,5 @@
 <script lang="ts">
+	import UserAvatar from '#lib/components/avatar/UserAvatar.svelte';
 	import { enhance } from '$app/forms';
 	import Icon from '#lib/components/Icon.svelte';
 	import { exactTime, timeAgo, timeUntil } from '#lib/time';
@@ -200,7 +201,7 @@
 				<tbody>
 					{#each rows as u (u.id)}
 						<tr class:open={managing === u.id} class:disabled={u.status === 'disabled'}>
-							<td data-label="Username"><strong>{u.username}</strong>{#if u.self}<span class="chip">You</span>{/if}</td>
+							<td data-label="Username"><span class="user-cell"><UserAvatar user={u.avatar} size={30} decorative /><strong>{u.username}</strong>{#if u.self}<span class="chip">You</span>{/if}</span></td>
 							<td data-label="Display Name">{u.name}</td>
 							<td data-label="Email" class="email">{u.email || '—'}</td>
 							<td data-label="Role"><span class="chip role-{u.role}" class:accent={u.role === 'game_master'}>{roleLabel(u.role)}</span></td>
@@ -322,6 +323,11 @@
 </div>
 
 <style>
+	.user-cell {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
 	.head {
 		display: flex;
 		flex-wrap: wrap;

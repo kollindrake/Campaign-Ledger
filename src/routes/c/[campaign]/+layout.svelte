@@ -51,8 +51,8 @@
 	});
 
 	// The Configuration workspace keeps the plain Ledger look, so a broken
-	// theme can always be fixed from it.
-	const adminPage = $derived(/\/configuration(\/|$)/.test(page.route.id ?? ''));
+	// theme can always be fixed from it (and so does the profile page).
+	const adminPage = $derived(/\/(configuration|profile)(\/|$)/.test(page.route.id ?? ''));
 	const previewingAsPlayer = $derived(data.mode === 'player' && data.realRole === 'gm');
 	const base = $derived(`/c/${data.campaign.slug}`);
 	const scope = $derived(data.campaign.id);

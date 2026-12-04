@@ -236,7 +236,7 @@
 
 	<section aria-labelledby="vtt-h">
 		<h2 id="vtt-h">Virtual tabletop</h2>
-		<p class="panel vtt"><Icon name="plug" size={18} /> <span>The Foundry VTT bridge is a preview with sample data. <a href="/c/{data.campaign.slug}/foundry">Open the Foundry page</a></span></p>
+		<p class="panel vtt"><Icon name="plug" size={18} /> <span>The Foundry VTT bridge is a preview with sample data. <a href="/c/{data.campaign.slug}/configuration/integrations/foundry">Open Integrations → Foundry VTT</a></span></p>
 	</section>
 </div>
 

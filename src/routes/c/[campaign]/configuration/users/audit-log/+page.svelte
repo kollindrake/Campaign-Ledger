@@ -1,4 +1,5 @@
 <script lang="ts">
+	import UserAvatar from '#lib/components/avatar/UserAvatar.svelte';
 	import { exactTime, timeAgo } from '#lib/time';
 
 	let { data } = $props();
@@ -6,6 +7,7 @@
 	const ACTION_LABEL: Record<string, string> = {
 		'gm.setup': 'Game Master account initialized',
 		'account.created': 'Account created',
+		'profile.image': 'Profile image uploaded',
 		'account.updated': 'Account edited',
 		'account.role-changed': 'Role changed',
 		'account.disabled': 'Account disabled',
@@ -33,7 +35,7 @@
 				<li>
 					<time datetime={a.at} title={exactTime(a.at)}>{timeAgo(a.at)}</time>
 					<span><strong>{ACTION_LABEL[a.action] ?? a.action}</strong>{a.target ? `: ${a.target}` : ''}{a.detail ? ` (${a.detail})` : ''}</span>
-					<span class="by">by {a.actor}</span>
+					<span class="by">by <span class="who">{#if a.actorAvatar}<UserAvatar user={a.actorAvatar} size={18} decorative />{/if}{a.actor}</span></span>
 				</li>
 			{/each}
 		</ol>
@@ -68,6 +70,11 @@
 	.audit time,
 	.audit .by {
 		color: var(--ink-3);
+	}
+	.who {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
 	}
 	.empty {
 		color: var(--ink-3);

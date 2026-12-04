@@ -1,4 +1,5 @@
 <script lang="ts">
+	import UserAvatar from '#lib/components/avatar/UserAvatar.svelte';
 	import RichText from '#lib/components/RichText.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 
@@ -26,7 +27,7 @@
 						<li>
 							<a href="?v={v.number}" aria-current={data.selected?.number === v.number ? 'page' : undefined}>
 								<span class="num">Version {v.number}</span>
-								<span class="meta"><time datetime={v.at} title={new Date(v.at).toLocaleString()}>{v.when}</time> · {v.by}</span>
+								<span class="meta"><time datetime={v.at} title={new Date(v.at).toLocaleString()}>{v.when}</time> · <UserAvatar user={v.avatar} size={18} decorative /> {v.by}</span>
 								{#if v.current}<span class="chip accent">Current</span>{/if}
 								{#if v.restoredFrom}<span class="meta">Restored from version {v.restoredFrom}</span>{/if}
 							</a>
