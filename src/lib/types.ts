@@ -545,6 +545,8 @@ export interface PageTemplate {
 	fields: TemplateField[];
 	/** starting text for new pages */
 	body: DocNode;
+	/** who new pages made from it may be seen by; unset = the page form decides (added without a data version bump: optional) */
+	visibility?: Visibility;
 	archivedAt: string | null;
 	createdAt: string;
 	updatedAt: string;
@@ -982,6 +984,8 @@ export interface PropertyKit {
 	entryKinds: EntryKind[];
 	properties: PropertyConfig[];
 	visibility: Visibility;
+	/** archived kits stay readable and keep their applied properties, but can't be applied (optional, no data version bump) */
+	archivedAt?: string | null;
 	createdAt: string;
 	updatedAt: string;
 	updatedBy: string;

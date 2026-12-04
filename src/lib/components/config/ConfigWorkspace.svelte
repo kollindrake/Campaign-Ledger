@@ -16,21 +16,29 @@
 		icon: string;
 		href: string;
 	}
+	interface TabWithChildren extends Tab {
+		/** the tab's own address prefix (href may point at its first child) */
+		base?: string;
+		children?: Tab[];
+	}
 	interface Category extends Tab {
-		tabs: Tab[];
+		tabs: TabWithChildren[];
 	}
 	let { nav, children }: { nav: Category[]; children: Snippet } = $props();
 
 	const path = $derived(page.url.pathname);
 	const under = (href: string) => path === href || path.startsWith(`${href}/`);
-	const category = $derived(nav.find((c) => c.tabs.some((t) => under(t.href))) ?? null);
-	const tab = $derived(category?.tabs.find((t) => under(t.href)) ?? null);
+	const tabBase = (t: TabWithChildren) => t.base ?? t.href;
+	const category = $derived(nav.find((c) => c.tabs.some((t) => under(tabBase(t)))) ?? null);
+	const tab = $derived(category?.tabs.find((t) => under(tabBase(t))) ?? null);
+	const child = $derived(tab?.children?.find((k) => under(k.href)) ?? null);
 
 	let cats: HTMLElement;
 	let tabs = $state<HTMLElement>();
+	let subs = $state<HTMLElement>();
 	// on narrow screens the rows scroll sideways: keep the active tab in view
 	afterNavigate(() => {
-		for (const row of [cats, tabs]) {
+		for (const row of [cats, tabs, subs]) {
 			if (!row) continue;
 			const el = row.querySelector<HTMLElement>('[aria-current="page"]');
 			if (el && row.scrollWidth > row.clientWidth) row.scrollLeft = el.offsetLeft - row.clientWidth / 2 + el.offsetWidth / 2;
@@ -51,8 +59,17 @@
 		{#if category && category.tabs.length > 1}
 			<nav class="tabs" aria-label="{category.label} pages" bind:this={tabs}>
 				{#each category.tabs as t (t.id)}
-					<a href={t.href} aria-current={t.id === tab?.id ? (path === t.href ? 'page' : 'location') : undefined} data-sveltekit-noscroll>
+					<a href={t.href} aria-current={t.id === tab?.id ? (path === t.href && !t.children?.length ? 'page' : 'location') : undefined} data-sveltekit-noscroll>
 						<Icon name={t.icon} size={15} /><span>{t.label}</span>
+					</a>
+				{/each}
+			</nav>
+		{/if}
+		{#if tab?.children && tab.children.length > 1}
+			<nav class="subs" aria-label="{tab.label} pages" bind:this={subs}>
+				{#each tab.children as k (k.id)}
+					<a href={k.href} aria-current={k.id === child?.id ? (path === k.href ? 'page' : 'location') : undefined} data-sveltekit-noscroll>
+						<Icon name={k.icon} size={15} /><span>{k.label}</span>
 					</a>
 				{/each}
 			</nav>
@@ -89,7 +106,8 @@
 		color: var(--ink-3);
 	}
 	.cats,
-	.tabs {
+	.tabs,
+	.subs {
 		display: flex;
 		gap: 0.25rem;
 		overflow-x: auto;
@@ -145,6 +163,37 @@
 		background: var(--accent-soft);
 		border-color: color-mix(in srgb, var(--accent) 35%, transparent);
 		color: var(--accent);
+	}
+	/* third row: a segmented switch, so it reads as part of the tab above */
+	.subs {
+		align-self: flex-start;
+		max-width: 100%;
+		gap: 0;
+		padding: 0.2rem;
+		border: var(--border-w, 1px) solid var(--rule);
+		border-radius: 999px;
+		background: var(--surface);
+	}
+	.subs a {
+		display: flex;
+		align-items: center;
+		gap: 0.35rem;
+		flex: none;
+		min-height: 2.1rem;
+		padding: 0.25rem 0.9rem;
+		border-radius: 999px;
+		color: var(--ink-2);
+		font-weight: 700;
+		font-size: 0.85rem;
+		text-decoration: none;
+		white-space: nowrap;
+	}
+	.subs a:hover {
+		color: var(--ink);
+	}
+	.subs a[aria-current] {
+		background: var(--accent);
+		color: var(--on-accent, #fff);
 	}
 	.config-page {
 		min-width: 0;

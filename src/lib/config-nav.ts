@@ -29,6 +29,8 @@ export interface ConfigTab {
 	label: string;
 	icon: IconName;
 	access: ConfigAccess;
+	/** a third row of tabs inside this one (/<category>/<tab>/<child>); the tab shows when any child does */
+	children?: ConfigTab[];
 }
 
 export interface ConfigCategory {
@@ -54,8 +56,16 @@ export const CONFIG_CATEGORIES: ConfigCategory[] = [
 		icon: 'list',
 		tabs: [
 			{ id: 'directories', label: 'Directory Manager', icon: 'list', access: 'content' },
-			{ id: 'templates', label: 'Page Templates', icon: 'file', access: 'content' },
-			{ id: 'property-kits', label: 'Property Kits', icon: 'kit', access: 'kits' },
+			{
+				id: 'templates',
+				label: 'Templates',
+				icon: 'file',
+				access: 'kits',
+				children: [
+					{ id: 'pages', label: 'Page Templates', icon: 'file', access: 'content' },
+					{ id: 'kits', label: 'Property Kits', icon: 'kit', access: 'kits' }
+				]
+			},
 			{ id: 'relationship-types', label: 'Relationship Types', icon: 'web', access: 'content' }
 		]
 	},
@@ -96,7 +106,12 @@ export const configHref = (slug: string, category: string, tab: string) => `${co
 
 /** The categories and tabs this viewer may open; empty categories are left out. */
 export function visibleConfig(grants: ConfigGrants): ConfigCategory[] {
-	return CONFIG_CATEGORIES.map((c) => ({ ...c, tabs: c.tabs.filter((t) => grants[t.access]) })).filter((c) => c.tabs.length > 0);
+	const tabs = (list: ConfigTab[]): ConfigTab[] =>
+		list
+			.filter((t) => grants[t.access])
+			.map((t) => (t.children ? { ...t, children: tabs(t.children) } : t))
+			.filter((t) => !t.children || t.children.length > 0);
+	return CONFIG_CATEGORIES.map((c) => ({ ...c, tabs: tabs(c.tabs) })).filter((c) => c.tabs.length > 0);
 }
 
 /** Which category and tab a path is in (nested pages such as a template's editor count as their tab). */
@@ -158,10 +173,10 @@ const LEGACY: [RegExp, string][] = [
 	[/^\/appearance\/homepage\/?$/, 'appearance/homepage'],
 	[/^\/appearance\/?$/, 'appearance/theme'],
 	[/^\/foundry\/?$/, 'integrations/foundry'],
-	[/^\/kits(\/.*)?$/, 'structure/property-kits$1']
+	[/^\/kits(\/.*)?$/, 'structure/templates/kits$1']
 ];
 const LEGACY_WORLD: [RegExp, string][] = [
-	[/^\/admin\/worlds\/[^/]+\/templates(\/.*)?$/, 'structure/templates$1'],
+	[/^\/admin\/worlds\/[^/]+\/templates(\/.*)?$/, 'structure/templates/pages$1'],
 	[/^\/admin\/worlds\/[^/]+\/relationship-types\/?$/, 'structure/relationship-types']
 ];
 

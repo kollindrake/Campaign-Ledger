@@ -27,7 +27,8 @@
 	let confirmDelete = $state(false);
 	let loaded: string | null | undefined = undefined;
 	$effect.pre(() => {
-		const id = data.template?.id ?? null;
+		// a new template, or this one changed on the server (kits added, archived): start from what was saved
+		const id = data.template ? `${data.template.id}:${data.template.version}` : null;
 		if (id === loaded) return;
 		loaded = id;
 		tpl = initial();
@@ -62,12 +63,12 @@
 		if (open === i) open = j;
 		else if (open === j) open = i;
 	}
-	const base = $derived(`/c/${data.campaign.slug}/configuration/structure/templates`);
+	const base = $derived(`/c/${data.campaign.slug}/configuration/structure/templates/pages`);
 </script>
 
 <svelte:head><title>{data.template ? data.template.name : 'New template'} · Page Templates · Configuration · {data.campaign.name}</title></svelte:head>
 
-<nav class="crumbs" aria-label="Breadcrumb"><a href={base}>Templates</a><span aria-hidden="true">›</span><span>{data.template ? data.template.name : 'New'}</span></nav>
+<nav class="crumbs" aria-label="Breadcrumb"><span>Templates</span><span aria-hidden="true">›</span><a href={base}>Page Templates</a><span aria-hidden="true">›</span><span>{data.template ? data.template.name : 'New'}</span></nav>
 <h1>{data.template ? tpl.name || 'Untitled template' : 'New page template'}</h1>
 {#if data.copied}<p class="ok" role="status">Copied from the kit. Check the fields, then save.</p>{/if}
 {#if data.saved}
@@ -94,6 +95,28 @@
 			<label for="t-desc">Description <span class="hint">optional</span></label>
 			<input id="t-desc" name="description" bind:value={tpl.description} maxlength="400" />
 		</div>
+		<div class="row">
+			<div class="field">
+				<label for="t-vis">New pages are visible to</label>
+				<select id="t-vis" name="defaultVisibility" value={data.visibility}>
+					<option value="">Whatever the page form says</option>
+					<option value="members">Everyone in the campaign</option>
+					<option value="gm">GM only</option>
+				</select>
+				<p class="hint">GM only always wins, so a page made from this template can't start out visible to players.</p>
+			</div>
+		</div>
+		{#if data.directories.length}
+			<fieldset>
+				<legend>Directories that start with this template</legend>
+				<p class="hint">New {(data.template?.kindLabel ?? 'pages').toLowerCase()} pages created in these directories get this template. Same setting as each directory's default template in Directory Manager.</p>
+				<div class="dirs">
+					{#each data.directories as d (d.id)}
+						<label class="check"><input type="checkbox" name="directoryIds" value={d.id} checked={d.checked} /> {d.name}{#if d.other}<span class="hint"> (replaces its current default)</span>{/if}</label>
+					{/each}
+				</div>
+			</fieldset>
+		{/if}
 
 		<fieldset>
 			<legend>Fields ({tpl.fields.length})</legend>
@@ -139,6 +162,21 @@
 
 	{#if data.template}
 		<aside class="panel side">
+			{#if data.kits.length}
+				<h2>Add property kits</h2>
+				<p class="hint">Their properties become fields here, skipping any the template already has, and every page using it gets them.</p>
+				<form method="POST" action="?/addKits" use:enhance class="kits">
+					{#each data.kits as k (k.id)}<label class="check"><input type="checkbox" name="kitId" value={k.id} /> {k.name} <span class="hint">({k.count})</span></label>{/each}
+					<button class="btn small">Add to template</button>
+				</form>
+				{#if form && 'kitError' in form && form.kitError}<p class="form-error" role="alert">{form.kitError}</p>{/if}
+				{#if form && 'kitsAdded' in form && form.kitsAdded}
+					<p class="ok" role="status">
+						{form.kitsAdded.added === 1 ? '1 field added' : `${form.kitsAdded.added} fields added`}{form.kitsAdded.skipped ? `, ${form.kitsAdded.skipped} already here skipped` : ''}{form.kitsAdded.sync.pages ? `; ${form.kitsAdded.sync.pages} pages updated` : ''}.
+					</p>
+				{/if}
+				<hr />
+			{/if}
 			<h2>Used by</h2>
 			<p>{data.template.used === 1 ? 'One page' : `${data.template.used} pages`}. Give a page a template from its page settings, or choose one when creating a page.</p>
 			<form method="POST" action="?/archive" use:enhance>
@@ -160,6 +198,26 @@
 </div>
 
 <style>
+	.dirs,
+	.kits {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.3rem 1rem;
+	}
+	.kits {
+		flex-direction: column;
+		align-items: flex-start;
+	}
+	.check {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+	}
+	hr {
+		border: 0;
+		border-top: 1px solid var(--rule);
+		margin: 1rem 0;
+	}
 	.crumbs {
 		display: flex;
 		gap: 0.4rem;

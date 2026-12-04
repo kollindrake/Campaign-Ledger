@@ -54,12 +54,12 @@ export const actions = {
 		const input = readKitForm(form);
 		if ('error' in input) return fail(400, { error: input.error });
 		const id = saveKit(campaign, viewer, params.id === 'new' ? null : params.id, input);
-		redirect(303, `/c/${campaign.slug}/configuration/structure/property-kits/${id}?saved=1`);
+		redirect(303, `/c/${campaign.slug}/configuration/structure/templates/kits/${id}?saved=1`);
 	},
 	delete: async ({ params, locals }) => {
 		const { campaign } = gmContext(params.campaign, locals.viewer);
 		if (!deleteKit(campaign, params.id)) return fail(404, { error: 'That kit no longer exists.' });
-		redirect(303, `/c/${campaign.slug}/configuration/structure/property-kits?deleted=1`);
+		redirect(303, `/c/${campaign.slug}/configuration/structure/templates/kits?deleted=1`);
 	},
 	apply: async ({ params, locals, request }) => {
 		const { data, campaign, viewer } = gmContext(params.campaign, locals.viewer);

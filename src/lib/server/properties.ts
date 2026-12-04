@@ -7,7 +7,7 @@ import { KINDS, MARKER_ICONS } from '#lib/nav';
 import { canView, inScope, roleIn } from './access';
 import { entryPath } from './entries';
 import { newId } from './relations';
-import { mutate } from './store';
+import { db, mutate } from './store';
 import { emit } from './webhooks';
 import { renderDoc, toRef } from './views';
 
@@ -314,9 +314,10 @@ export function canSeeKit(viewer: User, campaign: Campaign, k: PropertyKit) {
 	return k.campaignId === campaign.id && !!role && (role === 'gm' || k.visibility === 'members');
 }
 
-export function kitsFor(data: LedgerData, viewer: User, campaign: Campaign, kind?: EntryKind): PropertyKit[] {
+/** Kits this viewer can see; archived ones only when asked (the Templates → Property Kits list). */
+export function kitsFor(data: LedgerData, viewer: User, campaign: Campaign, kind?: EntryKind, opts: { includeArchived?: boolean } = {}): PropertyKit[] {
 	return data.propertyKits
-		.filter((k) => canSeeKit(viewer, campaign, k) && (!kind || !k.entryKinds.length || k.entryKinds.includes(kind)))
+		.filter((k) => canSeeKit(viewer, campaign, k) && (opts.includeArchived || !k.archivedAt) && (!kind || !k.entryKinds.length || k.entryKinds.includes(kind)))
 		.sort((a, b) => a.name.localeCompare(b.name));
 }
 
@@ -393,6 +394,7 @@ export interface KitApplyReport {
 export function applyKitToEntries(data: LedgerData, campaign: Campaign, viewer: User, kitId: string, entryIds: string[], replace: boolean, rng?: () => number): KitApplyReport | { error: string } {
 	const kit = data.propertyKits.find((k) => k.id === kitId && k.campaignId === campaign.id);
 	if (!kit || roleIn(campaign, viewer) !== 'gm') return { error: 'Pick a property kit from this campaign.' };
+	if (kit.archivedAt) return { error: `“${kit.name}” is archived. Restore it before applying it.` };
 	const targets = [...new Set(entryIds)].map((id) => data.entries.find((e) => e.id === id)).filter((e): e is Entry => !!e && canView(viewer, campaign, e));
 	if (!targets.length) return { error: 'Tick at least one entry.' };
 	const report: KitApplyReport = { entries: 0, added: 0, replaced: 0, kept: 0, skipped: entryIds.length - targets.length };
@@ -416,6 +418,69 @@ export function applyKitToEntries(data: LedgerData, campaign: Campaign, viewer: 
 	});
 	for (const e of changed) emitProperty(campaign, viewer, e, { name: kit.name, visibility: kit.visibility }, { action: 'kit applied' });
 	return report;
+}
+
+/**
+ * Apply several kits to several entries in one go. Kits are applied in the
+ * order given; a property one kit (or the page) already has is kept, never
+ * added twice (applyKit matches by name, sections by heading).
+ */
+export function applyKitsToEntries(data: LedgerData, campaign: Campaign, viewer: User, kitIds: string[], entryIds: string[], replace: boolean, rng?: () => number): KitApplyReport | { error: string } {
+	const ids = [...new Set(kitIds.filter(Boolean))];
+	if (!ids.length) return { error: 'Tick at least one property kit.' };
+	const total: KitApplyReport = { entries: 0, added: 0, replaced: 0, kept: 0, skipped: 0 };
+	const touched = new Set<string>();
+	for (const id of ids) {
+		const r = applyKitToEntries(db(), campaign, viewer, id, entryIds, replace, rng);
+		if ('error' in r) return r;
+		total.added += r.added;
+		total.replaced += r.replaced;
+		total.kept += r.kept;
+		total.skipped = Math.max(total.skipped, r.skipped);
+		if (r.added || r.replaced) for (const e of entryIds) touched.add(e);
+	}
+	total.entries = Math.min(touched.size, entryIds.length);
+	return total;
+}
+
+export function setKitArchived(campaign: Campaign, viewer: User, id: string, archived: boolean): PropertyKit | null {
+	return mutate((d) => {
+		const k = d.propertyKits.find((x) => x.id === id && x.campaignId === campaign.id);
+		if (!k) return null;
+		k.archivedAt = archived ? new Date().toISOString() : null;
+		k.updatedAt = new Date().toISOString();
+		k.updatedBy = viewer.id;
+		return k;
+	});
+}
+
+/** A copy of a kit under a free name ("Name (copy)", "Name (copy 2)", ...). */
+export function duplicateKit(campaign: Campaign, viewer: User, id: string): string | null {
+	const k = db().propertyKits.find((x) => x.id === id && x.campaignId === campaign.id);
+	if (!k) return null;
+	const taken = new Set(db().propertyKits.filter((x) => x.campaignId === campaign.id).map((x) => x.name.toLocaleLowerCase()));
+	return saveKit(campaign, viewer, null, {
+		name: freeName(k.name, taken),
+		description: k.description,
+		entryKinds: [...k.entryKinds],
+		properties: structuredClone(k.properties),
+		visibility: k.visibility
+	});
+}
+
+/** "Name (copy)", then "Name (copy 2)", ... whichever is free (names compared case-insensitively). */
+export function freeName(name: string, taken: Set<string>, word = 'copy'): string {
+	const stem = name.replace(new RegExp(`\\s*\\(${word}(?: \\d+)?\\)$`), '').slice(0, 64);
+	for (let n = 1; ; n++) {
+		const candidate = `${stem} (${word}${n === 1 ? '' : ` ${n}`})`;
+		if (!taken.has(candidate.toLocaleLowerCase())) return candidate;
+	}
+}
+
+/** How many live pages carry properties from each kit (all pages: GM-facing counts). */
+export function kitUsage(data: LedgerData, kitId: string): number {
+	const ids = new Set(data.properties.filter((p) => p.kitId === kitId).map((p) => p.entryId));
+	return data.entries.filter((e) => ids.has(e.id) && !e.deletedAt).length;
 }
 
 /** Entries that already carry properties from this kit (for "re-apply to …"). */

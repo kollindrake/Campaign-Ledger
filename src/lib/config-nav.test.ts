@@ -14,7 +14,7 @@ describe('Configuration registry', () => {
 	it('shows a Game Master everything', () => {
 		expect(ids(all)).toEqual([
 			'general:campaign,dashboard',
-			'structure:directories,templates,property-kits,relationship-types',
+			'structure:directories,templates,relationship-types',
 			'appearance:theme,homepage,navigation',
 			'users:accounts,permissions,audit-log',
 			'integrations:foundry,players,webhooks'
@@ -22,12 +22,16 @@ describe('Configuration registry', () => {
 	});
 
 	it('shows an Assistant Game Master only Structure', () => {
-		expect(ids(agm)).toEqual(['structure:directories,templates,property-kits,relationship-types']);
+		expect(ids(agm)).toEqual(['structure:directories,templates,relationship-types']);
 	});
 
 	it('shows a player nothing, unless a kit is shared with them', () => {
 		expect(ids(player)).toEqual([]);
-		expect(ids({ ...player, kits: true })).toEqual(['structure:property-kits']);
+		expect(ids({ ...player, kits: true })).toEqual(['structure:templates']);
+		// ...and inside Templates only Property Kits
+		const t = visibleConfig({ ...player, kits: true })[0].tabs[0];
+		expect(t.children?.map((c) => c.id)).toEqual(['kits']);
+		expect(visibleConfig(all)[1].tabs[1].children?.map((c) => c.label)).toEqual(['Page Templates', 'Property Kits']);
 	});
 
 	it('finds the active category and tab, nested pages included', () => {
@@ -64,10 +68,10 @@ describe('old settings URLs', () => {
 		['/c/x/appearance/directory', '/c/x/configuration/structure/directories'],
 		['/c/x/appearance/directory/d-1', '/c/x/configuration/structure/directories/d-1'],
 		['/c/x/foundry', '/c/x/configuration/integrations/foundry'],
-		['/c/x/kits', '/c/x/configuration/structure/property-kits'],
-		['/c/x/kits/new', '/c/x/configuration/structure/property-kits/new'],
-		['/admin/worlds/w-1/templates', '/c/x/configuration/structure/templates'],
-		['/admin/worlds/w-1/templates/tpl-2', '/c/x/configuration/structure/templates/tpl-2'],
+		['/c/x/kits', '/c/x/configuration/structure/templates/kits'],
+		['/c/x/kits/new', '/c/x/configuration/structure/templates/kits/new'],
+		['/admin/worlds/w-1/templates', '/c/x/configuration/structure/templates/pages'],
+		['/admin/worlds/w-1/templates/tpl-2', '/c/x/configuration/structure/templates/pages/tpl-2'],
 		['/admin/worlds/w-1/relationship-types', '/c/x/configuration/structure/relationship-types']
 	];
 	it.each(cases)('%s → %s', (from, to) => expect(legacyConfigPath(from, '/c/x')).toBe(to));

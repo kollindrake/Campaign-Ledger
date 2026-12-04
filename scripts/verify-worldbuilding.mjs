@@ -129,7 +129,7 @@ async function session(viewer, viewport, name) {
 	await ready(page);
 	await check('edited value persists', async () => (await page.getByLabel('HP', { exact: true }).first().inputValue()) === '9');
 
-	await go(`${NT}/configuration/structure/property-kits/new`);
+	await go(`${NT}/configuration/structure/templates/kits/new`);
 	await page.locator('#kit-name').fill('Ship');
 	await page.locator('.def-body [id$="-name"]').fill('Hull');
 	await page.getByRole('button', { name: 'Property', exact: true }).click();
@@ -186,7 +186,7 @@ async function session(viewer, viewport, name) {
 	await check('player timeline leaves out the GM-only element', async () => !(await page.getByText('Drowned Vault').count()));
 	const r = await page.goto(`${NT}/configuration/integrations/webhooks`);
 	await check('integrations are GM only (404)', async () => r.status() === 404);
-	const k = await page.goto(`${NT}/configuration/structure/property-kits/nt-kit-pc`);
+	const k = await page.goto(`${NT}/configuration/structure/templates/kits/nt-kit-pc`);
 	await check('kit editor is GM only (404)', async () => k.status() === 404);
 	await check('no console errors for the player', async () => (errors.length ? (console.log(errors.join('\n')), false) : true));
 	await ctx.close();

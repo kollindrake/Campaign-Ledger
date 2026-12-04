@@ -33,5 +33,5 @@ export function configContext(slug: string, viewer: User) {
  */
 export function worldConfigContext(slug: string, viewer: User) {
 	const { campaign } = campaignContext(slug, viewer);
-	return { ...worldAdminContext(campaign.worldId, viewer), campaign, base: `/c/${campaign.slug}/configuration/structure` };
+	return { ...worldAdminContext(campaign.worldId, viewer), campaign, base: `/c/${campaign.slug}/configuration/structure/templates/pages` };
 }

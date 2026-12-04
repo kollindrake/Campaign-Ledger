@@ -26,7 +26,10 @@ export const load = ({ params, locals, cookies, url }) => {
 			label: c.label,
 			icon: c.icon,
 			href: configHref(campaign.slug, c.id, categoryLanding(c, memory).id),
-			tabs: c.tabs.map((t) => ({ id: t.id, label: t.label, icon: t.icon, href: configHref(campaign.slug, c.id, t.id) }))
+			tabs: c.tabs.map((t) => {
+				const href = configHref(campaign.slug, c.id, t.id);
+				return { id: t.id, label: t.label, icon: t.icon, href: t.children ? `${href}/${t.children[0].id}` : href, base: href, children: (t.children ?? []).map((k) => ({ id: k.id, label: k.label, icon: k.icon, href: `${href}/${k.id}` })) };
+			})
 		}))
 	};
 };

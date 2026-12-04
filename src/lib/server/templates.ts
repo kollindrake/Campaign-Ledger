@@ -1,9 +1,9 @@
 import { KINDS } from '#lib/nav';
 import { applyKit } from '#lib/properties';
-import { docFromShorthand } from '#lib/richtext';
+import { docFromShorthand, toMarkdown } from '#lib/richtext';
 import { slugify } from '#lib/slug';
-import type { Entry, EntryKind, EntryProperty, LedgerData, PageTemplate, PropertyConfig, PropertyKit, TemplateField, World } from '#lib/types';
-import { readKitForm } from './properties';
+import type { Campaign, Entry, EntryKind, EntryProperty, LedgerData, PageTemplate, PropertyConfig, PropertyKit, TemplateField, User, Visibility, World } from '#lib/types';
+import { freeName, readKitForm, saveKit } from './properties';
 import { newId } from './relations';
 import { mutate } from './store';
 
@@ -45,6 +45,8 @@ export interface TemplateInput {
 	kind: EntryKind;
 	fields: TemplateField[];
 	body: PageTemplate['body'];
+	/** default visibility of new pages; undefined leaves it to the page form */
+	visibility?: Visibility;
 }
 
 function withKeys(fields: PropertyConfig[], raw: unknown[], existing?: PageTemplate): TemplateField[] {
@@ -81,12 +83,15 @@ export function readTemplateForm(data: LedgerData, world: World, form: FormData,
 	if (markdown.length > TEMPLATE_BODY_MAX) return { error: 'The starting text is too long.' };
 	// starting text is a scaffold: links to pages are not kept
 	const body = docFromShorthand(markdown, () => false);
-	return { name: kit.name, description: kit.description, kind, fields: withKeys(kit.properties, raw, existing), body };
+	const vis = String(form.get('defaultVisibility') ?? '');
+	const visibility: Visibility | undefined = vis === 'gm' || vis === 'members' ? vis : undefined;
+	return { name: kit.name, description: kit.description, kind, fields: withKeys(kit.properties, raw, existing), body, visibility };
 }
 
 export function createTemplate(world: World, actorId: string, input: TemplateInput): PageTemplate {
 	const now = new Date().toISOString();
-	const t: PageTemplate = { id: newId('tpl'), worldId: world.id, ...input, archivedAt: null, createdAt: now, updatedAt: now, updatedBy: actorId };
+	const { visibility, ...rest } = input;
+	const t: PageTemplate = { id: newId('tpl'), worldId: world.id, ...rest, ...(visibility ? { visibility } : {}), archivedAt: null, createdAt: now, updatedAt: now, updatedBy: actorId };
 	mutate((d) => d.templates.push(t));
 	return t;
 }
@@ -137,6 +142,7 @@ export function updateTemplate(id: string, actorId: string, input: TemplateInput
 	return mutate((d) => {
 		const t = d.templates.find((x) => x.id === id)!;
 		Object.assign(t, input, { kind: t.kind, updatedAt: new Date().toISOString(), updatedBy: actorId });
+		if (!input.visibility) delete t.visibility;
 		const now = new Date().toISOString();
 		const report: SyncReport = { pages: 0, added: 0, updated: 0 };
 		for (const e of d.entries.filter((x) => x.templateId === id && !x.deletedAt)) {
@@ -208,4 +214,159 @@ export function fieldOrigin(data: LedgerData, e: Entry, p: EntryProperty): strin
 	const t = e.templateId ? data.templates.find((x) => x.id === e.templateId) : undefined;
 	if (t && t.fields.some((f) => f.key === p.fieldKey)) return `Template: ${t.name}`;
 	return t ? `No longer in ${t.name}` : 'From a template no longer used';
+}
+
+/** A copy of a template (fields, starting text, default visibility) under a free name. Pages are not moved to it. */
+export function duplicateTemplate(data: LedgerData, world: World, actorId: string, id: string): PageTemplate | null {
+	const t = data.templates.find((x) => x.id === id && x.worldId === world.id);
+	if (!t) return null;
+	const taken = new Set(templatesOf(data, world.id, { includeArchived: true }).map((x) => x.name.toLocaleLowerCase()));
+	return createTemplate(world, actorId, {
+		name: freeName(t.name, taken),
+		description: t.description,
+		kind: t.kind,
+		fields: structuredClone(t.fields),
+		body: structuredClone(t.body),
+		visibility: t.visibility
+	});
+}
+
+/** Fields of these kits that the template doesn't have yet (same name, or same heading for sections, counts as having it). */
+export function kitFieldsMissing(t: Pick<PageTemplate, 'fields'>, kits: PropertyKit[]): PropertyConfig[] {
+	const keyOf = (p: { name: string; type: string }) => (p.type === 'section' ? '§' : '') + p.name.toLocaleLowerCase();
+	const have = new Set(t.fields.map(keyOf));
+	const out: PropertyConfig[] = [];
+	for (const k of kits)
+		for (const p of k.properties) {
+			if (have.has(keyOf(p))) continue;
+			have.add(keyOf(p));
+			out.push(structuredClone(p));
+		}
+	return out;
+}
+
+/**
+ * Copy property kits into a template: their fields are appended (no
+ * duplicates) and every page using the template gets them, keeping values.
+ */
+export function addKitsToTemplate(data: LedgerData, id: string, actorId: string, kits: PropertyKit[]): { added: number; skipped: number; sync: SyncReport } | { error: string } {
+	const t = data.templates.find((x) => x.id === id);
+	if (!t) return { error: 'That template no longer exists.' };
+	if (!kits.length) return { error: 'Tick at least one property kit.' };
+	const missing = kitFieldsMissing(t, kits);
+	const total = kits.reduce((n, k) => n + k.properties.length, 0);
+	if (t.fields.length + missing.length > 100) return { error: 'A template can define up to 100 fields.' };
+	const fields = [...t.fields, ...withKeys(missing, [], undefined).map((f) => f)];
+	// keys must stay unique next to the existing ones
+	const used = new Set(t.fields.map((f) => f.key));
+	for (const f of fields.slice(t.fields.length)) {
+		let k = f.key;
+		for (let n = 2; used.has(k); n++) k = `${f.key}-${n}`;
+		f.key = k;
+		used.add(k);
+	}
+	const sync = updateTemplate(t.id, actorId, { name: t.name, description: t.description, kind: t.kind, fields, body: t.body, visibility: t.visibility });
+	return { added: missing.length, skipped: total - missing.length, sync };
+}
+
+/** Directories whose new pages start with this template (Directory Manager's "default template"). */
+export function templateDirectories(data: LedgerData, id: string) {
+	return data.directories.filter((d) => d.defaultTemplateId === id && !d.archivedAt);
+}
+
+/** Make this template the default for exactly these directories of its world (others keep theirs). */
+export function setTemplateDirectories(id: string, directoryIds: string[]) {
+	mutate((d) => {
+		const t = d.templates.find((x) => x.id === id);
+		if (!t) return;
+		const want = new Set(directoryIds);
+		for (const dir of d.directories) {
+			if (dir.worldId !== t.worldId) continue;
+			if (want.has(dir.id)) dir.defaultTemplateId = t.id;
+			else if (dir.defaultTemplateId === t.id) dir.defaultTemplateId = null;
+		}
+	});
+}
+
+// ---------- import and export ----------
+
+export const TEMPLATE_FORMAT = 'campaign-ledger/page-template';
+export const KIT_FORMAT = 'campaign-ledger/property-kit';
+
+export function exportTemplate(t: PageTemplate) {
+	return {
+		format: TEMPLATE_FORMAT,
+		version: 1,
+		name: t.name,
+		description: t.description,
+		kind: t.kind,
+		visibility: t.visibility ?? null,
+		fields: t.fields.map(({ key: _key, ...f }) => f),
+		body: toMarkdown(t.body)
+	};
+}
+
+export function exportKit(k: PropertyKit) {
+	return { format: KIT_FORMAT, version: 1, name: k.name, description: k.description, entryKinds: k.entryKinds, visibility: k.visibility, properties: k.properties };
+}
+
+/** The form the kit and template editors post, built from an exported item, so imports go through the same validation. */
+export function importForm(item: Record<string, unknown>, name: string): FormData {
+	const f = new FormData();
+	f.set('name', name);
+	f.set('description', String(item.description ?? ''));
+	f.set('properties', JSON.stringify(Array.isArray(item.fields) ? item.fields : Array.isArray(item.properties) ? item.properties : []));
+	if (typeof item.kind === 'string') f.set('kind', item.kind);
+	if (Array.isArray(item.entryKinds)) for (const k of item.entryKinds) f.append('entryKinds', String(k));
+	f.set('visibility', item.visibility === 'gm' ? 'gm' : 'members');
+	if (item.visibility === 'gm' || item.visibility === 'members') f.set('defaultVisibility', item.visibility);
+	f.set('body', typeof item.body === 'string' ? item.body : '');
+	return f;
+}
+
+/** Read an uploaded export: one item, or a list ({ items: [...] } or a bare array). Only items of `format` are kept. */
+export function readExportFile(text: string, format: string): Record<string, unknown>[] | { error: string } {
+	let raw: unknown;
+	try {
+		raw = JSON.parse(text);
+	} catch {
+		return { error: 'That file is not JSON exported from Campaign Ledger.' };
+	}
+	const list = Array.isArray(raw) ? raw : raw && typeof raw === 'object' && Array.isArray((raw as { items?: unknown }).items) ? (raw as { items: unknown[] }).items : [raw];
+	const items = list.filter((x): x is Record<string, unknown> => !!x && typeof x === 'object' && (x as { format?: unknown }).format === format);
+	if (!items.length) return { error: format === KIT_FORMAT ? 'No property kits in that file.' : 'No page templates in that file.' };
+	if (items.length > 200) return { error: 'Import up to 200 at a time.' };
+	return items;
+}
+
+/** Import exported templates into a world; a clashing name gets " (imported)". */
+export function importTemplates(data: LedgerData, world: World, actorId: string, items: Record<string, unknown>[]): { imported: number } | { error: string } {
+	const inputs: TemplateInput[] = [];
+	const taken = new Set(templatesOf(data, world.id, { includeArchived: true }).map((t) => t.name.toLocaleLowerCase()));
+	for (const [i, item] of items.entries()) {
+		const base = String(item.name ?? '').trim() || 'Imported template';
+		const name = taken.has(base.toLocaleLowerCase()) ? freeName(base, taken, 'imported') : base;
+		taken.add(name.toLocaleLowerCase());
+		const r = readTemplateForm(data, world, importForm(item, name));
+		if ('error' in r) return { error: `Template ${i + 1} (${base}): ${r.error}` };
+		inputs.push(r);
+	}
+	for (const input of inputs) createTemplate(world, actorId, input);
+	return { imported: inputs.length };
+}
+
+/** Import exported property kits into a campaign; a clashing name gets " (imported)". */
+export function importKits(data: LedgerData, campaign: Campaign, viewer: User, items: Record<string, unknown>[]): { imported: number } | { error: string } {
+	const taken = new Set(data.propertyKits.filter((k) => k.campaignId === campaign.id).map((k) => k.name.toLocaleLowerCase()));
+	const inputs: Exclude<ReturnType<typeof readKitForm>, { error: string }>[] = [];
+	for (const [i, item] of items.entries()) {
+		const base = String(item.name ?? '').trim() || 'Imported kit';
+		const name = taken.has(base.toLocaleLowerCase()) ? freeName(base, taken, 'imported') : base;
+		taken.add(name.toLocaleLowerCase());
+		const r = readKitForm(importForm(item, name));
+		if ('error' in r) return { error: `Kit ${i + 1} (${base}): ${r.error}` };
+		inputs.push(r);
+	}
+	for (const input of inputs) saveKit(campaign, viewer, null, input);
+	return { imported: inputs.length };
 }

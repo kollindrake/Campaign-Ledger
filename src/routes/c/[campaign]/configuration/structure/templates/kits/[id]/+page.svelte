@@ -84,7 +84,7 @@
 <nav class="crumbs" aria-label="Breadcrumb">
 	<a href="/c/{data.campaign.slug}">Dashboard</a>
 	<span aria-hidden="true">/</span>
-	<a href="/c/{data.campaign.slug}/configuration/structure/property-kits">Property Kits</a>
+	<a href="/c/{data.campaign.slug}/configuration/structure/templates/kits">Property Kits</a>
 </nav>
 <h1>{data.kit ? kit.name || 'Untitled kit' : 'New property kit'}</h1>
 {#if saved}<p class="notice" role="status">Kit saved. Entries keep their current properties until you re-apply it below.</p>{/if}
@@ -151,7 +151,7 @@
 		{#if form?.error}<p class="form-error" role="alert">{form.error}</p>{/if}
 		<div class="actions">
 			<button class="btn primary">{data.kit ? 'Save kit' : 'Create kit'}</button>
-			<a class="btn ghost" href="/c/{data.campaign.slug}/configuration/structure/property-kits">Cancel</a>
+			<a class="btn ghost" href="/c/{data.campaign.slug}/configuration/structure/templates/kits">Cancel</a>
 		</div>
 	</form>
 
