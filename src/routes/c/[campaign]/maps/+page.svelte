@@ -157,14 +157,7 @@
 		{/if}
 
 		{#if data.canConfigure}
-			<details class="manage panel">
-				<summary><Icon name="settings" size={18} /> Map permissions</summary>
-				<form class="ledger-form" method="POST" action="?/settings" use:enhance={() => async ({ update }) => update({ reset: false })}>
-					<label class="check"><input type="checkbox" name="assistantsManage" checked={data.settings.assistantsManage} /> Assistant Game Masters can create, edit and delete maps and markers</label>
-					<p class="hint">Players can only view maps and markers that are shared with them.</p>
-					<div class="actions"><button class="btn small primary">Save</button></div>
-				</form>
-			</details>
+			<p class="hint">Who may create and edit maps is set in <a href="{base}/configuration/users/permissions">Configuration → User Management → Permissions</a>.</p>
 		{/if}
 	{/if}
 </div>

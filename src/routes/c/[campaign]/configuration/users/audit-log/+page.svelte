@@ -35,7 +35,7 @@
 				<li>
 					<time datetime={a.at} title={exactTime(a.at)}>{timeAgo(a.at)}</time>
 					<span><strong>{ACTION_LABEL[a.action] ?? a.action}</strong>{a.target ? `: ${a.target}` : ''}{a.detail ? ` (${a.detail})` : ''}</span>
-					<span class="by">by <span class="who">{#if a.actorAvatar}<UserAvatar user={a.actorAvatar} size={18} decorative />{/if}{a.actor}</span></span>
+					<span class="by">by {#if a.actorAvatar}<UserAvatar user={a.actorAvatar} size={18} decorative />{/if}{a.actor}</span>
 				</li>
 			{/each}
 		</ol>
@@ -71,10 +71,9 @@
 	.audit .by {
 		color: var(--ink-3);
 	}
-	.who {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.3rem;
+	.by :global(> *:first-child) {
+		margin-right: 0.3rem;
+		vertical-align: middle;
 	}
 	.empty {
 		color: var(--ink-3);

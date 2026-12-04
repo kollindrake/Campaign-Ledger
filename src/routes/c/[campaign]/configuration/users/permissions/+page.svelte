@@ -1,6 +1,7 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
 	import Icon from '#lib/components/Icon.svelte';
-	let { data } = $props();
+	let { data, form } = $props();
 </script>
 
 <svelte:head><title>Permissions · Configuration · {data.campaign.name}</title></svelte:head>
@@ -41,6 +42,19 @@
 			</tbody>
 		</table>
 	</div>
+
+	<section class="card maps" aria-labelledby="maps-h">
+		<h2 id="maps-h"><Icon name="map" size={18} /> Maps</h2>
+		<form method="POST" action="?/maps" use:enhance={() => async ({ update }) => update({ reset: false })}>
+			<label class="check">
+				<input type="checkbox" name="assistantsManage" checked={data.maps.assistantsManage} disabled={!data.maps.canChange} />
+				Assistant Game Masters can create, edit and delete maps and markers
+			</label>
+			<p class="hint">Game Masters always can. Players only view the maps and markers shared with them.</p>
+			{#if data.maps.canChange}<button class="btn small primary">Save</button>{/if}
+			{#if form?.mapsSaved}<span class="saved" role="status">Saved.</span>{/if}
+		</form>
+	</section>
 
 	<aside class="card soon">
 		<h2>Finer permissions are coming</h2>
@@ -113,6 +127,43 @@
 	}
 	.no {
 		color: var(--ink-3);
+	}
+	.maps {
+		padding: 0.9rem 1rem;
+		border: var(--border-w, 1px) solid var(--rule);
+		border-radius: var(--radius);
+		background: var(--surface);
+		max-width: 46rem;
+	}
+	.maps h2 {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+		font-size: 1.05rem;
+		margin: 0 0 0.5rem;
+	}
+	.maps form {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem 0.9rem;
+	}
+	.check {
+		display: flex;
+		gap: 0.5rem;
+		align-items: center;
+		flex-basis: 100%;
+	}
+	.hint {
+		flex-basis: 100%;
+		margin: 0;
+		color: var(--ink-3);
+		font-size: 0.85rem;
+	}
+	.saved {
+		color: var(--accent);
+		font-weight: 700;
+		font-size: 0.875rem;
 	}
 	.soon {
 		padding: 0.9rem 1rem;
