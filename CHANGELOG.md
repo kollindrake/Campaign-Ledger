@@ -4,6 +4,11 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Added: one main branch, CI and releases
+- Every earlier feature branch is merged into `main`. New work branches from `develop` (see CONTRIBUTING.md).
+- GitHub Actions run the type check, tests, build, Docker build and the migration tests on PostgreSQL 17 for every pull request. A `vX.Y.Z` tag publishes `ghcr.io/kollindrake/campaign-ledger` and a GitHub release.
+- ROADMAP.md is the single roadmap; docs/README.md indexes the documentation.
+
 ### Added: accounts, sign-in and User Management
 **Data versions 10 and 11** and **schema migrations `0004_accounts` and `0005_gm_roles`** (four new tables: `user_credentials`, `invitations`, `auth_sessions`, `audit_log`; `users` gains `email`, `status`, `system_role`; `audit_log.actor_role`). See docs/authentication.md.
 - **Every page needs a sign-in.** Sign in with username or email and password; server-side sessions in an `HttpOnly`, `SameSite=Lax` cookie (stored only as a SHA-256 hash). Sign out from the account box. The demo **Viewing as** switch and the `/viewer` route are gone, as is the sample public sign-up (`/signup` now goes to sign in).

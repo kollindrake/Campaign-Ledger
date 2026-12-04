@@ -2,6 +2,8 @@
 
 A campaign manager for tabletop RPGs: one dashboard per campaign, with configurable sections, campaign-scoped search, bookmarks and GM-only visibility.
 
+Documentation: [docs/README.md](docs/README.md) · Roadmap: [ROADMAP.md](ROADMAP.md) · Branches and releases: [CONTRIBUTING.md](CONTRIBUTING.md)
+
 ## Run it
 
 Requires **Node.js 22.17 or newer** (Node 24 or 26 is fine) and npm.
