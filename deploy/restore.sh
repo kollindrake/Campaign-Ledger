@@ -1,55 +1,73 @@
 #!/bin/sh
-# Campaign Ledger restore: puts a backup made by deploy/backup.sh back.
+# Campaign Ledger restore: puts a backup made by backup.sh back into a stack.
 #
-#   sh deploy/restore.sh ./backups/campaign-ledger-20261204-020000
+#   sh restore.sh ./backups/campaign-ledger-20261204-030000            # into stack "campaign-ledger"
+#   sh restore.sh ./backups/campaign-ledger-20261204-030000 my-ledger  # into another stack
 #
-# REPLACES the current database and uploaded files with the backup.
-# It stops the app container first and starts it again at the end.
+# REPLACES the stack's database, uploaded files and generated settings with
+# the backup. Stops the app first and starts it again at the end.
 #
-# On a new Docker host: create the network, deploy the PostgreSQL stack, run
-# this script, then deploy the app stack with the SAME ENCRYPTION_KEY as the
-# old server (see DEPLOYMENT.md, "Moving to another server").
+# On a new Docker host: deploy the stack (it starts empty), then run this.
+# Split stacks: DB_STACK=campaign-ledger-db sh restore.sh DIR campaign-ledger
 set -eu
 
-dir=${1:?usage: restore.sh BACKUP_DIRECTORY}
-DB_CONTAINER=${DB_CONTAINER:-campaign-ledger-db}
-APP_CONTAINER=${APP_CONTAINER:-campaign-ledger}
-UPLOADS_VOLUME=${UPLOADS_VOLUME:-campaign-ledger-uploads}
+dir=${1:?usage: restore.sh BACKUP_DIRECTORY [STACK]}
+STACK=${2:-campaign-ledger}
+DB_STACK=${DB_STACK:-$STACK}
+
+container() {
+	stack=$1; shift
+	for s in "$@"; do
+		c=$(docker ps -aq --filter "label=com.docker.compose.project=$stack" --filter "label=com.docker.compose.service=$s" | head -n 1)
+		[ -n "$c" ] && { echo "$c"; return 0; }
+	done
+	return 1
+}
+volume() {
+	docker volume ls -q --filter "label=com.docker.compose.project=$1" --filter "label=com.docker.compose.volume=$2" | head -n 1
+}
 
 [ -f "$dir/database.dump" ] || { echo "No database.dump in $dir"; exit 1; }
 [ -f "$dir/uploads.tar.gz" ] || { echo "No uploads.tar.gz in $dir"; exit 1; }
 if [ -f "$dir/manifest.txt" ]; then
-	(cd "$dir" && grep -E '^[0-9a-f]{64}  ' manifest.txt | sha256sum -c -) || { echo "Checksums don't match: the backup is damaged."; exit 1; }
+	(cd "$dir" && grep -E '^[0-9a-f]{64}  ' manifest.txt | sha256sum -c --quiet -) || { echo "Checksums don't match: the backup is damaged."; exit 1; }
 fi
 
-db_user=$(docker exec "$DB_CONTAINER" printenv LEDGER_DB_USER 2>/dev/null || docker exec "$DB_CONTAINER" printenv POSTGRES_USER)
-db_name=$(docker exec "$DB_CONTAINER" printenv POSTGRES_DB)
-helper_image=$(docker inspect -f '{{.Config.Image}}' "$DB_CONTAINER")
+db=$(container "$DB_STACK" db campaign-ledger-db) || { echo "No database container in stack \"$DB_STACK\". Deploy the stack first."; exit 1; }
+app=$(container "$STACK" campaign-ledger) || { echo "No app container in stack \"$STACK\". Deploy the stack first."; exit 1; }
+uploads=$(volume "$STACK" uploads)
+appdata=$(volume "$STACK" app-data)
+db_user=$(docker exec "$db" printenv LEDGER_DB_USER)
+db_name=$(docker exec "$db" printenv POSTGRES_DB)
+helper=$(docker inspect -f '{{.Config.Image}}' "$db")
 
 if [ "${RESTORE_CONFIRM:-}" != "yes" ]; then
-	printf 'This replaces database "%s" and all uploaded files with the backup in %s.\nType RESTORE to continue: ' "$db_name" "$dir"
+	printf 'This replaces the database, uploads and settings of stack "%s" with the backup in %s.\nType RESTORE to continue: ' "$STACK" "$dir"
 	read -r answer
 	[ "$answer" = "RESTORE" ] || { echo "Cancelled."; exit 1; }
 fi
 
-app_was_running=no
-if docker ps --format '{{.Names}}' | grep -qx "$APP_CONTAINER"; then
-	app_was_running=yes
-	echo "Stopping $APP_CONTAINER ..."
-	docker stop "$APP_CONTAINER" > /dev/null
-fi
+echo "Stopping the app ..."
+docker stop "$app" > /dev/null
 
 echo "Restoring the database (one transaction: all or nothing) ..."
-docker exec "$DB_CONTAINER" psql -v ON_ERROR_STOP=1 -U "$db_user" -d "$db_name" -q -c 'set client_min_messages = warning; drop schema if exists public cascade; create schema public;'
-docker exec -i "$DB_CONTAINER" pg_restore -U "$db_user" -d "$db_name" --no-owner --no-privileges --single-transaction --exit-on-error < "$dir/database.dump"
+docker exec "$db" psql -q -v ON_ERROR_STOP=1 -U "$db_user" -d "$db_name" -c 'set client_min_messages = warning; drop schema if exists public cascade; create schema public;'
+docker exec -i "$db" pg_restore -U "$db_user" -d "$db_name" --no-owner --no-privileges --single-transaction --exit-on-error < "$dir/database.dump"
 
-echo "Restoring uploaded files into volume $UPLOADS_VOLUME ..."
-docker volume inspect "$UPLOADS_VOLUME" > /dev/null 2>&1 || docker volume create "$UPLOADS_VOLUME" > /dev/null
-docker run --rm --entrypoint sh -v "$UPLOADS_VOLUME":/uploads -v "$(cd "$dir" && pwd)":/backup:ro "$helper_image" \
-	-c 'find /uploads -mindepth 1 -delete && tar xzf /backup/uploads.tar.gz -C /uploads && chown -R 1000:1000 /uploads'
+echo "Restoring uploaded files ..."
+docker run --rm --entrypoint sh -v "$uploads":/v -v "$(cd "$dir" && pwd)":/backup:ro "$helper" \
+	-c 'find /v -mindepth 1 -delete && tar xzf /backup/uploads.tar.gz -C /v && chown -R 1000:1000 /v'
 
-if [ "$app_was_running" = yes ]; then
-	echo "Starting $APP_CONTAINER ..."
-	docker start "$APP_CONTAINER" > /dev/null
+if [ -f "$dir/app-data.tar.gz" ] && [ -n "$appdata" ]; then
+	echo "Restoring generated settings (encryption key, database password) ..."
+	docker run --rm --entrypoint sh -v "$appdata":/v -v "$(cd "$dir" && pwd)":/backup:ro "$helper" \
+		-c 'find /v -mindepth 1 -delete && tar xzf /backup/app-data.tar.gz -C /v && chown -R 1000:1000 /v'
+	# the database container sets the app's password from that file when it starts
+	echo "Restarting the database so it uses the restored password ..."
+	docker restart "$db" > /dev/null
+	until [ "$(docker inspect -f '{{.State.Health.Status}}' "$db")" = healthy ]; do sleep 2; done
 fi
-echo "Restore finished. Check the app: its /api/ready page should answer {\"status\":\"ready\"}."
+
+echo "Starting the app ..."
+docker start "$app" > /dev/null
+echo "Restore finished. The app's /api/ready page should answer {\"status\":\"ready\"} within a minute."

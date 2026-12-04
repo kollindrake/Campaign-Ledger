@@ -5,6 +5,7 @@
 // database, migrations) before it listens, and shuts down gracefully on
 // SIGTERM/SIGINT (finishing requests, then saving and disconnecting).
 import { format } from 'node:util';
+import http from 'node:http';
 
 const env = process.env;
 const production = env.NODE_ENV === 'production';
@@ -37,11 +38,31 @@ for (const [name, min] of Object.entries(methods)) {
 }
 
 // ---- server settings ----
+// Compose passes unset optional variables as empty strings; adapter-node
+// treats an empty ORIGIN as invalid, so drop blanks.
+for (const k of ['ORIGIN', 'ADDRESS_HEADER', 'XFF_DEPTH', 'PROTOCOL_HEADER', 'HOST_HEADER', 'BODY_SIZE_LIMIT', 'SHUTDOWN_TIMEOUT', 'PORT', 'HOST']) {
+	if (env[k] !== undefined && env[k].trim() === '') delete env[k];
+}
 env.PORT ??= '3000';
 env.HOST ??= '0.0.0.0';
 // SvelteKit's form CSRF check needs ORIGIN to match the URL in the browser.
-// Production must set it (checked at start-up); locally default to localhost.
+// Unset in production: each request's own address is used (fine for direct
+// http:// access; set ORIGIN behind a proxy). Locally default to localhost.
 if (!production) env.ORIGIN ??= `http://localhost:${env.PORT}`;
+// Without ORIGIN, adapter-node builds each request's address from its Host
+// header but assumes https://, which breaks forms and sign-in over plain
+// http://SERVER-IP:3000. This server only ever speaks plain HTTP, so in that
+// case tell it so through a private header that is always overwritten (a
+// visitor can't fake it). Behind an HTTPS proxy set ORIGIN (or PROTOCOL_HEADER).
+if (!env.ORIGIN && !env.PROTOCOL_HEADER) {
+	const PRIVATE = 'x-campaign-ledger-proto';
+	env.PROTOCOL_HEADER = PRIVATE;
+	const emit = http.Server.prototype.emit;
+	http.Server.prototype.emit = function (event, req, ...rest) {
+		if (event === 'request' && req?.headers) req.headers[PRIVATE] = 'http';
+		return emit.call(this, event, req, ...rest);
+	};
+}
 // Largest request body: MAX_UPLOAD_SIZE_MB plus room for the rest of the form
 // (adapter-node's own default is only 512K). BODY_SIZE_LIMIT wins if set.
 const mb = Number(env.MAX_UPLOAD_SIZE_MB);

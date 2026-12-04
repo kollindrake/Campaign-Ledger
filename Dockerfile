@@ -40,6 +40,7 @@ ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=3000 \
     UPLOAD_DIR=/app/uploads \
+    ENCRYPTION_KEY_FILE=/app/data/encryption.key \
     LEDGER_BACKUP_DIR=/tmp \
     LEDGER_VERSION=${VERSION}
 WORKDIR /app
@@ -48,14 +49,15 @@ COPY --from=build --chown=node:node /app/build ./build
 COPY --from=build --chown=node:node /app/build-cli ./build-cli
 COPY --chown=node:node package.json ./
 COPY --chown=node:node scripts/start.js ./scripts/start.js
-# The only writable place the app needs: uploaded images (mount a volume here).
+# The only writable places: uploaded images (/app/uploads) and generated
+# settings such as the encryption key (/app/data). Mount a volume on each.
 # npm and corepack are not needed to run the app: drop them (size, attack surface).
-RUN mkdir -p /app/uploads && chown node:node /app/uploads \
+RUN mkdir -p /app/uploads /app/data && chown node:node /app/uploads /app/data && chmod 700 /app/data \
  && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
            /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 # Run as the unprivileged "node" user (uid 1000) from the base image.
 USER node
-VOLUME ["/app/uploads"]
+VOLUME ["/app/uploads", "/app/data"]
 EXPOSE 3000
 # Healthy = started, migrations applied, and PostgreSQL answering (/api/ready).
 # /api/health answers as long as the process runs.

@@ -1,73 +1,97 @@
-# Campaign Ledger: PostgreSQL stack (Stack 2 of 2).
-# Portainer: Stacks > Add stack > Web editor, paste this file, then add the
-# environment variables below (Advanced mode accepts a pasted .env).
-# See DEPLOYMENT.md.
+# Campaign Ledger: PostgreSQL stack (ADVANCED: split deployment).
+# Most installs should use compose.yml. Use this pair (with compose.app.yml)
+# to manage the database separately from the app.
 #
-# Before the first deploy, create the shared network once:
-#   Portainer: Networks > Add network > name "campaign-ledger" (driver bridge)
-#   or:        docker network create campaign-ledger
-#
-# Required variables:
-#   POSTGRES_PASSWORD        password of the app's database account (same value in the app stack)
-#   POSTGRES_ADMIN_PASSWORD  password of the "postgres" superuser (maintenance only; the app never uses it)
-# Optional:
-#   POSTGRES_DB (campaign_ledger), POSTGRES_USER (ledger), TZ
-#
-# PostgreSQL is reachable only on the campaign-ledger network: no port is
-# published to the host. The app's account owns its database but is not a
-# superuser. Updating or recreating this stack keeps the data volume.
+# Deploy this stack FIRST: it creates the network "campaign-ledger" that the
+# app stack joins. Required: POSTGRES_PASSWORD (the same value in the app
+# stack). No port is published to the host.
 
 name: campaign-ledger-db
 
 services:
   campaign-ledger-db:
     image: postgres:17.12-alpine
-    container_name: campaign-ledger-db
     restart: unless-stopped
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?set POSTGRES_ADMIN_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB:-campaign_ledger}
       LEDGER_DB_USER: ${POSTGRES_USER:-ledger}
       LEDGER_DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_ADMIN_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:-}
       TZ: ${TZ:-UTC}
-    # On the first start only (empty data volume), create the app's account
-    # (not a superuser) and make it the owner of the ledger database. Inline so
-    # the stack needs no extra files in Portainer's web editor.
     entrypoint:
       - sh
       - -c
       - |
-        cat > /docker-entrypoint-initdb.d/10-ledger-role.sh <<'EOF'
-        set -e
-        psql -v ON_ERROR_STOP=1 --username "$$POSTGRES_USER" --dbname "$$POSTGRES_DB" \
-          --set=role="$$LEDGER_DB_USER" --set=pw="$$LEDGER_DB_PASSWORD" --set=db="$$POSTGRES_DB" <<'SQL'
-        create role :"role" login password :'pw' nosuperuser nocreatedb nocreaterole;
-        alter database :"db" owner to :"role";
-        alter schema public owner to :"role";
-        revoke all on database :"db" from public;
+        set -eu
+        # Campaign Ledger database start-up:
+        # 1. the app's password: POSTGRES_PASSWORD if set, otherwise one generated
+        #    once into the shared app-data volume (single stack);
+        # 2. start PostgreSQL;
+        # 3. create or update the app's account (can log in, not a superuser) and
+        #    make it the owner of the database, on every start, so the password in
+        #    use always matches;
+        # 4. only then report healthy.
+        ready=/tmp/ledger-db-ready
+        rm -f "$$ready"
+        cfg=/ledger-config
+        if [ -n "$${LEDGER_DB_PASSWORD:-}" ]; then
+          app_pw="$$LEDGER_DB_PASSWORD"
+        elif [ -d "$$cfg" ]; then
+          if [ ! -s "$$cfg/db-password" ]; then
+            (umask 077; head -c 64 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 40 > "$$cfg/db-password")
+            echo "[ledger-db] generated the database password (kept in the app-data volume)"
+          fi
+          chown 1000:1000 "$$cfg" "$$cfg/db-password"
+          chmod 700 "$$cfg"
+          chmod 400 "$$cfg/db-password"
+          app_pw="$$(cat "$$cfg/db-password")"
+        else
+          echo "[ledger-db] POSTGRES_PASSWORD is not set"
+          exit 1
+        fi
+        # The "postgres" superuser is for maintenance from inside this container
+        # (docker exec ... psql -U postgres). Its network password is random unless
+        # POSTGRES_ADMIN_PASSWORD is set.
+        export POSTGRES_USER=postgres
+        export POSTGRES_PASSWORD="$${POSTGRES_ADMIN_PASSWORD:-$$(head -c 64 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 40)}"
+        docker-entrypoint.sh postgres &
+        pid=$$!
+        trap 'kill -TERM $$pid 2>/dev/null' TERM INT
+        until pg_isready -q -h 127.0.0.1 -p 5432; do
+          kill -0 $$pid 2>/dev/null || exit 1
+          sleep 1
+        done
+        psql -q -v ON_ERROR_STOP=1 -h /var/run/postgresql -U postgres -d postgres \
+          --set=role="$$LEDGER_DB_USER" --set=pw="$$app_pw" --set=db="$$POSTGRES_DB" <<'SQL'
+        select format('create role %I login', :'role') where not exists (select from pg_roles where rolname = :'role') \gexec
+        select format('alter role %I with login nosuperuser nocreatedb nocreaterole password %L', :'role', :'pw') \gexec
+        select format('create database %I owner %I', :'db', :'role') where not exists (select from pg_database where datname = :'db') \gexec
+        select format('alter database %I owner to %I', :'db', :'role') \gexec
         SQL
-        EOF
-        exec docker-entrypoint.sh postgres
+        psql -q -v ON_ERROR_STOP=1 -h /var/run/postgresql -U postgres -d "$$POSTGRES_DB" --set=role="$$LEDGER_DB_USER" <<'SQL'
+        select format('alter schema public owner to %I', :'role') \gexec
+        SQL
+        touch "$$ready"
+        echo "[ledger-db] ready"
+        while kill -0 $$pid 2>/dev/null; do wait $$pid || true; done
     volumes:
       - db-data:/var/lib/postgresql/data
-    networks:
-      - campaign-ledger
     shm_size: 128mb
     security_opt:
       - no-new-privileges:true
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U "$${LEDGER_DB_USER}" -d "$${POSTGRES_DB}"']
-      interval: 10s
+      test: ['CMD-SHELL', 'test -f /tmp/ledger-db-ready && pg_isready -q -h 127.0.0.1 -U "$${LEDGER_DB_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
       timeout: 5s
-      retries: 10
-      start_period: 30s
+      retries: 30
+      start_period: 60s
     stop_grace_period: 60s
+    networks:
+      - campaign-ledger
 
 volumes:
   db-data:
-    name: campaign-ledger-db-data
 
 networks:
   campaign-ledger:
-    external: true
+    name: campaign-ledger
