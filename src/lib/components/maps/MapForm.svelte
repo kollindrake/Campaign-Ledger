@@ -171,7 +171,7 @@
 		<div class="row">
 			<div class="field">
 				<label for="grid-type">Grid</label>
-				<select id="grid-type" name="gridType" bind:value={v.grid.type}>
+				<select id="grid-type" name="gridType" bind:value={v.grid.type} onchange={() => (v.grid.visible = v.grid.type !== 'none')}>
 					<option value="none">None</option>
 					<option value="square">Squares</option>
 					<option value="hex">Hexes</option>

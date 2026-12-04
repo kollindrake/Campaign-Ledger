@@ -37,7 +37,7 @@
 				{#if m.gmOnly}<span class="chip gm">GM only</span>{/if}
 			</p>
 			{#if m.summary}<p class="summary">{m.summary}</p>{/if}
-			<p class="meta">{m.markerCount} marker{m.markerCount === 1 ? '' : 's'}{#if data.canManage} · updated {timeAgo(m.updatedAt)}{/if}</p>
+			<p class="meta">{m.markerCount} marker{m.markerCount === 1 ? '' : 's'}{data.canManage ? ` · updated ${timeAgo(m.updatedAt)}` : ''}</p>
 		</div>
 		{#if data.canManage}
 			<div class="card-actions">
