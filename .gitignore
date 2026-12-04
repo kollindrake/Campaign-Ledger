@@ -1,0 +1,10 @@
+node_modules
+/build
+/.svelte-kit
+/data
+.env
+.DS_Store
+test-results
+/build-cli
+/backups
+/import

@@ -1,0 +1,110 @@
+import type { Campaign, Entry, LedgerData } from '#lib/types';
+import { seedRelations } from './seed-relations';
+import { seedWorldbuilding } from './seed-worldbuilding';
+import { knowledgeUpgrade } from './knowledge';
+import { worldify, type Pre8 } from './worldify';
+import { accountsUpgrade, gmRolesUpgrade } from './auth/upgrade';
+
+// Versioned migrations for the ledger store. Each step takes the data at
+// version N and returns it at N + 1, keeping every existing campaign, entry,
+// account and bookmark. The store backs the file up before running them.
+//
+// Each table here maps onto a PostgreSQL table from the engineering brief
+// (themes: campaign_themes with a jsonb column), so the steps can be replayed
+// as SQL when the store moves to Postgres.
+
+export const CURRENT_VERSION = 11;
+
+type Raw = Record<string, unknown> & { version: number };
+
+const steps: Record<number, (d: Raw) => Raw> = {
+	// v3 -> v4: per-campaign themes. No stored theme means "Ledger default",
+	// so every existing dashboard looks exactly as it did.
+	3: (d) => ({ ...d, version: 4, themes: [] }),
+	// v4 -> v5: the "Previously on" dashboard section. It is added switched
+	// off at the end of each campaign's list, so dashboards look the same
+	// until a GM turns it on in Settings.
+	4: (d) => ({
+		...d,
+		version: 5,
+		campaigns: (d.campaigns as Campaign[]).map((c) =>
+			c.sections.some((s) => s.type === 'last-session')
+				? c
+				: { ...c, sections: [...c.sections, { id: 's-last-session', type: 'last-session', title: 'Previously on', enabled: false }] }
+		)
+	}),
+	// v5 -> v6: relations between entries. The sample relations are added
+	// only where both ends are demo entries that still exist, so a ledger with
+	// its own entries starts with an empty Relations page.
+	5: (d) => ({ ...d, version: 6, relations: seedRelations((d.entries as never as { id: string; campaignId: string; deletedAt?: string | null }[]).filter((e) => !e.deletedAt)) }),
+	// v6 -> v7: timelines, reminders, properties, property kits and webhooks.
+	// Seven new tables (each maps to its own PostgreSQL table keyed by
+	// campaign). Nothing existing is rewritten: entries, calendars and
+	// campaigns keep every field. Sample rows are added only next to demo
+	// entries that still exist; calendar extras (moons, seasons, a parent) only
+	// fill fields that are unset. The new "Configuration" navigation group is
+	// appended so GMs can reach Property Kits.
+	6: (d) => {
+		const entries = d.entries as Pre8<Entry>[];
+		const wb = seedWorldbuilding(entries.filter((e) => !e.deletedAt));
+		const taken = new Set(entries.map((e) => e.id));
+		// a sample timeline whose id is already used is skipped with its rows
+		const added = new Set(wb.entries.filter((e) => !taken.has(e.id)).map((e) => e.id));
+		return {
+			...d,
+			version: 7,
+			campaigns: (d.campaigns as Campaign[]).map((c) => (c.navGroups.includes('config') ? c : { ...c, navGroups: [...c.navGroups, 'config'] })),
+			entries: [
+				...entries.map((e) => {
+					const patch = e.calendar && wb.calendarPatches[e.id];
+					if (!patch) return e;
+					const fill = Object.fromEntries(Object.entries(patch).filter(([k]) => (e.calendar as unknown as Record<string, unknown>)[k] === undefined));
+					return { ...e, calendar: { ...e.calendar!, ...fill } };
+				}),
+				...wb.entries.filter((e) => !taken.has(e.id))
+			],
+			properties: wb.properties,
+			propertyKits: wb.propertyKits,
+			reminders: wb.reminders,
+			timelineEras: wb.timelineEras.filter((x) => added.has(x.timelineId)),
+			timelineElements: wb.timelineElements.filter((x) => added.has(x.timelineId)),
+			webhooks: [],
+			webhookDeliveries: []
+		};
+	},
+	// v7 -> v8: worlds. Each campaign becomes its own world; entries get a
+	// world, a slug and a directory; lore becomes world-level while sessions
+	// and player characters stay with their campaign. See ./worldify.
+	7: (d) => worldify(d) as Raw,
+	// v8 -> v9: knowledge management. Relationship types per world; relations
+	// gain a type, description and fields. See ./knowledge.
+	8: (d) => knowledgeUpgrade(d) as Raw,
+	// v9 -> v10: accounts and sign-in. Users become pending accounts (GMs as
+	// Game Masters) with no password; four new tables for password hashes,
+	// invitation links, sessions and the audit log. See ./auth/upgrade.
+	9: (d) => accountsUpgrade(d),
+	// v10 -> v11: Game Master, Assistant Game Master and Player replace
+	// Administrator and Player; audit entries keep who did it and in what role.
+	10: (d) => gmRolesUpgrade(d)
+};
+
+export class MigrationError extends Error {}
+
+/** Bring stored data up to CURRENT_VERSION. Returns null when the data predates migrations (v1, v2 demo seeds). */
+export function migrate(raw: Raw): { data: LedgerData; from: number } | null {
+	const from = raw.version;
+	if (typeof from !== 'number') return null;
+	if (from > CURRENT_VERSION) {
+		throw new MigrationError(
+			`The ledger data file is version ${from}, newer than this build understands (${CURRENT_VERSION}). Update the app instead of downgrading; the file was left untouched.`
+		);
+	}
+	if (from < 3) return null;
+	let d = raw;
+	while (d.version < CURRENT_VERSION) {
+		const step = steps[d.version];
+		if (!step) throw new MigrationError(`No migration from version ${d.version}.`);
+		d = step(d);
+	}
+	return { data: d as unknown as LedgerData, from };
+}

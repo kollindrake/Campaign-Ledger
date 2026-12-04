@@ -1,0 +1,489 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { doc } from '#lib/richtext';
+	import { renderRich } from '#lib/render-doc';
+	import { resolveTitleLinks } from '#lib/wikilinks';
+	import type { EntryRef } from '#lib/types';
+	import { uploadImage } from '../builder/upload';
+	import MentionInput, { type Mentionable } from '../MentionInput.svelte';
+	import RichText from '../RichText.svelte';
+	import MarkdownGuide from './MarkdownGuide.svelte';
+	import * as md from './commands';
+
+	// The Markdown editor used for entry text: a toolbar, the source, and a live
+	// preview rendered exactly as readers will see it. Every toolbar action is a
+	// plain text edit made through the browser, so Ctrl+Z undoes it.
+	let {
+		id,
+		name,
+		value = $bindable(''),
+		entries,
+		slug,
+		uploadAction = null,
+		label = 'Text',
+		describedby,
+		onsave
+	}: {
+		id: string;
+		name: string;
+		value?: string;
+		entries: Mentionable[];
+		/** the campaign, for image and link addresses in the preview */
+		slug: string;
+		/** a form action that stores an image upload (returns { file }), or null for no uploads */
+		uploadAction?: string | null;
+		label?: string;
+		describedby?: string;
+		/** Ctrl+S */
+		onsave?: () => void;
+	} = $props();
+
+	type View = 'write' | 'split' | 'preview';
+	let view = $state<View>('write');
+	let ta = $state<HTMLTextAreaElement>();
+	let guide = $state(false);
+	let toneMenu = $state(false);
+	let uploadStatus = $state('');
+	let fileInput = $state<HTMLInputElement>();
+
+	const VIEW_KEY = 'ledger.md-view';
+	onMount(() => {
+		let saved: string | null = null;
+		try {
+			saved = localStorage.getItem(VIEW_KEY);
+		} catch {
+			/* storage unavailable */
+		}
+		view = saved === 'write' || saved === 'split' || saved === 'preview' ? saved : window.innerWidth >= 1100 ? 'split' : 'write';
+	});
+	function setView(v: View) {
+		view = v;
+		try {
+			localStorage.setItem(VIEW_KEY, v);
+		} catch {
+			/* storage unavailable */
+		}
+		if (v !== 'preview') requestAnimationFrame(() => ta?.focus());
+	}
+
+	// ----- live preview, a moment after typing stops -----
+	let previewSrc = $state('');
+	$effect(() => {
+		const v = value;
+		if (view === 'write') return;
+		const t = setTimeout(() => (previewSrc = v), previewSrc ? 150 : 0);
+		return () => clearTimeout(t);
+	});
+	const byId = $derived(new Map(entries.map((e) => [e.id, e])));
+	const preview = $derived(
+		renderRich(doc(resolveTitleLinks(previewSrc, entries).text), {
+			resolve: (eid): EntryRef | null => {
+				const e = byId.get(eid);
+				return e ? { id: e.id, name: e.name, kind: e.kind, visibility: e.gmOnly ? 'gm' : 'members' } : null;
+			},
+			asset: (f) => `/c/${slug}/theme-assets/${f}`,
+			gm: true,
+			summary: (eid) => byId.get(eid)?.summary ?? ''
+		})
+	);
+	const words = $derived((value.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? []).length);
+
+	// ----- editing -----
+	function run(cmd: (s: md.Sel) => md.Edit | null) {
+		if (!ta) return;
+		const e = cmd({ text: ta.value, start: ta.selectionStart, end: ta.selectionEnd });
+		if (!e) return;
+		ta.focus();
+		ta.setSelectionRange(e.from, e.to);
+		const ok = e.insert !== '' && document.execCommand?.('insertText', false, e.insert);
+		if (!ok) {
+			ta.setRangeText(e.insert, e.from, e.to, 'end');
+			ta.dispatchEvent(new Event('input', { bubbles: true }));
+		}
+		value = ta.value;
+		ta.setSelectionRange(e.selStart, e.selEnd);
+	}
+
+	const TONES = [
+		{ id: 'note', label: 'Note' },
+		{ id: 'lore', label: 'Lore' },
+		{ id: 'warning', label: 'Warning' },
+		{ id: 'danger', label: 'Danger' },
+		{ id: 'success', label: 'Success' }
+	];
+
+	const ALIGN_BTNS: { label: string; value: 'center' | 'right' | 'justify' | null; d: string }[] = [
+		{ label: 'Align left', value: null, d: 'M2 3.5h12M2 6.5h8M2 9.5h12M2 12.5h8' },
+		{ label: 'Centre', value: 'center', d: 'M2 3.5h12M4 6.5h8M2 9.5h12M4 12.5h8' },
+		{ label: 'Align right', value: 'right', d: 'M2 3.5h12M6 6.5h8M2 9.5h12M6 12.5h8' },
+		{ label: 'Justify', value: 'justify', d: 'M2 3.5h12M2 6.5h12M2 9.5h12M2 12.5h12' }
+	];
+
+	function mention() {
+		run((s) => md.insertInline(s, s.start > 0 && !/\s/.test(s.text[s.start - 1]) ? ' @' : '@'));
+		// opening the list is MentionInput's job: it listens for input
+	}
+
+	async function pickImage(ev: Event) {
+		const input = ev.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		input.value = '';
+		if (!file || !uploadAction) return;
+		uploadStatus = 'Uploading…';
+		const r = await uploadImage(file, uploadAction);
+		if ('error' in r) {
+			uploadStatus = r.error;
+			return;
+		}
+		uploadStatus = 'Image added.';
+		const alt = file.name.replace(/\.\w+$/, '').replace(/[-_]+/g, ' ').replace(/[\]\n]/g, '').trim() || 'Image';
+		run((s) => md.insertBlock(s, `![${alt}](${r.file} "")`, 0));
+	}
+
+	function onkeys(ev: KeyboardEvent) {
+		const mod = ev.ctrlKey || ev.metaKey;
+		const k = ev.key.toLowerCase();
+		if (mod && !ev.altKey) {
+			const map: Record<string, () => void> = {
+				b: () => run((s) => md.wrap(s, '**', '**', 'bold text')),
+				i: () => run((s) => md.wrap(s, '*', '*', 'italic text')),
+				u: () => run((s) => md.wrap(s, '++', '++', 'underlined text')),
+				k: () => run(md.link),
+				s: () => onsave?.()
+			};
+			if (ev.shiftKey && k === 'x') {
+				ev.preventDefault();
+				return run((s) => md.wrap(s, '~~', '~~', 'struck text'));
+			}
+			if (!ev.shiftKey && map[k]) {
+				ev.preventDefault();
+				map[k]();
+			}
+			return;
+		}
+		if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) {
+			if (!ta) return;
+			const e = md.continueList({ text: ta.value, start: ta.selectionStart, end: ta.selectionEnd });
+			if (e) {
+				ev.preventDefault();
+				run(() => e);
+			}
+			return;
+		}
+		if (ev.key === 'Tab' && !mod && !ev.altKey && ta) {
+			// Tab indents list items only; elsewhere it moves focus as usual.
+			const s = { text: ta.value, start: ta.selectionStart, end: ta.selectionEnd };
+			if (md.onListLine(s)) {
+				ev.preventDefault();
+				run((x) => md.indentLines(x, ev.shiftKey ? -1 : 1));
+			}
+		}
+	}
+</script>
+
+<div class="md-editor view-{view}">
+	<div class="md-bar">
+		<div class="md-tools" role="toolbar" aria-label="Formatting" aria-controls={id}>
+			<div class="grp" role="group" aria-label="Headings">
+				<button type="button" title="Large heading" onclick={() => run((s) => md.heading(s, 2))}>H2</button>
+				<button type="button" title="Heading" onclick={() => run((s) => md.heading(s, 3))}>H3</button>
+				<button type="button" title="Small heading" onclick={() => run((s) => md.heading(s, 4))}>H4</button>
+			</div>
+			<div class="grp" role="group" aria-label="Text style">
+				<button type="button" title="Bold (Ctrl+B)" onclick={() => run((s) => md.wrap(s, '**', '**', 'bold text'))}><strong>B</strong></button>
+				<button type="button" title="Italic (Ctrl+I)" onclick={() => run((s) => md.wrap(s, '*', '*', 'italic text'))}><em class="serif">I</em></button>
+				<button type="button" title="Underline (Ctrl+U)" onclick={() => run((s) => md.wrap(s, '++', '++', 'underlined text'))}><u>U</u></button>
+				<button type="button" title="Strikethrough (Ctrl+Shift+X)" onclick={() => run((s) => md.wrap(s, '~~', '~~', 'struck text'))}><s>S</s></button>
+				<button type="button" title="Highlight" onclick={() => run((s) => md.wrap(s, '==', '==', 'highlighted'))}><span class="hl">H</span></button>
+				<button type="button" title="Superscript" onclick={() => run((s) => md.wrap(s, '^', '^', 'sup'))}>x<sup>2</sup></button>
+				<button type="button" title="Subscript" onclick={() => run((s) => md.wrap(s, '~', '~', 'sub'))}>x<sub>2</sub></button>
+				<button type="button" title="Inline code" onclick={() => run((s) => md.wrap(s, '`', '`', 'code'))}><code>&lt;/&gt;</code></button>
+			</div>
+			<div class="grp" role="group" aria-label="Links">
+				<button type="button" title="Link to a web page (Ctrl+K)" onclick={() => run(md.link)}>Link</button>
+				<button type="button" title="Mention an entry (or type @)" onclick={mention}>@ Entry</button>
+				<button type="button" title="Footnote" onclick={() => run(md.footnote)}>Note¹</button>
+			</div>
+			<div class="grp" role="group" aria-label="Lists">
+				<button type="button" title="Bulleted list" onclick={() => run((s) => md.prefixLines(s, '- '))}>• List</button>
+				<button type="button" title="Numbered list" onclick={() => run((s) => md.prefixLines(s, '1. '))}>1. List</button>
+				<button type="button" title="Checklist" onclick={() => run((s) => md.prefixLines(s, '- [ ] '))}>☐ Tasks</button>
+			</div>
+			<div class="grp" role="group" aria-label="Blocks">
+				<button type="button" title="Quotation" onclick={() => run((s) => md.prefixLines(s, '> '))}>“ Quote</button>
+				<span class="menu-wrap">
+					<button type="button" title="Callout box (aside)" aria-expanded={toneMenu} aria-haspopup="true" onclick={() => (toneMenu = !toneMenu)}>Callout ▾</button>
+					{#if toneMenu}
+						<span class="menu panel" role="group" aria-label="Callout tone">
+							{#each TONES as t (t.id)}
+								<button type="button" class="tone tone-{t.id}" onclick={() => ((toneMenu = false), run((s) => md.container(s, 'callout', `${t.id} ${t.label}`, 'Callout text')))}>{t.label}</button>
+							{/each}
+						</span>
+					{/if}
+				</span>
+				<button type="button" title="Spoiler: hidden until the reader clicks" onclick={() => run((s) => md.container(s, 'spoiler', 'Reveal', 'Hidden text'))}>Spoiler</button>
+				<button type="button" title="Collapsible section" onclick={() => run((s) => md.container(s, 'details', 'More', 'Folded text'))}>Fold</button>
+				<button type="button" title="GM secret: players never receive it" onclick={() => run((s) => md.container(s, 'secret', '', 'Only you can see this'))}>Secret</button>
+				<button type="button" title="Two columns" onclick={() => run(md.columns)}>Columns</button>
+				<button type="button" title="Table" onclick={() => run((s) => md.insertBlock(s, '| Name | Notes |\n| --- | --- |\n| One | Two |', 2, 6))}>Table</button>
+				<button type="button" title="Code block" onclick={() => run((s) => md.container(s, '```', '', 'code', '```'))}>Code</button>
+				<button type="button" title="Divider" onclick={() => run((s) => md.insertBlock(s, '---', 3))}>―</button>
+				{#if uploadAction}
+					<button type="button" title="Upload an image" onclick={() => fileInput?.click()}>Image</button>
+					<input bind:this={fileInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onchange={pickImage} />
+				{/if}
+			</div>
+			<div class="grp" role="group" aria-label="Alignment">
+				{#each ALIGN_BTNS as a (a.label)}
+					<button type="button" title={a.label} aria-label={a.label} onclick={() => run((s) => md.align(s, a.value))}>
+						<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d={a.d} stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none" /></svg>
+					</button>
+				{/each}
+			</div>
+		</div>
+		<div class="md-views" role="group" aria-label="Editor layout">
+			<button type="button" aria-pressed={view === 'write'} onclick={() => setView('write')}>Write</button>
+			<button type="button" class="split-btn" aria-pressed={view === 'split'} onclick={() => setView('split')}>Split</button>
+			<button type="button" aria-pressed={view === 'preview'} onclick={() => setView('preview')}>Preview</button>
+		</div>
+	</div>
+
+	<div class="md-panes">
+		<div class="md-src" hidden={view === 'preview'}>
+			<MentionInput {id} {name} bind:value bind:textarea={ta} {entries} {label} {describedby} rows={16} class="md-ta" {onkeys} />
+		</div>
+		{#if view !== 'write'}
+			<div class="md-preview lore" aria-label="Preview" aria-live="off">
+				{#if preview.length}<RichText body={preview} />{:else}<p class="empty">Nothing to preview yet.</p>{/if}
+			</div>
+		{/if}
+	</div>
+
+	<div class="md-foot">
+		<span>{words} {words === 1 ? 'word' : 'words'} · Markdown</span>
+		{#if uploadStatus}<span role="status">{uploadStatus}</span>{/if}
+		<button type="button" class="linkish" aria-expanded={guide} onclick={() => (guide = !guide)}>{guide ? 'Hide' : 'Show'} formatting guide</button>
+	</div>
+	{#if guide}<MarkdownGuide />{/if}
+</div>
+
+<style>
+	.md-editor {
+		display: flex;
+		flex-direction: column;
+		border: var(--border-w, 1px) solid var(--rule-strong);
+		border-radius: var(--radius-sm);
+		background: var(--surface);
+		min-width: 0;
+	}
+	.md-bar {
+		position: sticky;
+		top: 0;
+		z-index: 5;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+		justify-content: space-between;
+		align-items: center;
+		padding: 0.35rem;
+		border-bottom: var(--border-w, 1px) solid var(--rule);
+		background: var(--surface-2);
+		border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+	}
+	.md-tools {
+		flex: 1 1 30rem;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem 0.5rem;
+		min-width: 0;
+	}
+	.md-bar svg {
+		display: block;
+		margin: auto;
+	}
+	.grp {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 2px;
+	}
+	.grp + .grp {
+		padding-left: 0.5rem;
+		border-left: 1px solid var(--rule);
+	}
+	.md-bar button {
+		min-height: 2rem;
+		min-width: 2rem;
+		padding: 0.15rem 0.45rem;
+		border: 1px solid transparent;
+		border-radius: 6px;
+		background: transparent;
+		color: var(--ink);
+		font: 600 0.8125rem/1 var(--font-ui);
+		cursor: pointer;
+		white-space: nowrap;
+	}
+	.md-bar button:hover {
+		background: var(--surface);
+		border-color: var(--rule);
+	}
+	.md-bar button:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 1px;
+	}
+	.serif {
+		font-family: Georgia, serif;
+	}
+	.hl {
+		background: color-mix(in srgb, var(--highlight, #f2d257) 60%, transparent);
+		padding: 0 0.2em;
+	}
+	.md-bar code {
+		font-size: 0.75rem;
+		background: none;
+	}
+	.menu-wrap {
+		position: relative;
+	}
+	.menu {
+		position: absolute;
+		top: calc(100% + 4px);
+		left: 0;
+		z-index: 30;
+		display: flex;
+		flex-direction: column;
+		min-width: 9rem;
+		padding: 0.25rem;
+	}
+	.menu .tone {
+		text-align: left;
+		border-left: 4px solid var(--tc);
+	}
+	.tone-note {
+		--tc: var(--accent);
+	}
+	.tone-lore {
+		--tc: var(--secondary, #8a6d3b);
+	}
+	.tone-warning {
+		--tc: #b7791f;
+	}
+	.tone-danger {
+		--tc: var(--tone-rival);
+	}
+	.tone-success {
+		--tc: var(--tone-ally);
+	}
+	.md-views {
+		display: flex;
+		border: 1px solid var(--rule);
+		border-radius: 7px;
+		overflow: hidden;
+		margin-left: auto;
+	}
+	.md-views button {
+		border-radius: 0;
+	}
+	.md-views button[aria-pressed='true'] {
+		background: var(--accent);
+		color: var(--on-accent, #fff);
+	}
+	.md-panes {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		min-height: 18rem;
+	}
+	.view-split .md-panes {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	}
+	.md-src {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+	}
+	.md-src[hidden] {
+		display: none;
+	}
+	.md-src :global(.mention) {
+		flex: 1;
+		display: flex;
+	}
+	.md-src :global(.md-ta) {
+		flex: 1;
+		width: 100%;
+		min-height: 18rem;
+		max-height: 75vh;
+		field-sizing: content;
+		resize: vertical;
+		border: 0;
+		border-radius: 0;
+		padding: 0.8rem 0.9rem;
+		background: transparent;
+		font-family: ui-monospace, 'SF Mono', 'Cascadia Code', Consolas, monospace;
+		font-size: 0.875rem;
+		line-height: 1.6;
+		tab-size: 2;
+	}
+	.md-src :global(.md-ta:focus) {
+		outline: 2px solid var(--accent);
+		outline-offset: -2px;
+	}
+	.md-preview {
+		min-width: 0;
+		max-height: 75vh;
+		overflow: auto;
+		padding: 0.8rem 1rem;
+	}
+	.view-split .md-preview {
+		border-left: var(--border-w, 1px) solid var(--rule);
+		background: var(--bg, var(--surface));
+	}
+	.empty {
+		color: var(--ink-3);
+		font-style: italic;
+	}
+	.md-foot {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem 1rem;
+		align-items: center;
+		padding: 0.35rem 0.7rem;
+		border-top: var(--border-w, 1px) solid var(--rule);
+		font: 0.8125rem var(--font-ui);
+		color: var(--ink-3);
+	}
+	.linkish {
+		margin-left: auto;
+		border: 0;
+		background: none;
+		padding: 0.2rem 0;
+		color: var(--link, var(--accent));
+		font: inherit;
+		cursor: pointer;
+	}
+	@media (max-width: 800px) {
+		.md-bar {
+			position: static;
+		}
+		.split-btn {
+			display: none;
+		}
+		.view-split .md-panes {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.view-split .md-preview {
+			border-left: 0;
+			border-top: var(--border-w, 1px) solid var(--rule);
+		}
+		.md-tools {
+			flex-wrap: nowrap;
+			overflow-x: auto;
+			scrollbar-width: thin;
+		}
+		.grp {
+			flex-wrap: nowrap;
+		}
+		.menu-wrap {
+			position: static;
+		}
+	}
+</style>

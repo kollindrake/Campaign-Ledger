@@ -1,0 +1,426 @@
+/* Campaign Ledger — shared visual identity.
+   Paper-and-ink reference look: warm paper, ruled lists, a serif for lore,
+   a highly legible sans for the interface, and one accent colour per campaign. */
+
+@import '@fontsource/fraunces/500.css';
+@import '@fontsource/fraunces/600.css';
+@import '@fontsource/fraunces/600-italic.css';
+@import '@fontsource/literata/400.css';
+@import '@fontsource/literata/400-italic.css';
+@import '@fontsource/literata/600.css';
+@import '@fontsource/atkinson-hyperlegible/400.css';
+@import '@fontsource/atkinson-hyperlegible/700.css';
+/* Theme font choices (see #lib/theme FONTS). Faces download only when used. */
+@import '@fontsource/fraunces/400.css';
+@import '@fontsource/fraunces/700.css';
+@import '@fontsource/literata/700.css';
+@import '@fontsource/eb-garamond/400.css';
+@import '@fontsource/eb-garamond/600.css';
+@import '@fontsource/eb-garamond/700.css';
+@import '@fontsource/lora/400.css';
+@import '@fontsource/lora/600.css';
+@import '@fontsource/lora/700.css';
+@import '@fontsource/merriweather/300.css';
+@import '@fontsource/merriweather/400.css';
+@import '@fontsource/merriweather/700.css';
+@import '@fontsource/cinzel/400.css';
+@import '@fontsource/cinzel/600.css';
+@import '@fontsource/cinzel/700.css';
+@import '@fontsource/inter/300.css';
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/inter/700.css';
+@import '@fontsource/source-sans-3/300.css';
+@import '@fontsource/source-sans-3/400.css';
+@import '@fontsource/source-sans-3/600.css';
+@import '@fontsource/source-sans-3/700.css';
+
+:root {
+	--font-display: 'Fraunces', 'Iowan Old Style', Georgia, serif;
+	--font-lore: 'Literata', 'Iowan Old Style', Georgia, serif;
+	--font-ui: 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+	--paper: #f6f1e7;
+	--surface: #fffdf8;
+	--surface-2: #efe8da;
+	--surface-3: #e6dccb;
+	--ink: #1d1a16;
+	--ink-2: #4a433a;
+	--ink-3: #655d52;
+	--rule: #ddd2bf;
+	--rule-strong: #c4b79f;
+	--shadow: 0 1px 0 rgb(0 0 0 / 0.04), 0 6px 20px -12px rgb(60 40 10 / 0.35);
+	--focus: #0b57d0;
+	--hidden: #8a3a2a;
+	--accent-l: #1f6a85;
+	--tone-ally: #2e7a4c;
+	--tone-neutral: #7d7466;
+	--tone-rival: #b0382a;
+	--accent-d: #6fb7d3;
+
+	--radius: 10px;
+	--radius-sm: 6px;
+	--border-w: 1px;
+	--space: 1;
+	--row-pad: 0.6rem;
+	--heading-scale: 1;
+	--heading-weight: 600;
+	--heading-lh: 1.15;
+	--text-size: 1rem;
+	--text-weight: 400;
+	--text-lh: 1.5;
+	--sidebar-w: 17.5rem;
+	--rail-w: 4.25rem;
+	--measure: 68ch;
+	color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--paper: #16181c;
+		--surface: #1e2126;
+		--surface-2: #262a30;
+		--surface-3: #30353c;
+		--ink: #eee8dc;
+		--ink-2: #c9c1b3;
+		--ink-3: #a59d90;
+		--rule: #343941;
+		--rule-strong: #48505a;
+		--shadow: 0 1px 0 rgb(0 0 0 / 0.3), 0 8px 24px -14px rgb(0 0 0 / 0.8);
+		--focus: #8ab4ff;
+		--hidden: #e59a86;
+		--tone-ally: #6cc28f;
+		--tone-neutral: #8f877b;
+		--tone-rival: #f08a76;
+		color-scheme: dark;
+	}
+}
+
+/* Declared on every element that sets campaign colours, so the per-campaign
+   --accent-l / --accent-d values (see #lib/color) resolve in the right place. */
+:root,
+.themed {
+	--accent: var(--accent-l);
+	--accent-soft: color-mix(in srgb, var(--accent) 12%, var(--surface));
+	--accent-rule: color-mix(in srgb, var(--accent) 35%, var(--rule));
+}
+@media (prefers-color-scheme: dark) {
+	:root,
+	.themed {
+		--accent: var(--accent-d);
+	}
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html {
+	-webkit-text-size-adjust: 100%;
+}
+
+body {
+	margin: 0;
+	background: var(--paper);
+	color: var(--ink);
+	font-family: var(--font-ui);
+	font-size: 1rem;
+	line-height: 1.5;
+}
+
+h1,
+h2,
+h3 {
+	font-family: var(--font-display);
+	font-weight: var(--heading-weight);
+	line-height: var(--heading-lh);
+	color: var(--heading, inherit);
+	letter-spacing: var(--heading-tracking, -0.01em);
+	margin: 0;
+}
+
+p {
+	margin: 0;
+}
+
+a {
+	color: var(--link, var(--accent));
+	text-underline-offset: 0.18em;
+	text-decoration-thickness: 1px;
+}
+
+a:hover {
+	text-decoration-thickness: 2px;
+}
+
+button,
+input,
+select {
+	font: inherit;
+	color: inherit;
+}
+
+:focus-visible {
+	outline: 3px solid var(--focus);
+	outline-offset: 2px;
+	border-radius: 4px;
+}
+
+svg {
+	display: block;
+}
+
+.visually-hidden {
+	position: absolute !important;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+}
+
+.skip-link {
+	position: absolute;
+	left: 1rem;
+	top: -4rem;
+	z-index: 100;
+	background: var(--surface);
+	padding: 0.6rem 1rem;
+	border-radius: var(--radius-sm);
+	box-shadow: var(--shadow);
+}
+.skip-link:focus {
+	top: 1rem;
+}
+
+/* ---------- campaign theme scope ----------
+   Elements carrying data-ledger-theme receive the campaign's custom
+   properties (see #lib/theme). Account and admin controls sit outside it. */
+
+[data-ledger-theme] {
+	font-family: var(--font-ui);
+	font-size: var(--text-size);
+	font-weight: var(--text-weight);
+	line-height: var(--text-lh);
+	letter-spacing: var(--text-tracking, normal);
+	color: var(--ink);
+}
+
+/* ---------- shared building blocks ---------- */
+
+.panel {
+	background: var(--surface);
+	border: var(--border-w, 1px) solid var(--rule);
+	border-radius: var(--radius);
+	box-shadow: var(--shadow);
+}
+
+.kicker {
+	font-family: var(--font-ui);
+	font-size: 0.75rem;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--ink-3);
+}
+
+.lore {
+	font-family: var(--font-lore);
+	font-size: calc(var(--text-size) * 1.0625);
+	line-height: calc(var(--text-lh) + 0.2);
+	max-width: var(--measure);
+}
+.lore p + p {
+	margin-top: 0.9em;
+}
+
+.btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.45rem;
+	min-height: 2.5rem;
+	padding: 0.45rem 0.9rem;
+	border-radius: var(--radius-sm);
+	border: var(--border-w, 1px) solid var(--rule-strong);
+	background: var(--surface);
+	color: var(--ink);
+	font-weight: 700;
+	font-size: 0.9375rem;
+	cursor: pointer;
+	text-decoration: none;
+}
+.btn:hover {
+	background: var(--surface-2);
+}
+.btn.primary {
+	background: var(--button-bg, var(--accent));
+	border-color: var(--button-bg, var(--accent));
+	color: var(--on-button, var(--on-accent, #fff));
+}
+.btn.primary:hover {
+	filter: brightness(1.08);
+}
+.btn.ghost {
+	border-color: transparent;
+	background: transparent;
+}
+.btn.ghost:hover {
+	background: var(--surface-2);
+}
+
+.chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3rem;
+	padding: 0.1rem 0.5rem;
+	border-radius: 999px;
+	font-size: 0.75rem;
+	font-weight: 700;
+	background: var(--surface-2);
+	color: var(--ink-2);
+	white-space: nowrap;
+}
+.chip.accent {
+	background: var(--accent-soft);
+	color: var(--accent);
+}
+.chip.gm {
+	background: color-mix(in srgb, var(--hidden) 14%, var(--surface));
+	color: var(--hidden);
+}
+
+.empty {
+	color: var(--ink-3);
+	font-style: italic;
+	padding: 0.75rem 0;
+}
+
+kbd {
+	font-family: var(--font-ui);
+	font-size: 0.75rem;
+	font-weight: 700;
+	padding: 0.05rem 0.4rem;
+	border-radius: 4px;
+	border: var(--border-w, 1px) solid var(--rule-strong);
+	border-bottom-width: 2px;
+	background: var(--surface);
+	color: var(--ink-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		transition: none !important;
+		animation: none !important;
+		scroll-behavior: auto !important;
+	}
+}
+
+/* ---------- forms (entry editor, properties, calendars, timelines, webhooks) ---------- */
+
+.ledger-form {
+	display: flex;
+	flex-direction: column;
+	gap: 0.8rem;
+}
+.ledger-form .field {
+	display: flex;
+	flex-direction: column;
+	gap: 0.3rem;
+	min-width: 0;
+}
+.ledger-form label,
+.ledger-form legend {
+	font-weight: 700;
+}
+.ledger-form .hint {
+	font-size: 0.8125rem;
+	color: var(--ink-3);
+	font-weight: 400;
+}
+.ledger-form input:not([type='checkbox']):not([type='radio']):not([type='color']),
+.ledger-form select,
+.ledger-form textarea {
+	width: 100%;
+	padding: 0.5rem 0.6rem;
+	border: var(--border-w, 1px) solid var(--rule-strong);
+	border-radius: var(--radius-sm);
+	background: var(--paper);
+	color: var(--ink);
+	font: inherit;
+}
+.ledger-form textarea {
+	min-height: 6rem;
+	resize: vertical;
+	line-height: 1.45;
+}
+.ledger-form input[type='color'] {
+	width: 3rem;
+	height: 2.4rem;
+	padding: 0.15rem;
+	border: var(--border-w, 1px) solid var(--rule-strong);
+	border-radius: var(--radius-sm);
+	background: var(--paper);
+}
+.ledger-form fieldset {
+	border: var(--border-w, 1px) solid var(--rule);
+	border-radius: var(--radius);
+	padding: 0.75rem 0.9rem 0.9rem;
+	margin: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 0.7rem;
+	min-width: 0;
+}
+.ledger-form .row {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+	gap: 0.6rem 0.9rem;
+}
+.ledger-form .check {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	font-weight: 400;
+}
+.ledger-form .actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	align-items: center;
+}
+.form-error {
+	color: var(--hidden);
+	font-weight: 700;
+}
+.btn.danger {
+	color: var(--hidden);
+	border-color: color-mix(in srgb, var(--hidden) 45%, var(--rule-strong));
+}
+.btn.small {
+	min-height: 2rem;
+	padding: 0.2rem 0.6rem;
+	font-size: 0.85rem;
+}
+.icon-only {
+	display: inline-grid;
+	place-items: center;
+	width: 2.25rem;
+	height: 2.25rem;
+	border-radius: var(--radius-sm);
+	border: var(--border-w, 1px) solid transparent;
+	background: transparent;
+	color: var(--ink-2);
+	cursor: pointer;
+}
+.icon-only:hover {
+	background: var(--surface-2);
+	color: var(--ink);
+}
+.icon-only:disabled {
+	opacity: 0.4;
+	cursor: default;
+}

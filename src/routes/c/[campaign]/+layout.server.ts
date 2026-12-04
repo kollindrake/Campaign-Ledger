@@ -1,0 +1,63 @@
+import { error } from '@sveltejs/kit';
+import { realRoleIn, roleIn, visibleEntries } from '#lib/server/access';
+import { sidebarTree } from '#lib/server/directory';
+import { readMode } from '#lib/server/view-mode';
+import { db } from '#lib/server/store';
+import { bookmarksFor, navFor } from '#lib/server/views';
+import { timeAgo } from '#lib/time';
+import { draftFor, publishedTheme, stylesheetFor } from '#lib/server/themes';
+import { hasMockWorld } from '#lib/server/foundry-mock';
+import { relationsFor } from '#lib/server/relations';
+import { servedCampaign } from '#lib/server/instance';
+import { can, ROLE_LABEL, systemRoleOf } from '#lib/server/auth/permissions';
+
+export const load = ({ params, locals, cookies, url }) => {
+	const data = db();
+	const viewer = locals.viewer;
+	const campaign = servedCampaign(data, params.campaign);
+	const role = campaign && roleIn(campaign, viewer);
+	// Missing campaign and non-member look identical.
+	if (!campaign || !role) error(404, 'Not found');
+
+	// A GM's unpublished draft is shown only to that GM, only when the
+	// Appearance editor asks for it (?appearance=draft, used by its previews).
+	const preview = role === 'gm' && url.searchParams.get('appearance') === 'draft';
+	const theme = (preview && draftFor(data, campaign.id, viewer.id)) || publishedTheme(data, campaign.id);
+	const { css } = stylesheetFor(campaign.id, campaign.accent, theme, `/c/${campaign.slug}/theme-assets`);
+
+	const rawMode = readMode(cookies, campaign.id);
+	const mode = rawMode === 'player' && realRoleIn(campaign, viewer) !== 'gm' ? 'manage' : rawMode;
+	const visible = visibleEntries(data, viewer, campaign);
+	// The World section: the directory tree from Directory Manager, only what this viewer may open.
+	const world = campaign.navGroups.includes('world') ? sidebarTree(data, viewer, campaign, visible) : null;
+
+	const latest = visible.reduce((t, e) => (e.updatedAt > t ? e.updatedAt : t), '');
+
+	return {
+		role,
+		realRole: realRoleIn(campaign, viewer)!,
+		mode,
+		worldTree: world,
+		viewer: { id: viewer.id, name: viewer.name, username: viewer.handle, roleLabel: ROLE_LABEL[systemRoleOf(viewer)] },
+		// User Management (Configuration): Game Masters only, and not while previewing as a player
+		canManageUsers: role === 'gm' && can(viewer, 'users.manage'),
+		// Dashboard settings, Appearance, Foundry, Integrations: Game Masters only
+		canConfigure: role === 'gm' && can(viewer, 'system.configure'),
+		campaign: {
+			id: campaign.id,
+			slug: campaign.slug,
+			name: campaign.name,
+			tagline: campaign.tagline,
+			accent: campaign.accent,
+			cover: campaign.cover,
+			layout: campaign.layout,
+			updatedLabel: latest ? timeAgo(latest) : 'never'
+		},
+		nav: navFor(data, viewer, campaign),
+		bookmarks: bookmarksFor(data, viewer, campaign),
+		relationCount: relationsFor(data, viewer, campaign).length,
+		navCollapsed: cookies.get('ledger_nav') === 'collapsed',
+		theme: { css, banner: theme.banner, preview },
+		foundry: { connected: hasMockWorld(campaign) }
+	};
+};

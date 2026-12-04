@@ -1,0 +1,75 @@
+# Changelog
+
+Application versions follow semantic versioning; before 1.0 a minor release may need a data migration, and its entry says so. Data versions and schema migrations are listed with each change. See docs/production/architecture.md.
+
+## Unreleased
+
+### Added: one main branch, CI and releases
+- Every earlier feature branch is merged into `main`. New work branches from `develop` (see CONTRIBUTING.md).
+- GitHub Actions run the type check, tests, build, Docker build and the migration tests on PostgreSQL 17 for every pull request. A `vX.Y.Z` tag publishes `ghcr.io/kollindrake/campaign-ledger` and a GitHub release.
+- ROADMAP.md is the single roadmap; docs/README.md indexes the documentation.
+
+### Added: accounts, sign-in and User Management
+**Data versions 10 and 11** and **schema migrations `0004_accounts` and `0005_gm_roles`** (four new tables: `user_credentials`, `invitations`, `auth_sessions`, `audit_log`; `users` gains `email`, `status`, `system_role`; `audit_log.actor_role`). See docs/authentication.md.
+- **Every page needs a sign-in.** Sign in with username or email and password; server-side sessions in an `HttpOnly`, `SameSite=Lax` cookie (stored only as a SHA-256 hash). Sign out from the account box. The demo **Viewing as** switch and the `/viewer` route are gone, as is the sample public sign-up (`/signup` now goes to sign in).
+- **Game Master setup** at `/setup`, only while `GM_SETUP_ENABLED=true` (the earlier name `ADMIN_SETUP_ENABLED` still works), and only until a Game Master account exists (enforced on the server; the sign-in link disappears too). No default accounts: new installs start with none (`LEDGER_ADMIN_NAME` is no longer used).
+- **Roles**: Game Master (`game_master`, everything), Assistant Game Master (`assistant_game_master`, campaign content and GM-only material, no settings, integrations or accounts) and Player. Enforced on the server through capabilities; the sidebar and settings tabs follow.
+- **Configuration → User Management** (Game Masters only): table with username, display name, email, role, status, created and last login; search, filters and sorting; create accounts with any role (no password: Pending until the invitation is used); edit; change role; generate, regenerate, revoke and copy invitation links; password reset links; disable (ends every session) and reactivate; delete. Never leaves zero active Game Masters; you can't disable, delete or change the role of your own account. Audit log of every change, attributed as "Display Name (Role)" with the name and role stored when it happened (deleted accounts stay in the log; system actions show as System).
+- **Invitations**: 256-bit random, stored as hashes, single-use, revocable, regenerable, expiring (`INVITE_EXPIRY_HOURS`, default 72, or chosen per link).
+- **Security**: Argon2id (WebAssembly build, OWASP parameters), rate limits on sign-in (per address and per account), invitation links and setup, same-time answers for unknown accounts, `no-referrer` on invitation pages.
+- **Preview as player** is back, in the account box, for game masters.
+- **Upgrade:** existing users become pending accounts without passwords (game masters as Game Masters, usernames made lowercase and unique). Run once with `GM_SETUP_ENABLED=true`: setup takes over the existing game master profile.
+- `scripts/verify-auth.mjs` Playwright journey; the older `verify-*.mjs` scripts used the Viewing as cookie and need a signed-in browser now.
+
+### Changed: one campaign per deployment, starting blank
+No data version bump and no schema migration: existing data is kept as it is. See docs/single-campaign.md.
+- **One deployment is one campaign.** Campaign and world switching, the world list (`/worlds`) and "Start a world" (`/admin`) are gone; old addresses redirect into the campaign. A ledger with several campaigns keeps them all; the deployment serves `LEDGER_CAMPAIGN` (else the first) and `ledger split-campaign FILE SLUG OUT` writes any one of them to its own file for its own stack.
+- **New installations start blank**: one campaign and one GM, nothing else, on the JSON file store and on an empty PostgreSQL database (which used to refuse to start). Demo content only with `LEDGER_DEMO=true` (or a demo slug), and then a single campaign. `LEDGER_DEMO_SEED=true` still works.
+- **Directory Manager** replaces the World directory tab (Campaign settings: Dashboard Settings, Theme, Homepage Builder, Directory Manager). It manages the existing directory tree: create, rename, move, drag-and-drop order, archive and restore, delete when empty, icons, colours, descriptions, landing pages, GM-only permissions inherited by everything inside, default kind and page template.
+- **Limits**: at most 6 top-level directories and 6 directly inside any directory, checked on the server for create, move and restore. Ledgers that already have more keep them; that level just takes no new ones.
+- **World sidebar** shows the Directory Manager's tree (hand order, sub-directories before entries, entries A to Z, remembered open state, current item highlighted) instead of fixed Characters / Locations / Factions / Articles links. Unfiled entries sit at the World root.
+- **Directory selector** in the entry editor (new and edit) and in the relations web's quick "New entry", with the full path. Moving an entry keeps its id, so links, relations, fields, bookmarks and timeline, calendar and Foundry references all hold; who may see it follows the new directory at once.
+- The `/c/{campaign}/w` World pages show directories with their landing text; homepage directory blocks and links use directories. Legacy encyclopedia categories still referenced by a homepage keep working read-only.
+- Dashboard Settings can rename the campaign and edit its tagline and introduction. Page templates and Relationship types are linked from the sidebar's Configuration group.
+- **Sidebar**: Session logs sit with Dashboard, Bookmarks and Relations above the World; the Sessions heading is gone.
+- **Removed: Present mode and the View switch** (Manage / Present / As player). A stale Present cookie reads as the normal view. Player preview remains on the server, with its Exit banner, but has no entry point for now.
+- `scripts/verify-single-campaign.mjs` Playwright journey.
+
+
+### Added
+- **Knowledge management** (data version 9, schema migration `0003_knowledge`). See docs/knowledge.md.
+  - **Relationship types** per world: wording in both directions, allowed kinds at each end, tone and fields. There are nine starting types. Relations also gain a note.
+  - **Markdown**: title links `[[Page title]]`, embeds `![[Page title]]` and a table of contents `[TOC]`.
+  - **Page history**: versions on every save, a line diff and restore.
+  - **World page templates**: fields with stable keys and starting text. Edits sync to every page that uses the template without losing values. Directories can set a default template, and property kits can be copied into templates.
+  - **World search**: names, page text and field values, with kind, directory and scope filters.
+- `scripts/verify-knowledge.mjs` Playwright journey.
+
+### Added (worlds)
+- **Worlds** (data version 8, schema migration `0002_worlds`). A world holds the lore and campaigns are played in it; several campaigns can share one world's places, factions and NPCs while keeping their own sessions and player characters. Each existing campaign becomes its own world on upgrade, so nobody sees anything different. Take a backup first (`export-json`); there is no automatic downgrade. See docs/worlds.md.
+- Recursive directories with addresses, landing text, sort modes, default kind, GM-only visibility that hides everything inside, archive/restore; parent pages.
+- Page addresses unique per world, with 308 redirects from old addresses.
+- `/worlds` read-only world pages and `/admin` world administration (explorer with drag and drop, page placement, directory settings, Start a world).
+- Database constraints that keep every row inside its world and campaign-only rows inside their campaign.
+- `scripts/verify-worlds.mjs` Playwright journey.
+- Read / Edit mode on every entry page. Pages open for reading; GMs switch to a Markdown editor in place, with a toolbar, live side-by-side preview, @ and [[ entry links, image upload, list continuation and keyboard shortcuts (docs/markdown.md). The full entry editor uses the same editor.
+- Markdown: nested lists, task lists, web links, highlight, superscript, subscript, footnotes, code blocks, line breaks, escapes, `:::aside`, collapsibles that start open, and `:::secret` blocks that only GMs receive. Stored as Tiptap-compatible JSON as before; no data migration.
+- PostgreSQL storage (set `DATABASE_URL`). The ledger is loaded at startup and every change is committed before the response. Schema migration `0001_ledger_tables`; data version stays 7.
+- `import-json` (dry run, validation report, backup copy, read-back verification), `export-json`, `migrate` and `status` commands in `build-cli/ledger.js`.
+- Dockerfile, `compose.yaml` (PostgreSQL 17, one-shot migrate job, web), `.env.example`, `/healthz`, graceful shutdown.
+- Production docs: gap analysis, architecture and decisions, deployment (Compose and Portainer).
+- Homepage builder, world directory and theme presets (PR 6) together with timelines, calendars, properties, kits and webhooks (PR 5) on one integration branch.
+
+### Changed
+- Campaign search (Ctrl K) also matches words in page text.
+- Visibility, search, connections, fields, timelines and calendars use world/campaign scope (`inScope`) instead of campaign equality. A page under a GM-only directory or parent page is hidden from players.
+- The new entry form asks who shares the page (whole world or this campaign).
+- `npm run build` also builds the operations CLI.
+- Homepage calendar, timeline and upcoming widgets use each calendar's own current date.
+
+### Fixed
+- Entry editor kept references only in plain paragraphs; references inside lists, tables, callouts and other blocks are now checked too.
+
+## 0.1.0
+
+Initial development versions (PRs 1–6): dashboards, themes, sample Foundry screens, session trail, relations, worldbuilding, homepage builder. JSON file storage, demo sign-in.

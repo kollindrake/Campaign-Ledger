@@ -1,0 +1,79 @@
+# Campaign appearance (themes)
+
+GMs open **Appearance** in a campaign's sidebar (`/c/:slug/appearance`). Players get a 404 there.
+
+## How it works
+
+- Each campaign stores one **published** theme, up to 10 earlier published versions, and one private **draft** per GM (`themes` in the data file, added by the v3 → v4 migration).
+- A campaign without a stored theme uses the **Ledger default**, which renders exactly like the dashboard did before themes existed. Existing campaigns need no action.
+- Every standard setting becomes a CSS custom property on `[data-ledger-theme="<campaign id>"]` (see `src/lib/theme.ts`). The topbar, sidebar and main content of all three layouts (Exploration, Session, Directory) carry that attribute and read the same properties.
+- The account box, the sign-in, setup and invitation pages and the admin pages (Dashboard settings, Appearance, Foundry and players) are outside the themed scope, so a broken theme can always be fixed from there.
+
+## Editor actions
+
+| Button | What it does |
+| --- | --- |
+| (any change) | Updates both preview frames instantly. Nothing is saved. |
+| **Preview** | Saves your draft on the server and reloads the previews. Only you see it, including when you click around inside the preview frames (they open pages with `?appearance=draft`; the server ignores that flag for anyone but the GM who owns the draft). |
+| **Publish** | Makes the theme live for every member. The version it replaces goes into the history. Refused if the custom CSS can't be parsed. You're warned (not blocked) if colour pairs fail the contrast check. |
+| **Discard** | Deletes your draft and reloads the published theme into the editor. |
+| **Restore → Ledger defaults** | Loads the default theme into the editor (keeps any uploaded banner file). Preview or publish to use it. |
+| **Restore → previous published version** | Makes the last published version live straight away. The current one moves into the history, so restoring again switches back. The first publish can be undone back to the Ledger default. |
+
+## Presets, saved themes and files
+
+The **Presets** tab is the starting point:
+
+- **Start from a preset**: Medieval Parchment, Dark Fantasy, Gothic, Post-Apocalyptic, Science Fiction, Industrial, Modern, Minimal Light and Minimal Dark. A preset sets colours, fonts and component styles; your uploaded banner, logo, background image, custom CSS and content width are kept. Like every change, it only reaches players when you publish.
+- **Saved themes**: save the theme in the editor under a name (up to 24 per campaign, stored with the campaign's themes; saving with an existing name replaces it). Load, duplicate or delete saved themes.
+- **Export theme** downloads a `.json` file; **Import theme** reads one back. Files never carry uploaded images, which belong to the campaign, so importing keeps the current images.
+
+## Controls
+
+- **Banner**: none, the campaign's cover art, or an uploaded image (PNG, JPEG, WebP or GIF, up to 5 MB; checked by its bytes, SVG refused). Focal point, crop (zoom 1–3×), separate desktop and mobile heights, overlay colour and opacity, title position. Uploaded files are stored in `data/uploads/<campaign id>/` and served only to campaign members.
+- **Fonts**: heading and body font, each with size, weight and line height. Choices are self-hosted through Fontsource (no CDN): Fraunces, Literata, EB Garamond, Lora, Merriweather, Cinzel, Atkinson Hyperlegible, Inter, Source Sans 3, plus system serif and system sans. Each has a named local fallback.
+- **Colours**: page background, panels, sidebar, headings, body text, muted text, links, accent, buttons, button text, borders, keyboard focus. Unset colours follow the reader's light/dark setting. Setting any surface or text colour fixes the palette and fills the rest to match, so a half-set palette can't put light text on a light page. A readability panel shows contrast ratios.
+- **Banner** also has a logo upload, right-aligned title, a gradient (top, bottom, left, right or radial, with colour and strength) and a decorative border.
+- **Fonts** also has heading and body letter spacing, and the interface font (buttons, navigation, labels).
+- **Colours** also has primary and secondary colours; buttons use the primary colour unless a button colour is set.
+- **Background**: an image behind every campaign page (not admin pages), with position, repeat, size, fixed while scrolling, and an overlay colour and opacity.
+- **Components**: card radius, border width, shadow, card opacity (so a background shows through), navigation style (plain, pill, underline, solid), button style (solid, outline, soft) and shape (rounded, square, pill), content width, spacing and list density.
+
+## Advanced CSS
+
+The editor highlights CSS as you type and the previews update live. **Export .css** and **Import .css** move the stylesheet in and out; **Reset** empties it. Tab inserts a tab; press Escape, then Tab, to leave the editor by keyboard. Errors are listed with line numbers before you publish.
+
+Custom CSS is parsed with PostCSS and rewritten (`src/lib/theme-css.ts`):
+
+- every selector is prefixed with the campaign scope; `:root`, `html`, `body` and `:scope` mean the scope itself;
+- allowed at-rules: `@media`, `@supports`, `@container`;
+- refused (reported with the line number, the rest is kept): `@import`, `@font-face`, `@keyframes` and other at-rules, `url()`, `image-set()`, CSS escapes, `expression()`, `behavior`, `-moz-binding`, `position: fixed`, `z-index` above 40, and any `<` character;
+- the stored text is re-scoped every time it is served, so only the scoped output ever reaches a browser.
+
+Documented selectors:
+
+| Selector | What |
+| --- | --- |
+| `.ledger-banner` | The banner across the top of the campaign home |
+| `.ledger-banner-image` | The banner artwork |
+| `.ledger-banner-title`, `.ledger-banner-tagline` | Text on the banner |
+| `.ledger-sidebar` | Navigation column and mobile menu drawer |
+| `.ledger-nav-link` | Each sidebar link (`[aria-current="page"]` for the current one) |
+| `.ledger-dashboard` | The grid holding the dashboard sections |
+| `.ledger-card` | Every panel or card |
+| `.ledger-section-title` | Section headings |
+| `.ledger-roster`, `.ledger-roster-card` | Character portraits |
+| `.ledger-character` | My Character summary and page |
+| `.ledger-inventory`, `.ledger-inventory-row` | Inventory section and rows (`[data-equipped="true"]`) |
+| `.ledger-backdrop` | The page area that carries the background image |
+| `.ledger-home` | The World presentation homepage |
+| `.ledger-home-row` | A homepage row (`[data-columns="2"]`, `.is-bleed`) |
+| `.ledger-home-block` | A homepage block (`[data-block="map"]` names its type) |
+| `.ledger-home-banner`, `.ledger-home-header` | The homepage banner and campaign header blocks |
+| `.ledger-entry-card`, `.ledger-entry-card-title` | Entry cards (`[data-variant="overlay"]` names the style) |
+| `.ledger-primer` | The World primer block |
+| `.ledger-directory` | The world directory tree |
+| `.ledger-widget` | Calendar, timeline, map and statistics widgets |
+| `.rich-text` | Rich text; `.rt-callout`, `.rt-spoiler`, `.rt-details`, `.rt-table`, `.rt-quote` inside it |
+
+The theme's custom properties (`--paper`, `--surface`, `--ink`, `--ink-3`, `--accent`, `--primary`, `--secondary`, `--radius`, `--btn-radius`, `--card-opacity`, `--border-w`, `--space`, `--font-ui`…) can be overridden too.
