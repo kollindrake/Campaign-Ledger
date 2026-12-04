@@ -5,6 +5,7 @@ import { knowledgeUpgrade } from './knowledge';
 import { worldify, type Pre8 } from './worldify';
 import { accountsUpgrade, gmRolesUpgrade } from './auth/upgrade';
 import { avatarsUpgrade } from './avatars';
+import { mapsUpgrade } from './maps/defaults';
 
 // Versioned migrations for the ledger store. Each step takes the data at
 // version N and returns it at N + 1, keeping every existing campaign, entry,
@@ -14,7 +15,7 @@ import { avatarsUpgrade } from './avatars';
 // (themes: campaign_themes with a jsonb column), so the steps can be replayed
 // as SQL when the store moves to Postgres.
 
-export const CURRENT_VERSION = 12;
+export const CURRENT_VERSION = 13;
 
 type Raw = Record<string, unknown> & { version: number };
 
@@ -89,7 +90,10 @@ const steps: Record<number, (d: Raw) => Raw> = {
 	10: (d) => gmRolesUpgrade(d),
 	// v11 -> v12: account avatars. Every account gets its generated default
 	// avatar (style and palette from its id) stored on its user doc. See ./avatars.
-	11: (d) => avatarsUpgrade(d)
+	11: (d) => avatarsUpgrade(d),
+	// v12 -> v13: world maps (maps, map categories, marker categories, markers).
+	// Each world gets the starter marker categories. See ./maps/defaults.
+	12: (d) => mapsUpgrade(d)
 };
 
 export class MigrationError extends Error {}

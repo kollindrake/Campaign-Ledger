@@ -116,6 +116,10 @@ Full details, the data model and limits are in [docs/worldbuilding.md](docs/worl
 - **Property Kits** (Configuration → Property Kits): reusable property sets, applied when creating an entry, to ticked entries, or in bulk from a list.
 - **Webhooks** (Campaign settings → Integrations): signed HTTPS posts to Discord, Slack or your own scripts when entries, properties, calendars, reminders or timelines change, with retries and a delivery history. Local and private network destinations are refused, and GM-only material is left out unless a hook includes it.
 - GMs create, edit and delete any entry ("New …" on each list, "Edit" on each entry). Deleted entries can be restored from their list.
+### World maps
+
+**Maps** in the sidebar: upload map images of the world, regions, cities, interiors and dungeons, organise them in nested categories and place markers that link to entries. The viewer pans, zooms, measures distances, shows coordinates, a grid, a minimap, a legend and filters, all from the uploaded image with no map services. Players see only the maps, markers and linked entries shared with them. See [docs/maps.md](docs/maps.md).
+
 ### Worlds
 
 Campaigns are played in worlds. A world's lore (places, factions, NPCs) is shared by every campaign in it, sorted into nested directories, and readable at `/worlds/{world}`; GMs organize it at `/admin`. Sessions and player characters stay with their campaign. See [docs/worlds.md](docs/worlds.md).
@@ -163,6 +167,7 @@ node scripts/verify-worldbuilding.mjs  # timelines, calendars, properties, kits,
 node scripts/verify-worlds.mjs     # world pages, administration, isolation; start from fresh demo data
 node scripts/verify-knowledge.mjs  # relationship types, links and embeds, history, templates, search; fresh demo data
 node scripts/verify-single-campaign.mjs  # blank install, Directory Manager, World sidebar, directory selector; NEW empty data file
+node scripts/verify-maps.mjs       # world maps: upload, viewer, markers, permissions; see the script for setup
 ```
 
 Screenshots land in `test-results/journeys/`, `test-results/themes/`, `test-results/worldbuilding/`, `test-results/worlds/` and `test-results/knowledge/`.
