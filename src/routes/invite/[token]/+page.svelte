@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import AuthPage from '#lib/components/auth/AuthPage.svelte';
+	import PasswordInput from '#lib/components/auth/PasswordInput.svelte';
 
 	let { data, form } = $props();
 	let busy = $state(false);
@@ -43,12 +44,12 @@
 			<input type="text" name="username" value={data.account.username} autocomplete="username" hidden readonly />
 			<div class="field">
 				<label for="password">{reset ? 'New password' : 'Password'}</label>
-				<input id="password" name="password" type="password" autocomplete="new-password" required minlength="12" aria-invalid={!!errors.password} aria-describedby={errors.password ? 'e-password' : 'h-password'} />
-				{#if errors.password}<p class="error" id="e-password">{errors.password}</p>{:else}<p class="hint" id="h-password">At least 12 characters.</p>{/if}
+				<PasswordInput id="password" name="password" autocomplete="new-password" minlength={data.minLength} invalid={!!errors.password} describedby={errors.password ? 'e-password' : 'h-password'} />
+				{#if errors.password}<p class="error" id="e-password">{errors.password}</p>{:else}<p class="hint" id="h-password">At least {data.minLength} characters. A few unrelated words make a strong passphrase.</p>{/if}
 			</div>
 			<div class="field">
 				<label for="confirm">Confirm password</label>
-				<input id="confirm" name="confirm" type="password" autocomplete="new-password" required aria-invalid={!!errors.confirm} aria-describedby={errors.confirm ? 'e-confirm' : undefined} />
+				<PasswordInput id="confirm" name="confirm" autocomplete="new-password" invalid={!!errors.confirm} describedby={errors.confirm ? 'e-confirm' : undefined} />
 				{#if errors.confirm}<p class="error" id="e-confirm">{errors.confirm}</p>{/if}
 			</div>
 			{#if form?.error}<p class="error" role="alert">{form.error}</p>{/if}

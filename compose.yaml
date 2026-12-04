@@ -11,7 +11,7 @@
 #
 # Accounts: a new stack has NO accounts and no default credentials. Set
 # GM_SETUP_ENABLED=true in .env for the first start, open /setup (linked
-# from the sign-in page) to create the Game Master, then set it back to
+# from the sign-in page) to create the Campaign Owner, then set it back to
 # false and run `docker compose up -d` again. See docs/authentication.md.
 # Serve it over HTTPS (a reverse proxy) before exposing it to the internet.
 
@@ -29,6 +29,9 @@ x-ledger-env: &ledger-env
   GM_SETUP_ENABLED: ${GM_SETUP_ENABLED:-${ADMIN_SETUP_ENABLED:-false}}
   INVITE_EXPIRY_HOURS: ${INVITE_EXPIRY_HOURS:-72}
   SESSION_DAYS: ${SESSION_DAYS:-14}
+  SESSION_IDLE_HOURS: ${SESSION_IDLE_HOURS:-168}
+  # encrypts two-factor secrets; unset = a key file kept in the "keys" volume (back it up)
+  LEDGER_SECRET_KEY: ${LEDGER_SECRET_KEY:-}
   LEDGER_CAMPAIGN: ${LEDGER_CAMPAIGN:-}
   BODY_SIZE_LIMIT: 32M
   ADDRESS_HEADER: ${ADDRESS_HEADER:-}
@@ -75,6 +78,7 @@ services:
       - '${LEDGER_BIND:-127.0.0.1}:${LEDGER_PORT:-3000}:3000'
     volumes:
       - uploads:/data/uploads
+      - keys:/data/keys
       - ./backups:/backups
     networks: [internal, web]
     depends_on:
@@ -87,6 +91,7 @@ services:
 volumes:
   db-data:
   uploads:
+  keys:
 
 networks:
   # No outside access: only the app and the migration job reach PostgreSQL.

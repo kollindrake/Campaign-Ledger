@@ -18,10 +18,11 @@ import type { IconName } from './nav';
  * - content:   Game Master or Assistant Game Master (campaign role gm)
  * - users:     Game Master (users.manage)
  * - audit:     Game Master (audit.read)
+ * - security:  Campaign Owner (security.manage)
  * - kits:      anyone who could already open the Property Kits list: GMs,
  *              and players when a kit is shared with members
  */
-export type ConfigAccess = 'configure' | 'content' | 'users' | 'audit' | 'kits';
+export type ConfigAccess = 'configure' | 'content' | 'users' | 'audit' | 'kits' | 'security';
 export type ConfigGrants = Record<ConfigAccess, boolean>;
 
 export interface ConfigTab {
@@ -86,6 +87,7 @@ export const CONFIG_CATEGORIES: ConfigCategory[] = [
 		tabs: [
 			{ id: 'accounts', label: 'Accounts', icon: 'users', access: 'users' },
 			{ id: 'permissions', label: 'Permissions', icon: 'shield', access: 'users' },
+			{ id: 'security', label: 'Security', icon: 'shield', access: 'security' },
 			{ id: 'audit-log', label: 'Audit Log', icon: 'clock', access: 'audit' }
 		]
 	},

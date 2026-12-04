@@ -9,7 +9,7 @@ import { starterCategories } from './maps/defaults';
 // separate Docker Compose stacks, each with its own database and storage.
 //
 // - A new installation starts blank: one campaign with nothing in it and no
-//   accounts at all (no default credentials). The first Game Master is
+//   accounts at all (no default credentials). The Campaign Owner is
 //   created on /setup while GM_SETUP_ENABLED=true, and becomes the
 //   campaign's GM. No directories, entries, templates, relationship types or
 //   genre content are created.
@@ -93,7 +93,10 @@ export function createBlank(opts: BlankOptions = {}): LedgerData {
 		maps: [],
 		mapFolders: [],
 		mapMarkerCategories: starterCategories(campaign.worldId, now),
-		mapMarkers: []
+		mapMarkers: [],
+		mfa: [],
+		authThrottles: [],
+		securitySettings: []
 	};
 }
 
@@ -126,7 +129,7 @@ export function keepOneCampaign(data: LedgerData, slug: string): LedgerData | nu
 			continue;
 		}
 		// account rows follow their account
-		if (key === 'credentials' || key === 'invitations' || key === 'sessions') {
+		if (key === 'credentials' || key === 'invitations' || key === 'sessions' || key === 'mfa') {
 			out[key] = (value as Row[]).filter((r) => userIds.has(r.userId as string));
 			continue;
 		}

@@ -1,7 +1,7 @@
 import type { Invitation, InvitationPurpose, LedgerData, User } from '#lib/types';
 import { db } from '../store';
 import { ensureAuthTables } from './accounts';
-import { inviteExpiryHours } from './config';
+import { securityPolicy } from './policy';
 import { statusOf } from './permissions';
 import { hashToken, newId, newToken, sameHash, tokenShape } from './tokens';
 
@@ -45,7 +45,8 @@ export function issueInvitation(
 	ensureAuthTables(data);
 	revokeInvitations(data, user.id, now);
 	const token = newToken();
-	const hours = opts.hours ?? inviteExpiryHours();
+	const pol = securityPolicy(data);
+	const hours = opts.hours ?? (opts.purpose === 'reset' ? pol.resetHours : pol.inviteHours);
 	const invitation: Invitation = {
 		id: newId('inv'),
 		userId: user.id,

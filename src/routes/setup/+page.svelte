@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import AuthPage from '#lib/components/auth/AuthPage.svelte';
+	import PasswordInput from '#lib/components/auth/PasswordInput.svelte';
 
 	let { data, form } = $props();
 	let busy = $state(false);
@@ -9,14 +10,14 @@
 	const err = (k: string) => (errors[k] ? `e-${k}` : undefined);
 </script>
 
-<AuthPage title="Create Game Master account" campaign={data.campaign}>
-	<h1>Create Game Master account</h1>
+<AuthPage title="Create Campaign Owner account" campaign={data.campaign}>
+	<h1>Create Campaign Owner account</h1>
 	{#if data.closed}
-		<p class="notice bad" role="status">A Game Master account already exists, so setup is closed. Ask the server owner to set <code>GM_SETUP_ENABLED</code> to <code>false</code>.</p>
+		<p class="notice bad" role="status">The Campaign Owner account already exists, so setup is closed. Ask the server owner to set <code>GM_SETUP_ENABLED</code> to <code>false</code>.</p>
 		<p class="alt"><a href="/login">Go to sign in</a></p>
 	{:else}
 		<p class="lead">
-			The Game Master runs this ledger: they create accounts for players and assistant GMs, send invitations, and change settings.
+			The Campaign Owner has full control of this ledger: every account, setting and campaign. There is one, and it always signs in with two-factor: after this you'll set up an authenticator app.
 			{#if data.claimName}This ledger already has a game master profile, <strong>{data.claimName}</strong>; your account takes it over, with its campaign and bookmarks.{/if}
 		</p>
 		<form
@@ -42,16 +43,16 @@
 			</div>
 			<div class="field">
 				<label for="password">Password</label>
-				<input id="password" name="password" type="password" autocomplete="new-password" required minlength="12" aria-invalid={!!errors.password} aria-describedby={err('password') ?? 'h-password'} />
-				{#if errors.password}<p class="error" id="e-password">{errors.password}</p>{:else}<p class="hint" id="h-password">At least 12 characters. A short sentence is easy to remember.</p>{/if}
+				<PasswordInput id="password" name="password" autocomplete="new-password" minlength={data.minLength} invalid={!!errors.password} describedby={err('password') ?? 'h-password'} />
+				{#if errors.password}<p class="error" id="e-password">{errors.password}</p>{:else}<p class="hint" id="h-password">At least {data.minLength} characters. A few unrelated words make a strong passphrase; a password manager works too.</p>{/if}
 			</div>
 			<div class="field">
 				<label for="confirm">Confirm password</label>
-				<input id="confirm" name="confirm" type="password" autocomplete="new-password" required aria-invalid={!!errors.confirm} aria-describedby={err('confirm')} />
+				<PasswordInput id="confirm" name="confirm" autocomplete="new-password" invalid={!!errors.confirm} describedby={err('confirm')} />
 				{#if errors.confirm}<p class="error" id="e-confirm">{errors.confirm}</p>{/if}
 			</div>
 			{#if form?.error}<p class="error" role="alert">{form.error}</p>{/if}
-			<button class="btn primary" disabled={busy}>{busy ? 'Creating…' : 'Create Game Master account'}</button>
+			<button class="btn primary" disabled={busy}>{busy ? 'Creating…' : 'Create Campaign Owner account'}</button>
 		</form>
 		<p class="alt"><a href="/login">Back to sign in</a></p>
 	{/if}

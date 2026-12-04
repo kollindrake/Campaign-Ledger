@@ -53,6 +53,7 @@
 	// The Configuration workspace keeps the plain Ledger look, so a broken
 	// theme can always be fixed from it (and so does the profile page).
 	const adminPage = $derived(/\/(configuration|profile)(\/|$)/.test(page.route.id ?? ''));
+	let noticeClosed = $state(false);
 	const previewingAsPlayer = $derived(data.mode === 'player' && data.realRole === 'gm');
 	const base = $derived(`/c/${data.campaign.slug}`);
 	const scope = $derived(data.campaign.id);
@@ -123,6 +124,14 @@
 
 <div class="shell layout-{data.campaign.layout}" class:collapsed>
 	<a class="skip-link" href="#main">Skip to content</a>
+
+	{#if data.signInNotice && !noticeClosed}
+		<div class="signin-notice" role="alert">
+			<span>{data.signInNotice}</span>
+			<a href="/c/{data.campaign.slug}/profile/security">Review security</a>
+			<button class="exit" onclick={() => (noticeClosed = true)}>Dismiss</button>
+		</div>
+	{/if}
 
 	{#if previewingAsPlayer}
 		<div class="player-preview" role="status">
@@ -228,6 +237,21 @@
 		padding: var(--main-pad-top) var(--main-pad-x) 4rem;
 		container: main / inline-size;
 	}
+	.signin-notice {
+		grid-column: 1 / -1;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		flex-wrap: wrap;
+		gap: 0.4rem 1rem;
+		padding: 0.5rem 1rem;
+		background: #7a2e0e;
+		color: #fff;
+	}
+	.signin-notice a {
+		color: #fff;
+		font-weight: 600;
+	}
 	.player-preview {
 		grid-column: 1 / -1;
 		position: sticky;
@@ -243,7 +267,8 @@
 		color: #fff;
 		font-size: 0.875rem;
 	}
-	.player-preview .exit {
+	.player-preview .exit,
+	.signin-notice .exit {
 		border: 1px solid rgb(255 255 255 / 0.7);
 		background: transparent;
 		color: #fff;

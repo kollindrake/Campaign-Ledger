@@ -16,6 +16,7 @@ export function configGrants(data: LedgerData, viewer: User, campaign: Campaign,
 		content: gm,
 		users: gm && can(viewer, 'users.manage'),
 		audit: gm && can(viewer, 'audit.read'),
+		security: gm && can(viewer, 'security.manage'),
 		kits: gm || (role === 'player' && kitsFor(data, viewer, campaign).length > 0)
 	};
 }

@@ -5,9 +5,11 @@ import { realRoleIn } from '#lib/server/access';
 import { readMode, withPlayerPreview } from '#lib/server/view-mode';
 import { autoAdvanceTick } from '#lib/server/calendars';
 import { startWebhookWorker } from '#lib/server/webhooks';
-import { ANONYMOUS, gameMasterExists } from '#lib/server/auth/accounts';
+import { ANONYMOUS, ownerExists } from '#lib/server/auth/accounts';
 import { gmSetupEnabled, usesLegacySetupVar } from '#lib/server/auth/config';
 import { clearSessionCookie, resolveSession, SESSION_COOKIE } from '#lib/server/auth/sessions';
+import { mfaEnabled } from '#lib/server/auth/mfa';
+import { mfaRequiredFor } from '#lib/server/auth/policy';
 import { legacyConfigPath } from '#lib/config-nav';
 import { campaignBase } from '#lib/server/instance';
 
@@ -21,14 +23,17 @@ export const init: ServerInit = async () => {
 	startWebhookWorker();
 	const data = db();
 	if (usesLegacySetupVar()) console.warn('[auth] ADMIN_SETUP_ENABLED is now called GM_SETUP_ENABLED. The old name still works; please rename it.');
-	if (gmSetupEnabled() && gameMasterExists(data))
-		console.warn('[auth] GM_SETUP_ENABLED is true but a Game Master account already exists. Set it to false; Game Master setup stays closed.');
-	if (!gmSetupEnabled() && !gameMasterExists(data))
-		console.warn('[auth] No Game Master account yet. Set GM_SETUP_ENABLED=true and open /setup to create one.');
+	if (gmSetupEnabled() && ownerExists(data))
+		console.warn('[auth] GM_SETUP_ENABLED is true but the Campaign Owner account already exists. Set it to false; setup stays closed.');
+	if (!gmSetupEnabled() && !ownerExists(data))
+		console.warn('[auth] No Campaign Owner account yet. Set GM_SETUP_ENABLED=true and open /setup to create one.');
 };
 
 // Pages anyone may open without signing in. Everything else needs a session.
-const PUBLIC = [/^\/login\/?$/, /^\/logout\/?$/, /^\/setup\/?$/, /^\/invite\/[^/]+\/?$/, /^\/healthz\/?$/, /^\/favicon\.(ico|svg|png)$/, /^\/robots\.txt$/];
+const PUBLIC = [/^\/login\/?$/, /^\/login\/mfa\/?$/, /^\/logout\/?$/, /^\/setup\/?$/, /^\/invite\/[^/]+\/?$/, /^\/healthz\/?$/, /^\/favicon\.(ico|svg|png)$/, /^\/robots\.txt$/];
+
+// What an account that must still set up two-factor may open.
+const ENROLL_OK = [/^\/account\/two-factor\/?$/, /^\/logout\/?$/, /^\/avatars\//, /^\/healthz\/?$/, /^\/favicon\.(ico|svg|png)$/, /^\/robots\.txt$/];
 
 // Authentication: a server-side session from the ledger_session cookie (see
 // #lib/server/auth/sessions). Everything downstream reads locals.viewer (an
@@ -62,6 +67,14 @@ export const handle: Handle = async ({ event, resolve }) => {
 			redirect(303, `/login${next}`);
 		}
 		return new Response('Sign in required', { status: 401, headers: { 'content-type': 'text/plain', 'cache-control': 'no-store' } });
+	}
+
+	// Two-factor required for this role but not set up yet: nothing opens
+	// except the setup page (and signing out) until it is.
+	if (signedIn && mfaRequiredFor(data, signedIn.user) && !mfaEnabled(data, signedIn.user.id) && !ENROLL_OK.some((re) => re.test(path))) {
+		const wantsPage = event.request.method === 'GET' && (event.isDataRequest || (event.request.headers.get('accept') ?? '').includes('text/html'));
+		if (wantsPage) redirect(303, `/account/two-factor${path === '/' ? '' : `?next=${encodeURIComponent(path + event.url.search)}`}`);
+		return new Response('Two-factor sign-in must be set up first', { status: 403, headers: { 'content-type': 'text/plain', 'cache-control': 'no-store' } });
 	}
 
 	// Player preview: GMs who switched a campaign to "Player preview" are

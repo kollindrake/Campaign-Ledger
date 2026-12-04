@@ -3,7 +3,8 @@ import { db, mutate } from '#lib/server/store';
 import { primaryCampaign } from '#lib/server/instance';
 import { audit, ensureAuthTables } from '#lib/server/auth/accounts';
 import { INVITE_PROBLEM, lookupInvitation, revokeInvitations } from '#lib/server/auth/invitations';
-import { hashPassword, passwordProblem } from '#lib/server/auth/password';
+import { hashPassword, minLength, passwordProblem } from '#lib/server/auth/password';
+import { mfaEnabled } from '#lib/server/auth/mfa';
 import { ROLE_LABEL, systemRoleOf } from '#lib/server/auth/permissions';
 import { limits, waitMessage } from '#lib/server/auth/rate-limit';
 import { clientIp } from '#lib/server/auth/request';
@@ -20,15 +21,16 @@ export const load = (event) => {
 	event.setHeaders(NO_LEAK);
 	const campaign = primaryCampaign(db())?.name ?? 'Campaign Ledger';
 	const wait = limits.invite.hit(clientIp(event));
-	if (wait) return { campaign, problem: waitMessage(wait), account: null, purpose: null };
+	if (wait) return { campaign, problem: waitMessage(wait), account: null, purpose: null, minLength: minLength() };
 	const found = lookupInvitation(event.params.token);
-	if (!found.ok) return { campaign, problem: INVITE_PROBLEM[found.reason], account: null, purpose: null };
+	if (!found.ok) return { campaign, problem: INVITE_PROBLEM[found.reason], account: null, purpose: null, minLength: minLength() };
 	const u = found.user;
 	return {
 		campaign,
 		problem: null,
 		purpose: found.invitation.purpose,
 		expiresAt: found.invitation.expiresAt,
+		minLength: minLength(mfaEnabled(db(), u.id)),
 		account: { username: u.handle, name: u.name, email: u.email ?? '', role: ROLE_LABEL[systemRoleOf(u)] }
 	};
 };
@@ -44,7 +46,7 @@ export const actions = {
 		if (!found.ok) return fail(400, { errors: {} as Record<string, string>, error: INVITE_PROBLEM[found.reason] });
 		const form = await event.request.formData();
 		const password = String(form.get('password') ?? '');
-		const p = passwordProblem(password, String(form.get('confirm') ?? ''), found.user.handle);
+		const p = passwordProblem(password, String(form.get('confirm') ?? ''), { username: found.user.handle, name: found.user.name, email: found.user.email, mfa: mfaEnabled(db(), found.user.id) });
 		if (p) return fail(400, { errors: { [p.includes("don't match") ? 'confirm' : 'password']: p } as Record<string, string>, error: null });
 
 		const passwordHash = await hashPassword(password);
