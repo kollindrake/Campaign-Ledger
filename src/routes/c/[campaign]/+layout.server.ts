@@ -9,7 +9,8 @@ import { draftFor, publishedTheme, stylesheetFor } from '#lib/server/themes';
 import { hasMockWorld } from '#lib/server/foundry-mock';
 import { relationsFor } from '#lib/server/relations';
 import { servedCampaign } from '#lib/server/instance';
-import { can, ROLE_LABEL, systemRoleOf } from '#lib/server/auth/permissions';
+import { ROLE_LABEL, systemRoleOf } from '#lib/server/auth/permissions';
+import { configNavFor } from '#lib/server/config';
 import { avatarSrc } from '#lib/server/avatars';
 
 export const load = ({ params, locals, cookies, url }) => {
@@ -40,10 +41,8 @@ export const load = ({ params, locals, cookies, url }) => {
 		mode,
 		worldTree: world,
 		viewer: { id: viewer.id, name: viewer.name, username: viewer.handle, roleLabel: ROLE_LABEL[systemRoleOf(viewer)], src: avatarSrc(viewer) },
-		// User Management (Configuration): Game Masters only, and not while previewing as a player
-		canManageUsers: role === 'gm' && can(viewer, 'users.manage'),
-		// Dashboard settings, Appearance, Foundry, Integrations: Game Masters only
-		canConfigure: role === 'gm' && can(viewer, 'system.configure'),
+		// the sidebar's Configuration entry: shown when at least one tab is open to this viewer
+		hasConfig: configNavFor(data, viewer, campaign, role).length > 0,
 		campaign: {
 			id: campaign.id,
 			slug: campaign.slug,

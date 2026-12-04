@@ -46,6 +46,16 @@ const SYSTEM_CAPABILITIES: Record<SystemRole, readonly Capability[]> = {
 	player: []
 };
 
+/** What a role may do (Configuration → User Management → Permissions shows this). */
+export const capabilitiesOf = (role: SystemRole): readonly Capability[] => SYSTEM_CAPABILITIES[role];
+
+export const CAPABILITY_LABEL: Record<Capability, { label: string; detail: string }> = {
+	'content.manage': { label: 'Campaign content', detail: 'Write and organise entries, directories, page templates, property kits and relationship types, GM-only material included.' },
+	'system.configure': { label: 'Campaign configuration', detail: 'Campaign settings, dashboard, theme, homepage, navigation, Foundry VTT, players and webhooks.' },
+	'users.manage': { label: 'User management', detail: 'Create, invite, edit, disable and delete accounts, and assign roles.' },
+	'audit.read': { label: 'Audit log', detail: 'Read who changed accounts and sign-in settings, and when.' }
+};
+
 export const ROLE_LABEL: Record<SystemRole, string> = { game_master: 'Game Master', assistant_game_master: 'Assistant Game Master', player: 'Player' };
 export const STATUS_LABEL: Record<AccountStatus, string> = { pending: 'Pending', active: 'Active', disabled: 'Disabled' };
 

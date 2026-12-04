@@ -13,6 +13,7 @@ export type IconName =
 	| 'bookmark-fill'
 	| 'search'
 	| 'user'
+	| 'users'
 	| 'pin'
 	| 'flag'
 	| 'scroll'

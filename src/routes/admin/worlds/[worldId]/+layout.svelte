@@ -4,9 +4,9 @@
 	let { data, children } = $props();
 	const base = $derived(`/admin/worlds/${data.world.id}`);
 	const tabs = $derived([
-		{ href: `${data.home}/appearance/directory`, label: 'Directory Manager', match: (p: string) => p.startsWith(`${base}/pages`) },
-		{ href: `${base}/templates`, label: 'Templates', match: (p: string) => p.startsWith(`${base}/templates`) },
-		{ href: `${base}/relationship-types`, label: 'Relationship types', match: (p: string) => p.startsWith(`${base}/relationship-types`) }
+		{ href: `${data.home}/configuration/structure/directories`, label: 'Directory Manager', match: (p: string) => p.startsWith(`${base}/pages`) },
+		{ href: `${data.home}/configuration/structure/templates/pages`, label: 'Page Templates', match: () => false },
+		{ href: `${data.home}/configuration/structure/relationship-types`, label: 'Relationship Types', match: () => false }
 	]);
 </script>
 

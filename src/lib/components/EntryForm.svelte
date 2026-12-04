@@ -48,7 +48,7 @@
 	}: {
 		values: Values;
 		creating: boolean;
-		options: { entries: (Mentionable & { gmOnly: boolean })[]; calendars: CalendarOption[]; factions: { id: string; name: string }[]; players: { id: string; name: string }[]; kits: { id: string; name: string; count: number }[]; templates?: { id: string; name: string; count: number }[]; folders: { id: string; path: string; depth: number }[] };
+		options: { entries: (Mentionable & { gmOnly: boolean })[]; calendars: CalendarOption[]; factions: { id: string; name: string }[]; players: { id: string; name: string }[]; kits: { id: string; name: string; count: number }[]; templates?: { id: string; name: string; count: number; visibility?: 'gm' | 'members' | null }[]; folders: { id: string; path: string; depth: number }[] };
 		eventDates?: Record<string, CalendarDateParts>;
 		error?: string | null;
 		kinds: EntryKind[];
@@ -315,7 +315,17 @@
 		{#if creating && options.templates?.length}
 			<div class="field">
 				<label for="ef-tpl">Template</label>
-				<select id="ef-tpl" name="templateId" aria-describedby="ef-tpl-hint">
+				<select
+					id="ef-tpl"
+					name="templateId"
+					aria-describedby="ef-tpl-hint"
+					onchange={(e) => {
+						// a template's default visibility fills in "Who can see it"
+						const v = options.templates?.find((t) => t.id === e.currentTarget.value)?.visibility;
+						const vis = e.currentTarget.form?.elements.namedItem('visibility');
+						if (v && vis instanceof HTMLSelectElement) vis.value = v;
+					}}
+				>
 					<option value="">Default for the directory</option>
 					<option value="none">No template</option>
 					{#each options.templates as t (t.id)}<option value={t.id}>{t.name} ({t.count} {t.count === 1 ? 'field' : 'fields'})</option>{/each}

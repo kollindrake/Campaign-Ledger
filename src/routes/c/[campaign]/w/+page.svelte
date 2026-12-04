@@ -48,7 +48,7 @@
 		</section>
 	{:else if !data.unfiled.length}
 		<p class="empty">
-			{#if data.gm}The World is empty. Set up its directories in <a href="/c/{data.campaign.slug}/appearance/directory">Directory Manager</a>, or <a href="/c/{data.campaign.slug}/new">write the first entry</a>.{:else}Nothing has been shared yet.{/if}
+			{#if data.gm}The World is empty. Set up its directories in <a href="/c/{data.campaign.slug}/configuration/structure/directories">Directory Manager</a>, or <a href="/c/{data.campaign.slug}/new">write the first entry</a>.{:else}Nothing has been shared yet.{/if}
 		</p>
 	{/if}
 	{#if data.unfiled.length}

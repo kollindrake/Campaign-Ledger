@@ -17,6 +17,7 @@
 		canEditValues: boolean;
 		canConfigure: boolean;
 	}
+	let kitsOpen = $state(false);
 	let { props: d, entries = [], kits = [], formError = null }: { props: Data; entries?: PickEntry[]; kits?: { id: string; name: string; count: number }[]; formError?: string | null } = $props();
 
 	let collapsed = $state<Record<string, boolean>>({});
@@ -82,14 +83,24 @@
 	{#if d.canConfigure && kits.length}
 		<form method="POST" action="?/kitApply" class="kit-row" use:enhance={() => async ({ result, update }) => {
 			await update({ reset: false });
-			status = result.type === 'success' ? 'Kit applied. Existing values were kept.' : '';
+			if (result.type === 'success') {
+				const r = (result.data as { kitApplied?: { added: number; kept: number; replaced: number } } | undefined)?.kitApplied;
+				status = r ? `Kits applied: ${r.added} added${r.replaced ? `, ${r.replaced} replaced` : ''}${r.kept ? `, ${r.kept} already on the page kept` : ''}.` : 'Kits applied.';
+				kitsOpen = false;
+			} else status = '';
 		}}>
-			<label for="kit-pick">Apply a property kit</label>
-			<select id="kit-pick" name="kitId">
-				{#each kits as k (k.id)}<option value={k.id}>{k.name} ({k.count})</option>{/each}
-			</select>
-			<label class="check"><input type="checkbox" name="replace" /> Replace existing values</label>
-			<button class="btn small">Apply</button>
+			<details bind:open={kitsOpen}>
+				<summary>Apply property kits</summary>
+				<fieldset class="kit-pick">
+					<legend class="visually-hidden">Kits to apply</legend>
+					{#each kits as k (k.id)}<label class="check"><input type="checkbox" name="kitId" value={k.id} /> {k.name} <span class="muted">({k.count})</span></label>{/each}
+				</fieldset>
+				<div class="kit-actions">
+					<label class="check"><input type="checkbox" name="replace" /> Replace existing values</label>
+					<button class="btn small">Apply</button>
+				</div>
+				<p class="hint">Properties the page already has are kept, never added twice.</p>
+			</details>
 		</form>
 	{/if}
 	{#if formError && !editing}<p class="form-error" role="alert">{formError}</p>{/if}
@@ -228,15 +239,31 @@
 		gap: 0.5rem 0.8rem;
 		font-size: 0.9rem;
 	}
-	.kit-row label:first-child {
+	.kit-row summary {
 		font-weight: 700;
+		cursor: pointer;
 	}
-	.kit-row select {
-		padding: 0.3rem 0.4rem;
-		border: var(--border-w, 1px) solid var(--rule-strong);
-		border-radius: var(--radius-sm);
-		background: var(--paper);
-		color: var(--ink);
+	.kit-row details {
+		width: 100%;
+	}
+	.kit-pick {
+		border: 0;
+		margin: 0.4rem 0;
+		padding: 0;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.3rem 1rem;
+	}
+	.kit-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem 0.8rem;
+	}
+	.kit-row .hint,
+	.kit-row .muted {
+		color: var(--ink-3);
+		font-size: 0.8125rem;
 	}
 	.check {
 		display: inline-flex;

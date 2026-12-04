@@ -87,7 +87,7 @@ Upgrading a ledger from before accounts: everyone in it becomes a *pending* acco
 | `/c/glass-prairie` | The Glass Prairie, frontier freight on a glass plain | Directory: player characters with their players, sessions, allies |
 | `/c/cinder-atlas` | The Cinder Atlas, a volcanic archipelago that keeps changing shape | World presentation: built homepage, world directory, calendar, dark theme |
 
-Other routes: `/c/:slug/e/:id` (entry), `/c/:slug/k/:kind` (list by kind), `/c/:slug/bookmarks`, `/c/:slug/search?q=`, `/c/:slug/w` and `/c/:slug/w/:category` (world directory), `/c/:slug/random` (random visible entry), and the GM-only `/c/:slug/settings`, `/c/:slug/settings/integrations`, `/c/:slug/appearance`, `/c/:slug/appearance/homepage`, `/c/:slug/appearance/directory`, `/c/:slug/kits`, `/c/:slug/new?kind=…` and `/c/:slug/e/:id/edit`.
+Other routes: `/c/:slug/e/:id` (entry), `/c/:slug/k/:kind` (list by kind), `/c/:slug/bookmarks`, `/c/:slug/search?q=`, `/c/:slug/w` and `/c/:slug/w/:category` (world directory), `/c/:slug/random` (random visible entry), and the GM-only `/c/:slug/settings`, `/c/:slug/settings/integrations`, `/c/:slug/appearance`, `/c/:slug/configuration/appearance/homepage`, `/c/:slug/configuration/structure/directories`, `/c/:slug/kits`, `/c/:slug/new?kind=…` and `/c/:slug/e/:id/edit`.
 
 ### At the table
 

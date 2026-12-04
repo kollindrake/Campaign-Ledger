@@ -36,7 +36,7 @@
 <header class="topbar">
 	<nav class="crumbs" aria-label="Site">
 		<a class="brand" href={home}><Icon name="home" size={18} /> {world?.name ?? 'Campaign'}</a>
-		{#if admin}<span aria-hidden="true">/</span><a href="{home}/appearance/directory">Campaign settings</a>{/if}
+		{#if admin}<span aria-hidden="true">/</span><a href="{home}/configuration">Configuration</a>{/if}
 	</nav>
 	<div class="right">
 		<form method="POST" action="/viewer" class="viewer">

@@ -8,6 +8,8 @@ import { startWebhookWorker } from '#lib/server/webhooks';
 import { ANONYMOUS, gameMasterExists } from '#lib/server/auth/accounts';
 import { gmSetupEnabled, usesLegacySetupVar } from '#lib/server/auth/config';
 import { clearSessionCookie, resolveSession, SESSION_COOKIE } from '#lib/server/auth/sessions';
+import { legacyConfigPath } from '#lib/config-nav';
+import { campaignBase } from '#lib/server/instance';
 
 // Load the ledger (from PostgreSQL when DATABASE_URL is set) before the
 // first request. Background work that must survive restarts starts after
@@ -46,6 +48,13 @@ export const handle: Handle = async ({ event, resolve }) => {
 	if (event.cookies.get('ledger_viewer')) event.cookies.delete('ledger_viewer', { path: '/' });
 
 	const path = event.url.pathname;
+	// Old settings addresses (bookmarks, links in notes) open the same page in
+	// the Configuration workspace. Reads only; the old form posts are gone.
+	if (event.request.method === 'GET' || event.request.method === 'HEAD') {
+		const home = path.startsWith('/admin/') ? campaignBase(data) : '/';
+		const moved = legacyConfigPath(path, home === '/' ? null : home);
+		if (moved) redirect(308, moved + event.url.search);
+	}
 	if (!signedIn && !PUBLIC.some((re) => re.test(path))) {
 		const wantsPage = event.request.method === 'GET' && (event.request.headers.get('accept') ?? '').includes('text/html');
 		if (wantsPage || path === '/') {

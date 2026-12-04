@@ -299,6 +299,8 @@ export function createEntry(campaign: Campaign, viewer: User, input: EntryInput,
 	const templateId = input.templateId === 'none' ? null : (input.templateId ?? defaultTemplateFor(data, entry.worldId, entry.kind, entry.directoryId));
 	if (templateId) {
 		setPageTemplate(db(), viewer.id, entry.id, templateId);
+		// a template that starts its pages GM-only wins over the form's "everyone"; never the other way round
+		if (db().templates.find((t) => t.id === templateId)?.visibility === 'gm') mutate((d) => (d.entries.find((e) => e.id === entry.id)!.visibility = 'gm'));
 		Object.assign(entry, db().entries.find((e) => e.id === entry.id));
 	}
 	emit({ campaignId: campaign.id, event: 'entry.created', actorId: viewer.id, subject: entryEvent(campaign, entry) });
@@ -408,7 +410,7 @@ export function entryFormOptions(data: LedgerData, viewer: User, campaign: Campa
 		factions: entries.filter((e) => e.kind === 'faction'),
 		players: campaign.members.filter((m) => m.role === 'player').map((m) => ({ id: m.userId, name: data.users.find((u) => u.id === m.userId)?.name ?? m.userId })),
 		kits: kitsFor(data, viewer, campaign, kind).map((k) => ({ id: k.id, name: k.name, count: k.properties.length })),
-		templates: templatesOf(data, campaign.worldId, { kind }).map((t) => ({ id: t.id, name: t.name, count: t.fields.filter((f) => f.type !== 'section').length })),
+		templates: templatesOf(data, campaign.worldId, { kind }).map((t) => ({ id: t.id, name: t.name, count: t.fields.filter((f) => f.type !== 'section').length, visibility: t.visibility ?? null })),
 		folders: folderOptions(data, viewer, campaign).filter((f) => !f.archived || f.id === currentDir),
 		campaignDay: campaign.currentDay ?? 0
 	};

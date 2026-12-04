@@ -8,7 +8,7 @@
 
 <svelte:head><title>{p.name} · Manage {data.world.name}</title></svelte:head>
 
-<nav class="breadcrumbs" aria-label="Breadcrumb"><a href="{data.home}/appearance/directory">Directory Manager</a><span aria-hidden="true">›</span><span>{p.name}</span></nav>
+<nav class="breadcrumbs" aria-label="Breadcrumb"><a href="{data.home}/configuration/structure/directories">Directory Manager</a><span aria-hidden="true">›</span><span>{p.name}</span></nav>
 <div class="head">
 	<h1>{p.name}</h1>
 	<span class="chip">{p.kind}</span>
@@ -64,7 +64,7 @@
 					{#each data.templates as t (t.id)}<option value={t.id} selected={t.id === p.templateId}>{t.name}{t.archived ? ' (archived)' : ''}</option>{/each}
 				</select>
 				<p class="hint" id="p-tpl-hint">
-					{#if data.templates.length}Choosing a template adds its fields; values already on the page are kept. Removing it keeps every field.{:else}This world has no templates for this kind of page yet. <a href="{base}/templates">Make one</a>.{/if}
+					{#if data.templates.length}Choosing a template adds its fields; values already on the page are kept. Removing it keeps every field.{:else}This world has no templates for this kind of page yet. <a href="{data.home}/configuration/structure/templates/pages">Make one</a>.{/if}
 				</p>
 			</div>
 			{#if form?.templateError}<p class="form-error" role="alert">{form.templateError}</p>{/if}
