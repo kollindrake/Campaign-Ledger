@@ -50,9 +50,9 @@
 		}
 	});
 
-	// Admin pages (settings, appearance, Foundry) keep the plain Ledger look,
-	// so a broken theme can always be fixed from them.
-	const adminPage = $derived(/\/(settings|appearance|foundry|integrations)(\/|$)/.test(page.route.id ?? ''));
+	// The Configuration workspace keeps the plain Ledger look, so a broken
+	// theme can always be fixed from it.
+	const adminPage = $derived(/\/configuration(\/|$)/.test(page.route.id ?? ''));
 	const previewingAsPlayer = $derived(data.mode === 'player' && data.realRole === 'gm');
 	const base = $derived(`/c/${data.campaign.slug}`);
 	const scope = $derived(data.campaign.id);
@@ -104,7 +104,7 @@
 		worldTree: data.worldTree,
 		mode: data.mode,
 		isGm: data.realRole === 'gm',
-		canConfigure: data.canConfigure,
+		hasConfig: data.hasConfig,
 		hasCharacter: data.role === 'player',
 		shortcut,
 		onSearch: openSearch

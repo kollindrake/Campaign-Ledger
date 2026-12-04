@@ -3,4 +3,4 @@ import { campaignBase } from '#lib/server/instance';
 import { db } from '#lib/server/store';
 
 // The world explorer became Campaign settings → Directory Manager.
-export const load = () => redirect(308, `${campaignBase(db())}/appearance/directory`);
+export const load = () => redirect(308, `${campaignBase(db())}/configuration/structure/directories`);

@@ -89,10 +89,12 @@ await check('signing in with the email address opens the campaign', () => !!base
 await check('the account box shows who is signed in', async () => (await admin.locator('.account').first().innerText()).includes('Game Master'));
 
 // ---- User Management ----
-await check('Configuration lists User Management for Game Masters', async () => (await admin.getByRole('link', { name: /User Management/ }).count()) > 0);
-await admin.goto(`${BASE}${base}/settings/users`);
+await check('the sidebar has one Configuration entry for Game Masters', async () => (await admin.locator('aside').getByRole('link', { name: 'Configuration' }).count()) === 1);
+await admin.goto(`${BASE}${base}/configuration/users/accounts`);
 await ready(admin);
-await check('the settings tabs include User Management', async () => (await admin.locator('.admin-tabs a').allInnerTexts()).includes('User Management'));
+await check('Configuration has a User Management category with Accounts, Permissions and Audit Log', async () =>
+	(await admin.locator('nav.cats a').allInnerTexts()).includes('User Management') && (await admin.locator('nav.tabs a').allInnerTexts()).join('|') === 'Accounts|Permissions|Audit Log'
+);
 await check('the table has the eight columns', async () =>
 	(await admin.locator('table.users thead th').allInnerTexts()).map((t) => t.replace(/[▲▼]/g, '').trim().toLowerCase()).join('|') === 'username|display name|email|role|status|created|last login|actions'
 );
@@ -154,23 +156,27 @@ await check('the invitation link works only once', async () => (await pip.locato
 await signIn(pip, 'pip', PIP_PW);
 await check('the player can sign in and opens the campaign', () => new URL(pip.url()).pathname.startsWith(base));
 await check('players have no User Management', async () => !(await pip.getByRole('link', { name: /User Management/ }).count()));
-const r = await pip.goto(`${BASE}${base}/settings/users`);
+const r = await pip.goto(`${BASE}${base}/configuration/users/accounts`);
 await check('the User Management page answers 404 to players', () => r.status() === 404);
-const post = await pip.request.post(`${BASE}${base}/settings/users?/create`, { form: { username: 'evil', name: 'Evil', email: 'e@example.test', role: 'game_master' }, headers: { origin: BASE } });
+const post = await pip.request.post(`${BASE}${base}/configuration/users/accounts?/create`, { form: { username: 'evil', name: 'Evil', email: 'e@example.test', role: 'game_master' }, headers: { origin: BASE } });
 await check('a player posting to the admin actions is refused', async () => post.status() === 404 || (await post.text()).includes('"status":404'));
 
 // ---- admin sees the activation; disables Pip; Pip is signed out ----
-await admin.goto(`${BASE}${base}/settings/users`);
+await admin.goto(`${BASE}${base}/configuration/users/accounts`);
 await ready(admin);
 await check('Pip is now Active with a last login', async () => {
 	const row = admin.locator('tr', { hasText: 'Pip Tallow' });
 	return (await row.locator('.status').innerText()) === 'Active' && !(await row.innerText()).includes('Never');
 });
+await admin.goto(`${BASE}${base}/configuration/users/audit-log`);
+await ready(admin);
 await check('the audit log records the invitation being redeemed', async () => (await admin.locator('.audit').innerText()).includes('Invitation redeemed: Pip Tallow'));
 await check('the audit log names who did it, with their role', async () => {
 	const t = await admin.locator('.audit').innerText();
 	return t.includes('by Pip Tallow (Player)') && t.includes('by ada (Game Master)') && t.includes('Game Master account initialized');
 });
+await admin.goto(`${BASE}${base}/configuration/users/accounts`);
+await ready(admin);
 await check('you cannot disable or delete your own account', async () => {
 	await admin.locator('tr', { hasText: 'ada@example.test' }).getByRole('button', { name: 'Manage' }).click();
 	const panel = admin.locator('.manage-row');
@@ -205,7 +211,7 @@ await Promise.all([pip.waitForURL('**/login?done=reset'), pip.click('button.prim
 await signIn(pip, 'pip', PIP_PW + ' two');
 await check('the new password works', () => new URL(pip.url()).pathname.startsWith(base));
 
-await admin.goto(`${BASE}${base}/settings/users`);
+await admin.goto(`${BASE}${base}/configuration/users/accounts`);
 await ready(admin);
 await admin.locator('tr', { hasText: 'Bea Marsh' }).getByRole('button', { name: 'Manage' }).click();
 await admin.getByRole('button', { name: 'Delete' }).click();
@@ -220,7 +226,7 @@ await ready(admin);
 await admin.getByRole('button', { name: 'Preview as player' }).first().click();
 await admin.waitForLoadState('networkidle');
 await check('Preview as player shows the campaign with player permissions', async () => (await admin.locator('.player-preview').count()) === 1);
-const pr = await admin.goto(`${BASE}${base}/settings/users`);
+const pr = await admin.goto(`${BASE}${base}/configuration/users/accounts`);
 await check('User Management is closed while previewing as a player', () => pr.status() === 404);
 await admin.goto(`${BASE}${base}`);
 await admin.getByRole('button', { name: 'Exit player preview' }).first().click();
@@ -241,26 +247,44 @@ await gil.fill('#confirm', 'gils assistant words');
 await Promise.all([gil.waitForURL('**/login?done=activated'), gil.click('button.primary')]);
 await signIn(gil, 'gil', 'gils assistant words');
 await check('an Assistant Game Master signs in to the campaign', () => new URL(gil.url()).pathname.startsWith(base));
-await check('they see Directory Manager but no configuration or User Management links', async () => {
+await check('they see Configuration in the sidebar, and only its Structure category', async () => {
 	const side = await gil.locator('aside').innerText();
-	return side.includes('Directory Manager') && !side.includes('Dashboard settings') && !side.includes('Integrations') && !side.includes('User Management');
+	if (!side.includes('Configuration') || side.includes('User Management') || side.includes('Integrations')) return false;
+	await gil.goto(`${BASE}${base}/configuration`);
+	await ready(gil);
+	return (await gil.locator('nav.cats a').allInnerTexts()).join('|') === 'Structure' && new URL(gil.url()).pathname.endsWith('/configuration/structure/directories');
 });
-for (const p of ['settings', 'settings/integrations', 'appearance', 'appearance/homepage', 'foundry', 'settings/users']) {
+for (const p of [
+	'settings',
+	'settings/integrations',
+	'appearance',
+	'appearance/homepage',
+	'foundry',
+	'settings/users',
+	'configuration/general/campaign',
+	'configuration/general/dashboard',
+	'configuration/appearance/theme',
+	'configuration/appearance/navigation',
+	'configuration/users/permissions',
+	'configuration/users/audit-log',
+	'configuration/integrations/players',
+	'configuration/integrations/webhooks'
+]) {
 	const res = await gil.goto(`${BASE}${base}/${p}`);
 	await check(`/${p} answers 404 to an Assistant Game Master`, () => res.status() === 404);
 }
-const dm = await gil.goto(`${BASE}${base}/appearance/directory`);
+const dm = await gil.goto(`${BASE}${base}/configuration/structure/directories`);
 await check('Directory Manager opens for an Assistant Game Master', () => dm.status() === 200);
 const nw = await gil.goto(`${BASE}${base}/new`);
 await check('an Assistant Game Master can write entries', () => nw.status() === 200);
-const esc = await gil.request.post(`${BASE}${base}/settings/users?/update`, { form: { id: 'x', username: 'gil', name: 'Gil', email: 'gil@example.test', role: 'game_master' }, headers: { origin: BASE } });
+const esc = await gil.request.post(`${BASE}${base}/configuration/users/accounts?/update`, { form: { id: 'x', username: 'gil', name: 'Gil', email: 'gil@example.test', role: 'game_master' }, headers: { origin: BASE } });
 await check('an Assistant Game Master cannot promote anyone through the API', async () => esc.status() === 404 || (await esc.text()).includes('"status":404'));
 await shot(gil, '7-assistant-gm');
 
 // ---- phone ----
 const phone = await newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
 await signIn(phone, 'ada', ADMIN_PW);
-await phone.goto(`${BASE}${base}/settings/users`);
+await phone.goto(`${BASE}${base}/configuration/users/accounts`);
 await ready(phone);
 await check('no horizontal scrolling on a phone', () => phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
 await shot(phone, '6-phone-users', true);

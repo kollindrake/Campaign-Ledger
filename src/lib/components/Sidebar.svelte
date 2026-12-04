@@ -23,7 +23,7 @@
 		worldTree = null,
 		mode = 'manage',
 		isGm = false,
-		canConfigure = false,
+		hasConfig = false,
 		hasCharacter = false,
 		collapsed = false,
 		inDrawer = false,
@@ -41,8 +41,8 @@
 		worldTree?: { folders: SidebarFolder[]; loose: SidebarEntry[] } | null;
 		mode?: 'manage' | 'player';
 		isGm?: boolean;
-		/** Game Master (not Assistant): dashboard settings, appearance, Foundry, integrations */
-		canConfigure?: boolean;
+		/** the viewer can open at least one Configuration tab (see #lib/config-nav) */
+		hasConfig?: boolean;
 		hasCharacter?: boolean;
 		collapsed?: boolean;
 		inDrawer?: boolean;
@@ -157,7 +157,7 @@
 					<p class="group-label kicker" id="{inDrawer ? 'd' : 's'}-grp-world"><span class="label">World</span></p>
 					{#if role === 'gm' && !rail}
 						<a class="mini label" href="{base}/new" title="New entry" aria-label="New entry"><Icon name="plus" size={15} /></a>
-						<a class="mini label" href="{base}/appearance/directory" title="Directory Manager" aria-label="Directory Manager"><Icon name="settings" size={15} /></a>
+						<a class="mini label" href="{base}/configuration/structure/directories" title="Directory Manager" aria-label="Directory Manager"><Icon name="settings" size={15} /></a>
 					{/if}
 				</div>
 				{#if rail}
@@ -172,7 +172,7 @@
 					<WorldTree tree={worldTree} {base} storageKey="ledger.world.{campaign.id}" idPrefix={inDrawer ? 'd' : 's'} />
 					{#if !worldTree.folders.length && !worldTree.loose.length}
 						<p class="world-empty">
-							{#if role === 'gm'}Nothing here yet. Make your first directory in <a href="{base}/appearance/directory">Directory Manager</a>, or <a href="{base}/new">write an entry</a>.{:else}Nothing shared yet.{/if}
+							{#if role === 'gm'}Nothing here yet. Make your first directory in <a href="{base}/configuration/structure/directories">Directory Manager</a>, or <a href="{base}/new">write an entry</a>.{:else}Nothing shared yet.{/if}
 						</p>
 					{/if}
 				{/if}
@@ -181,38 +181,14 @@
 
 		{#each nav.filter((g) => g.id !== 'sessions') as group (group.id)}{@render navGroup(group)}{/each}
 
-		{#if role === 'gm'}
-			<p class="group-label kicker" id="{inDrawer ? 'd' : 's'}-grp-settings"><span class="label">Campaign settings</span></p>
-			<ul class="nav-list" aria-labelledby="{inDrawer ? 'd' : 's'}-grp-settings">
-				{#if canConfigure}
+		{#if hasConfig}
+			<!-- Every setting lives in the Configuration workspace; this is its only sidebar entry. -->
+			<ul class="nav-list config-link">
 				<li>
-					<a class="ledger-nav-link" href="{base}/settings" aria-current={current(`${base}/settings`)} title={rail ? 'Dashboard settings' : undefined}>
-						<Icon name="settings" /><span class="label">Dashboard settings</span>
+					<a class="ledger-nav-link" href="{base}/configuration" aria-current={path.startsWith(`${base}/configuration`) ? 'page' : undefined} title={rail ? 'Configuration' : undefined}>
+						<Icon name="settings" /><span class="label">Configuration</span>
 					</a>
 				</li>
-				<li>
-					<a class="ledger-nav-link" href="{base}/appearance" aria-current={path.startsWith(`${base}/appearance`) && !path.startsWith(`${base}/appearance/directory`) ? 'page' : undefined} title={rail ? 'Appearance' : undefined}>
-						<Icon name="palette" /><span class="label">Appearance</span>
-					</a>
-				</li>
-				{/if}
-				<li>
-					<a class="ledger-nav-link" href="{base}/appearance/directory" aria-current={path.startsWith(`${base}/appearance/directory`) ? 'page' : undefined} title={rail ? 'Directory Manager' : undefined}>
-						<Icon name="list" /><span class="label">Directory Manager</span>
-					</a>
-				</li>
-				{#if canConfigure}
-				<li>
-					<a class="ledger-nav-link" href="{base}/foundry" aria-current={current(`${base}/foundry`)} title={rail ? 'Foundry and players' : undefined}>
-						<Icon name="link" /><span class="label">Foundry and players</span>
-					</a>
-				</li>
-				<li>
-					<a class="ledger-nav-link" href="{base}/settings/integrations" aria-current={path.startsWith(`${base}/settings/integrations`) ? 'page' : undefined} title={rail ? 'Integrations and webhooks' : undefined}>
-						<Icon name="plug" /><span class="label">Integrations</span>
-					</a>
-				</li>
-				{/if}
 			</ul>
 		{/if}
 	</nav>
@@ -359,6 +335,11 @@
 	}
 	.group-label {
 		padding: 0 0.6rem 0.2rem;
+	}
+	.config-link {
+		margin-top: 0.25rem;
+		padding-top: 0.6rem;
+		border-top: var(--border-w, 1px) solid var(--rule);
 	}
 	.group-head {
 		display: flex;

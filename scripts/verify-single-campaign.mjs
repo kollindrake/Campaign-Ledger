@@ -54,7 +54,7 @@ await check('no campaign or world switcher', async () => !(await page.getByText(
 await shot('1-blank-dashboard');
 
 // ---- Directory Manager ----
-await page.goto(`${BASE}${base}/appearance/directory`);
+await page.goto(`${BASE}${base}/configuration/structure/directories`);
 await ready();
 await check('the settings tabs are Dashboard Settings, Theme, Homepage Builder, Directory Manager', async () =>
 	(await page.locator('.admin-tabs a').allInnerTexts()).join('|') === 'Dashboard Settings|Theme|Homepage Builder|Directory Manager'

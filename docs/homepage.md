@@ -6,7 +6,7 @@ The demo campaign **The Cinder Atlas** (`/c/cinder-atlas`) uses it, with a publi
 
 ## Turning it on
 
-1. Open **Campaign settings → Homepage builder** (`/c/:slug/appearance/homepage`, GM only).
+1. Open **Campaign settings → Homepage builder** (`/c/:slug/configuration/appearance/homepage`, GM only).
 2. Build the page. Changes autosave as your private draft and the preview on the right refreshes.
 3. Press **Publish**. With "switch this campaign's dashboard to the World presentation layout" ticked, the dashboard layout changes at the same time. You can also pick the layout in **Dashboard settings**.
 
@@ -41,7 +41,7 @@ Entry collections pick entries by hand, by kind, by tag or from a directory cate
 
 ## World directory
 
-**Campaign settings → World directory** (`/c/:slug/appearance/directory`) organises existing entries into nested categories (up to five levels). Categories only *point at* entries; nothing is copied, and an entry can be in several categories. Each category has a name, description, icon, visibility, hand-picked entries (in your order) and optional automatic rules (all entries of some kinds, or with some tags). Drag to nest or reorder, or use the arrow and indent buttons. The starter set (Geography, History, People, Culture, Technology and magic) is a quick start.
+**Campaign settings → World directory** (`/c/:slug/configuration/structure/directories`) organises existing entries into nested categories (up to five levels). Categories only *point at* entries; nothing is copied, and an entry can be in several categories. Each category has a name, description, icon, visibility, hand-picked entries (in your order) and optional automatic rules (all entries of some kinds, or with some tags). Drag to nest or reorder, or use the arrow and indent buttons. The starter set (Geography, History, People, Culture, Technology and magic) is a quick start.
 
 When the directory is on, members get:
 
