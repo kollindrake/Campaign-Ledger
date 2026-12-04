@@ -11,17 +11,18 @@ import {
 	normEmail,
 	normName,
 	normUsername,
+	protectedAccount,
 	removeAccount,
-	syncMembership,
-	wouldRemoveLastGameMaster
+	syncMembership
 } from '#lib/server/auth/accounts';
 import { expiryChoices } from '#lib/server/auth/config';
 import { mfaEnabled, removeMfa } from '#lib/server/auth/mfa';
+import { mfaRequirementOf } from '#lib/server/auth/policy';
 import { securityPolicy } from '#lib/server/auth/policy';
 import { confirmIdentity, needsPassword } from '#lib/server/auth/signin';
 import { db } from '#lib/server/store';
 import { issueInvitation, openInvitation, revokeInvitations } from '#lib/server/auth/invitations';
-import { can, isRole, ROLE_LABEL, ROLES, STATUS_LABEL, statusOf, systemRoleOf } from '#lib/server/auth/permissions';
+import { can, grantableRoles, isRole, outranks, ROLE_LABEL, ROLE_SHORT, ROLES, STATUS_LABEL, statusOf, systemRoleOf } from '#lib/server/auth/permissions';
 import { clientIp } from '#lib/server/auth/request';
 import { revokeSessions } from '#lib/server/auth/sessions';
 import { newId } from '#lib/server/auth/tokens';
@@ -59,13 +60,19 @@ export const load = ({ params, locals }) => {
 			lastLoginAt: u.lastLoginAt ?? null,
 			hasPassword: hasPassword(data, u.id),
 			mfa: mfaEnabled(data, u.id),
+			// why two-factor is required: 'owner' (always, locked), 'role' (Security settings), 'account' (the switch here), or null
+			mfaRequired: mfaRequirementOf(data, u),
+			mfaSwitch: !!u.mfaRequired,
+			// what the viewer may do to this account: only accounts below their own rank
+			manageable: outranks(locals.viewer, u),
 			invite: inv ? { purpose: inv.purpose, expiresAt: inv.expiresAt } : null,
 			self: u.id === locals.viewer.id
 		};
 	});
 	return {
 		users,
-		roles: ROLES.map((id) => ({ id, label: ROLE_LABEL[id] })),
+		roles: ROLES.map((id) => ({ id, label: ROLE_LABEL[id], short: ROLE_SHORT[id] })),
+		grantable: grantableRoles(locals.viewer),
 		statuses: Object.entries(STATUS_LABEL).map(([id, label]) => ({ id, label })),
 		expiry: { choices: choices(), default: securityPolicy(data).inviteHours, resetDefault: securityPolicy(data).resetHours },
 		needPassword: needsPassword(locals),
@@ -99,7 +106,21 @@ function target(data: LedgerData, id: FormDataEntryValue | null): User | null {
 	return data.users.find((u) => u.id === String(id ?? '')) ?? null;
 }
 
-const LAST_GM = 'This is the only active Game Master. Make another account a Game Master first.';
+/**
+ * Inside a write: the account `actor` may manage, or why not. Nobody
+ * manages their own account here, or one of the same or a higher rank, so a
+ * Game Master can't touch another Game Master or the Campaign Owner, whatever
+ * the request says.
+ */
+function manageable(data: LedgerData, actor: User, id: FormDataEntryValue | null): { user: User } | { error: string } {
+	const u = target(data, id);
+	if (!u) return { error: 'That account no longer exists.' };
+	if (u.id === actor.id) return { error: 'Manage your own account from Your account.' };
+	const shield = protectedAccount(u);
+	if (shield) return { error: shield };
+	if (!outranks(actor, u)) return { error: `Only the Campaign Owner can manage ${ROLE_LABEL[systemRoleOf(u)]} accounts.` };
+	return { user: u };
+}
 
 export const actions = {
 	create: async (event) => {
@@ -109,6 +130,7 @@ export const actions = {
 		const res = mutate((data) => {
 			ensureAuthTables(data);
 			const errors = accountProblems(data, values);
+			if (!grantableRoles(actor).includes(values.role)) errors.role = `You can't create ${ROLE_LABEL[values.role]} accounts.`;
 			if (Object.keys(errors).length) return { errors };
 			const user: User = {
 				id: newId('u'),
@@ -135,16 +157,16 @@ export const actions = {
 		const id = String(form.get('id') ?? '');
 		const values = { username: normUsername(form.get('username')), name: normName(form.get('name')), email: normEmail(form.get('email')), role: roleOf(form.get('role')) };
 		const res = mutate((data) => {
-			const u = target(data, id);
-			if (!u) return { error: 'That account no longer exists.' };
+			const m = manageable(data, actor, id);
+			if ('error' in m) return m;
+			const u = m.user;
 			const errors = accountProblems(data, values, u.id);
 			if (!values.role) errors.role = 'Choose a role.';
 			if (Object.keys(errors).length) return { errors };
 			const role = values.role!;
 			const changes: string[] = [];
 			if (role !== systemRoleOf(u)) {
-				if (u.id === actor.id) return { errors: { role: "You can't change your own role. Ask another Game Master." } };
-				if (role !== 'game_master' && statusOf(u) === 'active' && wouldRemoveLastGameMaster(data, u.id)) return { errors: { role: LAST_GM } };
+				if (!grantableRoles(actor).includes(role)) return { errors: { role: `You can't make an account ${ROLE_LABEL[role]}.` } };
 				changes.push(`role ${ROLE_LABEL[systemRoleOf(u)]} → ${ROLE_LABEL[role]}`);
 			}
 			if (u.handle !== values.username) changes.push(`username ${u.handle} → ${values.username}`);
@@ -165,10 +187,11 @@ export const actions = {
 		const { form, actor, ip } = await begin(event);
 		const hours = hoursOf(form.get('hours'));
 		const res = mutate((data) => {
-			const u = target(data, form.get('id'));
-			if (!u) return { error: 'That account no longer exists.' };
+			const m = manageable(data, actor, form.get('id'));
+			if ('error' in m) return m;
+			const u = m.user;
 			const status = statusOf(u);
-			if (status === 'disabled') return { error: 'Reactivate the account before inviting it.' };
+			if (status === 'disabled' || status === 'suspended') return { error: 'Reactivate the account before inviting it.' };
 			if (status !== 'pending') return { error: `${u.name} has already activated their account. Use Reset password instead.` };
 			const had = !!openInvitation(data, u.id);
 			const { token, invitation } = issueInvitation(data, u, { purpose: 'activate', hours, actor });
@@ -186,8 +209,9 @@ export const actions = {
 		const { form, actor, ip } = await begin(event);
 		const hours = hoursOf(form.get('hours'), 'reset');
 		const res = mutate((data) => {
-			const u = target(data, form.get('id'));
-			if (!u) return { error: 'That account no longer exists.' };
+			const m = manageable(data, actor, form.get('id'));
+			if ('error' in m) return m;
+			const u = m.user;
 			if (statusOf(u) !== 'active') return { error: statusOf(u) === 'pending' ? 'This account is not activated yet. Send an invitation instead.' : 'Reactivate the account first.' };
 			const { token, invitation } = issueInvitation(data, u, { purpose: 'reset', hours, actor });
 			audit(data, { actor, action: 'password.reset.started', target: u, detail: `link valid ${hours} h`, ip });
@@ -211,25 +235,67 @@ export const actions = {
 		const { form, actor, ip } = await begin(event);
 		const id = String(form.get('id') ?? '');
 		if (id === actor.id) return fail(400, { error: 'Manage your own two-factor sign-in from Your account → Security.', mfaFor: id });
+		const pre = manageable(db(), actor, id);
+		if ('error' in pre) return fail(400, { error: pre.error, mfaFor: id });
 		const who = await confirmIdentity(event, form);
 		if (!who.ok) return fail(400, { error: who.error, mfaFor: id });
 		const res = mutate((data) => {
-			const u = target(data, id);
-			if (!u) return { error: 'That account no longer exists.' };
+			const m = manageable(data, actor, id);
+			if ('error' in m) return m;
+			const u = m.user;
+			// removes the secret and every recovery code
 			if (!removeMfa(data, u.id)) return { error: `${u.name} doesn't use two-factor sign-in.` };
 			const n = revokeSessions(data, u.id);
-			audit(data, { actor, action: 'mfa.reset', target: u, detail: n ? `signed out of ${n} session${n === 1 ? '' : 's'}` : '', ip });
-			return { message: `Two-factor sign-in reset for ${u.name}. They sign in with their password${securityPolicy(data).mfa[systemRoleOf(u)] === 'required' ? ' and set up a new authenticator straight away' : ''}.` };
+			audit(data, { actor, action: 'mfa.reset', target: u, detail: `recovery codes revoked${n ? `; signed out of ${n} session${n === 1 ? '' : 's'}` : ''}`, ip });
+			return { message: `Two-factor sign-in reset for ${u.name}; their recovery codes no longer work. They sign in with their password${mfaRequirementOf(data, u) ? ' and set up a new authenticator straight away' : ''}.` };
 		});
 		if ('error' in res) return fail(400, { error: res.error, mfaFor: id });
+		return { message: res.message };
+	},
+
+	/** Require 2FA for one account (or stop requiring it). Turning it on signs a not-yet-enrolled account out, so its next sign-in enrols. */
+	requireMfa: async (event) => {
+		const { form, actor, ip } = await begin(event);
+		const on = form.get('required') === 'on';
+		const res = mutate((data) => {
+			const m = manageable(data, actor, form.get('id'));
+			if ('error' in m) return m;
+			const u = m.user;
+			if (!!u.mfaRequired === on) return { message: 'Nothing changed.' };
+			u.mfaRequired = on;
+			const ended = on && !mfaEnabled(data, u.id) ? revokeSessions(data, u.id) : 0;
+			audit(data, { actor, action: on ? 'mfa.required' : 'mfa.not-required', target: u, detail: ended ? `signed out of ${ended} session${ended === 1 ? '' : 's'} until set up` : '', ip });
+			const still = !on && mfaRequirementOf(data, u) === 'role' ? ` Their role still requires it (Security settings).` : '';
+			return { message: on ? `${u.name} must use two-factor sign-in${mfaEnabled(data, u.id) ? '' : ' and will set it up at their next sign-in'}.` : `Two-factor is optional for ${u.name} again.${still}` };
+		});
+		if ('error' in res) return fail(400, { error: res.error });
+		return { message: res.message };
+	},
+
+	/** Suspend: blocked for now and signed out everywhere; Reactivate undoes it. */
+	suspend: async (event) => {
+		const { form, actor, ip } = await begin(event);
+		const res = mutate((data) => {
+			const m = manageable(data, actor, form.get('id'));
+			if ('error' in m) return m;
+			const u = m.user;
+			if (statusOf(u) === 'suspended' || statusOf(u) === 'disabled') return { error: `${u.name} is already ${statusOf(u)}.` };
+			u.status = 'suspended';
+			const sessions = revokeSessions(data, u.id);
+			revokeInvitations(data, u.id);
+			audit(data, { actor, action: 'account.suspended', target: u, detail: sessions ? `signed out of ${sessions} session${sessions === 1 ? '' : 's'}` : '', ip });
+			return { message: `Suspended ${u.name}. They were signed out everywhere.` };
+		});
+		if ('error' in res) return fail(400, { error: res.error });
 		return { message: res.message };
 	},
 
 	revoke: async (event) => {
 		const { form, actor, ip } = await begin(event);
 		const res = mutate((data) => {
-			const u = target(data, form.get('id'));
-			if (!u) return { error: 'That account no longer exists.' };
+			const m = manageable(data, actor, form.get('id'));
+			if ('error' in m) return m;
+			const u = m.user;
 			const n = revokeInvitations(data, u.id);
 			if (!n) return { error: 'There was no open link to revoke.' };
 			audit(data, { actor, action: 'invitation.revoked', target: u, ip });
@@ -242,11 +308,10 @@ export const actions = {
 	disable: async (event) => {
 		const { form, actor, ip } = await begin(event);
 		const res = mutate((data) => {
-			const u = target(data, form.get('id'));
-			if (!u) return { error: 'That account no longer exists.' };
-			if (u.id === actor.id) return { error: "You can't disable your own account." };
+			const m = manageable(data, actor, form.get('id'));
+			if ('error' in m) return m;
+			const u = m.user;
 			if (statusOf(u) === 'disabled') return { error: `${u.name} is already disabled.` };
-			if (wouldRemoveLastGameMaster(data, u.id)) return { error: LAST_GM };
 			u.status = 'disabled';
 			const sessions = revokeSessions(data, u.id);
 			revokeInvitations(data, u.id);
@@ -260,11 +325,13 @@ export const actions = {
 	enable: async (event) => {
 		const { form, actor, ip } = await begin(event);
 		const res = mutate((data) => {
-			const u = target(data, form.get('id'));
-			if (!u) return { error: 'That account no longer exists.' };
-			if (statusOf(u) !== 'disabled') return { error: `${u.name} isn't disabled.` };
+			const m = manageable(data, actor, form.get('id'));
+			if ('error' in m) return m;
+			const u = m.user;
+			const was = statusOf(u);
+			if (was !== 'disabled' && was !== 'suspended') return { error: `${u.name} isn't suspended or disabled.` };
 			u.status = hasPassword(data, u.id) ? 'active' : 'pending';
-			audit(data, { actor, action: 'account.reactivated', target: u, ip });
+			audit(data, { actor, action: 'account.reactivated', target: u, detail: `was ${was}`, ip });
 			return { message: u.status === 'active' ? `Reactivated ${u.name}. They can sign in again.` : `Reactivated ${u.name}. They still need an invitation to set a password.` };
 		});
 		if ('error' in res) return fail(400, { error: res.error });
@@ -274,10 +341,9 @@ export const actions = {
 	delete: async (event) => {
 		const { form, actor, ip } = await begin(event);
 		const res = mutate((data) => {
-			const u = target(data, form.get('id'));
-			if (!u) return { error: 'That account no longer exists.' };
-			if (u.id === actor.id) return { error: "You can't delete your own account." };
-			if (wouldRemoveLastGameMaster(data, u.id)) return { error: LAST_GM };
+			const m = manageable(data, actor, form.get('id'));
+			if ('error' in m) return m;
+			const u = m.user;
 			if (String(form.get('confirm') ?? '').trim().toLowerCase() !== u.handle) return { error: `Type the username ${u.handle} to confirm.` };
 			removeAccount(data, u.id);
 			audit(data, { actor, action: 'account.deleted', target: u.id, targetName: u.name || u.handle, detail: `@${u.handle}`, ip });

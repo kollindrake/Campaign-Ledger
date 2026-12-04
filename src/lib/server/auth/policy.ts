@@ -37,8 +37,8 @@ const num = (v: string | undefined, fallback: number, min: number, max: number) 
 export function defaultPolicy(env: Record<string, string | undefined> = process.env): SecurityPolicy {
 	const invite = inviteExpiryHours(env);
 	return {
-		// Game Masters set up an authenticator at their first sign-in; the others may
-		mfa: { game_master: 'required', assistant_game_master: 'optional', player: 'optional' },
+		// the Campaign Owner always; the others may, unless a Game Master requires it
+		mfa: { campaign_owner: 'required', game_master: 'optional', assistant_game_master: 'optional', player: 'optional' },
 		sessionIdleHours: num(env.SESSION_IDLE_HOURS, 24 * 7, LIMITS.sessionIdleHours.min, LIMITS.sessionIdleHours.max),
 		sessionDays: sessionDays(env),
 		inviteHours: invite,
@@ -58,7 +58,7 @@ export function securityPolicy(data: LedgerData, env: Record<string, string | un
 	if (!s) return d;
 	const req = (r: SystemRole): MfaRequirement => (s.mfa?.[r] === 'required' || s.mfa?.[r] === 'optional' ? s.mfa[r]! : d.mfa[r]);
 	return {
-		mfa: { game_master: req('game_master'), assistant_game_master: req('assistant_game_master'), player: req('player') },
+		mfa: { campaign_owner: 'required', game_master: req('game_master'), assistant_game_master: req('assistant_game_master'), player: req('player') },
 		sessionIdleHours: clamp(s.sessionIdleHours, 'sessionIdleHours', d.sessionIdleHours),
 		sessionDays: clamp(s.sessionDays, 'sessionDays', d.sessionDays),
 		inviteHours: clamp(s.inviteHours, 'inviteHours', d.inviteHours),
@@ -76,5 +76,14 @@ export function saveSecuritySettings(data: LedgerData, next: Omit<SecuritySettin
 	else data.securitySettings.push(row);
 }
 
-/** Must this account use two-factor sign-in? */
-export const mfaRequiredFor = (data: LedgerData, user: User) => securityPolicy(data).mfa[systemRoleOf(user)] === 'required';
+/** Why this account must use two-factor sign-in, or null when it's optional. */
+export function mfaRequirementOf(data: LedgerData, user: User): 'owner' | 'role' | 'account' | null {
+	const role = systemRoleOf(user);
+	if (role === 'campaign_owner') return 'owner';
+	if (securityPolicy(data).mfa[role] === 'required') return 'role';
+	if (user.mfaRequired) return 'account';
+	return null;
+}
+
+/** Must this account use two-factor sign-in? The Campaign Owner always; others by their role's setting or their own Require 2FA switch. */
+export const mfaRequiredFor = (data: LedgerData, user: User) => mfaRequirementOf(data, user) !== null;

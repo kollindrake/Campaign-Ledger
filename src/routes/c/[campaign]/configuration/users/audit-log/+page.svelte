@@ -6,6 +6,11 @@
 
 	const ACTION_LABEL: Record<string, string> = {
 		'gm.setup': 'Game Master account initialized',
+		'owner.setup': 'Campaign Owner account initialized',
+		'account.suspended': 'Account suspended',
+		'mfa.required': 'Two-factor made mandatory',
+		'mfa.not-required': 'Two-factor made optional',
+		'mfa.replaced': 'Authenticator app replaced',
 		'account.created': 'Account created',
 		'profile.image': 'Profile image uploaded',
 		'account.updated': 'Account edited',

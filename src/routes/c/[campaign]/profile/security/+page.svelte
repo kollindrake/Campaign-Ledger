@@ -18,15 +18,36 @@
 		'password.reset.completed': 'Password reset with a link',
 		'mfa.enabled': 'Two-factor turned on',
 		'mfa.disabled': 'Two-factor turned off',
-		'mfa.reset': 'Two-factor reset by a Game Master',
+		'mfa.reset': 'Two-factor reset',
 		'mfa.recovery-used': 'Recovery code used',
 		'mfa.recovery-regenerated': 'New recovery codes made',
+		'mfa.replaced': 'Authenticator app replaced',
+		'mfa.required': 'Two-factor made mandatory for your account',
+		'mfa.not-required': 'Two-factor made optional for your account',
 		'session.revoked': 'Session signed out',
 		'session.revoked-others': 'Other sessions signed out'
 	};
 </script>
 
 <svelte:head><title>Security · Your account</title></svelte:head>
+
+{#snippet codeField(f: string, label = 'Code from your authenticator app (or a recovery code)')}
+	{#if data.mfa}
+		<div class="field">
+			<label for="{f}-code">{label}</label>
+			<input id="{f}-code" name="code" autocomplete="one-time-code" inputmode="numeric" maxlength="24" required aria-invalid={!!err(f, 'code')} aria-describedby={err(f, 'code') ? `${f}-code-e` : undefined} />
+			{#if err(f, 'code')}<p class="form-error" id="{f}-code-e">{err(f, 'code')}</p>{/if}
+		</div>
+	{/if}
+{/snippet}
+
+{#snippet passwordField(f: string)}
+	<div class="field">
+		<label for="{f}-current">Current password</label>
+		<PasswordInput id="{f}-current" name="current" invalid={!!err(f, 'current')} describedby={err(f, 'current') ? `${f}-current-e` : undefined} />
+		{#if err(f, 'current')}<p class="form-error" id="{f}-current-e">{err(f, 'current')}</p>{/if}
+	</div>
+{/snippet}
 
 {#if data.low !== null}
 	<p class="flash warn" role="status">You have {data.low} recovery code{data.low === 1 ? '' : 's'} left. Make new ones below.</p>
@@ -56,6 +77,7 @@
 			<PasswordInput id="pw-confirm" name="confirm" autocomplete="new-password" invalid={!!err('password', 'confirm')} describedby={err('password', 'confirm') ? 'pw-confirm-e' : undefined} />
 			{#if err('password', 'confirm')}<p class="form-error" id="pw-confirm-e">{err('password', 'confirm')}</p>{/if}
 		</div>
+		{@render codeField('password')}
 		<div><button class="btn primary">Change password</button></div>
 		<p class="hint">Your other sessions are signed out when you change it.</p>
 	</form>
@@ -65,24 +87,19 @@
 	<h2 id="mfa-h">Two-factor sign-in</h2>
 	{#if data.mfa}
 		<p><span class="badge on">On</span> Signing in asks for a code from your authenticator app. Turned on {timeAgo(data.mfa.enabledAt)}.</p>
+		<p><a class="btn" href="/account/two-factor?replace=1&next={encodeURIComponent(`/c/${data.campaign?.slug ?? ''}/profile/security`)}">Replace authenticator app</a> <span class="muted">Moving to a new phone? Set up the new app here; the old one stops working.</span></p>
 		{#if data.mfaRequired}
-			<p class="muted">Your role requires two-factor sign-in, so it can't be turned off. If you get a new phone, a Game Master can reset it for you.</p>
+			<p class="muted">
+				{#if data.mfaRequired === 'owner'}The Campaign Owner always uses two-factor sign-in, so it can't be turned off. Keep your recovery codes safe: nobody else can reset it.
+				{:else if data.mfaRequired === 'role'}Your role requires two-factor sign-in, so it can't be turned off. If you lose your phone, use a recovery code or ask whoever manages your account to reset it.
+				{:else}Two-factor sign-in is required for your account, so it can't be turned off. If you lose your phone, use a recovery code or ask whoever manages your account to reset it.{/if}
+			</p>
 		{:else}
 			<details class="danger" open={form?.form === 'disable'}>
 				<summary>Turn off two-factor sign-in</summary>
 				<form method="POST" action="?/disableMfa" class="ledger-form stack" use:enhance={keep}>
-					{#if data.needPassword}
-						<div class="field">
-							<label for="dis-current">Current password</label>
-							<PasswordInput id="dis-current" name="current" invalid={!!err('disable', 'current')} />
-							{#if err('disable', 'current')}<p class="form-error">{err('disable', 'current')}</p>{/if}
-						</div>
-					{/if}
-					<div class="field">
-						<label for="dis-code">Code from your authenticator app (or a recovery code)</label>
-						<input id="dis-code" name="code" autocomplete="one-time-code" maxlength="24" required aria-invalid={!!err('disable', 'code')} />
-						{#if err('disable', 'code')}<p class="form-error">{err('disable', 'code')}</p>{/if}
-					</div>
+					{@render passwordField('disable')}
+					{@render codeField('disable')}
 					<div><button class="btn danger">Turn off</button></div>
 				</form>
 			</details>
@@ -103,13 +120,8 @@
 				<strong>{data.mfa.recoveryLeft} of 10</strong> left, made {timeAgo(data.mfa.recoveryCreatedAt)}. Each one signs you in once without your phone.
 			</p>
 			<form method="POST" action="?/regenerate" class="ledger-form stack" use:enhance={keep}>
-				{#if data.needPassword}
-					<div class="field">
-						<label for="rc-current">Current password</label>
-						<PasswordInput id="rc-current" name="current" invalid={!!err('regenerate', 'current')} />
-					</div>
-				{/if}
-				{#if err('regenerate', 'current')}<p class="form-error">{err('regenerate', 'current')}</p>{/if}
+				{@render passwordField('regenerate')}
+				{@render codeField('regenerate')}
 				<div><button class="btn">Make new recovery codes</button></div>
 				<p class="hint">Your current codes stop working.</p>
 			</form>

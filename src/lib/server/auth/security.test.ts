@@ -13,11 +13,11 @@ import { applyChanges, diff, loadLedger, setDataVersion } from '../db/ledger';
 import { audit, removeAccount, syncMembership } from './accounts';
 import { confirmEnrollment, hashCode, mfaEnabled, mfaOf, regenerateRecoveryCodes, removeMfa, startEnrollment, verifyMfa } from './mfa';
 import { passwordProblem } from './password';
-import { defaultPolicy, mfaRequiredFor, saveSecuritySettings, securityPolicy } from './policy';
+import { defaultPolicy, mfaRequiredFor, mfaRequirementOf, saveSecuritySettings, securityPolicy } from './policy';
 import { open, resetKeyCache, seal } from './secret-box';
 import { resolveSession, revokeSessions, sessionRef, sessionsOf, startSession } from './sessions';
 import { accountKey, clearFailures, countFailure, ipKey, lockLeft, recordFailure, resetUnknown, RULES, throttleWait, unknownFailure, unknownWait } from './throttle';
-import { securityUpgrade } from './upgrade';
+import { ownerUpgrade, securityUpgrade } from './upgrade';
 
 let data: LedgerData;
 let gm: User;
@@ -162,13 +162,15 @@ describe('two-factor', () => {
 });
 
 describe('security policy', () => {
-	it('requires two-factor for Game Masters by default, configurable per role', () => {
-		expect(defaultPolicy({}).mfa).toEqual({ game_master: 'required', assistant_game_master: 'optional', player: 'optional' });
-		expect(mfaRequiredFor(data, gm)).toBe(true);
-		expect(mfaRequiredFor(data, player)).toBe(false);
-		saveSecuritySettings(data, { mfa: { game_master: 'optional', player: 'required' }, sessionDays: 9999 });
+	it('always requires two-factor for the Campaign Owner; others by role setting or their own switch', () => {
+		expect(defaultPolicy({}).mfa).toEqual({ campaign_owner: 'required', game_master: 'optional', assistant_game_master: 'optional', player: 'optional' });
+		expect(mfaRequiredFor(data, gm)).toBe(false);
+		expect(mfaRequirementOf(data, { ...gm, systemRole: 'campaign_owner' })).toBe('owner');
+		expect(mfaRequirementOf(data, { ...player, mfaRequired: true })).toBe('account');
+		saveSecuritySettings(data, { mfa: { campaign_owner: 'optional', game_master: 'optional', player: 'required' }, sessionDays: 9999 });
 		const p = securityPolicy(data, {});
-		expect(p.mfa).toEqual({ game_master: 'optional', assistant_game_master: 'optional', player: 'required' });
+		expect(p.mfa).toEqual({ campaign_owner: 'required', game_master: 'optional', assistant_game_master: 'optional', player: 'required' });
+		expect(mfaRequirementOf(data, player)).toBe('role');
 		expect(p.sessionDays).toBe(14); // out of range: the default
 		expect(defaultPolicy({ SESSION_IDLE_HOURS: '12', SESSION_DAYS: '3' })).toMatchObject({ sessionIdleHours: 12, sessionDays: 3 });
 	});
@@ -260,8 +262,8 @@ describe('data version 14', () => {
 		const up = securityUpgrade(v13);
 		expect(up).toMatchObject({ version: 14, mfa: [], authThrottles: [], securitySettings: [] });
 		expect(up.credentials).toEqual(data.credentials);
-		expect(CURRENT_VERSION).toBe(14);
-		expect(migrate(v13)!.data.version).toBe(14);
+		expect(CURRENT_VERSION).toBeGreaterThanOrEqual(14);
+		expect(migrate(v13)!.data.version).toBe(CURRENT_VERSION);
 	});
 
 	it('round-trips through PostgreSQL', async () => {
@@ -279,6 +281,45 @@ describe('data version 14', () => {
 			expect(back.mfa).toEqual(data.mfa);
 			expect(back.authThrottles).toEqual(data.authThrottles);
 			expect(back.securitySettings).toEqual(data.securitySettings);
+		} finally {
+			await t.close();
+		}
+	});
+});
+
+describe('data version 15', () => {
+	it('makes the Game Master who ran setup the Campaign Owner, and only them', () => {
+		const other: User = { id: 'u-b', name: 'Bea', handle: 'bea', systemRole: 'game_master', status: 'active', createdAt: '2020-01-01T00:00:00Z' };
+		data.users.push(other);
+		data.credentials.push({ userId: other.id, passwordHash: 'x', updatedAt: '' });
+		data.auditLog.push({ id: 'a-s', at: '2026-01-01T00:00:00Z', actorId: gm.id, action: 'gm.setup', targetId: gm.id, detail: '', ip: null });
+		const up = ownerUpgrade({ ...structuredClone(data), version: 14 } as never) as unknown as LedgerData;
+		expect(up.users.filter((u) => u.systemRole === 'campaign_owner').map((u) => u.id)).toEqual([gm.id]);
+		expect(up.users.find((u) => u.id === other.id)?.systemRole).toBe('game_master');
+		expect(up.credentials).toEqual(data.credentials);
+		expect(up.auditLog[0].action).toBe('owner.setup');
+		expect(validateLedger(up)).toEqual([]);
+	});
+	it('without a setup entry, the earliest active Game Master with a password', () => {
+		const other: User = { id: 'u-b', name: 'Bea', handle: 'bea', systemRole: 'game_master', status: 'active', createdAt: '2020-01-01T00:00:00Z' };
+		data.users.push(other);
+		data.credentials.push({ userId: other.id, passwordHash: 'x', updatedAt: '' });
+		const up = ownerUpgrade({ ...structuredClone(data), version: 14 } as never) as unknown as LedgerData;
+		expect(up.users.find((u) => u.systemRole === 'campaign_owner')?.id).toBe(other.id);
+	});
+	it('PostgreSQL allows only one Campaign Owner', async () => {
+		const t = await testDb();
+		try {
+			gm.systemRole = 'campaign_owner';
+			const first = diff(data);
+			await t.db.transaction().execute(async (trx) => {
+				await applyChanges(trx, first);
+				await setDataVersion(trx, CURRENT_VERSION);
+			});
+			player.systemRole = 'campaign_owner';
+			const second = diff(data, first.next);
+			expect(second.count).toBe(1);
+			await expect(t.db.transaction().execute((trx) => applyChanges(trx, second))).rejects.toThrow(/users_one_owner/);
 		} finally {
 			await t.close();
 		}

@@ -11,7 +11,7 @@
 #
 # Accounts: a new stack has NO accounts and no default credentials. Set
 # GM_SETUP_ENABLED=true in .env for the first start, open /setup (linked
-# from the sign-in page) to create the Game Master, then set it back to
+# from the sign-in page) to create the Campaign Owner, then set it back to
 # false and run `docker compose up -d` again. See docs/authentication.md.
 # Serve it over HTTPS (a reverse proxy) before exposing it to the internet.
 

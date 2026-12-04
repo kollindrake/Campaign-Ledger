@@ -19,7 +19,7 @@
 	<form method="POST" class="ledger-form" use:enhance={() => async ({ update }) => update({ reset: false })}>
 		<section class="block" aria-labelledby="mfa-h">
 			<h2 id="mfa-h">Two-factor sign-in</h2>
-			<p class="muted">Required: accounts with this role set up an authenticator app at their next sign-in and can't turn it off. Optional: each person decides in Your account → Security.</p>
+			<p class="muted">Required: accounts with this role set up an authenticator app at their next sign-in and can't turn it off. Optional: each person decides in Your account → Security, unless their account's Require 2FA switch (Accounts) is on. The Campaign Owner always uses two-factor.</p>
 			<div class="table-wrap">
 				<table>
 					<thead><tr><th scope="col">Role</th><th scope="col">Two-factor</th><th scope="col">Set up</th></tr></thead>
@@ -28,10 +28,14 @@
 							<tr>
 								<th scope="row">{r.label}</th>
 								<td>
-									<select name="mfa-{r.id}" aria-label="Two-factor for {r.label}">
-										<option value="required" selected={data.policy.mfa[r.id] === 'required'}>Required</option>
-										<option value="optional" selected={data.policy.mfa[r.id] === 'optional'}>Optional</option>
-									</select>
+									{#if r.id === 'campaign_owner'}
+										<span class="locked">Required (always)</span>
+									{:else}
+										<select name="mfa-{r.id}" aria-label="Two-factor for {r.label}">
+											<option value="required" selected={data.policy.mfa[r.id] === 'required'}>Required</option>
+											<option value="optional" selected={data.policy.mfa[r.id] === 'optional'}>Optional</option>
+										</select>
+									{/if}
 								</td>
 								<td>{r.enrolled} of {r.active} active</td>
 							</tr>
@@ -150,6 +154,10 @@
 		padding-left: 1.2rem;
 		display: grid;
 		gap: 0.35rem;
+		color: var(--ink-2);
+	}
+	.locked {
+		font-weight: 600;
 		color: var(--ink-2);
 	}
 	.confirm {

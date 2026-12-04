@@ -11,22 +11,27 @@
 	let q = $state('');
 	let roleFilter = $state('');
 	let statusFilter = $state('');
-	type SortKey = 'username' | 'name' | 'email' | 'role' | 'status' | 'createdAt' | 'lastLoginAt';
+	type SortKey = 'username' | 'name' | 'role' | 'status' | 'mfaRequiredLabel' | 'mfaStatus' | 'lastLoginAt';
 	let sortKey = $state<SortKey>('username');
 	let sortDir = $state<1 | -1>(1);
 
 	const roleLabel = (id: string) => data.roles.find((r) => r.id === id)?.label ?? id;
+	const roleShort = (id: string) => data.roles.find((r) => r.id === id)?.short ?? id;
+	// 2FA Status: Enabled, Pending Enrollment (required, not set up yet) or Disabled
+	const mfaStatus = (u: { mfa: boolean; mfaRequired: string | null }) => (u.mfa ? 'Enabled' : u.mfaRequired ? 'Pending Enrollment' : 'Disabled');
+	const REQUIRED_WHY: Record<string, string> = { owner: 'Always (Campaign Owner)', role: 'Yes (by role)', account: 'Yes' };
+	const users = $derived(data.users.map((u) => ({ ...u, mfaStatus: mfaStatus(u), mfaRequiredLabel: u.mfaRequired ? REQUIRED_WHY[u.mfaRequired] : 'No' })));
 	const statusLabel = (id: string) => data.statuses.find((s) => s.id === id)?.label ?? id;
 
 	const rows = $derived.by(() => {
 		const needle = q.trim().toLowerCase();
-		const list = data.users.filter(
+		const list = users.filter(
 			(u) =>
 				(!roleFilter || u.role === roleFilter) &&
 				(!statusFilter || u.status === statusFilter) &&
 				(!needle || [u.username, u.name, u.email].some((v) => v.toLowerCase().includes(needle)))
 		);
-		const val = (u: Row): string => {
+		const val = (u: (typeof users)[number]): string => {
 			const v = u[sortKey];
 			if (sortKey === 'role') return roleLabel(u.role);
 			if (sortKey === 'status') return statusLabel(u.status);
@@ -45,7 +50,7 @@
 		if (sortKey === k) sortDir = sortDir === 1 ? -1 : 1;
 		else {
 			sortKey = k;
-			sortDir = k === 'createdAt' || k === 'lastLoginAt' ? -1 : 1;
+			sortDir = k === 'lastLoginAt' ? -1 : 1;
 		}
 	}
 	const ariaSort = (k: SortKey) => (sortKey === k ? (sortDir === 1 ? 'ascending' : 'descending') : 'none');
@@ -105,8 +110,8 @@
 		{#if !creating}<button class="btn primary" onclick={() => (creating = true)}><Icon name="plus" size={18} /> New account</button>{/if}
 	</div>
 	<p class="lede">
-		Accounts for everyone at this table. You create an account and send its invitation link; they choose their own password. <strong>Game Masters</strong> run everything,
-		including settings and accounts. <strong>Assistant Game Masters</strong> write and organise campaign content, GM-only material included, but can't change settings or
+		Accounts for everyone at this table. You create an account and send its invitation link; they choose their own password. The <strong>Campaign Owner</strong> (one per
+		ledger, made at setup) controls everything and can't be suspended or removed. <strong>Game Masters</strong> run campaigns, settings and the accounts below them. <strong>Assistant Game Masters</strong> write and organise campaign content, GM-only material included, but can't change settings or
 		accounts. <strong>Players</strong> see what's shared with players.
 	</p>
 
@@ -148,7 +153,7 @@
 				<div class="field">
 					<label for="new-role">Role</label>
 					<select id="new-role" name="role">
-						{#each data.roles as r (r.id)}<option value={r.id} selected={(createValues?.role ?? 'player') === r.id}>{r.label}</option>{/each}
+						{#each data.roles.filter((x) => data.grantable.includes(x.id)) as r (r.id)}<option value={r.id} selected={(createValues?.role ?? 'player') === r.id}>{r.label}</option>{/each}
 					</select>
 				</div>
 			</div>
@@ -188,7 +193,7 @@
 			<table class="users">
 				<thead>
 					<tr>
-						{#each [['username', 'Username'], ['name', 'Display Name'], ['email', 'Email'], ['role', 'Role'], ['status', 'Status'], ['createdAt', 'Created'], ['lastLoginAt', 'Last Login']] as [k, label] (k)}
+						{#each [['username', 'Username'], ['name', 'Display Name'], ['role', 'Role'], ['status', 'Account Status'], ['mfaRequiredLabel', '2FA Required'], ['mfaStatus', '2FA Status'], ['lastLoginAt', 'Last Login']] as [k, label] (k)}
 							<th scope="col" aria-sort={ariaSort(k as SortKey)}>
 								<button type="button" class="sort" onclick={() => sortBy(k as SortKey)}>
 									{label}{#if sortKey === k}<span class="dir" aria-hidden="true">{sortDir === 1 ? '▲' : '▼'}</span>{/if}
@@ -200,21 +205,21 @@
 				</thead>
 				<tbody>
 					{#each rows as u (u.id)}
-						<tr class:open={managing === u.id} class:disabled={u.status === 'disabled'}>
-							<td data-label="Username"><span class="user-cell"><UserAvatar user={u.avatar} size={30} decorative /><strong>{u.username}</strong>{#if u.self}<span class="chip">You</span>{/if}{#if u.mfa}<span class="chip" title="Uses two-factor sign-in">2FA</span>{/if}</span></td>
+						<tr class:open={managing === u.id} class:disabled={u.status === 'disabled' || u.status === 'suspended'}>
+							<td data-label="Username"><span class="user-cell"><UserAvatar user={u.avatar} size={30} decorative /><strong>{u.username}</strong>{#if u.self}<span class="chip">You</span>{/if}</span></td>
 							<td data-label="Display Name">{u.name}</td>
-							<td data-label="Email" class="email">{u.email || '—'}</td>
-							<td data-label="Role"><span class="chip role-{u.role}" class:accent={u.role === 'game_master'}>{roleLabel(u.role)}</span></td>
-							<td data-label="Status">
+							<td data-label="Role"><span class="chip role-{u.role}" class:accent={u.role === 'game_master' || u.role === 'campaign_owner'} title={roleLabel(u.role)}>{roleShort(u.role)}</span></td>
+							<td data-label="Account Status">
 								<span class="status {u.status}">{statusLabel(u.status)}</span>
 								{#if u.invite}<span class="sub-note">{u.invite.purpose === 'reset' ? 'reset link' : 'invited'}, expires {timeUntil(u.invite.expiresAt)}</span>
 								{:else if u.status === 'pending'}<span class="sub-note">no open invitation</span>{/if}
 							</td>
-							<td data-label="Created">{#if u.createdAt}<time datetime={u.createdAt} title={exactTime(u.createdAt)}>{date(u.createdAt)}</time>{:else}—{/if}</td>
+							<td data-label="2FA Required">{u.mfaRequiredLabel}</td>
+							<td data-label="2FA Status"><span class="mfa {u.mfaStatus === 'Enabled' ? 'on' : u.mfaStatus === 'Disabled' ? 'off' : 'pending'}">{u.mfaStatus}</span></td>
 							<td data-label="Last Login">{#if u.lastLoginAt}<time datetime={u.lastLoginAt} title={exactTime(u.lastLoginAt)}>{timeAgo(u.lastLoginAt)}</time>{:else}Never{/if}</td>
 							<td data-label="Actions">
-								<button type="button" class="btn small" aria-expanded={managing === u.id} aria-controls="manage-{u.id}" onclick={() => { managing = managing === u.id ? null : u.id; confirmDelete = null; }}>
-									<Icon name="edit" size={15} /> {managing === u.id ? 'Close' : 'Manage'}
+								<button type="button" class="btn small" disabled={!u.manageable && !u.self} title={u.self ? 'Your own account: change it from Your account' : !u.manageable ? 'Only the Campaign Owner can manage this account' : undefined} aria-expanded={managing === u.id} aria-controls="manage-{u.id}" onclick={() => { managing = managing === u.id ? null : u.id; confirmDelete = null; }}>
+									<Icon name="edit" size={15} /> {managing === u.id ? 'Close' : u.manageable ? 'Manage' : 'View'}
 								</button>
 							</td>
 						</tr>
@@ -223,6 +228,9 @@
 							{@const fv = form && 'form' in form && form.form === 'update' && form.id === u.id ? form.values : null}
 							<tr class="manage-row">
 								<td colspan="8" id="manage-{u.id}">
+									{#if !u.manageable}
+										<p class="hint">This is your own account{u.email ? ` (${u.email})` : ''}. Change your name, password and two-factor sign-in from <a href="/c/{data.campaign.slug}/profile">Your account</a>; nobody can change your role or suspend you here.</p>
+									{:else}
 									<div class="manage">
 										<form method="POST" action="?/update" class="ledger-form" use:enhance={keep}>
 											<input type="hidden" name="id" value={u.id} />
@@ -245,10 +253,9 @@
 												</div>
 												<div class="field">
 													<label for="u-{u.id}-role">Role</label>
-													<select id="u-{u.id}-role" name="role" disabled={u.self} aria-describedby={u.self ? `u-${u.id}-role-h` : undefined}>
-														{#each data.roles as r (r.id)}<option value={r.id} selected={(fv?.role ?? u.role) === r.id}>{r.label}</option>{/each}
+													<select id="u-{u.id}-role" name="role">
+														{#each data.roles.filter((x) => data.grantable.includes(x.id)) as r (r.id)}<option value={r.id} selected={(fv?.role ?? u.role) === r.id}>{r.label}</option>{/each}
 													</select>
-													{#if u.self}<input type="hidden" name="role" value={u.role} /><p class="hint" id="u-{u.id}-role-h">You can't change your own role.</p>{/if}
 													{#if fe.role}<p class="form-error small">{fe.role}</p>{/if}
 												</div>
 											</div>
@@ -271,14 +278,21 @@
 													<button class="btn small">{u.invite ? 'New password reset link' : 'Reset password'}</button>
 												</form>
 											{/if}
-											{#if u.mfa && !u.self}
+											<form method="POST" action="?/requireMfa" class="op" use:enhance={keep}>
+												<input type="hidden" name="id" value={u.id} />
+												<label class="inline check"><input type="checkbox" name="required" checked={u.mfaSwitch} onchange={(e) => e.currentTarget.form?.requestSubmit()} /> Require two-factor authentication</label>
+												<noscript><button class="btn small">Save</button></noscript>
+												{#if u.mfaRequired === 'role'}<span class="hint">Their role requires it anyway (Security settings).</span>{/if}
+											</form>
+											{#if u.mfa}
 												<form method="POST" action="?/resetMfa" class="op" use:enhance={keep}>
 													<input type="hidden" name="id" value={u.id} />
 													{#if data.needPassword}
 														<label class="inline" for="u-{u.id}-gmpw">Your password</label>
 														<input id="u-{u.id}-gmpw" name="current" type="password" autocomplete="current-password" required />
 													{/if}
-													<button class="btn small">Reset two-factor sign-in</button>
+													<button class="btn small">Reset 2FA</button>
+													<span class="hint">Removes their authenticator and recovery codes{u.mfaRequired ? '; they set it up again at their next sign-in' : ''}.</span>
 												</form>
 											{/if}
 											<div class="op-row">
@@ -288,39 +302,42 @@
 														<button class="btn small ghost">Revoke {u.invite.purpose === 'reset' ? 'reset link' : 'invitation'}</button>
 													</form>
 												{/if}
-												{#if u.status === 'disabled'}
+												{#if u.status === 'disabled' || u.status === 'suspended'}
 													<form method="POST" action="?/enable" use:enhance={keep}>
 														<input type="hidden" name="id" value={u.id} />
 														<button class="btn small">Reactivate</button>
 													</form>
-												{:else if !u.self}
+												{:else}
+													<form method="POST" action="?/suspend" use:enhance={keep}>
+														<input type="hidden" name="id" value={u.id} />
+														<button class="btn small">Suspend</button>
+													</form>
 													<form method="POST" action="?/disable" use:enhance={keep}>
 														<input type="hidden" name="id" value={u.id} />
 														<button class="btn small danger">Disable</button>
 													</form>
 												{/if}
-												{#if !u.self}
-													{#if confirmDelete === u.id}
-														<form method="POST" action="?/delete" class="confirm" use:enhance={closeAfter}>
-															<input type="hidden" name="id" value={u.id} />
-															<label for="u-{u.id}-confirm">Type <strong>{u.username}</strong> to delete this account for good</label>
-															<div class="op-row">
-																<input id="u-{u.id}-confirm" name="confirm" autocomplete="off" autocapitalize="none" spellcheck="false" required />
-																<button class="btn small danger">Delete account</button>
-																<button type="button" class="btn small ghost" onclick={() => (confirmDelete = null)}>Keep</button>
-															</div>
-														</form>
-													{:else}
-														<button type="button" class="btn small danger" onclick={() => (confirmDelete = u.id)}><Icon name="trash" size={15} /> Delete</button>
-													{/if}
+												{#if confirmDelete === u.id}
+													<form method="POST" action="?/delete" class="confirm" use:enhance={closeAfter}>
+														<input type="hidden" name="id" value={u.id} />
+														<label for="u-{u.id}-confirm">Type <strong>{u.username}</strong> to delete this account for good</label>
+														<div class="op-row">
+															<input id="u-{u.id}-confirm" name="confirm" autocomplete="off" autocapitalize="none" spellcheck="false" required />
+															<button class="btn small danger">Delete account</button>
+															<button type="button" class="btn small ghost" onclick={() => (confirmDelete = null)}>Keep</button>
+														</div>
+													</form>
+												{:else}
+													<button type="button" class="btn small danger" onclick={() => (confirmDelete = u.id)}><Icon name="trash" size={15} /> Delete</button>
 												{/if}
 											</div>
 											<p class="hint">
-												{#if u.status === 'pending'}Pending: waiting for the invitation to be used.{:else if u.status === 'active'}Active: can sign in.{:else}Disabled: can't sign in; every session was ended.{/if}
-												{#if u.self}This is your account.{/if}
+												{#if u.status === 'pending'}Pending: waiting for the invitation to be used.{:else if u.status === 'active'}Active: can sign in.{:else if u.status === 'suspended'}Suspended: can't sign in until reactivated; every session was ended.{:else}Disabled: can't sign in; every session was ended.{/if}
+												{#if u.email}Email: {u.email}.{/if}
 											</p>
 										</div>
 									</div>
+									{/if}
 								</td>
 							</tr>
 						{/if}
@@ -503,7 +520,6 @@
 	.email {
 		overflow-wrap: break-word;
 	}
-	td[data-label='Created'],
 	td[data-label='Last Login'] {
 		white-space: nowrap;
 	}
@@ -534,6 +550,25 @@
 	}
 	.status.disabled::before {
 		background: var(--hidden);
+	}
+	.mfa {
+		font-size: 0.85rem;
+		white-space: nowrap;
+	}
+	.mfa.on {
+		color: var(--ok, #2a7d4f);
+		font-weight: 600;
+	}
+	.mfa.pending {
+		color: var(--warn, #b45309);
+		font-weight: 600;
+	}
+	.mfa.off {
+		color: var(--ink-3);
+	}
+	.check {
+		gap: 0.4rem;
+		align-items: center;
 	}
 	.chip.role-assistant_game_master {
 		background: color-mix(in srgb, var(--accent) 8%, var(--surface));

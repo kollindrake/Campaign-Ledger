@@ -594,6 +594,43 @@ create table security_settings (
 	}
 };
 
+// The Campaign Owner (data version 15): a fourth role above Game Master,
+// at most one per installation (a partial unique index), and the suspended
+// status. The web app's data upgrade picks the owner and rewrites the docs.
+const m0008: Migration = {
+	async up(db) {
+		await exec(
+			db,
+			`
+alter table users drop constraint users_system_role_check;
+alter table users add constraint users_system_role_check check (system_role in ('campaign_owner', 'game_master', 'assistant_game_master', 'player'));
+create unique index users_one_owner on users ((true)) where system_role = 'campaign_owner';
+alter table users drop constraint users_status_check;
+alter table users add constraint users_status_check check (status in ('pending', 'active', 'suspended', 'disabled'));
+alter table audit_log drop constraint audit_log_actor_role_check;
+alter table audit_log add constraint audit_log_actor_role_check check (actor_role in ('campaign_owner', 'game_master', 'assistant_game_master', 'player'));
+`
+		);
+	},
+	async down(db) {
+		await exec(
+			db,
+			`
+update users set system_role = 'game_master' where system_role = 'campaign_owner';
+update users set status = 'disabled' where status = 'suspended';
+update audit_log set actor_role = 'game_master' where actor_role = 'campaign_owner';
+drop index users_one_owner;
+alter table users drop constraint users_system_role_check;
+alter table users add constraint users_system_role_check check (system_role in ('game_master', 'assistant_game_master', 'player'));
+alter table users drop constraint users_status_check;
+alter table users add constraint users_status_check check (status in ('pending', 'active', 'disabled'));
+alter table audit_log drop constraint audit_log_actor_role_check;
+alter table audit_log add constraint audit_log_actor_role_check check (actor_role in ('game_master', 'assistant_game_master', 'player'));
+`
+		);
+	}
+};
+
 /** In code rather than files, so the bundled server and CLI carry them. Names sort in order. */
 export const schemaMigrations: Record<string, Migration> = {
 	'0001_ledger_tables': m0001,
@@ -602,5 +639,6 @@ export const schemaMigrations: Record<string, Migration> = {
 	'0004_accounts': m0004,
 	'0005_gm_roles': m0005,
 	'0006_maps': m0006,
-	'0007_account_security': m0007
+	'0007_account_security': m0007,
+	'0008_campaign_owner': m0008
 };

@@ -1,4 +1,4 @@
-// End-to-end check of accounts and sign-in: Game Master setup, sign in,
+// End-to-end check of accounts and sign-in: Campaign Owner setup, sign in,
 // User Management (create, invite, search/filter/sort, disable, delete),
 // redeeming an invitation, single-use links, player permissions, player
 // preview and sign out.
@@ -41,7 +41,7 @@ const newPage = async (opts = {}) => {
 };
 const ready = (page) => page.waitForFunction(() => document.documentElement.dataset.hydrated === 'true');
 const shot = (page, name, fullPage = false) => page.screenshot({ path: `${OUT}/${name}.png`, fullPage });
-// Two-factor: Game Masters must set it up (the default security settings).
+// Two-factor: the Campaign Owner always has it; it sets it up right after setup.
 // Secrets are kept per username so later sign-ins can make codes; a code is
 // accepted once, so wait for the next 30-second step when needed.
 const secrets = new Map();
@@ -56,6 +56,16 @@ async function totpCode(who) {
 	return new TOTP({ secret: Secret.fromBase32(secrets.get(who)), digits: 6, period: 30, algorithm: 'SHA1' }).generate();
 }
 const after = (page) => page.waitForURL((u) => !u.pathname.startsWith('/login') || u.search.includes('done'), { timeout: 15000 }).catch(() => {});
+const enroll = async (page, who) => {
+	await ready(page);
+	await page.click('text=Type a key instead');
+	secrets.set(who, (await page.locator('code.key').innerText()).replace(/\s/g, ''));
+	await page.fill('#code', await totpCode(who));
+	await page.click('button.primary');
+	await page.waitForSelector('text=Save your recovery codes');
+	await Promise.all([page.waitForURL((u) => u.pathname !== '/account/two-factor'), page.click("text=I've saved them, continue")]);
+	await page.waitForLoadState('networkidle');
+};
 const signIn = async (page, login, password) => {
 	const who = login.toLowerCase().split('@')[0];
 	await page.goto(`${BASE}/login`);
@@ -70,16 +80,7 @@ const signIn = async (page, login, password) => {
 		await Promise.all([after(page), page.click('button.primary')]);
 		await page.waitForLoadState('networkidle');
 	}
-	if (new URL(page.url()).pathname === '/account/two-factor') {
-		await ready(page);
-		await page.click('text=Type a key instead');
-		secrets.set(who, (await page.locator('code.key').innerText()).replace(/\s/g, ''));
-		await page.fill('#code', await totpCode(who));
-		await page.click('button.primary');
-		await page.waitForSelector('text=Save your recovery codes');
-		await Promise.all([page.waitForURL((u) => u.pathname !== '/account/two-factor'), page.click("text=I've saved them, continue")]);
-		await page.waitForLoadState('networkidle');
-	}
+	if (new URL(page.url()).pathname === '/account/two-factor') await enroll(page, who);
 };
 
 const ADMIN_PW = 'a long admin passphrase';
@@ -90,12 +91,12 @@ const admin = await newPage();
 await admin.goto(BASE);
 await ready(admin);
 await check('signed-out visitors land on the sign-in page', () => new URL(admin.url()).pathname === '/login');
-await check('the sign-in page links to Game Master setup while it is enabled', async () => (await admin.getByRole('link', { name: 'Create Game Master Account' }).count()) === 1);
+await check('the sign-in page links to Campaign Owner setup while it is enabled', async () => (await admin.getByRole('link', { name: 'Create Campaign Owner Account' }).count()) === 1);
 await check('no public sign-up', async () => !(await admin.getByText(/sign ?up|register/i).count()));
 await shot(admin, '1-login-setup-link');
 
-// ---- Game Master setup ----
-await admin.click('text=Create Game Master Account');
+// ---- Campaign Owner setup ----
+await admin.click('text=Create Campaign Owner Account');
 await ready(admin);
 await admin.fill('#username', 'ada');
 await admin.fill('#email', 'ada@example.test');
@@ -106,12 +107,20 @@ await check('setup refuses passwords that do not match', async () => (await admi
 await shot(admin, '2-setup-error');
 await admin.fill('#password', ADMIN_PW);
 await admin.fill('#confirm', ADMIN_PW);
-await Promise.all([admin.waitForURL('**/login?done=setup'), admin.click('button.primary')]);
-await check('setup ends on sign in with a confirmation', async () => (await admin.locator('.notice').innerText()).includes('Game Master account created'));
-await check('the setup link is gone once a Game Master exists', async () => !(await admin.getByRole('link', { name: 'Create Game Master Account' }).count()));
+await Promise.all([admin.waitForURL('**/account/two-factor'), admin.click('button.primary')]);
+await ready(admin);
+await check('setup signs the Owner in and goes straight to two-factor setup', async () => (await admin.locator('h1').innerText()).toLowerCase().includes('two-factor'));
+await admin.goto(`${BASE}/`);
+await check('the Owner cannot skip two-factor setup', () => new URL(admin.url()).pathname === '/account/two-factor');
+await enroll(admin, 'ada');
+await check('after two-factor setup the Owner opens the campaign', () => /^\/c\//.test(new URL(admin.url()).pathname));
+await admin.getByRole('button', { name: 'Sign out' }).first().click();
+await admin.waitForURL('**/login?done=signedout');
+await ready(admin);
+await check('the setup link is gone once the Owner exists', async () => !(await admin.getByRole('link', { name: 'Create Campaign Owner Account' }).count()));
 await admin.goto(`${BASE}/setup`);
 await ready(admin);
-await check('setup closes once a Game Master exists', async () => (await admin.locator('.notice').innerText()).includes('already exists'));
+await check('setup closes once the Owner exists', async () => (await admin.locator('.notice').innerText()).includes('already exists'));
 
 // ---- sign in ----
 await signIn(admin, 'ada', 'wrong password!!');
@@ -119,17 +128,17 @@ await check('a wrong password is refused without saying which part was wrong', a
 await signIn(admin, 'ADA@example.test', ADMIN_PW);
 const base = new URL(admin.url()).pathname.match(/^\/c\/[^/]+/)?.[0];
 await check('signing in with the email address opens the campaign', () => !!base);
-await check('the account box shows who is signed in', async () => (await admin.locator('.account').first().innerText()).includes('Game Master'));
+await check('the account box shows who is signed in', async () => (await admin.locator('.account').first().innerText()).includes('Campaign Owner'));
 
 // ---- User Management ----
-await check('the sidebar has one Configuration entry for Game Masters', async () => (await admin.locator('aside').getByRole('link', { name: 'Configuration' }).count()) === 1);
+await check('the sidebar has one Configuration entry for the Owner', async () => (await admin.locator('aside').getByRole('link', { name: 'Configuration' }).count()) === 1);
 await admin.goto(`${BASE}${base}/configuration/users/accounts`);
 await ready(admin);
 await check('Configuration has a User Management category with Accounts, Permissions, Security and Audit Log', async () =>
 	(await admin.locator('nav.cats a').allInnerTexts()).includes('User Management') && (await admin.locator('nav.tabs a').allInnerTexts()).join('|') === 'Accounts|Permissions|Security|Audit Log'
 );
-await check('the table has the eight columns', async () =>
-	(await admin.locator('table.users thead th').allInnerTexts()).map((t) => t.replace(/[▲▼]/g, '').trim().toLowerCase()).join('|') === 'username|display name|email|role|status|created|last login|actions'
+await check('the table has the columns the spec lists', async () =>
+	(await admin.locator('table.users thead th').allInnerTexts()).map((t) => t.replace(/[▲▼]/g, '').trim().toLowerCase()).join('|') === 'username|display name|role|account status|2fa required|2fa status|last login|actions'
 );
 const createAccount = async (username, name, email, role = 'player') => {
 	await admin.click('text=New account');
@@ -146,14 +155,15 @@ await check('creating an account gives a one-time invitation link', () => /\/inv
 await shot(admin, '3-user-management-link');
 await createAccount('bea', 'Bea Marsh', 'bea@example.test');
 const gilLink = await createAccount('gil', 'Gil Ashby', 'gil@example.test', 'assistant_game_master');
-await check('role badges use the new names', async () => (await admin.locator('tr', { hasText: 'Gil Ashby' }).innerText()).includes('Assistant Game Master'));
+await check('role badges use the short names', async () => (await admin.locator('tr', { hasText: 'Gil Ashby' }).innerText()).includes('AGM'));
+await check('the Owner row says Owner, with 2FA required and enabled', async () => { const t = await admin.locator('tr', { hasText: 'ada' }).first().innerText(); return t.includes('Owner') && t.includes('Enabled'); });
 await check('new accounts are Pending', async () => (await admin.locator('tr', { hasText: 'Pip Tallow' }).locator('.status').innerText()) === 'Pending');
 await admin.fill('input[aria-label="Search accounts"]', 'marsh');
 await admin.waitForTimeout(200);
 await check('search narrows the table', async () => { const t = await admin.locator('table.users tbody tr').allInnerTexts(); if (t.length !== 1) console.log(t); return t.length === 1; });
 await admin.fill('input[aria-label="Search accounts"]', '');
-await admin.selectOption('.filters label:has-text("Role") select', 'game_master');
-await check('the role filter shows only Game Masters', async () => {
+await admin.selectOption('.filters label:has-text("Role") select', 'campaign_owner');
+await check('the role filter shows only the Owner', async () => {
 	const rows = await admin.locator('table.users tbody tr').allInnerTexts();
 	return rows.length === 1 && rows[0].includes('ada');
 });
@@ -206,15 +216,15 @@ await ready(admin);
 await check('the audit log records the invitation being redeemed', async () => (await admin.locator('.audit').innerText()).includes('Invitation redeemed: Pip Tallow'));
 await check('the audit log names who did it, with their role', async () => {
 	const t = await admin.locator('.audit').innerText();
-	return t.includes('by Pip Tallow (Player)') && t.includes('by ada (Game Master)') && t.includes('Game Master account initialized');
+	return t.includes('by Pip Tallow (Player)') && t.includes('by ada (Campaign Owner)') && t.includes('Campaign Owner account');
 });
 await admin.goto(`${BASE}${base}/configuration/users/accounts`);
 await ready(admin);
-await check('you cannot disable or delete your own account', async () => {
-	await admin.locator('tr', { hasText: 'ada@example.test' }).getByRole('button', { name: 'Manage' }).click();
+await check('you cannot change the role of, suspend, disable or delete your own account', async () => {
+	await admin.locator('tr', { hasText: 'ada' }).first().getByRole('button', { name: /Manage|View/ }).click();
 	const panel = admin.locator('.manage-row');
-	const ok = !(await panel.getByRole('button', { name: 'Disable' }).count()) && !(await panel.getByRole('button', { name: /Delete/ }).count()) && (await panel.locator('select[name=role]').isDisabled());
-	await admin.locator('tr', { hasText: 'ada@example.test' }).getByRole('button', { name: 'Close' }).click();
+	const ok = !(await panel.getByRole('button', { name: 'Disable' }).count()) && !(await panel.getByRole('button', { name: /Delete/ }).count()) && !(await panel.locator('select[name=role]').count()) && !(await panel.getByRole('button', { name: 'Suspend' }).count());
+	await admin.locator('tr', { hasText: 'ada' }).first().getByRole('button', { name: 'Close' }).click();
 	return ok;
 });
 await admin.locator('tr', { hasText: 'Pip Tallow' }).getByRole('button', { name: 'Manage' }).click();

@@ -13,7 +13,7 @@
 <AuthPage title="Set up two-factor sign-in" campaign={data.campaign}>
 	{#if form?.recoveryCodes}
 		<h1>Save your recovery codes</h1>
-		<p class="notice" role="status">Two-factor sign-in is on.</p>
+		<p class="notice" role="status">{data.replace ? 'Your new authenticator app is set up. The old one and your old recovery codes no longer work.' : 'Two-factor sign-in is on.'}</p>
 		<RecoveryCodes codes={form.recoveryCodes} campaign={data.campaign} />
 		<a class="btn primary" href={form.next}>I've saved them, continue</a>
 	{:else if data.done}
@@ -21,9 +21,10 @@
 		<p class="lead">Your account already uses an authenticator app. Manage it from your account's Security tab.</p>
 		<a class="btn primary" href={data.next}>Continue</a>
 	{:else if setup}
-		<h1>Set up two-factor sign-in</h1>
+		<h1>{data.replace ? 'Replace your authenticator app' : 'Set up two-factor sign-in'}</h1>
 		<p class="lead">
-			{#if data.required}Your role needs a second step when signing in. Set it up now to continue.{:else}Add a second step to signing in: a code from an app on your phone.{/if}
+			{#if data.replace}Set up the new app below. Your old app and your current recovery codes keep working until the new app's code is confirmed; then they stop and you get new recovery codes.
+			{:else if data.required}Your account needs a second step when signing in. Set it up now to continue.{:else}Add a second step to signing in: a code from an app on your phone.{/if}
 		</p>
 		<ol class="steps">
 			<li>Install an authenticator app if you don't have one: Microsoft Authenticator, Google Authenticator, Aegis, Bitwarden or 1Password all work.</li>
@@ -52,20 +53,27 @@
 		>
 			<input type="hidden" name="token" value={setup.token} />
 			<input type="hidden" name="next" value={data.next} />
+			<input type="hidden" name="replace" value={data.replace ? '1' : ''} />
 			{#if data.needPassword}
 				<div class="field">
 					<label for="current">Current password</label>
 					<PasswordInput id="current" name="current" invalid={form?.field === 'current'} describedby={form?.field === 'current' ? 'tf-error' : undefined} />
 				</div>
 			{/if}
+			{#if data.replace}
+				<div class="field">
+					<label for="oldCode">Code from your <strong>current</strong> app (or a recovery code)</label>
+					<input id="oldCode" name="oldCode" autocomplete="off" inputmode="numeric" maxlength="24" required aria-invalid={form?.field === 'oldCode'} />
+				</div>
+			{/if}
 			<div class="field">
-				<label for="code">3. Enter the 6-digit code the app shows</label>
+				<label for="code">3. Enter the 6-digit code the {data.replace ? 'new ' : ''}app shows</label>
 				<input id="code" name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9 ]{'{'}6,7{'}'}" maxlength="7" placeholder="123456" required aria-invalid={form?.field === 'code'} aria-describedby={form?.field === 'code' ? 'tf-error' : undefined} />
 			</div>
 			{#if form?.error}<p class="error" id="tf-error" role="alert">{form.error}</p>{/if}
-			<button class="btn primary" disabled={busy}>{busy ? 'Checking…' : 'Turn on two-factor sign-in'}</button>
+			<button class="btn primary" disabled={busy}>{busy ? 'Checking…' : data.replace ? 'Switch to the new app' : 'Turn on two-factor sign-in'}</button>
 		</form>
-		{#if data.required}
+		{#if data.required && !data.replace}
 			<form method="POST" action="/logout"><button class="btn ghost">Sign out</button></form>
 		{:else}
 			<p class="alt"><a href={data.next}>Not now</a></p>

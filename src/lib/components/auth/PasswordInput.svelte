@@ -1,6 +1,9 @@
 <script lang="ts">
 	// A password field with a Show/Hide button. Keeps the name and
 	// autocomplete attributes password managers look for, and allows pasting.
+	// No maxlength: a browser would silently cut a long pasted password; the
+	// server says so instead. With `minlength` (new passwords) it shows how
+	// many characters are still needed as you type.
 	let {
 		id,
 		name,
@@ -21,6 +24,10 @@
 		autofocus?: boolean;
 	} = $props();
 	let shown = $state(false);
+	let value = $state('');
+	const length = $derived([...value].length);
+	const short = $derived(!!minlength && length > 0 && length < minlength);
+	const long = $derived(length > 256);
 </script>
 
 <span class="pw">
@@ -32,7 +39,7 @@
 		{autocomplete}
 		{required}
 		{minlength}
-		maxlength="256"
+		bind:value
 		autocapitalize="none"
 		spellcheck="false"
 		{autofocus}
@@ -41,6 +48,9 @@
 	/>
 	<button type="button" class="toggle" aria-controls={id} aria-pressed={shown} onclick={() => (shown = !shown)}>{shown ? 'Hide' : 'Show'}</button>
 </span>
+{#if minlength && (short || long)}
+	<p class="live" aria-live="polite">{short ? `${minlength - length} more character${minlength - length === 1 ? '' : 's'} needed (at least ${minlength}).` : 'Use at most 256 characters.'}</p>
+{/if}
 
 <style>
 	.pw {
@@ -66,6 +76,11 @@
 		padding: 0.25rem 0.5rem;
 		border-radius: 6px;
 		cursor: pointer;
+	}
+	.live {
+		margin: 0.25rem 0 0;
+		font-size: 0.85rem;
+		color: var(--warn, #b45309);
 	}
 	.toggle:focus-visible {
 		outline: 2px solid var(--accent-l, #2a6f97);

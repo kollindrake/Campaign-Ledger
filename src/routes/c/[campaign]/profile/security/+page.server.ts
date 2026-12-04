@@ -6,7 +6,7 @@ import { primaryCampaign } from '#lib/server/instance';
 import { audit } from '#lib/server/auth/accounts';
 import { mfaEnabled, mfaOf, recoveryLeft, regenerateRecoveryCodes, removeMfa } from '#lib/server/auth/mfa';
 import { hashPassword, minLength, passwordProblem } from '#lib/server/auth/password';
-import { mfaRequiredFor } from '#lib/server/auth/policy';
+import { mfaRequiredFor, mfaRequirementOf } from '#lib/server/auth/policy';
 import { clientIp } from '#lib/server/auth/request';
 import { markAuthenticated, revokeSessions } from '#lib/server/auth/sessions';
 import { confirmIdentity, needsPassword } from '#lib/server/auth/signin';
@@ -16,7 +16,7 @@ import { confirmIdentity, needsPassword } from '#lib/server/auth/signin';
 // turning two-factor off a code as well), signs out your other sessions
 // where it matters, and is written to the audit log.
 
-const ACTIVITY = new Set(['auth.signed-in', 'auth.failed', 'auth.locked', 'auth.signed-out', 'password.changed', 'password.reset.completed', 'mfa.enabled', 'mfa.disabled', 'mfa.reset', 'mfa.recovery-used', 'mfa.recovery-regenerated', 'session.revoked', 'session.revoked-others']);
+const ACTIVITY = new Set(['mfa.required', 'mfa.not-required', 'mfa.replaced', 'auth.signed-in', 'auth.failed', 'auth.locked', 'auth.signed-out', 'password.changed', 'password.reset.completed', 'mfa.enabled', 'mfa.disabled', 'mfa.reset', 'mfa.recovery-used', 'mfa.recovery-regenerated', 'session.revoked', 'session.revoked-others']);
 
 export const load = ({ params, locals, url }) => {
 	campaignContext(params.campaign, locals.viewer);
@@ -32,7 +32,7 @@ export const load = ({ params, locals, url }) => {
 	const low = Number(url.searchParams.get('low'));
 	return {
 		mfa: m ? { enabledAt: m.enabledAt, recoveryLeft: recoveryLeft(m), recoveryCreatedAt: m.recoveryCreatedAt } : null,
-		mfaRequired: mfaRequiredFor(data, me),
+		mfaRequired: mfaRequirementOf(data, me),
 		passwordChangedAt: cred?.updatedAt ?? null,
 		minLength: minLength(!!m),
 		needPassword: needsPassword(locals),
@@ -51,12 +51,13 @@ export const actions = {
 	password: async (event) => {
 		const { me, ip } = begin(event);
 		const form = await event.request.formData();
-		const who = await confirmIdentity(event, form, { alwaysPassword: true });
-		if (!who.ok) return fail(400, { form: 'password', errors: { current: who.error } as Record<string, string> });
+		// the new password's rules first, so a fixable mistake doesn't use up a one-time code
 		const password = String(form.get('password') ?? '');
 		const data = db();
 		const problem = passwordProblem(password, String(form.get('confirm') ?? ''), { username: me.handle, name: me.name, email: me.email, mfa: mfaEnabled(data, me.id) });
 		if (problem) return fail(400, { form: 'password', errors: { [problem.includes("don't match") ? 'confirm' : 'password']: problem } as Record<string, string> });
+		const who = await confirmIdentity(event, form, { alwaysPassword: true, code: true });
+		if (!who.ok) return fail(400, { form: 'password', errors: { [who.field]: who.error } as Record<string, string> });
 		if (password === String(form.get('current') ?? '')) return fail(400, { form: 'password', errors: { password: 'Choose a password different from your current one.' } as Record<string, string> });
 		const passwordHash = await hashPassword(password);
 		const ended = mutate((d) => {
@@ -75,8 +76,8 @@ export const actions = {
 	disableMfa: async (event) => {
 		const { me, ip } = begin(event);
 		const form = await event.request.formData();
-		if (mfaRequiredFor(db(), me)) return fail(400, { form: 'disable', errors: { code: 'Your role requires two-factor sign-in, so it stays on.' } as Record<string, string> });
-		const who = await confirmIdentity(event, form, { code: true });
+		if (mfaRequiredFor(db(), me)) return fail(400, { form: 'disable', errors: { code: 'Two-factor sign-in is required for your account, so it stays on.' } as Record<string, string> });
+		const who = await confirmIdentity(event, form, { alwaysPassword: true, code: true });
 		if (!who.ok) return fail(400, { form: 'disable', errors: { [who.field]: who.error } as Record<string, string> });
 		mutate((d) => {
 			if (!removeMfa(d, me.id)) return;
@@ -92,8 +93,8 @@ export const actions = {
 	regenerate: async (event) => {
 		const { me, ip } = begin(event);
 		const form = await event.request.formData();
-		const who = await confirmIdentity(event, form);
-		if (!who.ok) return fail(400, { form: 'regenerate', errors: { current: who.error } as Record<string, string> });
+		const who = await confirmIdentity(event, form, { alwaysPassword: true, code: true });
+		if (!who.ok) return fail(400, { form: 'regenerate', errors: { [who.field]: who.error } as Record<string, string> });
 		const codes = mutate((d) => {
 			const c = regenerateRecoveryCodes(d, me.id);
 			if (c) audit(d, { actor: me, action: 'mfa.recovery-regenerated', target: me, detail: 'the previous codes no longer work', ip });

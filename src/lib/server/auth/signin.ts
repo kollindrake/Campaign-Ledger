@@ -159,7 +159,8 @@ export async function confirmIdentity(event: Ev & { locals: App.Locals }, form: 
 		const password = String(form.get('current') ?? '');
 		const cred = (data.credentials ?? []).find((c) => c.userId === user.id);
 		if (!password) return { ok: false, field: 'current', error: 'Enter your current password.' };
-		if (!cred || !(await verifyPassword(password.slice(0, 1024), cred.passwordHash))) {
+		// never truncated: an over-long password is simply wrong
+		if (!cred || password.length > 1024 || !(await verifyPassword(password, cred.passwordHash))) {
 			mutate((d) => noteFailure(d, { user, ip, what: 'wrong current password' }));
 			return { ok: false, field: 'current', error: "That isn't your current password." };
 		}

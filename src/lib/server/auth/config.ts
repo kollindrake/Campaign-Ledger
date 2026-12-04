@@ -9,7 +9,7 @@ function num(v: string | undefined, fallback: number, min: number, max: number):
 }
 
 /**
- * GM_SETUP_ENABLED=true opens /setup (create the first Game Master). Off
+ * GM_SETUP_ENABLED=true opens /setup (create the Campaign Owner). Off
  * unless set. ADMIN_SETUP_ENABLED, its name before the Game Master roles, is
  * still read when GM_SETUP_ENABLED is not set at all.
  */

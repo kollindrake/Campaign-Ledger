@@ -88,3 +88,29 @@ export function gmRolesUpgrade(d: Raw): Raw {
 export function securityUpgrade(d: Raw): Raw {
 	return { ...d, version: 14, mfa: d.mfa ?? [], authThrottles: d.authThrottles ?? [], securitySettings: d.securitySettings ?? [] };
 }
+
+// ---------- data version 15 ----------
+
+/**
+ * v14 -> v15: the Campaign Owner. The Game Master who ran setup (the actor of
+ * the setup audit entry; failing that, the earliest active Game Master with a
+ * password) becomes the Campaign Owner, keeping its id, password, two-factor,
+ * sessions, memberships and content. Every other account is untouched. A
+ * ledger with no Game Master account yet gets its owner at setup.
+ */
+export function ownerUpgrade(d: Raw): Raw {
+	const users = ((d.users as User[]) ?? []).map((u) => ({ ...u }));
+	const withPassword = new Set(((d.credentials as { userId: string }[]) ?? []).map((c) => c.userId));
+	const audit = (d.auditLog as { action: string; actorId: string | null }[]) ?? [];
+	const already = users.find((u) => u.systemRole === 'campaign_owner');
+	if (!already) {
+		const setupBy = audit.find((a) => (a.action === 'gm.setup' || a.action === 'admin.setup') && a.actorId)?.actorId;
+		const gms = users.filter((u) => u.systemRole === 'game_master' && withPassword.has(u.id));
+		const pick =
+			gms.find((u) => u.id === setupBy && u.status === 'active') ??
+			gms.filter((u) => u.status === 'active').sort((a, b) => String(a.createdAt || '\uffff').localeCompare(String(b.createdAt || '\uffff')))[0];
+		if (pick) pick.systemRole = 'campaign_owner';
+	}
+	const auditLog = ((d.auditLog as Record<string, unknown>[]) ?? []).map((a) => (a.action === 'gm.setup' ? { ...a, action: 'owner.setup' } : a));
+	return { ...d, version: 15, users, auditLog };
+}

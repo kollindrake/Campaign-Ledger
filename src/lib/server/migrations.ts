@@ -3,7 +3,7 @@ import { seedRelations } from './seed-relations';
 import { seedWorldbuilding } from './seed-worldbuilding';
 import { knowledgeUpgrade } from './knowledge';
 import { worldify, type Pre8 } from './worldify';
-import { accountsUpgrade, gmRolesUpgrade, securityUpgrade } from './auth/upgrade';
+import { accountsUpgrade, gmRolesUpgrade, ownerUpgrade, securityUpgrade } from './auth/upgrade';
 import { avatarsUpgrade } from './avatars';
 import { mapsUpgrade } from './maps/defaults';
 
@@ -15,7 +15,7 @@ import { mapsUpgrade } from './maps/defaults';
 // (themes: campaign_themes with a jsonb column), so the steps can be replayed
 // as SQL when the store moves to Postgres.
 
-export const CURRENT_VERSION = 14;
+export const CURRENT_VERSION = 15;
 
 type Raw = Record<string, unknown> & { version: number };
 
@@ -96,7 +96,10 @@ const steps: Record<number, (d: Raw) => Raw> = {
 	12: (d) => mapsUpgrade(d),
 	// v13 -> v14: account security (two-factor, persistent sign-in limits,
 	// security settings). See ./auth/upgrade.
-	13: (d) => securityUpgrade(d)
+	13: (d) => securityUpgrade(d),
+	// v14 -> v15: the Campaign Owner (the Game Master who ran setup) and the
+	// suspended status. See ./auth/upgrade.
+	14: (d) => ownerUpgrade(d)
 };
 
 export class MigrationError extends Error {}

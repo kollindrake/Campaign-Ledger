@@ -7,17 +7,18 @@ import { can, ROLE_LABEL, ROLES, systemRoleOf, statusOf } from '#lib/server/auth
 import { defaultPolicy, LIMITS, saveSecuritySettings, securityPolicy, type SecurityPolicy } from '#lib/server/auth/policy';
 import { mfaEnabled } from '#lib/server/auth/mfa';
 import { clientIp } from '#lib/server/auth/request';
+import { revokeSessions } from '#lib/server/auth/sessions';
 import { RULES } from '#lib/server/auth/throttle';
 import { confirmIdentity, needsPassword } from '#lib/server/auth/signin';
 
-// Configuration → User Management → Security. Game Masters only
-// (users.manage). Two-factor requirements by role, session limits, link
+// Configuration → User Management → Security. Campaign Owner only
+// (security.manage): only the Campaign Owner. Two-factor requirements by role, session limits, link
 // lifetimes and audit retention. Saving asks for the Game Master's password
 // (unless confirmed in the last ten minutes) and is written to the audit log.
 
 function guard(slug: string, viewer: App.Locals['viewer']) {
 	const ctx = campaignContext(slug, viewer);
-	if (ctx.role !== 'gm' || !can(viewer, 'users.manage')) error(404, 'Not found');
+	if (ctx.role !== 'gm' || !can(viewer, 'security.manage')) error(404, 'Not found');
 	return ctx;
 }
 
@@ -62,7 +63,7 @@ export const actions = {
 		};
 		const req = (r: SystemRole): MfaRequirement => (form.get(`mfa-${r}`) === 'required' ? 'required' : 'optional');
 		const next: SecurityPolicy = {
-			mfa: { game_master: req('game_master'), assistant_game_master: req('assistant_game_master'), player: req('player') },
+			mfa: { campaign_owner: 'required', game_master: req('game_master'), assistant_game_master: req('assistant_game_master'), player: req('player') },
 			sessionIdleHours: n('sessionIdleHours'),
 			sessionDays: n('sessionDays'),
 			inviteHours: n('inviteHours'),
@@ -72,10 +73,16 @@ export const actions = {
 		if (Object.keys(errors).length) return fail(400, { errors });
 		const actor = event.locals.user!;
 		mutate((d) => {
-			const before = describe(securityPolicy(d));
+			const prev = securityPolicy(d);
+			const before = describe(prev);
 			saveSecuritySettings(d, { ...next, updatedAt: new Date().toISOString(), updatedBy: actor.id });
 			const changed = describe(next).filter((x, i) => x !== before[i]);
 			if (changed.length) audit(d, { actor, action: 'security.settings-changed', detail: changed.join(', '), ip: clientIp(event) });
+			// a role that now requires two-factor: its accounts without it are signed out, and enrol at their next sign-in
+			for (const r of ROLES) {
+				if (next.mfa[r] !== 'required' || prev.mfa[r] === 'required') continue;
+				for (const u of d.users) if (systemRoleOf(u) === r && !mfaEnabled(d, u.id)) revokeSessions(d, u.id);
+			}
 		});
 		const unenrolled = ROLES.filter((r) => next.mfa[r] === 'required').flatMap((r) =>
 			db().users.filter((u) => statusOf(u) === 'active' && systemRoleOf(u) === r && !mfaEnabled(db(), u.id))

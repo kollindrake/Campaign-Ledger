@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { activeConfig, categoryLanding, CONFIG_CATEGORIES, legacyConfigPath, readConfigMemory, visibleConfig, writeConfigMemory, type ConfigGrants } from './config-nav';
 
-const all: ConfigGrants = { configure: true, content: true, users: true, audit: true, kits: true };
-const agm: ConfigGrants = { configure: false, content: true, users: false, audit: false, kits: true };
-const player: ConfigGrants = { configure: false, content: false, users: false, audit: false, kits: false };
+const all: ConfigGrants = { configure: true, content: true, users: true, audit: true, kits: true, security: true };
+const agm: ConfigGrants = { configure: false, content: true, users: false, audit: false, kits: true, security: false };
+const player: ConfigGrants = { configure: false, content: false, users: false, audit: false, kits: false, security: false };
 const ids = (g: ConfigGrants) => visibleConfig(g).map((c) => `${c.id}:${c.tabs.map((t) => t.id).join(',')}`);
 
 describe('Configuration registry', () => {

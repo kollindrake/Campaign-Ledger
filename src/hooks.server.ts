@@ -5,7 +5,7 @@ import { realRoleIn } from '#lib/server/access';
 import { readMode, withPlayerPreview } from '#lib/server/view-mode';
 import { autoAdvanceTick } from '#lib/server/calendars';
 import { startWebhookWorker } from '#lib/server/webhooks';
-import { ANONYMOUS, gameMasterExists } from '#lib/server/auth/accounts';
+import { ANONYMOUS, ownerExists } from '#lib/server/auth/accounts';
 import { gmSetupEnabled, usesLegacySetupVar } from '#lib/server/auth/config';
 import { clearSessionCookie, resolveSession, SESSION_COOKIE } from '#lib/server/auth/sessions';
 import { mfaEnabled } from '#lib/server/auth/mfa';
@@ -23,10 +23,10 @@ export const init: ServerInit = async () => {
 	startWebhookWorker();
 	const data = db();
 	if (usesLegacySetupVar()) console.warn('[auth] ADMIN_SETUP_ENABLED is now called GM_SETUP_ENABLED. The old name still works; please rename it.');
-	if (gmSetupEnabled() && gameMasterExists(data))
-		console.warn('[auth] GM_SETUP_ENABLED is true but a Game Master account already exists. Set it to false; Game Master setup stays closed.');
-	if (!gmSetupEnabled() && !gameMasterExists(data))
-		console.warn('[auth] No Game Master account yet. Set GM_SETUP_ENABLED=true and open /setup to create one.');
+	if (gmSetupEnabled() && ownerExists(data))
+		console.warn('[auth] GM_SETUP_ENABLED is true but the Campaign Owner account already exists. Set it to false; setup stays closed.');
+	if (!gmSetupEnabled() && !ownerExists(data))
+		console.warn('[auth] No Campaign Owner account yet. Set GM_SETUP_ENABLED=true and open /setup to create one.');
 };
 
 // Pages anyone may open without signing in. Everything else needs a session.

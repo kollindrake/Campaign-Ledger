@@ -30,8 +30,9 @@ export type NavGroupId = 'world' | 'time' | 'sessions' | 'config';
  * Campaign roles (gm/player) live in Campaign.members and follow from this
  * (see syncMembership in #lib/server/auth/accounts).
  */
-export type SystemRole = 'game_master' | 'assistant_game_master' | 'player';
-export type AccountStatus = 'pending' | 'active' | 'disabled';
+export type SystemRole = 'campaign_owner' | 'game_master' | 'assistant_game_master' | 'player';
+/** suspended (data version 15): blocked for now, like disabled, but meant to be temporary */
+export type AccountStatus = 'pending' | 'active' | 'suspended' | 'disabled';
 
 export interface User {
 	id: string;
@@ -51,6 +52,9 @@ export interface User {
 	// ---- added in data version 14 ----
 	/** the account's own settings from Your account → Preferences */
 	preferences?: UserPreferences;
+	// ---- added in data version 15 ----
+	/** a Game Master made two-factor sign-in mandatory for this account (User Management → Require 2FA) */
+	mfaRequired?: boolean;
 }
 
 export interface UserPreferences {

@@ -9,7 +9,7 @@ import { starterCategories } from './maps/defaults';
 // separate Docker Compose stacks, each with its own database and storage.
 //
 // - A new installation starts blank: one campaign with nothing in it and no
-//   accounts at all (no default credentials). The first Game Master is
+//   accounts at all (no default credentials). The Campaign Owner is
 //   created on /setup while GM_SETUP_ENABLED=true, and becomes the
 //   campaign's GM. No directories, entries, templates, relationship types or
 //   genre content are created.
