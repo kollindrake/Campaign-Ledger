@@ -242,5 +242,8 @@ export function validateLedger(data: LedgerData): Issue[] {
 		if (!['activate', 'reset'].includes(i.purpose)) add('invitations', i.id, `purpose "${i.purpose}" is not valid`);
 	}
 	for (const s of data.sessions ?? []) if (!users.has(s.userId)) add('auth_sessions', s.id.slice(0, 12), 'unknown user');
+	for (const m of data.mfa ?? []) if (!users.has(m.userId)) add('user_mfa', m.userId, 'unknown user');
+	for (const t of data.authThrottles ?? []) if (!/^(acct|ip):/.test(t.key)) add('auth_throttles', t.key.slice(0, 40), 'key must start with acct: or ip:');
+	for (const s of data.securitySettings ?? []) if (s.id !== 'security') add('security_settings', String(s.id), 'id must be "security"');
 	return issues;
 }

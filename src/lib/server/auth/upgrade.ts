@@ -76,3 +76,15 @@ export function gmRolesUpgrade(d: Raw): Raw {
 	}));
 	return { ...d, version: 11, users, auditLog };
 }
+
+// ---------- data version 14 ----------
+
+/**
+ * v13 -> v14: account security. Three new tables: two-factor enrolments,
+ * persistent sign-in throttles and the security settings row (empty: the
+ * defaults apply). Accounts, passwords and sessions are kept as they are;
+ * existing passwords shorter than the new minimum keep working.
+ */
+export function securityUpgrade(d: Raw): Raw {
+	return { ...d, version: 14, mfa: d.mfa ?? [], authThrottles: d.authThrottles ?? [], securitySettings: d.securitySettings ?? [] };
+}

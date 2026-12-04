@@ -1,6 +1,7 @@
 import type { AuditEvent, LedgerData, User } from '#lib/types';
 import { primaryCampaign } from '../instance';
 import { campaignRoleFor, statusOf, systemRoleOf } from './permissions';
+import { securityPolicy } from './policy';
 
 /** Display name, falling back to the username. */
 export const displayName = (u: User) => u.name?.trim() || u.handle;
@@ -19,6 +20,9 @@ export function ensureAuthTables(data: LedgerData): LedgerData {
 	data.invitations ??= [];
 	data.sessions ??= [];
 	data.auditLog ??= [];
+	data.mfa ??= [];
+	data.authThrottles ??= [];
+	data.securitySettings ??= [];
 	return data;
 }
 
@@ -120,11 +124,14 @@ export function removeAccount(data: LedgerData, userId: string) {
 	data.credentials = data.credentials.filter((c) => c.userId !== userId);
 	data.invitations = data.invitations.filter((i) => i.userId !== userId);
 	data.sessions = data.sessions.filter((s) => s.userId !== userId);
+	data.mfa = (data.mfa ?? []).filter((m) => m.userId !== userId);
+	data.authThrottles = (data.authThrottles ?? []).filter((t) => t.key !== `acct:${userId}`);
 }
 
 // ---------- audit log ----------
 
-export const AUDIT_KEEP = 5000;
+/** at most this many events are kept, whatever the retention setting */
+export const AUDIT_KEEP = 20_000;
 
 export function audit(data: LedgerData, e: { actor: User | null; action: string; target?: User | string | null; targetName?: string; detail?: string; ip?: string | null }) {
 	ensureAuthTables(data);
@@ -145,4 +152,10 @@ export function audit(data: LedgerData, e: { actor: User | null; action: string;
 	};
 	data.auditLog.push(row);
 	if (data.auditLog.length > AUDIT_KEEP) data.auditLog.splice(0, data.auditLog.length - AUDIT_KEEP);
+	// retention (Configuration → User Management → Security): events are in time order
+	const cutoff = new Date(Date.now() - securityPolicy(data).auditRetentionDays * 86_400_000).toISOString();
+	if (data.auditLog[0] && data.auditLog[0].at < cutoff) {
+		const keepFrom = data.auditLog.findIndex((a) => a.at >= cutoff);
+		data.auditLog.splice(0, keepFrom < 0 ? data.auditLog.length : keepFrom);
+	}
 }

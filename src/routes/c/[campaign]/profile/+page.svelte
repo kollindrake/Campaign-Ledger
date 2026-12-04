@@ -151,17 +151,23 @@
 	}
 </script>
 
-<svelte:head><title>Your profile · {data.campaign.name}</title></svelte:head>
+<svelte:head><title>Profile · Your account · {data.campaign.name}</title></svelte:head>
 
 <div class="profile-page">
-	<header class="head">
-		<p class="kicker">Your profile</p>
-		<h1>{data.me.name}</h1>
-		<p class="sub">@{data.me.username} · {data.me.roleLabel}</p>
-	</header>
-
 	{#if uploaded ?? form?.saved}<p class="flash" role="status">{uploaded ?? form?.saved}</p>{/if}
 	{#if form?.error}<p class="form-error" role="alert">{form.error}</p>{/if}
+	<section class="panel" aria-labelledby="name-h">
+		<h2 id="name-h">Display name</h2>
+		<form method="POST" action="?/name" class="ledger-form name-form" use:enhance={() => async ({ update }) => update({ reset: false })}>
+			<div class="field">
+				<label for="display-name">Shown to everyone in this campaign</label>
+				<input id="display-name" name="name" value={form?.nameValue ?? data.me.name} maxlength="80" required autocomplete="nickname" aria-invalid={!!form?.nameError} aria-describedby={form?.nameError ? 'name-error' : undefined} />
+			</div>
+			<button class="btn">Save name</button>
+			{#if form?.nameError}<p class="form-error" id="name-error" role="alert">{form.nameError}</p>{/if}
+		</form>
+	</section>
+
 
 	<section class="studio" aria-labelledby="avatar-h">
 		<div class="preview">
@@ -254,22 +260,15 @@
 </div>
 
 <style>
-	.profile-page {
-		max-width: 64rem;
-		margin: 0 auto;
-		padding: 1.5rem clamp(1rem, 3vw, 2.5rem) 3rem;
+	.name-form {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: end;
+		gap: 0.6rem;
 	}
-	.head h1 {
-		margin: 0.1rem 0 0;
-	}
-	.sub {
-		color: var(--ink-3);
-		margin: 0.2rem 0 1rem;
-	}
-	.flash {
-		padding: 0.55rem 0.8rem;
-		border-radius: 8px;
-		background: color-mix(in srgb, var(--accent, #2a9d8f) 12%, transparent);
+	.name-form .field {
+		flex: 1 1 16rem;
+		margin: 0;
 	}
 	.studio {
 		display: grid;

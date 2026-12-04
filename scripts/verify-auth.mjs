@@ -12,6 +12,7 @@ import fs from 'node:fs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
+const { TOTP, Secret } = require('otpauth');
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:5173';
 const OUT = 'test-results/auth';
@@ -40,13 +41,45 @@ const newPage = async (opts = {}) => {
 };
 const ready = (page) => page.waitForFunction(() => document.documentElement.dataset.hydrated === 'true');
 const shot = (page, name, fullPage = false) => page.screenshot({ path: `${OUT}/${name}.png`, fullPage });
+// Two-factor: Game Masters must set it up (the default security settings).
+// Secrets are kept per username so later sign-ins can make codes; a code is
+// accepted once, so wait for the next 30-second step when needed.
+const secrets = new Map();
+const lastStep = new Map();
+async function totpCode(who) {
+	let step = Math.floor(Date.now() / 30000);
+	if (lastStep.get(who) === step) {
+		await new Promise((r) => setTimeout(r, (step + 1) * 30000 - Date.now() + 200));
+		step = Math.floor(Date.now() / 30000);
+	}
+	lastStep.set(who, step);
+	return new TOTP({ secret: Secret.fromBase32(secrets.get(who)), digits: 6, period: 30, algorithm: 'SHA1' }).generate();
+}
+const after = (page) => page.waitForURL((u) => !u.pathname.startsWith('/login') || u.search.includes('done'), { timeout: 15000 }).catch(() => {});
 const signIn = async (page, login, password) => {
+	const who = login.toLowerCase().split('@')[0];
 	await page.goto(`${BASE}/login`);
 	await ready(page);
 	await page.fill('#login', login);
 	await page.fill('#password', password);
-	await Promise.all([page.waitForURL((u) => !u.pathname.startsWith('/login') || u.search.includes('done'), { timeout: 15000 }).catch(() => {}), page.click('button.primary')]);
+	await Promise.all([page.waitForURL((u) => !u.pathname.startsWith('/login') || u.search.includes('done') || u.pathname === '/login/mfa', { timeout: 15000 }).catch(() => {}), page.click('button.primary')]);
 	await page.waitForLoadState('networkidle');
+	if (new URL(page.url()).pathname === '/login/mfa') {
+		await ready(page);
+		await page.fill('#code', await totpCode(who));
+		await Promise.all([after(page), page.click('button.primary')]);
+		await page.waitForLoadState('networkidle');
+	}
+	if (new URL(page.url()).pathname === '/account/two-factor') {
+		await ready(page);
+		await page.click('text=Type a key instead');
+		secrets.set(who, (await page.locator('code.key').innerText()).replace(/\s/g, ''));
+		await page.fill('#code', await totpCode(who));
+		await page.click('button.primary');
+		await page.waitForSelector('text=Save your recovery codes');
+		await Promise.all([page.waitForURL((u) => u.pathname !== '/account/two-factor'), page.click("text=I've saved them, continue")]);
+		await page.waitForLoadState('networkidle');
+	}
 };
 
 const ADMIN_PW = 'a long admin passphrase';
@@ -92,8 +125,8 @@ await check('the account box shows who is signed in', async () => (await admin.l
 await check('the sidebar has one Configuration entry for Game Masters', async () => (await admin.locator('aside').getByRole('link', { name: 'Configuration' }).count()) === 1);
 await admin.goto(`${BASE}${base}/configuration/users/accounts`);
 await ready(admin);
-await check('Configuration has a User Management category with Accounts, Permissions and Audit Log', async () =>
-	(await admin.locator('nav.cats a').allInnerTexts()).includes('User Management') && (await admin.locator('nav.tabs a').allInnerTexts()).join('|') === 'Accounts|Permissions|Audit Log'
+await check('Configuration has a User Management category with Accounts, Permissions, Security and Audit Log', async () =>
+	(await admin.locator('nav.cats a').allInnerTexts()).includes('User Management') && (await admin.locator('nav.tabs a').allInnerTexts()).join('|') === 'Accounts|Permissions|Security|Audit Log'
 );
 await check('the table has the eight columns', async () =>
 	(await admin.locator('table.users thead th').allInnerTexts()).map((t) => t.replace(/[▲▼]/g, '').trim().toLowerCase()).join('|') === 'username|display name|email|role|status|created|last login|actions'

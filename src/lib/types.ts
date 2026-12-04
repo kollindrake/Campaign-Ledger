@@ -48,6 +48,16 @@ export interface User {
 	// ---- added in data version 12 ----
 	/** the account's profile picture: generated-art preferences and an optional uploaded image */
 	avatar?: StoredAvatar | null;
+	// ---- added in data version 14 ----
+	/** the account's own settings from Your account → Preferences */
+	preferences?: UserPreferences;
+}
+
+export interface UserPreferences {
+	/** stay signed in after the browser closes (a persistent cookie); off = a cookie that ends with the browser session */
+	staySignedIn?: boolean;
+	/** after signing in, say how many failed sign-ins there were since the last one */
+	signInAlerts?: boolean;
 }
 
 /** Stored on the user doc (users.doc in PostgreSQL). See #lib/avatar/generate for the fields. */
@@ -94,6 +104,56 @@ export interface AuthSession {
 	lastSeenAt: string;
 	ip: string | null;
 	userAgent: string | null;
+	// ---- added in data version 14 ----
+	/** signed in with a second factor (authenticator or recovery code) */
+	mfa?: boolean;
+	/** when the password (and code) were last confirmed in this session: sign-in or a re-check before a sensitive change */
+	authAt?: string;
+	/** one-time notice shown after sign-in (failed attempts since the last sign-in) */
+	notice?: string | null;
+}
+
+// ---------- account security (data version 14) ----------
+
+/** Two-factor sign-in with an authenticator app (TOTP, RFC 6238). One row per enrolled account. */
+export interface UserMfa {
+	userId: string;
+	/** the TOTP secret, AES-256-GCM encrypted with the server key (see #lib/server/auth/secret-box); never stored in plain text */
+	secret: string;
+	enabledAt: string;
+	/** the last 30-second step a code was accepted for, so a code can't be used twice */
+	lastUsedStep: number | null;
+	/** single-use recovery codes, SHA-256 of each (the codes have 80 bits of entropy) */
+	recoveryCodes: { hash: string; usedAt: string | null }[];
+	recoveryCreatedAt: string;
+}
+
+/**
+ * Failed sign-in counter with a temporary lock (persistent, so a restart
+ * doesn't reset it). key: "acct:<userId>" or "ip:<address>". Rows are
+ * pruned once they are quiet and unlocked.
+ */
+export interface AuthThrottle {
+	key: string;
+	failures: number;
+	firstAt: string;
+	lastAt: string;
+	lockedUntil: string | null;
+}
+
+export type MfaRequirement = 'optional' | 'required';
+
+/** Configuration → User Management → Security. One row (id 'security'); missing fields use the defaults in #lib/server/auth/policy. */
+export interface SecuritySettings {
+	id: 'security';
+	mfa?: Partial<Record<SystemRole, MfaRequirement>>;
+	sessionIdleHours?: number;
+	sessionDays?: number;
+	inviteHours?: number;
+	resetHours?: number;
+	auditRetentionDays?: number;
+	updatedAt?: string;
+	updatedBy?: string | null;
 }
 
 export interface AuditEvent {
@@ -551,6 +611,10 @@ export interface LedgerData {
 	mapFolders: MapFolder[];
 	mapMarkerCategories: MapMarkerCategory[];
 	mapMarkers: MapMarker[];
+	// ---- added in data version 14 (account security) ----
+	mfa: UserMfa[];
+	authThrottles: AuthThrottle[];
+	securitySettings: SecuritySettings[];
 }
 
 export interface TemplateField extends PropertyConfig {

@@ -16,7 +16,7 @@ describe('Configuration registry', () => {
 			'general:campaign,dashboard',
 			'structure:directories,templates,relationship-types',
 			'appearance:theme,homepage,navigation',
-			'users:accounts,permissions,audit-log',
+			'users:accounts,permissions,security,audit-log',
 			'integrations:foundry,players,webhooks'
 		]);
 	});

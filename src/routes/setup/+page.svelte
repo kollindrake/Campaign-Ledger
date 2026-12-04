@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import AuthPage from '#lib/components/auth/AuthPage.svelte';
+	import PasswordInput from '#lib/components/auth/PasswordInput.svelte';
 
 	let { data, form } = $props();
 	let busy = $state(false);
@@ -42,12 +43,12 @@
 			</div>
 			<div class="field">
 				<label for="password">Password</label>
-				<input id="password" name="password" type="password" autocomplete="new-password" required minlength="12" aria-invalid={!!errors.password} aria-describedby={err('password') ?? 'h-password'} />
-				{#if errors.password}<p class="error" id="e-password">{errors.password}</p>{:else}<p class="hint" id="h-password">At least 12 characters. A short sentence is easy to remember.</p>{/if}
+				<PasswordInput id="password" name="password" autocomplete="new-password" minlength={data.minLength} invalid={!!errors.password} describedby={err('password') ?? 'h-password'} />
+				{#if errors.password}<p class="error" id="e-password">{errors.password}</p>{:else}<p class="hint" id="h-password">At least {data.minLength} characters. A few unrelated words make a strong passphrase; a password manager works too.</p>{/if}
 			</div>
 			<div class="field">
 				<label for="confirm">Confirm password</label>
-				<input id="confirm" name="confirm" type="password" autocomplete="new-password" required aria-invalid={!!errors.confirm} aria-describedby={err('confirm')} />
+				<PasswordInput id="confirm" name="confirm" autocomplete="new-password" invalid={!!errors.confirm} describedby={err('confirm')} />
 				{#if errors.confirm}<p class="error" id="e-confirm">{errors.confirm}</p>{/if}
 			</div>
 			{#if form?.error}<p class="error" role="alert">{form.error}</p>{/if}

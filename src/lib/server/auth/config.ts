@@ -26,12 +26,15 @@ export const inviteExpiryHours = (env: Record<string, string | undefined> = proc
 export const sessionDays = (env: Record<string, string | undefined> = process.env) => num(env.SESSION_DAYS, 14, 1, 365);
 
 /** Invitation lifetimes a Game Master can pick, in hours. The configured default is always offered. */
-export function expiryChoices(env: Record<string, string | undefined> = process.env): { hours: number; label: string }[] {
+export function expiryChoices(env: Record<string, string | undefined> = process.env, extra: number[] = []): { hours: number; label: string }[] {
 	const base = [24, 72, 168, 336];
 	const def = inviteExpiryHours(env);
-	const all = [...new Set([...base, def])].sort((a, b) => a - b);
+	const all = [...new Set([...base, def, ...extra])].sort((a, b) => a - b);
 	return all.map((h) => ({ hours: h, label: h % 24 === 0 ? `${h / 24} day${h === 24 ? '' : 's'}` : `${h} hour${h === 1 ? '' : 's'}` }));
 }
 
-export const PASSWORD_MIN = 12;
+/** Minimum length for every account (Kollin's choice, 2026-12-04; NIST SP 800-63B-4's floor with blocklist checks). */
+export const PASSWORD_MIN = 8;
+/** Minimum length when the account also uses two-factor sign-in (the same today). */
+export const PASSWORD_MIN_MFA = 8;
 export const PASSWORD_MAX = 256;

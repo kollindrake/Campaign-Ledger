@@ -4,7 +4,7 @@ import { db, mutate } from '#lib/server/store';
 import { primaryCampaign } from '#lib/server/instance';
 import { accountProblems, audit, ensureAuthTables, normEmail, normUsername, gameMasterExists, setupClaim, syncMembership } from '#lib/server/auth/accounts';
 import { gmSetupEnabled } from '#lib/server/auth/config';
-import { hashPassword, passwordProblem } from '#lib/server/auth/password';
+import { hashPassword, minLength, passwordProblem } from '#lib/server/auth/password';
 import { limits, waitMessage } from '#lib/server/auth/rate-limit';
 import { clientIp } from '#lib/server/auth/request';
 import { newId } from '#lib/server/auth/tokens';
@@ -33,7 +33,8 @@ export const load = ({ locals }) => {
 		campaign: primaryCampaign(data)?.name ?? 'Campaign Ledger',
 		closed: gameMasterExists(data),
 		signedIn: !!locals.user,
-		claimName: claim?.name ?? null
+		claimName: claim?.name ?? null,
+		minLength: minLength()
 	};
 };
 
@@ -52,7 +53,7 @@ export const actions = {
 		const name = claim?.name ?? values.username;
 		const errors = accountProblems(data, { username: values.username, email: values.email, name }, claim?.id);
 		const password = String(form.get('password') ?? '');
-		const p = passwordProblem(password, String(form.get('confirm') ?? ''), values.username);
+		const p = passwordProblem(password, String(form.get('confirm') ?? ''), { username: values.username, email: values.email, name });
 		if (p) errors[p.includes("don't match") ? 'confirm' : 'password'] = p;
 		if (Object.keys(errors).length) return fail(400, { values, errors, error: null });
 

@@ -91,10 +91,10 @@
 
 <svelte:head><title>Accounts · Configuration · {data.campaignName}</title></svelte:head>
 
-{#snippet expirySelect(id: string)}
+{#snippet expirySelect(id: string, def: number = data.expiry.default)}
 	<label class="inline" for={id}>Link valid for</label>
 	<select {id} name="hours">
-		{#each data.expiry.choices as c (c.hours)}<option value={c.hours} selected={c.hours === data.expiry.default}>{c.label}</option>{/each}
+		{#each data.expiry.choices as c (c.hours)}<option value={c.hours} selected={c.hours === def}>{c.label}</option>{/each}
 	</select>
 {/snippet}
 
@@ -201,7 +201,7 @@
 				<tbody>
 					{#each rows as u (u.id)}
 						<tr class:open={managing === u.id} class:disabled={u.status === 'disabled'}>
-							<td data-label="Username"><span class="user-cell"><UserAvatar user={u.avatar} size={30} decorative /><strong>{u.username}</strong>{#if u.self}<span class="chip">You</span>{/if}</span></td>
+							<td data-label="Username"><span class="user-cell"><UserAvatar user={u.avatar} size={30} decorative /><strong>{u.username}</strong>{#if u.self}<span class="chip">You</span>{/if}{#if u.mfa}<span class="chip" title="Uses two-factor sign-in">2FA</span>{/if}</span></td>
 							<td data-label="Display Name">{u.name}</td>
 							<td data-label="Email" class="email">{u.email || '—'}</td>
 							<td data-label="Role"><span class="chip role-{u.role}" class:accent={u.role === 'game_master'}>{roleLabel(u.role)}</span></td>
@@ -267,8 +267,18 @@
 											{#if u.status === 'active'}
 												<form method="POST" action="?/reset" class="op" use:enhance={keep}>
 													<input type="hidden" name="id" value={u.id} />
-													{@render expirySelect(`u-${u.id}-rhours`)}
+													{@render expirySelect(`u-${u.id}-rhours`, data.expiry.resetDefault)}
 													<button class="btn small">{u.invite ? 'New password reset link' : 'Reset password'}</button>
+												</form>
+											{/if}
+											{#if u.mfa && !u.self}
+												<form method="POST" action="?/resetMfa" class="op" use:enhance={keep}>
+													<input type="hidden" name="id" value={u.id} />
+													{#if data.needPassword}
+														<label class="inline" for="u-{u.id}-gmpw">Your password</label>
+														<input id="u-{u.id}-gmpw" name="current" type="password" autocomplete="current-password" required />
+													{/if}
+													<button class="btn small">Reset two-factor sign-in</button>
 												</form>
 											{/if}
 											<div class="op-row">

@@ -2,7 +2,7 @@ import { error } from '@sveltejs/kit';
 import { realRoleIn, roleIn, visibleEntries } from '#lib/server/access';
 import { sidebarTree } from '#lib/server/directory';
 import { readMode } from '#lib/server/view-mode';
-import { db } from '#lib/server/store';
+import { db, mutate } from '#lib/server/store';
 import { bookmarksFor, navFor } from '#lib/server/views';
 import { timeAgo } from '#lib/time';
 import { draftFor, publishedTheme, stylesheetFor } from '#lib/server/themes';
@@ -58,6 +58,19 @@ export const load = ({ params, locals, cookies, url }) => {
 		relationCount: relationsFor(data, viewer, campaign).length,
 		navCollapsed: cookies.get('ledger_nav') === 'collapsed',
 		theme: { css, banner: theme.banner, preview },
+		// shown once after signing in (failed attempts since the last sign-in)
+		signInNotice: takeNotice(locals.sessionId),
 		foundry: { connected: hasMockWorld(campaign) }
 	};
 };
+
+function takeNotice(sessionId: string | null): string | null {
+	const s = sessionId ? (db().sessions ?? []).find((x) => x.id === sessionId) : undefined;
+	if (!s?.notice) return null;
+	const notice = s.notice;
+	mutate((d) => {
+		const x = d.sessions.find((y) => y.id === sessionId);
+		if (x) x.notice = null;
+	});
+	return notice;
+}

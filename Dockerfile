@@ -25,6 +25,7 @@ FROM ${NODE_IMAGE} AS runtime
 ENV NODE_ENV=production \
     PORT=3000 \
     LEDGER_UPLOADS=/data/uploads \
+    LEDGER_KEY_FILE=/data/keys/secret.key \
     LEDGER_BACKUP_DIR=/backups
 WORKDIR /app
 COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules
@@ -32,7 +33,7 @@ COPY --from=build --chown=node:node /app/build ./build
 COPY --from=build --chown=node:node /app/build-cli ./build-cli
 COPY --chown=node:node package.json ./
 COPY --chown=node:node scripts/start.js ./scripts/start.js
-RUN mkdir -p /data/uploads /backups && chown -R node:node /data /backups
+RUN mkdir -p /data/uploads /data/keys /backups && chown -R node:node /data /backups
 # Run as the unprivileged "node" user (uid 1000) from the base image.
 USER node
 VOLUME ["/data"]

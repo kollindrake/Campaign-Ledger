@@ -86,6 +86,7 @@ export const CONFIG_CATEGORIES: ConfigCategory[] = [
 		tabs: [
 			{ id: 'accounts', label: 'Accounts', icon: 'users', access: 'users' },
 			{ id: 'permissions', label: 'Permissions', icon: 'shield', access: 'users' },
+			{ id: 'security', label: 'Security', icon: 'shield', access: 'users' },
 			{ id: 'audit-log', label: 'Audit Log', icon: 'clock', access: 'audit' }
 		]
 	},

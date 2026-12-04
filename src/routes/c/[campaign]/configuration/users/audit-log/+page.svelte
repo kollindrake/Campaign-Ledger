@@ -18,7 +18,21 @@
 		'invitation.regenerated': 'Invitation regenerated',
 		'invitation.revoked': 'Invitation revoked',
 		'password.reset.started': 'Password reset started',
-		'password.reset.completed': 'Password reset completed'
+		'password.reset.completed': 'Password reset completed',
+		'password.changed': 'Password changed',
+		'auth.signed-in': 'Signed in',
+		'auth.signed-out': 'Signed out',
+		'auth.failed': 'Failed sign-in attempt',
+		'auth.locked': 'Sign-in paused for an account',
+		'auth.address-locked': 'Sign-in paused for an address',
+		'session.revoked': 'Session signed out',
+		'session.revoked-others': 'Other sessions signed out',
+		'mfa.enabled': 'Two-factor turned on',
+		'mfa.disabled': 'Two-factor turned off',
+		'mfa.reset': 'Two-factor reset',
+		'mfa.recovery-used': 'Recovery code used',
+		'mfa.recovery-regenerated': 'Recovery codes regenerated',
+		'security.settings-changed': 'Security settings changed'
 	};
 </script>
 
@@ -27,7 +41,7 @@
 <div class="page">
 	<p class="kicker">User Management</p>
 	<h1>Audit Log</h1>
-	<p class="lede">The last 100 account and sign-in administration events, newest first. Each one names who did it and their role at the time.</p>
+	<p class="lede">The last 100 account, sign-in and security events, newest first. Each one names who did it and their role at the time.</p>
 
 	{#if data.auditLog.length}
 		<ol class="audit">
@@ -35,7 +49,7 @@
 				<li>
 					<time datetime={a.at} title={exactTime(a.at)}>{timeAgo(a.at)}</time>
 					<span><strong>{ACTION_LABEL[a.action] ?? a.action}</strong>{a.target ? `: ${a.target}` : ''}{a.detail ? ` (${a.detail})` : ''}</span>
-					<span class="by">by {#if a.actorAvatar}<UserAvatar user={a.actorAvatar} size={18} decorative />{/if}{a.actor}</span>
+					<span class="by">by {#if a.actorAvatar}<UserAvatar user={a.actorAvatar} size={18} decorative />{/if}{a.actor}{#if a.ip}<span class="ip"> · {a.ip}</span>{/if}</span>
 				</li>
 			{/each}
 		</ol>

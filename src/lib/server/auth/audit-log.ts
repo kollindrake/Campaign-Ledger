@@ -19,6 +19,7 @@ export function auditRows(data: LedgerData, limit = 100) {
 			actor: a.actorId ? actorLabel(a.actorName ?? nameOf(a.actorId), a.actorRole) : 'System',
 			actorAvatar: a.actorId ? avatarFor(data, a.actorId, a.actorName ?? nameOf(a.actorId)) : null,
 			target: a.targetId ? (a.targetName ?? nameOf(a.targetId)) : '',
-			detail: a.detail
+			detail: a.detail,
+			ip: a.ip
 		}));
 }

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import AuthPage from '#lib/components/auth/AuthPage.svelte';
+	import PasswordInput from '#lib/components/auth/PasswordInput.svelte';
 
 	let { data, form } = $props();
 	let busy = $state(false);
@@ -8,7 +9,8 @@
 		setup: 'Game Master account created. Sign in to continue.',
 		activated: 'Your account is ready. Sign in with your new password.',
 		reset: 'Your password was changed. Sign in with the new one.',
-		signedout: 'You are signed out.'
+		signedout: 'You are signed out.',
+		mfa: 'That sign-in took too long or had too many wrong codes. Sign in again.'
 	};
 	const notice = $derived(data.notice ? notices[data.notice] : null);
 </script>
@@ -35,7 +37,7 @@
 		</div>
 		<div class="field">
 			<label for="password">Password</label>
-			<input id="password" name="password" type="password" autocomplete="current-password" required aria-invalid={!!form?.error} aria-describedby={form?.error ? 'login-error' : undefined} />
+			<PasswordInput id="password" name="password" invalid={!!form?.error} describedby={form?.error ? 'login-error' : undefined} />
 		</div>
 		{#if form?.error}<p class="error" id="login-error" role="alert">{form.error}</p>{/if}
 		<button class="btn primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>

@@ -4,6 +4,17 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Added: account security (phase II, part 1)
+**Data version 14** and **schema migration `0007_account_security`** (three new tables: `user_mfa`, `auth_throttles`, `security_settings`). Accounts, passwords and sessions are kept. See docs/authentication.md.
+- **Two-factor sign-in** with any authenticator app (TOTP): QR code or typed key, confirmed with a code, 10 single-use recovery codes. Secrets are encrypted with AES-256-GCM (`LEDGER_SECRET_KEY`, or a key file in the new `keys` volume: back it up); recovery codes are stored as hashes. Required or optional per role; **Game Masters are required by default** and set it up at their next request. Game Masters can reset an account's two-factor from Accounts.
+- **Your account** gets Profile, Security, Sessions and Preferences tabs: display name, avatar, password change (current password required, other sessions signed out), two-factor, recovery codes, recent security activity, every signed-in session with device, address, times and status (sign out one or all others), and sign-in preferences (stay signed in; failed-attempt notice after signing in).
+- **Passwords:** at least 8 characters, passphrases welcome, no composition rules or forced changes; the 20,000 most common passwords, the username, name, email, repeats and keyboard runs are refused (`PASSWORD_BLOCKLIST_FILE` adds more). Show/hide on every password field.
+- **Sign-in limits that survive restarts** and grow: an account pauses for 1, 5, 15, then 60 minutes after each 5 failures, an address after each 20; pauses always expire. Same generic message for every failure.
+- **Sessions** end after inactivity (default 7 days) or the longest-session limit (default 14 days).
+- **Configuration → User Management → Security**: two-factor by role, session limits, invitation and reset link lifetimes, audit retention.
+- **Audit log** records sign-ins, sign-outs, failures, pauses, session sign-outs, password changes, two-factor and settings changes, with the address; never passwords, codes, secrets or tokens. Retention is configurable (default 365 days, at most 20,000 events).
+- `scripts/verify-security.mjs` Playwright journey; `scripts/verify-auth.mjs` updated for two-factor.
+
 ### Added: world maps (phases 1 and 2)
 **Data version 13** and **schema migration `0006_maps`** (four new tables: `maps`, `map_folders`, `map_marker_categories`, `map_markers`). See docs/maps.md.
 - **Maps** in the sidebar. Game Masters (and Assistant Game Masters, unless switched off under Map permissions) create, edit, duplicate, archive and delete maps; upload map images (PNG, JPEG, WebP, GIF up to 24 MB, stored with the other uploads); nest maps in map categories; set the default map; choose the map type (world, regional, settlement, interior, dungeon, hex), scale, grid and pan and zoom limits; and control who can see each map.

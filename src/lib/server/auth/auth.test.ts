@@ -55,9 +55,9 @@ describe('passwords', () => {
 		expect(needsRehash('$argon2id$v=19$m=4096,t=1,p=1$aaaa$bbbb')).toBe(true);
 	});
 	it('checks length, confirmation and username reuse', () => {
-		expect(passwordProblem('short', 'short')).toMatch(/at least 12/);
+		expect(passwordProblem('short', 'short')).toMatch(/at least 8/);
 		expect(passwordProblem('long enough pass', 'long enough pasS')).toMatch(/don't match/);
-		expect(passwordProblem('pippippippip', 'pippippippip', 'pippippippip')).toMatch(/username/);
+		expect(passwordProblem('pipthemouse', 'pipthemouse', 'pipthemouse')).toMatch(/username/);
 		expect(passwordProblem('long enough pass', 'long enough pass', 'pip')).toBeNull();
 	});
 });
@@ -378,7 +378,7 @@ describe('PostgreSQL upgrade to Game Master roles', () => {
 				}
 				await setDataVersion(trx, 10);
 			});
-			expect(await migrateSchema(db)).toEqual(['0005_gm_roles', '0006_maps']);
+			expect(await migrateSchema(db)).toEqual(['0005_gm_roles', '0006_maps', '0007_account_security']);
 			expect(await upgradeStoredData(db)).toBe(10);
 			const back = (await loadLedger(db))!.data;
 			expect(back.users.find((u) => u.id === 'u-a')).toMatchObject({ systemRole: 'game_master', status: 'active' });

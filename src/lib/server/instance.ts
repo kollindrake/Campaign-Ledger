@@ -93,7 +93,10 @@ export function createBlank(opts: BlankOptions = {}): LedgerData {
 		maps: [],
 		mapFolders: [],
 		mapMarkerCategories: starterCategories(campaign.worldId, now),
-		mapMarkers: []
+		mapMarkers: [],
+		mfa: [],
+		authThrottles: [],
+		securitySettings: []
 	};
 }
 
@@ -126,7 +129,7 @@ export function keepOneCampaign(data: LedgerData, slug: string): LedgerData | nu
 			continue;
 		}
 		// account rows follow their account
-		if (key === 'credentials' || key === 'invitations' || key === 'sessions') {
+		if (key === 'credentials' || key === 'invitations' || key === 'sessions' || key === 'mfa') {
 			out[key] = (value as Row[]).filter((r) => userIds.has(r.userId as string));
 			continue;
 		}

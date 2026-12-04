@@ -3,14 +3,19 @@ import { db, mutate } from '#lib/server/store';
 import { primaryCampaign } from '#lib/server/instance';
 import { findByLogin, gameMasterExists, normUsername } from '#lib/server/auth/accounts';
 import { gmSetupEnabled } from '#lib/server/auth/config';
+import { mfaEnabled } from '#lib/server/auth/mfa';
 import { burnVerify, hashPassword, needsRehash, verifyPassword } from '#lib/server/auth/password';
-import { limits, waitMessage } from '#lib/server/auth/rate-limit';
+import { limits } from '#lib/server/auth/rate-limit';
 import { clientIp, safeNext } from '#lib/server/auth/request';
-import { endSession, SESSION_COOKIE, sessionCookieOptions, startSession } from '#lib/server/auth/sessions';
+import { endSession, SESSION_COOKIE } from '#lib/server/auth/sessions';
+import { completeSignIn, endChallenge, noteFailure, signInWait, startChallenge } from '#lib/server/auth/signin';
+import { waitMessage } from '#lib/server/auth/throttle';
 import { statusOf } from '#lib/server/auth/permissions';
 
-// Sign in with username (or email) and password. The same message answers
-// an unknown account and a wrong password, and both take the same time.
+// Sign in with username (or email) and password; accounts with two-factor
+// go on to /login/mfa. The same message answers an unknown account and a
+// wrong password, both take the same time, and both count towards the same
+// progressive limits (see #lib/server/auth/throttle).
 
 export const load = ({ locals, url }) => {
 	if (locals.user) redirect(303, safeNext(url.searchParams.get('next')));
@@ -37,29 +42,27 @@ export const actions = {
 		const values = { login };
 
 		const data = db();
-		const user = findByLogin(data, login);
-		// failures count per account, whether it was named by username or email
-		const key = user ? `u:${user.id}` : `l:${login}`;
-		const waitIp = limits.loginIp.hit(ip);
-		const waitAccount = limits.loginAccount.blocked(key);
-		if (waitIp || waitAccount) return fail(429, { values, error: waitMessage(waitIp || waitAccount) });
+		const user = findByLogin(data, login) ?? null;
+		const waitVolume = limits.loginIp.hit(ip);
+		const wait = waitVolume || signInWait(data, { user, login, ip });
+		if (wait) return fail(429, { values, error: waitMessage(wait) });
 		if (!login || !password) return fail(400, { values, error: 'Enter your username and password.' });
 
 		const cred = user && (data.credentials ?? []).find((c) => c.userId === user.id);
 		if (!user || !cred) {
 			await burnVerify(password);
-			limits.loginAccount.hit(key);
+			// a pending account (no password yet) counts like a known one
+			mutate((d) => noteFailure(d, { user, login, ip, what: 'unknown account or no password' }));
 			return fail(400, { values, error: MISMATCH });
 		}
 		if (!(await verifyPassword(password, cred.passwordHash))) {
-			limits.loginAccount.hit(key);
+			mutate((d) => noteFailure(d, { user, ip, what: 'wrong password' }));
 			return fail(400, { values, error: MISMATCH });
 		}
 		// the password was right: now it's safe to say why the account can't sign in
 		const fresh = db().users.find((u) => u.id === user.id);
 		if (!fresh || statusOf(fresh) === 'disabled') return fail(403, { values, error: 'This account is disabled. Contact your Game Master.' });
 		if (statusOf(fresh) !== 'active') return fail(403, { values, error: 'This account is not activated yet. Use the invitation link from your Game Master.' });
-		limits.loginAccount.reset(key);
 
 		if (needsRehash(cred.passwordHash)) {
 			const h = await hashPassword(password);
@@ -70,8 +73,12 @@ export const actions = {
 		}
 		// a new session id on every sign-in (no fixation); end any old one in this browser
 		endSession(cookies.get(SESSION_COOKIE));
-		const { token, maxAge } = startSession(fresh, { ip, userAgent: request.headers.get('user-agent') });
-		cookies.set(SESSION_COOKIE, token, sessionCookieOptions(url, maxAge));
+		if (mfaEnabled(db(), fresh.id)) {
+			startChallenge(cookies, url, fresh.id, next);
+			redirect(303, '/login/mfa');
+		}
+		endChallenge(cookies);
+		completeSignIn(event, fresh, 'password');
 		redirect(303, next);
 	}
 };

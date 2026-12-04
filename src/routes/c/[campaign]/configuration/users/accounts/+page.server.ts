@@ -15,7 +15,11 @@ import {
 	syncMembership,
 	wouldRemoveLastGameMaster
 } from '#lib/server/auth/accounts';
-import { expiryChoices, inviteExpiryHours } from '#lib/server/auth/config';
+import { expiryChoices } from '#lib/server/auth/config';
+import { mfaEnabled, removeMfa } from '#lib/server/auth/mfa';
+import { securityPolicy } from '#lib/server/auth/policy';
+import { confirmIdentity, needsPassword } from '#lib/server/auth/signin';
+import { db } from '#lib/server/store';
 import { issueInvitation, openInvitation, revokeInvitations } from '#lib/server/auth/invitations';
 import { can, isRole, ROLE_LABEL, ROLES, STATUS_LABEL, statusOf, systemRoleOf } from '#lib/server/auth/permissions';
 import { clientIp } from '#lib/server/auth/request';
@@ -54,6 +58,7 @@ export const load = ({ params, locals }) => {
 			createdAt: u.createdAt ?? null,
 			lastLoginAt: u.lastLoginAt ?? null,
 			hasPassword: hasPassword(data, u.id),
+			mfa: mfaEnabled(data, u.id),
 			invite: inv ? { purpose: inv.purpose, expiresAt: inv.expiresAt } : null,
 			self: u.id === locals.viewer.id
 		};
@@ -62,7 +67,8 @@ export const load = ({ params, locals }) => {
 		users,
 		roles: ROLES.map((id) => ({ id, label: ROLE_LABEL[id] })),
 		statuses: Object.entries(STATUS_LABEL).map(([id, label]) => ({ id, label })),
-		expiry: { choices: expiryChoices(), default: inviteExpiryHours() },
+		expiry: { choices: choices(), default: securityPolicy(data).inviteHours, resetDefault: securityPolicy(data).resetHours },
+		needPassword: needsPassword(locals),
 		campaignName: campaign.name
 	};
 };
@@ -77,9 +83,14 @@ async function begin(event: Ev) {
 }
 
 const roleOf = (v: FormDataEntryValue | null): SystemRole | null => (isRole(v) ? v : null);
-const hoursOf = (v: FormDataEntryValue | null) => {
+const choices = () => {
+	const p = securityPolicy(db());
+	return expiryChoices(process.env, [p.inviteHours, p.resetHours]);
+};
+const hoursOf = (v: FormDataEntryValue | null, purpose: 'activate' | 'reset' = 'activate') => {
 	const n = Number(v);
-	return expiryChoices().some((c) => c.hours === n) ? n : inviteExpiryHours();
+	const p = securityPolicy(db());
+	return choices().some((c) => c.hours === n) ? n : purpose === 'reset' ? p.resetHours : p.inviteHours;
 };
 const linkFor = (event: Ev, token: string) => `${event.url.origin}/invite/${token}`;
 
@@ -173,7 +184,7 @@ export const actions = {
 
 	reset: async (event) => {
 		const { form, actor, ip } = await begin(event);
-		const hours = hoursOf(form.get('hours'));
+		const hours = hoursOf(form.get('hours'), 'reset');
 		const res = mutate((data) => {
 			const u = target(data, form.get('id'));
 			if (!u) return { error: 'That account no longer exists.' };
@@ -187,6 +198,31 @@ export const actions = {
 			message: `Password reset link for ${res.user.name}. Their current password keeps working until they use it.`,
 			link: { userId: res.user.id, name: res.user.name, url: linkFor(event, res.token), expiresAt: res.expiresAt, purpose: 'reset' as const }
 		};
+	},
+
+	/**
+	 * Reset two-factor for someone who lost their phone and recovery codes.
+	 * The Game Master confirms their own password first; the account is
+	 * signed out everywhere and, if its role requires two-factor, sets it up
+	 * again at its next sign-in. Not for your own account (use Your account →
+	 * Security).
+	 */
+	resetMfa: async (event) => {
+		const { form, actor, ip } = await begin(event);
+		const id = String(form.get('id') ?? '');
+		if (id === actor.id) return fail(400, { error: 'Manage your own two-factor sign-in from Your account → Security.', mfaFor: id });
+		const who = await confirmIdentity(event, form);
+		if (!who.ok) return fail(400, { error: who.error, mfaFor: id });
+		const res = mutate((data) => {
+			const u = target(data, id);
+			if (!u) return { error: 'That account no longer exists.' };
+			if (!removeMfa(data, u.id)) return { error: `${u.name} doesn't use two-factor sign-in.` };
+			const n = revokeSessions(data, u.id);
+			audit(data, { actor, action: 'mfa.reset', target: u, detail: n ? `signed out of ${n} session${n === 1 ? '' : 's'}` : '', ip });
+			return { message: `Two-factor sign-in reset for ${u.name}. They sign in with their password${securityPolicy(data).mfa[systemRoleOf(u)] === 'required' ? ' and set up a new authenticator straight away' : ''}.` };
+		});
+		if ('error' in res) return fail(400, { error: res.error, mfaFor: id });
+		return { message: res.message };
 	},
 
 	revoke: async (event) => {
