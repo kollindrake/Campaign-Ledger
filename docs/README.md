@@ -13,6 +13,7 @@ Start with the [README](../README.md) to run the app, [CONTRIBUTING](../CONTRIBU
 - [Worlds](worlds.md) and [world architecture](architecture/world-architecture.md)
 - [Knowledge management](knowledge.md): relationship types, wikilinks and embeds, page history, templates, search.
 - [Markdown editing](markdown.md)
+- [World maps](maps.md): interactive maps, markers, marker categories, permissions.
 - [Worldbuilding](worldbuilding.md): timelines, calendars, properties and kits, webhooks.
 - [Homepage builder](homepage.md)
 - [Appearance and themes](appearance.md)

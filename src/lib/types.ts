@@ -502,6 +502,8 @@ export interface Campaign {
 	homepage?: CampaignHomepage;
 	/** World encyclopedia directory (optional; off when missing). */
 	directory?: WorldDirectory;
+	/** World map settings (data version 13; missing means the defaults). */
+	maps?: CampaignMapSettings;
 }
 
 export interface Bookmark {
@@ -544,6 +546,11 @@ export interface LedgerData {
 	invitations: Invitation[];
 	sessions: AuthSession[];
 	auditLog: AuditEvent[];
+	// ---- added in data version 13 (world maps) ----
+	maps: LedgerMap[];
+	mapFolders: MapFolder[];
+	mapMarkerCategories: MapMarkerCategory[];
+	mapMarkers: MapMarker[];
 }
 
 export interface TemplateField extends PropertyConfig {
@@ -1184,4 +1191,126 @@ export interface WorldDirectory {
 	showInSidebar: boolean;
 	/** sibling order is array order */
 	categories: DirectoryCategory[];
+}
+
+// ---------- world maps (data version 13) ----------
+// Image-based maps of the world, with markers that link to entries. Maps,
+// folders, marker categories and markers are world-level rows (campaignId
+// null means shared by every campaign of the world), like entries. Marker
+// positions are normalized (0..1 of the image width and height), so they stay
+// put when the image is replaced by a larger or smaller copy. Visibility is
+// decided on the server in #lib/server/maps/access. See docs/maps.md.
+
+export type MapKind = 'world' | 'region' | 'settlement' | 'interior' | 'dungeon' | 'hex';
+export type MapGridType = 'none' | 'square' | 'hex';
+
+export interface MapImage {
+	/** content-hash file name in the map asset store (#lib/server/maps/assets) */
+	file: string;
+	/** natural size in pixels, read from the file on upload */
+	width: number;
+	height: number;
+	bytes: number;
+	/** small preview for map lists (made in the browser on upload); null = use the image */
+	thumb: string | null;
+}
+
+export interface MapGrid {
+	type: MapGridType;
+	/** cell width as a fraction of the image width (0.005..0.5) */
+	size: number;
+	/** hex grids: flat-topped or pointy-topped */
+	orientation: 'flat' | 'pointy';
+	color: string;
+	/** 0..1 */
+	opacity: number;
+	/** shown when the map opens (viewers can still toggle it) */
+	visible: boolean;
+}
+
+export interface LedgerMap {
+	id: string;
+	worldId: string;
+	/** null: world-level, shared by every campaign in the world */
+	campaignId: string | null;
+	/** map category (folder); null = top level */
+	folderId: string | null;
+	name: string;
+	summary: string;
+	kind: MapKind;
+	image: MapImage | null;
+	visibility: Visibility;
+	/** what the full image width measures, e.g. 1200 miles; null = no scale */
+	scale: { across: number; unit: string } | null;
+	/** how far the map may be panned past its edges (fraction of its size) and the zoom range relative to "fit" */
+	bounds: { padding: number; minZoom: number; maxZoom: number };
+	grid: MapGrid;
+	/** position among siblings in its folder */
+	order: number;
+	archivedAt: string | null;
+	createdAt: string;
+	updatedAt: string;
+	updatedBy: string;
+}
+
+/** A map category: nested folders that organise maps. */
+export interface MapFolder {
+	id: string;
+	worldId: string;
+	parentId: string | null;
+	name: string;
+	order: number;
+	createdAt: string;
+	updatedAt: string;
+}
+
+/** A kind of marker (Settlements, Quests…): its default icon and colour, shown in the legend and filters. */
+export interface MapMarkerCategory {
+	id: string;
+	worldId: string;
+	name: string;
+	description: string;
+	icon: string;
+	color: string;
+	order: number;
+	createdAt: string;
+	updatedAt: string;
+}
+
+export interface MapMarkerProperty {
+	name: string;
+	value: string;
+}
+
+export interface MapMarker {
+	id: string;
+	worldId: string;
+	campaignId: string | null;
+	mapId: string;
+	/** normalized position: 0 = left/top edge, 1 = right/bottom edge */
+	x: number;
+	y: number;
+	/** shown to everyone who can see the marker; empty falls back to the linked entry's name for viewers who can see it */
+	name: string;
+	description: string;
+	/** overrides the category's icon / colour */
+	icon: string | null;
+	color: string | null;
+	/** uploaded image (map asset store) */
+	image: string | null;
+	entryId: string | null;
+	categoryId: string | null;
+	tags: string[];
+	properties: MapMarkerProperty[];
+	visibility: Visibility;
+	createdAt: string;
+	updatedAt: string;
+	updatedBy: string;
+}
+
+export interface CampaignMapSettings {
+	/** opened from the sidebar's Maps link and the dashboard */
+	defaultMapId: string | null;
+	/** Assistant Game Masters may create, edit and delete maps and markers */
+	assistantsManage: boolean;
 }

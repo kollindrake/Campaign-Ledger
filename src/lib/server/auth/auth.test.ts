@@ -371,13 +371,14 @@ describe('PostgreSQL upgrade to Game Master roles', () => {
 			await db.transaction().execute(async (trx) => {
 				await sql`set constraints all deferred`.execute(trx);
 				for (const spec of TABLES) {
-					const columns = have.get(spec.table)!;
+					const columns = have.get(spec.table);
+					if (!columns) continue; // added by a later schema migration
 					const rows = spec.rows(v10).map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => columns.has(k)).map(([k, v]) => [k, k === 'doc' ? JSON.stringify(v) : k === 'system_role' && v === 'game_master' ? 'admin' : v])));
 					if (rows.length) await trx.insertInto(spec.table as never).values(rows as never).execute();
 				}
 				await setDataVersion(trx, 10);
 			});
-			expect(await migrateSchema(db)).toEqual(['0005_gm_roles']);
+			expect(await migrateSchema(db)).toEqual(['0005_gm_roles', '0006_maps']);
 			expect(await upgradeStoredData(db)).toBe(10);
 			const back = (await loadLedger(db))!.data;
 			expect(back.users.find((u) => u.id === 'u-a')).toMatchObject({ systemRole: 'game_master', status: 'active' });

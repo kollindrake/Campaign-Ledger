@@ -85,7 +85,8 @@ describe('stored avatars', () => {
 		expect(up.version).toBe(12);
 		expect(up.users[0].avatar).toEqual({ ...defaultAvatarPrefs('u-a'), image: null });
 		expect(up.users[1].avatar).toBe(chosen);
-		expect(CURRENT_VERSION).toBe(12);
+		// later versions (13: world maps) build on it
+		expect(CURRENT_VERSION).toBeGreaterThanOrEqual(12);
 	});
 
 	it('the demo seed and migrated data have avatars on every account', () => {

@@ -121,6 +121,11 @@
 					{#if relationCount}<span class="count label">{relationCount}</span>{/if}
 				</a>
 			</li>
+			<li>
+				<a class="ledger-nav-link" href="{base}/maps" aria-current={path.startsWith(`${base}/maps`) ? 'page' : undefined} title={rail ? 'Maps' : undefined}>
+					<Icon name="map" /><span class="label">Maps</span>
+				</a>
+			</li>
 			<!-- Session logs sit with the main links, no heading of their own -->
 			{#each nav.filter((g) => g.id === 'sessions').flatMap((g) => g.items) as item (item.kind)}
 				<li>
