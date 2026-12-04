@@ -5,14 +5,20 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 ## Unreleased
 
 ### Added: world maps (phases 1 and 2)
-**Data version 12** and **schema migration `0006_maps`** (four new tables: `maps`, `map_folders`, `map_marker_categories`, `map_markers`). See docs/maps.md.
+**Data version 13** and **schema migration `0006_maps`** (four new tables: `maps`, `map_folders`, `map_marker_categories`, `map_markers`). See docs/maps.md.
 - **Maps** in the sidebar. Game Masters (and Assistant Game Masters, unless switched off under Map permissions) create, edit, duplicate, archive and delete maps; upload map images (PNG, JPEG, WebP, GIF up to 24 MB, stored with the other uploads); nest maps in map categories; set the default map; choose the map type (world, regional, settlement, interior, dungeon, hex), scale, grid and pan and zoom limits; and control who can see each map.
 - **Interactive viewer** built on Leaflet with the uploaded image only (no map services): pan and zoom, full screen, minimap, marker search, square and hex grid overlays, distance measuring, coordinates, legend, category and tag filters, layer controls and marker size. Phone and tablet layouts.
 - **Markers** with name, description, icon, colour, image, linked entry, visibility, normalized coordinates, custom properties, category and tags. Click for a preview of the linked entry with a link to its page. Drag to move.
 - **Marker categories** (Settlements, Locations, Organizations, Encounters, Quests, Travel, Custom to start), editable per world.
 - Every map, marker, linked entry and image is filtered on the server: players never receive GM-only maps, markers or entries, and a GM-only map's image is not served to them.
-- **Upgrade:** version 11 data gets the starter marker categories; nothing else changes. `BODY_SIZE_LIMIT` now defaults to 32 MB so large map images fit.
+- **Upgrade:** version 12 data gets the starter marker categories; nothing else changes. `BODY_SIZE_LIMIT` now defaults to 32 MB so large map images fit.
 - `scripts/verify-maps.mjs` Playwright journey.
+
+### Added: profile avatars
+**Data version 12** (no schema migration: avatar preferences live on each user's doc, `users.doc` in PostgreSQL).
+- **Every account has a generated avatar** from the start: abstract art seeded by the account id (cyrb128 hash into an sfc32 generator), with a style and palette picked from the id. Existing accounts get theirs when the data upgrades to version 12. Drawn as SVG, on the server and in the browser, with no external service. Twelve styles (Geometric, Organic, Monogram, Pixel Mosaic, Strata, Cosmic, Blueprint, Abstract Blocks, Crystal, Minimalist, Ink Splash, Polygonal Mesh) and twelve palettes, adapted from [profile-icon-generator](https://github.com/HenryLok0/profile-icon-generator) by Henry Lok (MIT; the notice is kept in `src/lib/avatar/generate.ts`).
+- **Your profile** (click your name or avatar in the sidebar account box), for every role: live preview, style, palette, primary colour, initials, Randomize, upload a custom image (PNG, JPEG, WebP or GIF up to 2 MB, checked by its bytes, cropped to a square in the browser; stored in the uploads folder), reset to the original avatar, download as PNG or SVG. Uploads are written to the audit log.
+- **Avatars throughout**: the sidebar, User Management, the audit log, the dashboard's Recently edited and roster (the player's account avatar beside the character's portrait, which stays separate), character lists and page history. `UserAvatar.svelte` falls back to the generated art if an image can't load, so an avatar is never empty.
 
 ### Added: one main branch, CI and releases
 - Every earlier feature branch is merged into `main`. New work branches from `develop` (see CONTRIBUTING.md).

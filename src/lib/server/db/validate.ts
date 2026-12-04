@@ -191,7 +191,7 @@ export function validateLedger(data: LedgerData): Issue[] {
 		if (!webhooks.has(d.webhookId)) add('webhook_deliveries', d.id, `webhook ${d.webhookId} does not exist`);
 		if (!['pending', 'success', 'failed'].includes(d.state)) add('webhook_deliveries', d.id, `state "${d.state}" is not valid`);
 	}
-	// world maps (data version 12)
+	// world maps (data version 13)
 	const mapFolders = new Map((data.mapFolders ?? []).map((f) => [f.id, f]));
 	for (const f of data.mapFolders ?? []) {
 		if (!worlds.has(f.worldId)) add('map_folders', f.id, `world ${f.worldId} does not exist`);

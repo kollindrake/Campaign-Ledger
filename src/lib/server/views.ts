@@ -1,4 +1,5 @@
 import { can } from './auth/permissions';
+import { avatarFor, type AvatarRef } from './avatars';
 import { bodyText } from './world-search';
 import { dateFor, relativeDays } from '#lib/calendar';
 import { KINDS, NAV_GROUPS } from '#lib/nav';
@@ -49,6 +50,11 @@ export function segmentsOf(blocks: RichBlock[]): Segment[] {
 	};
 	walk(blocks);
 	return out;
+}
+
+/** A character's player, as an account avatar; null when no (existing) account plays it. */
+export function playerAvatar(data: LedgerData, id: string | undefined): AvatarRef | null {
+	return id && data.users.some((u) => u.id === id) ? avatarFor(data, id) : null;
 }
 
 export function userName(data: LedgerData, id: string | undefined): string | null {
@@ -105,6 +111,7 @@ export function activity(data: LedgerData, viewer: User, campaign: Campaign, lim
 		.map((e) => ({
 			ref: toRef(e),
 			editor: userName(data, e.updatedBy) ?? 'Unknown editor',
+			editorAvatar: avatarFor(data, e.updatedBy, userName(data, e.updatedBy) ?? 'Unknown editor'),
 			updatedAt: e.updatedAt,
 			relatesToFeature: !!campaign.featureId && e.id !== campaign.featureId && refIds(e.body).includes(campaign.featureId)
 		}));
@@ -114,6 +121,8 @@ export interface CharacterRow {
 	ref: EntryRef;
 	title: string | null;
 	player: string | null;
+	/** the player's account avatar (not the character's portrait) */
+	playerAvatar: AvatarRef | null;
 	summary: string;
 }
 
@@ -121,7 +130,7 @@ export function characterRows(data: LedgerData, viewer: User, campaign: Campaign
 	return visibleEntries(data, viewer, campaign)
 		.filter((e) => e.kind === 'character' && (!role || e.character?.role === role))
 		.sort((a, b) => a.name.localeCompare(b.name))
-		.map((e) => ({ ref: toRef(e), title: e.character?.title ?? null, player: userName(data, e.character?.playerId), summary: e.summary }));
+		.map((e) => ({ ref: toRef(e), title: e.character?.title ?? null, player: userName(data, e.character?.playerId), playerAvatar: playerAvatar(data, e.character?.playerId), summary: e.summary }));
 }
 
 export function sessionRows(data: LedgerData, viewer: User, campaign: Campaign) {
@@ -134,7 +143,7 @@ export function sessionRows(data: LedgerData, viewer: User, campaign: Campaign) 
 export function rosterRows(data: LedgerData, viewer: User, campaign: Campaign, ids: string[] | undefined) {
 	const visible = visibleEntries(data, viewer, campaign);
 	const chars = ids ? ids.map((id) => visible.find((e) => e.id === id)).filter((e): e is Entry => !!e) : visible.filter((e) => e.kind === 'character');
-	return chars.map((e) => ({ ref: toRef(e), title: e.character?.title ?? null }));
+	return chars.map((e) => ({ ref: toRef(e), title: e.character?.title ?? null, player: playerAvatar(data, e.character?.playerId) }));
 }
 
 export interface CalendarEventRow {

@@ -89,12 +89,12 @@ beforeEach(() => {
 	store.__setData(data);
 });
 
-describe('data version 12', () => {
-	it('upgrades version 11 data: every world gets the starter marker categories', () => {
+describe('data version 13', () => {
+	it('upgrades version 12 data: every world gets the starter marker categories', () => {
 		const seed = createSeed(Date.parse('2026-12-01T00:00:00Z'));
-		const { maps: _a, mapFolders: _b, mapMarkerCategories: _c, mapMarkers: _d, ...v11 } = seed;
-		const up = migrate({ ...v11, version: 11 } as never)!;
-		expect(up.from).toBe(11);
+		const { maps: _a, mapFolders: _b, mapMarkerCategories: _c, mapMarkers: _d, ...v12 } = seed;
+		const up = migrate({ ...v12, version: 12 } as never)!;
+		expect(up.from).toBe(12);
 		expect(up.data.version).toBe(CURRENT_VERSION);
 		expect(up.data.maps).toEqual([]);
 		expect(up.data.mapMarkers).toEqual([]);
@@ -102,8 +102,8 @@ describe('data version 12', () => {
 		expect(validateLedger(up.data)).toEqual([]);
 	});
 	it('does not add the categories twice', () => {
-		const once = mapsUpgrade({ version: 11, worlds: [{ id: 'w-a' }] });
-		const twice = mapsUpgrade({ ...once, version: 11 });
+		const once = mapsUpgrade({ version: 12, worlds: [{ id: 'w-a' }] });
+		const twice = mapsUpgrade({ ...once, version: 12 });
 		expect((twice.mapMarkerCategories as unknown[]).length).toBe(7);
 	});
 	it('new installs start with the categories and no maps', () => {

@@ -492,7 +492,7 @@ alter table users add constraint users_system_role_check check (system_role in (
 	}
 };
 
-// World maps (data version 12). Maps, map categories (folders) and marker
+// World maps (data version 13). Maps, map categories (folders) and marker
 // categories belong to a world; markers belong to a map and may link to an
 // entry of the same world (and, for a campaign row, the same campaign).
 // Deleting a map deletes its markers.

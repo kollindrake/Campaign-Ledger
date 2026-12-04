@@ -158,7 +158,7 @@ export const TABLES: TableSpec[] = [
 		state: o.state,
 		next_attempt_at: str(o.nextAttemptAt)
 	})),
-	// ---- world maps (schema 0006, data version 12) ----
+	// ---- world maps (schema 0006, data version 13) ----
 	primary('map_folders', 'mapFolders', ['id'], (o) => ({ id: o.id, world_id: o.worldId, parent_id: str(o.parentId), name: o.name ?? '' })),
 	primary('maps', 'maps', ['id'], (o) => ({
 		id: o.id,

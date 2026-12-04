@@ -1,10 +1,11 @@
 <script lang="ts">
 	import Art from '#lib/components/Art.svelte';
+	import UserAvatar from '#lib/components/avatar/UserAvatar.svelte';
 	import SectionHeading from '#lib/components/SectionHeading.svelte';
 	import { page } from '$app/state';
 	import type { EntryRef } from '#lib/types';
 
-	let { id, title, roster }: { id: string; title: string; roster: { ref: EntryRef; title: string | null }[] } = $props();
+	let { id, title, roster }: { id: string; title: string; roster: { ref: EntryRef; title: string | null; player?: { id: string; name: string; src: string } | null }[] } = $props();
 </script>
 
 <section class="roster ledger-roster" aria-labelledby="{id}-h">
@@ -14,7 +15,11 @@
 			{#each roster as r (r.ref.id)}
 				<li>
 					<a class="card ledger-card ledger-roster-card" href="/c/{page.params.campaign}/e/{r.ref.id}">
-						<Art art={r.ref.image} crop="face" class="face" fallback={r.ref.name} />
+						<span class="portrait">
+							<Art art={r.ref.image} crop="face" class="face" fallback={r.ref.name} />
+							<!-- the player's account avatar, kept apart from the character's portrait -->
+							{#if r.player}<span class="player" title="Played by {r.player.name}"><UserAvatar user={r.player} size={30} decorative /><span class="visually-hidden">Played by {r.player.name}</span></span>{/if}
+						</span>
 						<span class="name">{r.ref.name}</span>
 						{#if r.title}<span class="role">{r.title}</span>{/if}
 					</a>
@@ -63,6 +68,20 @@
 	.card:hover {
 		box-shadow: 0 0 0 2px var(--accent);
 		transform: translateY(-2px);
+	}
+	.portrait {
+		position: relative;
+		display: block;
+	}
+	.player {
+		position: absolute;
+		right: 0.4rem;
+		bottom: 0.4rem;
+		display: flex;
+		padding: 2px;
+		border-radius: 50%;
+		background: var(--surface);
+		box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
 	}
 	.card :global(.face) {
 		aspect-ratio: 1;

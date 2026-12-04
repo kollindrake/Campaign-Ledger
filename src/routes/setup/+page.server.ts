@@ -8,6 +8,7 @@ import { hashPassword, passwordProblem } from '#lib/server/auth/password';
 import { limits, waitMessage } from '#lib/server/auth/rate-limit';
 import { clientIp } from '#lib/server/auth/request';
 import { newId } from '#lib/server/auth/tokens';
+import { ensureAvatar } from '#lib/server/avatars';
 
 // Game Master setup. Exists only while GM_SETUP_ENABLED=true (or the old
 // ADMIN_SETUP_ENABLED); otherwise
@@ -64,10 +65,10 @@ export const actions = {
 			let user: User;
 			if (target) {
 				Object.assign(target, { handle: values.username, email: values.email, systemRole: 'game_master', status: 'active' });
-				user = target;
+				user = ensureAvatar(target);
 			} else {
 				user = { id: newId('u'), name, handle: values.username, email: values.email, systemRole: 'game_master', status: 'active', createdAt: now, lastLoginAt: null };
-				d.users.push(user);
+				d.users.push(ensureAvatar(user));
 			}
 			d.credentials = d.credentials.filter((c) => c.userId !== user.id);
 			d.credentials.push({ userId: user.id, passwordHash, updatedAt: now });

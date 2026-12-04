@@ -45,6 +45,22 @@ export interface User {
 	status?: AccountStatus;
 	createdAt?: string;
 	lastLoginAt?: string | null;
+	// ---- added in data version 12 ----
+	/** the account's profile picture: generated-art preferences and an optional uploaded image */
+	avatar?: StoredAvatar | null;
+}
+
+/** Stored on the user doc (users.doc in PostgreSQL). See #lib/avatar/generate for the fields. */
+export interface StoredAvatar {
+	style: string;
+	palette: string;
+	color: string | null;
+	initials: string | null;
+	showInitials: boolean;
+	variant: number;
+	/** uploaded image file in the uploads folder (avatars/<sha256>.<ext>), shown instead of the generated art */
+	image: string | null;
+	updatedAt?: string;
 }
 
 export interface Credential {
@@ -486,7 +502,7 @@ export interface Campaign {
 	homepage?: CampaignHomepage;
 	/** World encyclopedia directory (optional; off when missing). */
 	directory?: WorldDirectory;
-	/** World map settings (data version 12; missing means the defaults). */
+	/** World map settings (data version 13; missing means the defaults). */
 	maps?: CampaignMapSettings;
 }
 
@@ -530,7 +546,7 @@ export interface LedgerData {
 	invitations: Invitation[];
 	sessions: AuthSession[];
 	auditLog: AuditEvent[];
-	// ---- added in data version 12 (world maps) ----
+	// ---- added in data version 13 (world maps) ----
 	maps: LedgerMap[];
 	mapFolders: MapFolder[];
 	mapMarkerCategories: MapMarkerCategory[];
@@ -1173,7 +1189,7 @@ export interface WorldDirectory {
 	categories: DirectoryCategory[];
 }
 
-// ---------- world maps (data version 12) ----------
+// ---------- world maps (data version 13) ----------
 // Image-based maps of the world, with markers that link to entries. Maps,
 // folders, marker categories and markers are world-level rows (campaignId
 // null means shared by every campaign of the world), like entries. Marker

@@ -1,6 +1,6 @@
 import type { MapGrid, MapKind, MapMarkerCategory } from '#lib/types';
 
-// Defaults for world maps, and the data upgrade that adds them (v11 -> v12).
+// Defaults for world maps, and the data upgrade that adds them (v12 -> v13).
 
 export const MAP_KINDS: { id: MapKind; label: string; hint: string }[] = [
 	{ id: 'world', label: 'World map', hint: 'The whole world or a continent' },
@@ -48,7 +48,7 @@ export function starterCategories(worldId: string, now: string): MapMarkerCatego
 type Raw = Record<string, unknown> & { version: number };
 
 /**
- * v11 -> v12: world maps. Four new collections; every world gets the starter
+ * v12 -> v13: world maps. Four new collections; every world gets the starter
  * marker categories. Nothing existing changes (campaigns read missing map
  * settings as the defaults).
  */
@@ -58,7 +58,7 @@ export function mapsUpgrade(d: Raw, now = new Date().toISOString()): Raw {
 	const have = new Set(existing.map((c) => c.worldId));
 	return {
 		...d,
-		version: 12,
+		version: 13,
 		maps: d.maps ?? [],
 		mapFolders: d.mapFolders ?? [],
 		mapMarkerCategories: [...existing, ...worlds.filter((w) => !have.has(w.id)).flatMap((w) => starterCategories(w.id, now))],

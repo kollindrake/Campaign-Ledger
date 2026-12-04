@@ -71,8 +71,8 @@ Everything is decided on the server for each request; the browser never receives
 
 ## Storage
 
-- **Data version 12** adds four collections, and **schema migration `0006_maps`** adds their PostgreSQL tables: `maps`, `map_folders` (map categories), `map_marker_categories` and `map_markers`. Each row keeps the full object in `doc` with projected columns for keys, foreign keys and checks. Markers reference their map (deleting a map deletes its markers), their marker category and, through `(world_id, entry_id)`, an entry of the same world. Maps and markers are world-level rows (`campaign_id` empty), like entries.
-- Upgrading from version 11 adds the starter marker categories to every world and nothing else.
+- **Data version 13** adds four collections, and **schema migration `0006_maps`** adds their PostgreSQL tables: `maps`, `map_folders` (map categories), `map_marker_categories` and `map_markers`. Each row keeps the full object in `doc` with projected columns for keys, foreign keys and checks. Markers reference their map (deleting a map deletes its markers), their marker category and, through `(world_id, entry_id)`, an entry of the same world. Maps and markers are world-level rows (`campaign_id` empty), like entries.
+- Upgrading from version 12 adds the starter marker categories to every world and nothing else.
 - Images are stored with the other uploads, under `uploads/maps/<world id>/`, named by a hash of their content (so the same image uploaded twice is kept once). The type and pixel size come from the file's bytes; SVG is refused. Deleting a map leaves its image file in place (another map may use the same file).
 - A small preview of each map image is made in the browser on upload and used on the Maps page.
 - **Upload size**: the request body limit (`BODY_SIZE_LIMIT`) is now 32 MB by default (`scripts/start.js` and `compose.yaml`), so a 24 MB map image fits. If you set it yourself, keep it above 25 MB.
