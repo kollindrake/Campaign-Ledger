@@ -492,11 +492,76 @@ alter table users add constraint users_system_role_check check (system_role in (
 	}
 };
 
+// World maps (data version 12). Maps, map categories (folders) and marker
+// categories belong to a world; markers belong to a map and may link to an
+// entry of the same world (and, for a campaign row, the same campaign).
+// Deleting a map deletes its markers.
+const m0006: Migration = {
+	async up(db) {
+		await exec(
+			db,
+			`
+create table map_folders (
+	id text primary key,
+	world_id text not null references worlds(id) ${deferred},
+	parent_id text references map_folders(id) ${deferred},
+	name text not null,
+	position integer not null,
+	doc jsonb not null
+);
+create index map_folders_world on map_folders(world_id);
+
+create table maps (
+	id text primary key,
+	world_id text not null references worlds(id) ${deferred},
+	campaign_id text references campaigns(id) ${deferred},
+	folder_id text references map_folders(id) ${deferred},
+	kind text not null check (kind in ('world', 'region', 'settlement', 'interior', 'dungeon', 'hex')),
+	name text not null,
+	visibility text not null check (visibility in ('members', 'gm')),
+	archived_at timestamptz,
+	position integer not null,
+	doc jsonb not null
+);
+create index maps_world on maps(world_id);
+
+create table map_marker_categories (
+	id text primary key,
+	world_id text not null references worlds(id) ${deferred},
+	name text not null,
+	position integer not null,
+	doc jsonb not null
+);
+create index map_marker_categories_world on map_marker_categories(world_id);
+
+create table map_markers (
+	id text primary key,
+	world_id text not null references worlds(id) ${deferred},
+	campaign_id text references campaigns(id) ${deferred},
+	map_id text not null references maps(id) on delete cascade ${deferred},
+	entry_id text,
+	category_id text references map_marker_categories(id) ${deferred},
+	visibility text not null check (visibility in ('members', 'gm')),
+	position integer not null,
+	doc jsonb not null,
+	foreign key (world_id, entry_id) references entries(world_id, id) ${deferred}
+);
+create index map_markers_map on map_markers(map_id);
+create index map_markers_entry on map_markers(entry_id) where entry_id is not null;
+`
+		);
+	},
+	async down(db) {
+		await exec(db, `drop table map_markers; drop table map_marker_categories; drop table maps; drop table map_folders;`);
+	}
+};
+
 /** In code rather than files, so the bundled server and CLI carry them. Names sort in order. */
 export const schemaMigrations: Record<string, Migration> = {
 	'0001_ledger_tables': m0001,
 	'0002_worlds': m0002,
 	'0003_knowledge': m0003,
 	'0004_accounts': m0004,
-	'0005_gm_roles': m0005
+	'0005_gm_roles': m0005,
+	'0006_maps': m0006
 };

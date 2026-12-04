@@ -191,6 +191,40 @@ export function validateLedger(data: LedgerData): Issue[] {
 		if (!webhooks.has(d.webhookId)) add('webhook_deliveries', d.id, `webhook ${d.webhookId} does not exist`);
 		if (!['pending', 'success', 'failed'].includes(d.state)) add('webhook_deliveries', d.id, `state "${d.state}" is not valid`);
 	}
+	// world maps (data version 12)
+	const mapFolders = new Map((data.mapFolders ?? []).map((f) => [f.id, f]));
+	for (const f of data.mapFolders ?? []) {
+		if (!worlds.has(f.worldId)) add('map_folders', f.id, `world ${f.worldId} does not exist`);
+		if (f.parentId) {
+			const p = mapFolders.get(f.parentId);
+			if (!p) add('map_folders', f.id, `parent ${f.parentId} does not exist`);
+			else if (p.worldId !== f.worldId) add('map_folders', f.id, 'parent is in another world');
+		}
+	}
+	const maps = new Map((data.maps ?? []).map((m) => [m.id, m]));
+	for (const m of data.maps ?? []) {
+		scopeOk('maps', m.id, m.worldId, m.campaignId);
+		if (!['world', 'region', 'settlement', 'interior', 'dungeon', 'hex'].includes(m.kind)) add('maps', m.id, `kind "${m.kind}" is not valid`);
+		if (m.folderId) {
+			const f = mapFolders.get(m.folderId);
+			if (!f) add('maps', m.id, `map category ${m.folderId} does not exist`);
+			else if (f.worldId !== m.worldId) add('maps', m.id, 'map category is in another world');
+		}
+	}
+	const markerCats = new Map((data.mapMarkerCategories ?? []).map((c) => [c.id, c]));
+	for (const c of data.mapMarkerCategories ?? []) if (!worlds.has(c.worldId)) add('map_marker_categories', c.id, `world ${c.worldId} does not exist`);
+	for (const mk of data.mapMarkers ?? []) {
+		scopeOk('map_markers', mk.id, mk.worldId, mk.campaignId);
+		const m = maps.get(mk.mapId);
+		if (!m) add('map_markers', mk.id, `map ${mk.mapId} does not exist`);
+		else if (m.worldId !== mk.worldId) add('map_markers', mk.id, 'map is in another world');
+		if (mk.categoryId) {
+			const c = markerCats.get(mk.categoryId);
+			if (!c) add('map_markers', mk.id, `marker category ${mk.categoryId} does not exist`);
+			else if (c.worldId !== mk.worldId) add('map_markers', mk.id, 'marker category is in another world');
+		}
+		entryIn('map_markers', mk.id, mk.worldId, mk.campaignId, 'entryId', mk.entryId, true);
+	}
 	// accounts (data version 10)
 	const emails = new Set<string>();
 	for (const u of data.users) {

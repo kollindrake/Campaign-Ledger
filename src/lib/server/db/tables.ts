@@ -157,6 +157,28 @@ export const TABLES: TableSpec[] = [
 		webhook_id: o.webhookId,
 		state: o.state,
 		next_attempt_at: str(o.nextAttemptAt)
+	})),
+	// ---- world maps (schema 0006, data version 12) ----
+	primary('map_folders', 'mapFolders', ['id'], (o) => ({ id: o.id, world_id: o.worldId, parent_id: str(o.parentId), name: o.name ?? '' })),
+	primary('maps', 'maps', ['id'], (o) => ({
+		id: o.id,
+		world_id: o.worldId,
+		campaign_id: str(o.campaignId),
+		folder_id: str(o.folderId),
+		kind: o.kind,
+		name: o.name ?? '',
+		visibility: o.visibility,
+		archived_at: str(o.archivedAt)
+	})),
+	primary('map_marker_categories', 'mapMarkerCategories', ['id'], (o) => ({ id: o.id, world_id: o.worldId, name: o.name ?? '' })),
+	primary('map_markers', 'mapMarkers', ['id'], (o) => ({
+		id: o.id,
+		world_id: o.worldId,
+		campaign_id: str(o.campaignId),
+		map_id: o.mapId,
+		entry_id: str(o.entryId),
+		category_id: str(o.categoryId),
+		visibility: o.visibility
 	}))
 ];
 
