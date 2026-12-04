@@ -4,6 +4,39 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Added: Docker and Portainer deployment with PostgreSQL
+No data version or schema migration. See DEPLOYMENT.md.
+- **Two independent stacks** for Portainer's web editor: `compose.app.yml` (the app, published image, no build) and `compose.db.yml` (PostgreSQL 17, app account without superuser rights, no host port), joined by the external network `campaign-ledger`; `compose.yml` runs both in one stack with the same names. `compose.yaml` and its one-shot migrate service are gone: the app migrates on start.
+- **Production needs PostgreSQL**: with `NODE_ENV=production` the app checks its settings at start-up (database, `ORIGIN`, `ENCRYPTION_KEY`, formats) and never uses the JSON file. Database from `DATABASE_URL` or `POSTGRES_HOST`/`_PORT`/`_DB`/`_USER`/`_PASSWORD` (`DATABASE_URL` wins).
+- **Start-up sequence**: connect with backoff, writer lock (waits for an old container to stop), migrations (`MIGRATE_ON_START`), schema check, data upgrade, encryption key check (refuses a different key than the database was set up with), then serve. Saves retry connection errors for about 30 seconds.
+- **`/api/health`** (liveness) and **`/api/ready`** (readiness; the Docker health check). `/healthz` still works.
+- **One-time setup code**: creating the Campaign Owner needs the code printed in the server log (or `INITIAL_SETUP_TOKEN`).
+- **New setting names** with the old ones still read: `INITIAL_SETUP_ENABLED` (`GM_SETUP_ENABLED`), `ENCRYPTION_KEY` (`LEDGER_SECRET_KEY`), `DEMO_MODE` (`LEDGER_DEMO`), `UPLOAD_DIR` (`LEDGER_UPLOADS`); new `MAX_UPLOAD_SIZE_MB`, `LOG_LEVEL` (log lines are scrubbed of passwords and keys), `TZ`, `HOST`.
+- **Image**: multi-stage, non-root, read-only filesystem, uploads in `/app/uploads`, no npm in the runtime image, fonts no longer shipped twice; built for amd64 and arm64. **GitHub Actions** (`container.yml`, replacing `release.yml`) publishes `ghcr.io/kollindrake/campaign-ledger` as `dev` (develop), `vX.Y.Z`/`X.Y.Z`/`X.Y`/`latest` (tags) and `sha-…`, after checks, tests, PostgreSQL migrations and a container smoke test.
+- **JSON import** can now replace the empty starter campaign a first start creates (still refuses anything with accounts or content, and a second import).
+- **Backups**: `deploy/backup.sh` (pg_dump + uploads, while running, checksums, optional key) and `deploy/restore.sh` (one transaction, asks first).
+
+### Added: Campaign Owner, required two-factor per account (phase II, part 1)
+**Data version 15** and **schema migration `0008_campaign_owner`** (role and status checks widened; unique index `users_one_owner`). See docs/authentication.md.
+- **Campaign Owner** above Game Master, Assistant Game Master and Player: exactly one, made at setup (`GM_SETUP_ENABLED` as before; setup closes once the Owner exists). It can't be deleted, suspended, disabled, demoted or have its two-factor reset through User Management. **Upgrade:** the Game Master who ran setup (else the earliest active Game Master with a password) becomes the Owner; every account, password and enrolment is kept.
+- **Ranks:** the Owner manages and grants Game Master and below; a Game Master manages and grants only Assistant Game Master and Player. Enforced on every action on the server, so a crafted request can't promote anyone or touch the Owner. The Security settings tab is Owner-only (`security.manage`).
+- **Two-factor:** the Owner sets it up during setup and can never turn it off. Everyone else is optional by default (this replaces version 14's "Game Masters required"); a role can be made required, and a new **Require two-factor authentication** switch requires it per account. Turning a requirement on signs out accounts without two-factor; they enrol at their next sign-in. **Replace authenticator app** in Your account → Security.
+- **User Management table:** Username, Display Name, Role, Account Status, 2FA Required, 2FA Status (Enabled / Disabled / Pending Enrollment), Last Login, Actions. New **Suspend** status. **Reset 2FA** revokes every recovery code.
+- **Sensitive changes** (password, turning two-factor off, replacing it, new recovery codes) always ask for the current password and a code when two-factor is on.
+- **Passwords:** minimum 8 everywhere, checked on the server; the browser no longer cuts long passwords short (no `maxlength`) and shows how many characters are missing.
+- `scripts/verify-security.mjs` covers the Owner flow, invitations per role, optional and required two-factor, admin reset, replacing the authenticator, suspension and refused escalation; `scripts/verify-auth.mjs` follows the Owner setup.
+
+### Added: account security (phase II, part 1)
+**Data version 14** and **schema migration `0007_account_security`** (three new tables: `user_mfa`, `auth_throttles`, `security_settings`). Accounts, passwords and sessions are kept. See docs/authentication.md.
+- **Two-factor sign-in** with any authenticator app (TOTP): QR code or typed key, confirmed with a code, 10 single-use recovery codes. Secrets are encrypted with AES-256-GCM (`LEDGER_SECRET_KEY`, or a key file in the new `keys` volume: back it up); recovery codes are stored as hashes. Required or optional per role (see the Campaign Owner entry above for the defaults). An account's two-factor can be reset from Accounts.
+- **Your account** gets Profile, Security, Sessions and Preferences tabs: display name, avatar, password change (current password required, other sessions signed out), two-factor, recovery codes, recent security activity, every signed-in session with device, address, times and status (sign out one or all others), and sign-in preferences (stay signed in; failed-attempt notice after signing in).
+- **Passwords:** at least 8 characters, passphrases welcome, no composition rules or forced changes; the 20,000 most common passwords, the username, name, email, repeats and keyboard runs are refused (`PASSWORD_BLOCKLIST_FILE` adds more). Show/hide on every password field.
+- **Sign-in limits that survive restarts** and grow: an account pauses for 1, 5, 15, then 60 minutes after each 5 failures, an address after each 20; pauses always expire. Same generic message for every failure.
+- **Sessions** end after inactivity (default 7 days) or the longest-session limit (default 14 days).
+- **Configuration → User Management → Security**: two-factor by role, session limits, invitation and reset link lifetimes, audit retention.
+- **Audit log** records sign-ins, sign-outs, failures, pauses, session sign-outs, password changes, two-factor and settings changes, with the address; never passwords, codes, secrets or tokens. Retention is configurable (default 365 days, at most 20,000 events).
+- `scripts/verify-security.mjs` Playwright journey; `scripts/verify-auth.mjs` updated for two-factor.
+
 ### Added: world maps (phases 1 and 2)
 **Data version 13** and **schema migration `0006_maps`** (four new tables: `maps`, `map_folders`, `map_marker_categories`, `map_markers`). See docs/maps.md.
 - **Maps** in the sidebar. Game Masters (and Assistant Game Masters, unless switched off under Map permissions) create, edit, duplicate, archive and delete maps; upload map images (PNG, JPEG, WebP, GIF up to 24 MB, stored with the other uploads); nest maps in map categories; set the default map; choose the map type (world, regional, settlement, interior, dungeon, hex), scale, grid and pan and zoom limits; and control who can see each map.

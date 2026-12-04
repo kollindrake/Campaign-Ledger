@@ -44,9 +44,9 @@ describe('schema 0002: worlds', () => {
 		close = t.close;
 		const v7 = toV7(createSeed(Date.parse('2026-12-01T00:00:00Z')));
 		await writeV7(t.db, v7);
-		expect(await pendingMigrations(t.db)).toEqual(['0002_worlds', '0003_knowledge', '0004_accounts', '0005_gm_roles', '0006_maps']);
+		expect(await pendingMigrations(t.db)).toEqual(['0002_worlds', '0003_knowledge', '0004_accounts', '0005_gm_roles', '0006_maps', '0007_account_security', '0008_campaign_owner']);
 
-		expect(await migrateSchema(t.db)).toEqual(['0002_worlds', '0003_knowledge', '0004_accounts', '0005_gm_roles', '0006_maps']);
+		expect(await migrateSchema(t.db)).toEqual(['0002_worlds', '0003_knowledge', '0004_accounts', '0005_gm_roles', '0006_maps', '0007_account_security', '0008_campaign_owner']);
 		expect(await upgradeStoredData(t.db)).toBe(7);
 		const back = (await loadLedger(t.db))!.data;
 

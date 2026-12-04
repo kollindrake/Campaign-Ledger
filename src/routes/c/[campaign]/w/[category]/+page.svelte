@@ -34,7 +34,7 @@
 				{#if data.gm && !data.legacy}
 					<p class="gm-tools" data-admin>
 						<a class="btn" href="/c/{data.campaign.slug}/new?directory={data.category.id}"><Icon name="plus" size={16} /> New entry here</a>
-						<a class="btn ghost" href="/c/{data.campaign.slug}/appearance/directory/{data.category.id}"><Icon name="settings" size={16} /> Directory settings</a>
+						<a class="btn ghost" href="/c/{data.campaign.slug}/configuration/structure/directories/{data.category.id}"><Icon name="settings" size={16} /> Directory settings</a>
 					</p>
 				{/if}
 			</div>

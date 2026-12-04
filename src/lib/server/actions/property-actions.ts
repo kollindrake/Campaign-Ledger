@@ -1,5 +1,5 @@
 import { fail } from '@sveltejs/kit';
-import { addProperty, applyKitToEntries, deleteProperty, rerollProperty, reorderProperties, setPropertyValue, togglePin, updateProperty } from '../properties';
+import { addProperty, applyKitsToEntries, deleteProperty, rerollProperty, reorderProperties, setPropertyValue, togglePin, updateProperty } from '../properties';
 import { entryContext, type EntryEvent } from './context';
 
 // Entry page actions for the Properties section. Settings are GM-only; value
@@ -59,7 +59,8 @@ export const propertyActions = {
 		const c = entryContext(ev);
 		if (!c?.gm) return fail(404);
 		const form = await ev.request.formData();
-		const r = applyKitToEntries(c.data, c.campaign, c.viewer, String(form.get('kitId') ?? ''), [c.entry.id], form.get('replace') === 'on');
+		// one or several kits; a property the page already has is never added twice
+		const r = applyKitsToEntries(c.data, c.campaign, c.viewer, form.getAll('kitId').map(String), [c.entry.id], form.get('replace') === 'on');
 		return 'error' in r ? fail(400, { propError: r.error }) : { kitApplied: r };
 	}
 };

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { LedgerData } from '#lib/types';
 import { CURRENT_VERSION, migrate } from '../migrations';
 import type { Db } from './connect';
-import { applyChanges, diff, expectedCounts, isEmpty, loadLedger, setDataVersion, setMeta, tableCounts } from './ledger';
+import { applyChanges, clearLedger, diff, expectedCounts, isEmpty, loadLedger, setDataVersion, setMeta, tableCounts } from './ledger';
 import { validateLedger, type Issue } from './validate';
 
 // JSON file -> PostgreSQL import. Never touches the source file: the caller
@@ -24,6 +24,19 @@ export interface ImportReport {
 	/** filled after a real import */
 	verified: { counts: Record<string, number>; mismatches: string[] } | null;
 	error: string | null;
+	/** the database held only the app's untouched blank ledger, which the import replaced */
+	replacedBlank?: boolean;
+}
+
+/** The blank ledger a first start writes, before anyone set up an account or added anything. */
+export function isUntouchedBlank(d: LedgerData): boolean {
+	const none = (v: unknown[] | undefined) => !v || v.length === 0;
+	return none(d.users) && none(d.credentials) && none(d.entries) && none(d.directories) && none(d.maps) && none(d.templates) && none(d.relations) && d.campaigns.length <= 1;
+}
+
+async function getImported(db: Db) {
+	const { getMeta } = await import('./ledger');
+	return getMeta(db, 'imported_from');
 }
 
 export function sha256(text: string) {
@@ -95,16 +108,29 @@ export async function importLedger(db: Db, text: string, { dryRun = false, sourc
 		report.error = `${report.issues.length} problem(s) must be fixed in the source before import.`;
 		return report;
 	}
+	// An empty database, or the untouched blank ledger the app writes on its
+	// first start (no accounts, pages, folders or maps yet): that one is
+	// replaced in the same transaction. Anything else is refused, so an
+	// import can never run twice or overwrite real data.
+	let replaceBlank = false;
 	if (!(await isEmpty(db))) {
-		report.error = 'The database already holds a ledger. Import only into an empty database (restore a backup to replace data).';
-		return report;
+		const existing = await loadLedger(db);
+		if (!existing || !isUntouchedBlank(existing.data)) {
+			report.error = (await getImported(db))
+				? 'This database already holds an imported ledger. Import only into a new database (restore a backup to replace data).'
+				: 'The database already holds a ledger with accounts or content. Import only into a new database (restore a backup to replace data).';
+			return report;
+		}
+		replaceBlank = true;
 	}
 	if (dryRun) {
 		report.ok = true;
 		return report;
 	}
 	const data = p.data;
+	report.replacedBlank = replaceBlank;
 	await db.transaction().execute(async (trx) => {
+		if (replaceBlank) await clearLedger(trx);
 		await applyChanges(trx, diff(data));
 		await setDataVersion(trx, CURRENT_VERSION);
 		await setMeta(trx, 'imported_from', { source, sha256: report.sha256, sourceVersion: p.sourceVersion, at: new Date().toISOString() });

@@ -347,7 +347,7 @@
 			<option value="">— Top level —</option>
 			{#each ctx.categories as c (c.id)}<option value={c.id}>{'— '.repeat(c.depth)}{c.name}</option>{/each}
 		</select>
-		{#if !ctx.categories.length}<p class="hint">Make directories in <a href="/c/{ctx.slug}/appearance/directory">Directory Manager</a>.</p>{/if}
+		{#if !ctx.categories.length}<p class="hint">Make directories in <a href="/c/{ctx.slug}/configuration/structure/directories">Directory Manager</a>.</p>{/if}
 	{:else if field.kind === 'url'}
 		{@const raw = String(settings[key] ?? '')}
 		<input id={fid} type="url" value={raw} placeholder="https://" oninput={(e) => (settings[key] = e.currentTarget.value)} />

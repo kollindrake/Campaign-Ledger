@@ -4,6 +4,7 @@ import { roleIn } from './access';
 import { db } from './store';
 import { servedCampaign } from './instance';
 import { can } from './auth/permissions';
+import { worldAdminContext } from './worlds';
 
 /** Resolve the campaign from the URL for this viewer, or 404 (same for missing and non-member). */
 export function campaignContext(slug: string, viewer: User) {
@@ -23,4 +24,14 @@ export function configContext(slug: string, viewer: User) {
 	const ctx = campaignContext(slug, viewer);
 	if (ctx.role !== 'gm' || !can(viewer, 'system.configure')) error(404, 'Not found');
 	return ctx;
+}
+
+/**
+ * The campaign's knowledge base (page templates, relationship types) from a
+ * Configuration page: a campaign member first (404 otherwise), then the
+ * world's own check (its Game Masters and Assistant Game Masters).
+ */
+export function worldConfigContext(slug: string, viewer: User) {
+	const { campaign } = campaignContext(slug, viewer);
+	return { ...worldAdminContext(campaign.worldId, viewer), campaign, base: `/c/${campaign.slug}/configuration/structure/templates/pages` };
 }

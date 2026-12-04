@@ -59,6 +59,10 @@ export const TABLES: TableSpec[] = [
 	})),
 	primary('auth_sessions', 'sessions', ['id'], (o) => ({ id: o.id, user_id: o.userId, expires_at: o.expiresAt })),
 	primary('audit_log', 'auditLog', ['id'], (o) => ({ id: o.id, at: o.at, actor_id: str(o.actorId), actor_role: str(o.actorRole), action: o.action, target_id: str(o.targetId) })),
+	// ---- account security (schema 0007, data version 14) ----
+	primary('user_mfa', 'mfa', ['user_id'], (o) => ({ user_id: o.userId, enabled_at: o.enabledAt })),
+	primary('auth_throttles', 'authThrottles', ['key'], (o) => ({ key: o.key, last_at: o.lastAt, locked_until: str(o.lockedUntil) })),
+	primary('security_settings', 'securitySettings', ['id'], (o) => ({ id: o.id })),
 	primary('worlds', 'worlds', ['id'], (o) => ({ id: o.id, slug: o.slug, name: o.name ?? '', archived_at: str(o.archivedAt) })),
 	{
 		table: 'world_members',

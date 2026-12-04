@@ -1,7 +1,9 @@
 import { Kysely, PostgresDialect } from 'kysely';
 import { Migrator, type MigrationProvider } from 'kysely/migration';
 import pg from 'pg';
+import { sql } from 'kysely';
 import { schemaMigrations } from './migrations';
+import { TABLES } from './tables';
 
 // Database connections. Production uses `pg` (pure JavaScript; the optional
 // native binding is never installed, see .npmrc). Tests pass their own
@@ -47,6 +49,15 @@ export async function migrateSchema(db: Db): Promise<string[]> {
 export async function pendingMigrations(db: Db): Promise<string[]> {
 	const all = await migrator(db).getMigrations();
 	return all.filter((m) => !m.executedAt).map((m) => m.name);
+}
+
+/** Throw unless every table the app reads and writes exists (after migrations, a sanity check). */
+export async function verifySchema(db: Db): Promise<void> {
+	const want = ['ledger_meta', ...TABLES.map((t) => t.table)];
+	const r = await sql<{ name: string }>`select table_name as name from information_schema.tables where table_schema = current_schema() and table_name = any(${want})`.execute(db);
+	const have = new Set(r.rows.map((x) => x.name));
+	const missing = want.filter((t) => !have.has(t));
+	if (missing.length) throw new Error(`Database schema is incomplete (missing tables: ${missing.join(', ')}).`);
 }
 
 /** Wait for the database to accept connections, with capped backoff. */

@@ -1,4 +1,3 @@
-import { can } from './auth/permissions';
 import { avatarFor, type AvatarRef } from './avatars';
 import { bodyText } from './world-search';
 import { dateFor, relativeDays } from '#lib/calendar';
@@ -73,24 +72,13 @@ export function navFor(data: LedgerData, viewer: User, campaign: Campaign) {
 	const visible = visibleEntries(data, viewer, campaign);
 	const isGm = roleIn(campaign, viewer) === 'gm';
 	const base = `/c/${campaign.slug}`;
-	return NAV_GROUPS.filter((g) => campaign.navGroups.includes(g.id) && g.id !== 'world')
+	// 'world' is the directory tree; 'config' became the Configuration workspace (its own sidebar entry)
+	return NAV_GROUPS.filter((g) => campaign.navGroups.includes(g.id) && g.id !== 'world' && g.id !== 'config')
 		.map((g) => {
 			const items: NavItem[] = g.kinds
 				.map((k) => ({ kind: k as string, label: KINDS[k].label, icon: KINDS[k].icon as string, count: visible.filter((e) => e.kind === k).length, href: `${base}/k/${k}` }))
 				// players see only destinations with something in them; GMs also see empty ones, to create the first entry
 				.filter((i) => i.count > 0 || isGm);
-			if (g.id === 'config') {
-				const kits = data.propertyKits.filter((k) => k.campaignId === campaign.id && (isGm || k.visibility === 'members')).length;
-				if (kits || isGm) items.push({ kind: 'kits', label: 'Property Kits', icon: 'kit', count: kits, href: `${base}/kits` });
-				if (isGm) {
-					const admin = `/admin/worlds/${campaign.worldId}`;
-					const templates = data.templates.filter((t) => t.worldId === campaign.worldId && !t.archivedAt).length;
-					const types = data.relationshipTypes.filter((t) => t.worldId === campaign.worldId && !t.archivedAt).length;
-					items.push({ kind: 'templates', label: 'Page templates', icon: 'file', count: templates, href: `${admin}/templates` });
-					items.push({ kind: 'relationship-types', label: 'Relationship types', icon: 'web', count: types, href: `${admin}/relationship-types` });
-				}
-				if (isGm && can(viewer, 'users.manage')) items.push({ kind: 'users', label: 'User Management', icon: 'users', count: data.users.length, href: `${base}/settings/users` });
-			}
 			return { id: g.id, label: g.label, icon: g.icon, items };
 		})
 		.filter((g) => g.items.length > 0);

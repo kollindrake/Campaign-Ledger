@@ -556,6 +556,81 @@ create index map_markers_entry on map_markers(entry_id) where entry_id is not nu
 	}
 };
 
+// Account security (data version 14): authenticator two-factor enrolments
+// (the secret is encrypted in the doc, recovery codes are hashes), persistent
+// sign-in throttles (failure counters with temporary locks, so a restart
+// doesn't reset them) and the security settings row.
+const m0007: Migration = {
+	async up(db) {
+		await exec(
+			db,
+			`
+create table user_mfa (
+	user_id text primary key references users(id) on delete cascade ${deferred},
+	enabled_at timestamptz not null,
+	position integer not null,
+	doc jsonb not null
+);
+
+-- no foreign key: "acct:<user id>" or "ip:<address>"
+create table auth_throttles (
+	key text primary key check (key ~ '^(acct|ip):'),
+	last_at timestamptz not null,
+	locked_until timestamptz,
+	position integer not null,
+	doc jsonb not null
+);
+
+create table security_settings (
+	id text primary key check (id = 'security'),
+	position integer not null,
+	doc jsonb not null
+);
+`
+		);
+	},
+	async down(db) {
+		await exec(db, `drop table security_settings; drop table auth_throttles; drop table user_mfa;`);
+	}
+};
+
+// The Campaign Owner (data version 15): a fourth role above Game Master,
+// at most one per installation (a partial unique index), and the suspended
+// status. The web app's data upgrade picks the owner and rewrites the docs.
+const m0008: Migration = {
+	async up(db) {
+		await exec(
+			db,
+			`
+alter table users drop constraint users_system_role_check;
+alter table users add constraint users_system_role_check check (system_role in ('campaign_owner', 'game_master', 'assistant_game_master', 'player'));
+create unique index users_one_owner on users ((true)) where system_role = 'campaign_owner';
+alter table users drop constraint users_status_check;
+alter table users add constraint users_status_check check (status in ('pending', 'active', 'suspended', 'disabled'));
+alter table audit_log drop constraint audit_log_actor_role_check;
+alter table audit_log add constraint audit_log_actor_role_check check (actor_role in ('campaign_owner', 'game_master', 'assistant_game_master', 'player'));
+`
+		);
+	},
+	async down(db) {
+		await exec(
+			db,
+			`
+update users set system_role = 'game_master' where system_role = 'campaign_owner';
+update users set status = 'disabled' where status = 'suspended';
+update audit_log set actor_role = 'game_master' where actor_role = 'campaign_owner';
+drop index users_one_owner;
+alter table users drop constraint users_system_role_check;
+alter table users add constraint users_system_role_check check (system_role in ('game_master', 'assistant_game_master', 'player'));
+alter table users drop constraint users_status_check;
+alter table users add constraint users_status_check check (status in ('pending', 'active', 'disabled'));
+alter table audit_log drop constraint audit_log_actor_role_check;
+alter table audit_log add constraint audit_log_actor_role_check check (actor_role in ('game_master', 'assistant_game_master', 'player'));
+`
+		);
+	}
+};
+
 /** In code rather than files, so the bundled server and CLI carry them. Names sort in order. */
 export const schemaMigrations: Record<string, Migration> = {
 	'0001_ledger_tables': m0001,
@@ -563,5 +638,7 @@ export const schemaMigrations: Record<string, Migration> = {
 	'0003_knowledge': m0003,
 	'0004_accounts': m0004,
 	'0005_gm_roles': m0005,
-	'0006_maps': m0006
+	'0006_maps': m0006,
+	'0007_account_security': m0007,
+	'0008_campaign_owner': m0008
 };

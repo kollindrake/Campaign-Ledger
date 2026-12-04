@@ -1,6 +1,7 @@
 import type { AuditEvent, LedgerData, User } from '#lib/types';
 import { primaryCampaign } from '../instance';
-import { campaignRoleFor, statusOf, systemRoleOf } from './permissions';
+import { campaignRoleFor, runsCampaign, statusOf, systemRoleOf } from './permissions';
+import { securityPolicy } from './policy';
 
 /** Display name, falling back to the username. */
 export const displayName = (u: User) => u.name?.trim() || u.handle;
@@ -19,6 +20,9 @@ export function ensureAuthTables(data: LedgerData): LedgerData {
 	data.invitations ??= [];
 	data.sessions ??= [];
 	data.auditLog ??= [];
+	data.mfa ??= [];
+	data.authThrottles ??= [];
+	data.securitySettings ??= [];
 	return data;
 }
 
@@ -56,32 +60,32 @@ export function accountProblems(data: LedgerData, f: AccountFields, self?: strin
 	return errors;
 }
 
-// ---------- Game Masters ----------
+// ---------- the Campaign Owner ----------
 
 export const hasPassword = (data: LedgerData, userId: string) => (data.credentials ?? []).some((c) => c.userId === userId);
 
-export const activeGameMasters = (data: LedgerData) => data.users.filter((u) => systemRoleOf(u) === 'game_master' && statusOf(u) === 'active');
+/** The installation's Campaign Owner (there is at most one), or null before setup. */
+export const ownerOf = (data: LedgerData): User | null => data.users.find((u) => systemRoleOf(u) === 'campaign_owner') ?? null;
 
 /**
- * A Game Master account exists once one has a password (active or
- * disabled). A game master profile carried over from before accounts existed
- * has none, so it doesn't count: setup takes it over (see setupClaim).
+ * Setup has been done once the Campaign Owner has a password. A game master
+ * profile carried over from before accounts existed has none, so it doesn't
+ * count: setup takes it over (see setupClaim).
  */
-export const gameMasterExists = (data: LedgerData) => data.users.some((u) => systemRoleOf(u) === 'game_master' && hasPassword(data, u.id));
+export const ownerExists = (data: LedgerData) => data.users.some((u) => systemRoleOf(u) === 'campaign_owner' && hasPassword(data, u.id));
+/** @deprecated the old name: setup is done once the Campaign Owner exists */
+export const gameMasterExists = ownerExists;
 
-/** The pre-accounts game master profile that Game Master setup takes over, if any. */
+/** The pre-accounts game master profile that setup takes over, if any. */
 export function setupClaim(data: LedgerData): User | null {
 	const c = primaryCampaign(data);
 	const gmIds = new Set(c?.members.filter((m) => m.role === 'gm').map((m) => m.userId) ?? []);
-	const candidates = data.users.filter((u) => systemRoleOf(u) === 'game_master' && statusOf(u) === 'pending' && !hasPassword(data, u.id));
-	return candidates.find((u) => gmIds.has(u.id)) ?? candidates[0] ?? null;
+	const candidates = data.users.filter((u) => ['campaign_owner', 'game_master'].includes(systemRoleOf(u)) && statusOf(u) === 'pending' && !hasPassword(data, u.id));
+	return candidates.find((u) => systemRoleOf(u) === 'campaign_owner') ?? candidates.find((u) => gmIds.has(u.id)) ?? candidates[0] ?? null;
 }
 
-/** Would `userId` stop being an active Game Master leave none? (Used before demoting, disabling or deleting.) */
-export function wouldRemoveLastGameMaster(data: LedgerData, userId: string): boolean {
-	const gms = activeGameMasters(data);
-	return gms.length <= 1 && gms.some((u) => u.id === userId);
-}
+/** Why the account can't be suspended, disabled, deleted or given another role, or null. */
+export const protectedAccount = (u: User) => (systemRoleOf(u) === 'campaign_owner' ? "The Campaign Owner can't be suspended, disabled, deleted or given another role." : null);
 
 // ---------- membership ----------
 
@@ -102,7 +106,7 @@ export function syncMembership(data: LedgerData, user: User, opts: { worldOwner?
 	const wm = world.members.find((x) => x.userId === user.id);
 	if (role === 'player') {
 		if (wm && wm.role !== 'member') world.members = world.members.filter((x) => x.userId !== user.id);
-	} else if (systemRoleOf(user) !== 'game_master') {
+	} else if (!runsCampaign(systemRoleOf(user))) {
 		// an Assistant Game Master never owns the world
 		if (wm?.role === 'owner') wm.role = 'gm';
 	} else if (opts.worldOwner) {
@@ -120,11 +124,14 @@ export function removeAccount(data: LedgerData, userId: string) {
 	data.credentials = data.credentials.filter((c) => c.userId !== userId);
 	data.invitations = data.invitations.filter((i) => i.userId !== userId);
 	data.sessions = data.sessions.filter((s) => s.userId !== userId);
+	data.mfa = (data.mfa ?? []).filter((m) => m.userId !== userId);
+	data.authThrottles = (data.authThrottles ?? []).filter((t) => t.key !== `acct:${userId}`);
 }
 
 // ---------- audit log ----------
 
-export const AUDIT_KEEP = 5000;
+/** at most this many events are kept, whatever the retention setting */
+export const AUDIT_KEEP = 20_000;
 
 export function audit(data: LedgerData, e: { actor: User | null; action: string; target?: User | string | null; targetName?: string; detail?: string; ip?: string | null }) {
 	ensureAuthTables(data);
@@ -145,4 +152,10 @@ export function audit(data: LedgerData, e: { actor: User | null; action: string;
 	};
 	data.auditLog.push(row);
 	if (data.auditLog.length > AUDIT_KEEP) data.auditLog.splice(0, data.auditLog.length - AUDIT_KEEP);
+	// retention (Configuration → User Management → Security): events are in time order
+	const cutoff = new Date(Date.now() - securityPolicy(data).auditRetentionDays * 86_400_000).toISOString();
+	if (data.auditLog[0] && data.auditLog[0].at < cutoff) {
+		const keepFrom = data.auditLog.findIndex((a) => a.at >= cutoff);
+		data.auditLog.splice(0, keepFrom < 0 ? data.auditLog.length : keepFrom);
+	}
 }

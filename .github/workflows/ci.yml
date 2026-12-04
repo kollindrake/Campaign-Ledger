@@ -32,7 +32,7 @@ jobs:
 
   postgres:
     # Schema and data migrations against a real PostgreSQL server (same major
-    # version as compose.yaml), not only the in-process PGlite used above.
+    # version as compose.db.yml), not only the in-process PGlite used above.
     name: Migrations on PostgreSQL 17
     runs-on: ubuntu-latest
     services:

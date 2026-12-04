@@ -52,7 +52,7 @@
 
 	{#if data.role === 'gm'}
 		<h1>My Character</h1>
-		<p class="lead">Game masters don't link a character. Player links and sync status are under <a href="{base}/foundry">Foundry and players</a>.</p>
+		<p class="lead">Game masters don't link a character. Player links and sync status are under <a href="{base}/configuration/integrations/players">Configuration → Players</a>.</p>
 	{:else if !data.connected}
 		<h1>My Character</h1>
 		<p class="lead">This campaign isn't connected to a Foundry world yet. Once your GM connects it, you can link your character here.</p>

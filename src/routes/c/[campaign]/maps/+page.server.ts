@@ -2,7 +2,7 @@ import { error, fail } from '@sveltejs/kit';
 import { can } from '#lib/server/auth/permissions';
 import { mapSettings } from '#lib/server/maps/access';
 import { manageContext, mapsContext } from '#lib/server/maps/context';
-import { createFolder, deleteFolder, setAssistantsManage, setDefaultMap, updateFolder } from '#lib/server/maps/maps';
+import { createFolder, deleteFolder, setDefaultMap, updateFolder } from '#lib/server/maps/maps';
 import { folderViews, mapSummaries } from '#lib/server/maps/views';
 
 export const load = ({ params, locals }) => {
@@ -12,8 +12,8 @@ export const load = ({ params, locals }) => {
 		maps,
 		folders: folderViews(data, campaign, canManage ? null : maps),
 		canManage,
-		// the Assistant Game Master switch is campaign configuration: Game Masters only
-		canConfigure: role === 'gm' && can(viewer, 'system.configure'),
+		// Game Masters get a link to the map permission in Configuration
+		canConfigure: role === 'gm' && can(viewer, 'users.manage'),
 		settings: mapSettings(campaign)
 	};
 };
@@ -26,12 +26,6 @@ export const actions = {
 		const id = str((await request.formData()).get('id'));
 		if (!setDefaultMap(campaign, id || null)) return fail(400, { error: 'That map can’t be the default (it may be archived or deleted).' });
 		return { done: id ? 'Default map set.' : 'Default map cleared.' };
-	},
-	settings: async ({ params, locals, request }) => {
-		const { campaign, viewer, role } = manageContext(params.campaign, locals.viewer);
-		if (role !== 'gm' || !can(viewer, 'system.configure')) error(404, 'Not found');
-		setAssistantsManage(campaign, (await request.formData()).get('assistantsManage') === 'on');
-		return { done: 'Map settings saved.' };
 	},
 	createFolder: async ({ params, locals, request }) => {
 		const { campaign } = manageContext(params.campaign, locals.viewer);

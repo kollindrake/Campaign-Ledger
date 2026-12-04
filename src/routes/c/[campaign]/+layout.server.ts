@@ -2,14 +2,15 @@ import { error } from '@sveltejs/kit';
 import { realRoleIn, roleIn, visibleEntries } from '#lib/server/access';
 import { sidebarTree } from '#lib/server/directory';
 import { readMode } from '#lib/server/view-mode';
-import { db } from '#lib/server/store';
+import { db, mutate } from '#lib/server/store';
 import { bookmarksFor, navFor } from '#lib/server/views';
 import { timeAgo } from '#lib/time';
 import { draftFor, publishedTheme, stylesheetFor } from '#lib/server/themes';
 import { hasMockWorld } from '#lib/server/foundry-mock';
 import { relationsFor } from '#lib/server/relations';
 import { servedCampaign } from '#lib/server/instance';
-import { can, ROLE_LABEL, systemRoleOf } from '#lib/server/auth/permissions';
+import { ROLE_LABEL, systemRoleOf } from '#lib/server/auth/permissions';
+import { configNavFor } from '#lib/server/config';
 import { avatarSrc } from '#lib/server/avatars';
 
 export const load = ({ params, locals, cookies, url }) => {
@@ -40,10 +41,8 @@ export const load = ({ params, locals, cookies, url }) => {
 		mode,
 		worldTree: world,
 		viewer: { id: viewer.id, name: viewer.name, username: viewer.handle, roleLabel: ROLE_LABEL[systemRoleOf(viewer)], src: avatarSrc(viewer) },
-		// User Management (Configuration): Game Masters only, and not while previewing as a player
-		canManageUsers: role === 'gm' && can(viewer, 'users.manage'),
-		// Dashboard settings, Appearance, Foundry, Integrations: Game Masters only
-		canConfigure: role === 'gm' && can(viewer, 'system.configure'),
+		// the sidebar's Configuration entry: shown when at least one tab is open to this viewer
+		hasConfig: configNavFor(data, viewer, campaign, role).length > 0,
 		campaign: {
 			id: campaign.id,
 			slug: campaign.slug,
@@ -59,6 +58,19 @@ export const load = ({ params, locals, cookies, url }) => {
 		relationCount: relationsFor(data, viewer, campaign).length,
 		navCollapsed: cookies.get('ledger_nav') === 'collapsed',
 		theme: { css, banner: theme.banner, preview },
+		// shown once after signing in (failed attempts since the last sign-in)
+		signInNotice: takeNotice(locals.sessionId),
 		foundry: { connected: hasMockWorld(campaign) }
 	};
 };
+
+function takeNotice(sessionId: string | null): string | null {
+	const s = sessionId ? (db().sessions ?? []).find((x) => x.id === sessionId) : undefined;
+	if (!s?.notice) return null;
+	const notice = s.notice;
+	mutate((d) => {
+		const x = d.sessions.find((y) => y.id === sessionId);
+		if (x) x.notice = null;
+	});
+	return notice;
+}

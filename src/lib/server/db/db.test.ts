@@ -49,7 +49,31 @@ describe('JSON -> PostgreSQL import', () => {
 		await importLedger(db, seedText());
 		const again = await importLedger(db, seedText());
 		expect(again.ok).toBe(false);
-		expect(again.error).toMatch(/already holds a ledger/);
+		expect(again.error).toMatch(/already holds an imported ledger/);
+	});
+
+	it('replaces the untouched blank ledger a first start wrote, but nothing with accounts or content', async () => {
+		await store.initStore({ db, exitOnWriteFailure: false }); // writes the blank starter campaign
+		store.__reload();
+		const r = await importLedger(db, seedText());
+		expect(r.error).toBeNull();
+		expect(r.replacedBlank).toBe(true);
+		expect(r.verified?.mismatches).toEqual([]);
+		expect((await loadLedger(db))!.data.campaigns.length).toBe(createSeed().campaigns.length);
+
+		// a blank ledger someone already started using is kept
+		const { db: db2, close: close2 } = await testDb();
+		try {
+			await store.initStore({ db: db2, exitOnWriteFailure: false });
+			store.mutate((d) => d.users.push({ id: 'u-x', name: 'X', handle: 'x' } as never));
+			await store.flushWrites();
+			store.__reload();
+			const refused = await importLedger(db2, seedText());
+			expect(refused.ok).toBe(false);
+			expect(refused.error).toMatch(/accounts or content/);
+		} finally {
+			await close2();
+		}
 	});
 
 	it('migrates an older data file in memory before importing', async () => {
@@ -157,6 +181,27 @@ describe('store on PostgreSQL', () => {
 		expect(data.relationshipTypes).toHaveLength(0);
 		// and it is stored: a restart reads the same blank ledger back
 		expect((await boot()).campaigns.map((c) => c.id)).toEqual(data.campaigns.map((c) => c.id));
+	});
+
+	it('refuses to start with a different encryption key than the database was set up with', async () => {
+		const { resetKeyCache } = await import('../auth/secret-box');
+		const saved = process.env.ENCRYPTION_KEY;
+		try {
+			process.env.ENCRYPTION_KEY = 'a'.repeat(64);
+			resetKeyCache();
+			store.__reload();
+			await store.initStore({ db, exitOnWriteFailure: false, checkKey: true }); // first start records the check
+			store.__reload();
+			await store.initStore({ db, exitOnWriteFailure: false, checkKey: true }); // same key: fine
+			process.env.ENCRYPTION_KEY = 'b'.repeat(64);
+			resetKeyCache();
+			store.__reload();
+			await expect(store.initStore({ db, exitOnWriteFailure: false, checkKey: true })).rejects.toThrow(/does not match/);
+		} finally {
+			if (saved === undefined) delete process.env.ENCRYPTION_KEY;
+			else process.env.ENCRYPTION_KEY = saved;
+			resetKeyCache();
+		}
 	});
 
 	it('writes one demo campaign to an empty database in demonstration mode', async () => {

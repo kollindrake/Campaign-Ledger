@@ -1,7 +1,7 @@
-// In-memory rate limiting for sign-in, invitation links and Game Master
-// setup. One web process owns the ledger (see #lib/server/store), so memory
-// is the right place; limits reset on restart, which is acceptable for
-// throttling guesses. Fixed windows per key.
+// In-memory rate limiting for invitation links and Game Master setup, which
+// are not password guessing (invitation tokens have 256 bits): it only caps
+// request volume per address. Sign-in, two-factor codes and password
+// confirmations use the persistent, progressive limits in ./throttle.
 
 interface Bucket {
 	count: number;
@@ -48,17 +48,12 @@ export class RateLimiter {
 const MIN15 = 15 * 60_000;
 
 export const limits = {
-	/** every sign-in attempt from one address */
-	loginIp: new RateLimiter(30, MIN15),
-	/** failed sign-ins for one username, from anywhere */
-	loginAccount: new RateLimiter(8, MIN15),
+	/** every sign-in attempt from one address (volume cap on top of ./throttle) */
+	loginIp: new RateLimiter(60, MIN15),
 	/** opening or submitting invitation and reset links, per address */
 	invite: new RateLimiter(30, MIN15),
 	/** Game Master setup submissions, per address */
 	setup: new RateLimiter(10, MIN15)
 };
 
-export function waitMessage(seconds: number): string {
-	const m = Math.ceil(seconds / 60);
-	return `Too many attempts. Try again in ${m} minute${m === 1 ? '' : 's'}.`;
-}
+export { waitMessage } from './throttle';

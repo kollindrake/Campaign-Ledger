@@ -83,6 +83,17 @@ export async function applyChanges(trx: Db, changes: ChangeSet): Promise<void> {
 	}
 }
 
+/**
+ * Delete every ledger row (inside a transaction; used only to replace an
+ * untouched blank ledger). Also forgets the encryption key check, since the
+ * blank ledger encrypted nothing: the next start records the key in use then
+ * (the imported ledger's original key, if its two-factor secrets should keep working).
+ */
+export async function clearLedger(trx: Db): Promise<void> {
+	for (const spec of [...TABLES].reverse()) await trx.deleteFrom(spec.table).execute();
+	await trx.deleteFrom('ledger_meta').where('key', 'in', [DATA_VERSION_KEY, 'encryption_key_check']).execute();
+}
+
 export async function setDataVersion(trx: Db, version: number): Promise<void> {
 	await setMeta(trx, DATA_VERSION_KEY, version);
 }

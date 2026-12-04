@@ -12,12 +12,12 @@ import { migrateSchema } from '../db/connect';
 import { TABLES } from '../db/tables';
 import { sql } from 'kysely';
 import { roleIn } from '../access';
-import { accountProblems, activeGameMasters, audit, gameMasterExists, removeAccount, setupClaim, syncMembership, wouldRemoveLastGameMaster } from './accounts';
+import { accountProblems, audit, gameMasterExists, ownerOf, protectedAccount, removeAccount, setupClaim, syncMembership } from './accounts';
 import { accountsUpgrade, gmRolesUpgrade } from './upgrade';
 import { gmSetupEnabled, usesLegacySetupVar, expiryChoices, inviteExpiryHours } from './config';
 import { issueInvitation, lookupInvitation, openInvitation, revokeInvitations } from './invitations';
 import { hashPassword, needsRehash, passwordProblem, verifyPassword } from './password';
-import { actorLabel, can, systemRoleOf } from './permissions';
+import { actorLabel, can, grantableRoles, outranks, systemRoleOf } from './permissions';
 import { RateLimiter } from './rate-limit';
 import { safeNext } from './request';
 import { endSession, resolveSession, revokeSessions, startSession } from './sessions';
@@ -55,9 +55,9 @@ describe('passwords', () => {
 		expect(needsRehash('$argon2id$v=19$m=4096,t=1,p=1$aaaa$bbbb')).toBe(true);
 	});
 	it('checks length, confirmation and username reuse', () => {
-		expect(passwordProblem('short', 'short')).toMatch(/at least 12/);
+		expect(passwordProblem('short', 'short')).toMatch(/at least 8/);
 		expect(passwordProblem('long enough pass', 'long enough pasS')).toMatch(/don't match/);
-		expect(passwordProblem('pippippippip', 'pippippippip', 'pippippippip')).toMatch(/username/);
+		expect(passwordProblem('pipthemouse', 'pipthemouse', 'pipthemouse')).toMatch(/username/);
 		expect(passwordProblem('long enough pass', 'long enough pass', 'pip')).toBeNull();
 	});
 });
@@ -108,12 +108,12 @@ describe('accounts', () => {
 		expect(can({ ...admin, status: 'disabled' }, 'users.manage')).toBe(false);
 		expect(can(null, 'users.manage')).toBe(false);
 	});
-	it('never leaves the installation without an active administrator', () => {
-		expect(activeGameMasters(data).map((u) => u.id)).toEqual(['u-a']);
-		expect(wouldRemoveLastGameMaster(data, 'u-a')).toBe(true);
-		expect(wouldRemoveLastGameMaster(data, 'u-p')).toBe(false);
-		data.users.push({ id: 'u-b', name: 'Bea', handle: 'bea', systemRole: 'game_master', status: 'active' });
-		expect(wouldRemoveLastGameMaster(data, 'u-a')).toBe(false);
+	it('protects the Campaign Owner, the one account that always keeps control', () => {
+		const a = data.users.find((u) => u.id === 'u-a')!;
+		expect(protectedAccount(a)).toBeNull();
+		a.systemRole = 'campaign_owner';
+		expect(ownerOf(data)?.id).toBe('u-a');
+		expect(protectedAccount(a)).toMatch(/Campaign Owner/);
 	});
 	it('deleting an account removes its memberships, sign-ins and links, and the ledger stays valid', () => {
 		const p = data.users.find((u) => u.id === 'u-p')!;
@@ -291,16 +291,17 @@ describe('Game Master roles (data version 11)', () => {
 		raw.invitations = [{ id: 'inv-1', userId: player.id, purpose: 'activate', tokenHash: hashToken('t'), createdAt: '2026-12-01T00:00:00Z', createdBy: admin.id, expiresAt: '2099-01-01T00:00:00Z', usedAt: null, revokedAt: null }];
 		return raw;
 	}
-	it('turns Administrator accounts into Game Masters and keeps passwords, invitations and history', () => {
+	it('turns the Administrator who ran setup into the Campaign Owner and keeps passwords, invitations and history', () => {
 		const before = v10();
 		const up = migrate(before as never)!.data;
 		expect(up.version).toBe(CURRENT_VERSION);
-		expect(up.users.find((u) => u.id === 'u-a')?.systemRole).toBe('game_master');
+		// v11 made it a Game Master; v15 made the one who ran setup the Campaign Owner
+		expect(up.users.find((u) => u.id === 'u-a')?.systemRole).toBe('campaign_owner');
 		expect(up.users.find((u) => u.id === 'u-p')?.systemRole).toBe('player');
 		expect(up.credentials).toEqual(before.credentials);
 		expect(up.invitations).toEqual(before.invitations);
 		expect(up.auditLog).toHaveLength(2);
-		expect(up.auditLog[0]).toMatchObject({ action: 'gm.setup', detail: 'first Game Master', actorName: 'Ada', actorRole: 'game_master', targetName: 'Ada' });
+		expect(up.auditLog[0]).toMatchObject({ action: 'owner.setup', detail: 'first Game Master', actorName: 'Ada', actorRole: 'game_master', targetName: 'Ada' });
 		// history about a deleted account is kept
 		expect(up.auditLog[1]).toMatchObject({ targetId: 'u-gone', targetName: 'Deleted account' });
 		expect(validateLedger(up)).toEqual([]);
@@ -325,9 +326,22 @@ describe('Game Master roles (data version 11)', () => {
 		syncMembership(data, agm);
 		expect(data.worlds[0].members.find((m) => m.userId === agm.id)?.role).toBe('gm');
 	});
-	it('an Assistant Game Master does not count toward the last Game Master', () => {
-		data.users.push({ id: 'u-g', name: 'Gil', handle: 'gil', systemRole: 'assistant_game_master', status: 'active' });
-		expect(wouldRemoveLastGameMaster(data, 'u-a')).toBe(true);
+	it('accounts manage and grant only the roles below their own', () => {
+		const owner: User = { id: 'u-o', name: 'O', handle: 'o', systemRole: 'campaign_owner', status: 'active' };
+		const gm: User = { id: 'u-gm', name: 'G', handle: 'g', systemRole: 'game_master', status: 'active' };
+		const gm2: User = { id: 'u-gm2', name: 'H', handle: 'h', systemRole: 'game_master', status: 'active' };
+		const agm: User = { id: 'u-g', name: 'Gil', handle: 'gil', systemRole: 'assistant_game_master', status: 'active' };
+		expect(outranks(owner, gm)).toBe(true);
+		expect(outranks(gm, owner)).toBe(false);
+		expect(outranks(gm, gm2)).toBe(false);
+		expect(outranks(gm, agm)).toBe(true);
+		expect(outranks(gm, gm)).toBe(false);
+		expect(outranks(agm, agm)).toBe(false);
+		expect(grantableRoles(owner)).toEqual(['game_master', 'assistant_game_master', 'player']);
+		expect(grantableRoles(gm)).toEqual(['assistant_game_master', 'player']);
+		expect(grantableRoles(agm)).toEqual(['player']);
+		expect(can(owner, 'security.manage')).toBe(true);
+		expect(can(gm, 'security.manage')).toBe(false);
 	});
 });
 
@@ -356,7 +370,7 @@ describe('audit attribution', () => {
 });
 
 describe('PostgreSQL upgrade to Game Master roles', () => {
-	it('schema 0005 and the data upgrade turn a stored Administrator into a Game Master', async () => {
+	it('schemas 0005-0008 and the data upgrades turn a stored Administrator into the Campaign Owner', async () => {
 		const { db, close } = await testDb({ upTo: '0004_accounts' });
 		try {
 			const { data: d } = installed();
@@ -378,14 +392,15 @@ describe('PostgreSQL upgrade to Game Master roles', () => {
 				}
 				await setDataVersion(trx, 10);
 			});
-			expect(await migrateSchema(db)).toEqual(['0005_gm_roles', '0006_maps']);
+			expect(await migrateSchema(db)).toEqual(['0005_gm_roles', '0006_maps', '0007_account_security', '0008_campaign_owner']);
 			expect(await upgradeStoredData(db)).toBe(10);
 			const back = (await loadLedger(db))!.data;
-			expect(back.users.find((u) => u.id === 'u-a')).toMatchObject({ systemRole: 'game_master', status: 'active' });
+			// Game Master at version 11, then the Campaign Owner at version 15 (it ran setup)
+			expect(back.users.find((u) => u.id === 'u-a')).toMatchObject({ systemRole: 'campaign_owner', status: 'active' });
 			expect(back.credentials).toEqual(v10.credentials);
-			expect(back.auditLog[0]).toMatchObject({ action: 'gm.setup', actorRole: 'game_master', actorName: 'Ada' });
+			expect(back.auditLog[0]).toMatchObject({ action: 'owner.setup', actorRole: 'game_master', actorName: 'Ada' });
 			const row = await sql<{ system_role: string }>`select system_role from users where id = 'u-a'`.execute(db);
-			expect(row.rows[0].system_role).toBe('game_master');
+			expect(row.rows[0].system_role).toBe('campaign_owner');
 			const a = await sql<{ actor_role: string }>`select actor_role from audit_log`.execute(db);
 			expect(a.rows[0].actor_role).toBe('game_master');
 		} finally {

@@ -3,7 +3,7 @@ import type { RequestEvent } from '@sveltejs/kit';
 import { AVATAR_PALETTES, AVATAR_STYLES, defaultAvatarPrefs, normalizeAvatarPrefs } from '#lib/avatar/generate';
 import { campaignContext } from '#lib/server/context';
 import { mutate } from '#lib/server/store';
-import { audit } from '#lib/server/auth/accounts';
+import { audit, normName } from '#lib/server/auth/accounts';
 import { ROLE_LABEL, systemRoleOf } from '#lib/server/auth/permissions';
 import { clientIp } from '#lib/server/auth/request';
 import { avatarPrefsOf, avatarSrc, defaultStoredAvatar, MAX_AVATAR_BYTES, releaseAvatarImage, saveAvatarImage } from '#lib/server/avatars';
@@ -40,6 +40,24 @@ function begin(event: RequestEvent) {
 }
 
 export const actions = {
+	/** Change your own display name. */
+	name: async (event) => {
+		const { me, ip } = begin(event);
+		const form = await event.request.formData();
+		const name = normName(form.get('name'));
+		if (!name) return fail(400, { nameError: 'Enter a display name.', nameValue: name });
+		if (name.length > 80) return fail(400, { nameError: 'Use at most 80 characters.', nameValue: name });
+		const changed = mutate((data) => {
+			const u = data.users.find((x) => x.id === me.id);
+			if (!u || u.name === name) return false;
+			const before = u.name;
+			u.name = name;
+			audit(data, { actor: u, action: 'account.updated', target: u, detail: `display name "${before}" → "${name}" (own account)`, ip });
+			return true;
+		});
+		return { saved: changed ? 'Display name saved.' : 'Nothing changed.' };
+	},
+
 	/** Save the generated-art settings (style, palette, colour, initials, variant). */
 	save: async (event) => {
 		const { me } = begin(event);
