@@ -7,10 +7,11 @@ import { CURRENT_VERSION } from '#lib/server/migrations';
 import { WRITER_LOCK } from '#lib/server/store';
 import { keepOneCampaign } from '#lib/server/instance';
 import { sql } from 'kysely';
+import { databaseUrl } from '#lib/server/env';
 
 // Operations command line, bundled to build-cli/ledger.js (npm run build).
 //
-//   node build-cli/ledger.js migrate                  schema + data migrations (stop the web service first)
+//   node build-cli/ledger.js migrate                  schema + data migrations (the web app also runs them on start)
 //   node build-cli/ledger.js status                   schema, data version and row counts
 //   node build-cli/ledger.js import-json FILE [--dry-run]
 //   node build-cli/ledger.js export-json FILE         database -> JSON data file (rollback path)
@@ -18,13 +19,13 @@ import { sql } from 'kysely';
 //                                                     JSON data file -> one campaign's own JSON data file
 //                                                     (no database needed; import OUT into that campaign's stack)
 //
-// DATABASE_URL selects the database. Nothing here prints it.
+// DATABASE_URL (or POSTGRES_HOST and friends) selects the database. Nothing here prints it.
 
 const USAGE = `Usage: ledger <migrate|status|import-json FILE [--dry-run]|export-json FILE|split-campaign FILE SLUG OUT>`;
 
 function database(): Db {
-	const url = process.env.DATABASE_URL;
-	if (!url) throw new Error('DATABASE_URL is not set.');
+	const url = databaseUrl();
+	if (!url) throw new Error('No database configured: set DATABASE_URL, or POSTGRES_HOST with POSTGRES_USER, POSTGRES_PASSWORD and POSTGRES_DB.');
 	return connect(url, { max: 2, applicationName: 'campaign-ledger-cli' });
 }
 
@@ -32,7 +33,7 @@ function database(): Db {
 async function withWriterLock<T>(db: Db, fn: () => Promise<T>): Promise<T> {
 	return db.connection().execute(async (conn) => {
 		const r = await sql<{ ok: boolean }>`select pg_try_advisory_lock(${WRITER_LOCK}) as ok`.execute(conn);
-		if (!r.rows[0].ok) throw new Error('A Campaign Ledger web process is running against this database. Stop it first (docker compose stop campaign-ledger).');
+		if (!r.rows[0].ok) throw new Error('A Campaign Ledger web process is running against this database. Stop the app container first (Portainer: Stop; or docker stop campaign-ledger).');
 		try {
 			return await fn();
 		} finally {

@@ -1,7 +1,7 @@
+import { pick, setupEnabled } from '../env';
+
 // Authentication settings, read from the environment on each use so tests
 // (and a restarted container) see the current value.
-
-const truthy = (v: string | undefined) => ['true', '1', 'yes', 'on'].includes((v ?? '').trim().toLowerCase());
 
 function num(v: string | undefined, fallback: number, min: number, max: number): number {
 	const n = Number(v);
@@ -9,15 +9,14 @@ function num(v: string | undefined, fallback: number, min: number, max: number):
 }
 
 /**
- * GM_SETUP_ENABLED=true opens /setup (create the Campaign Owner). Off
- * unless set. ADMIN_SETUP_ENABLED, its name before the Game Master roles, is
- * still read when GM_SETUP_ENABLED is not set at all.
+ * INITIAL_SETUP_ENABLED=true opens /setup (create the Campaign Owner). Off
+ * unless set. GM_SETUP_ENABLED and ADMIN_SETUP_ENABLED, its earlier names,
+ * are still read when the newer name is not set (see #lib/server/env).
  */
-export const gmSetupEnabled = (env: Record<string, string | undefined> = process.env) =>
-	truthy(env.GM_SETUP_ENABLED !== undefined && env.GM_SETUP_ENABLED !== '' ? env.GM_SETUP_ENABLED : env.ADMIN_SETUP_ENABLED);
+export const gmSetupEnabled = (env: Record<string, string | undefined> = process.env) => setupEnabled(env);
 
-/** True when only the old variable name is set (for a start-up notice). */
-export const usesLegacySetupVar = (env: Record<string, string | undefined> = process.env) => !env.GM_SETUP_ENABLED && !!env.ADMIN_SETUP_ENABLED;
+/** True when only the oldest variable name is set (for a start-up notice). */
+export const usesLegacySetupVar = (env: Record<string, string | undefined> = process.env) => !pick(env, 'INITIAL_SETUP_ENABLED', 'GM_SETUP_ENABLED') && !!pick(env, 'ADMIN_SETUP_ENABLED');
 
 /** Default lifetime of a new invitation or password-reset link, in hours (INVITE_EXPIRY_HOURS, default 72). */
 export const inviteExpiryHours = (env: Record<string, string | undefined> = process.env) => num(env.INVITE_EXPIRY_HOURS, 72, 1, 24 * 90);

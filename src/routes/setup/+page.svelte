@@ -5,7 +5,7 @@
 
 	let { data, form } = $props();
 	let busy = $state(false);
-	const v = $derived(form?.values ?? { username: '', email: '' });
+	const v = $derived(form?.values ?? { username: '', email: '', code: data.code });
 	const errors = $derived<Record<string, string>>(form?.errors ?? {});
 	const err = (k: string) => (errors[k] ? `e-${k}` : undefined);
 </script>
@@ -13,7 +13,7 @@
 <AuthPage title="Create Campaign Owner account" campaign={data.campaign}>
 	<h1>Create Campaign Owner account</h1>
 	{#if data.closed}
-		<p class="notice bad" role="status">The Campaign Owner account already exists, so setup is closed. Ask the server owner to set <code>GM_SETUP_ENABLED</code> to <code>false</code>.</p>
+		<p class="notice bad" role="status">The Campaign Owner account already exists, so setup is closed. Ask the server owner to set <code>INITIAL_SETUP_ENABLED</code> to <code>false</code>.</p>
 		<p class="alt"><a href="/login">Go to sign in</a></p>
 	{:else}
 		<p class="lead">
@@ -31,6 +31,11 @@
 				};
 			}}
 		>
+			<div class="field">
+				<label for="code">Setup code</label>
+				<input id="code" name="code" value={v.code ?? ''} autocomplete="off" autocapitalize="characters" spellcheck="false" required maxlength="64" aria-invalid={!!errors.code} aria-describedby={err('code') ?? 'h-code'} />
+				{#if errors.code}<p class="error" id="e-code">{errors.code}</p>{:else}<p class="hint" id="h-code">Printed in the server log when Campaign Ledger starts (for example in Portainer: the container's Logs). It proves you run this server.</p>{/if}
+			</div>
 			<div class="field">
 				<label for="username">Username</label>
 				<input id="username" name="username" value={v.username} autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="32" aria-invalid={!!errors.username} aria-describedby={err('username') ?? 'h-username'} />
