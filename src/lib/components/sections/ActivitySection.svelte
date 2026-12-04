@@ -1,5 +1,6 @@
 <script lang="ts">
 	import EntryLink from '#lib/components/EntryLink.svelte';
+	import UserAvatar from '#lib/components/avatar/UserAvatar.svelte';
 	import SectionHeading from '#lib/components/SectionHeading.svelte';
 	import { KINDS } from '#lib/nav';
 	import type { EntryRef } from '#lib/types';
@@ -12,7 +13,7 @@
 	}: {
 		id: string;
 		title: string;
-		rows: { ref: EntryRef; editor: string; ago: string; updatedAt: string; relatesToFeature: boolean }[];
+		rows: { ref: EntryRef; editor: string; editorAvatar?: { id: string; name: string; src: string }; ago: string; updatedAt: string; relatesToFeature: boolean }[];
 		featureName?: string;
 	} = $props();
 </script>
@@ -25,7 +26,7 @@
 				<li>
 					<EntryLink ref={r.ref} thumb thumbSize="md" class="title" />
 					<span class="meta">
-						{KINDS[r.ref.kind].singular} · edited by <span class="editor">{r.editor}</span>
+						{KINDS[r.ref.kind].singular} · edited by {#if r.editorAvatar}<UserAvatar user={r.editorAvatar} size={18} decorative />{/if} <span class="editor">{r.editor}</span>
 						{#if r.relatesToFeature}
 							<span class="chip accent">Linked to {featureName ?? 'the feature'}</span>
 						{/if}

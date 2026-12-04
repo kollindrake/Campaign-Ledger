@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Icon from '#lib/components/Icon.svelte';
+	import UserAvatar from '#lib/components/avatar/UserAvatar.svelte';
 	import EntryLink from '#lib/components/EntryLink.svelte';
 	import { formatDate } from '#lib/time';
 	import type { EntryRef } from '#lib/types';
@@ -8,6 +9,7 @@
 		ref: EntryRef;
 		title: string | null;
 		player: string | null;
+		playerAvatar?: { id: string; name: string; src: string } | null;
 		summary: string;
 	}
 	interface SessRow {
@@ -63,7 +65,7 @@
 							</span>
 							<span class="owner">
 								{#if c.player}
-									<span class="label">Player</span> <span class="player">{c.player}</span>
+									<span class="label">Player</span> {#if c.playerAvatar}<UserAvatar user={c.playerAvatar} size={20} decorative />{/if} <span class="player">{c.player}</span>
 								{:else}
 									<span class="label">Player</span> <span class="none">none · GM character</span>
 								{/if}

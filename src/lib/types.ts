@@ -45,6 +45,22 @@ export interface User {
 	status?: AccountStatus;
 	createdAt?: string;
 	lastLoginAt?: string | null;
+	// ---- added in data version 12 ----
+	/** the account's profile picture: generated-art preferences and an optional uploaded image */
+	avatar?: StoredAvatar | null;
+}
+
+/** Stored on the user doc (users.doc in PostgreSQL). See #lib/avatar/generate for the fields. */
+export interface StoredAvatar {
+	style: string;
+	palette: string;
+	color: string | null;
+	initials: string | null;
+	showInitials: boolean;
+	variant: number;
+	/** uploaded image file in the uploads folder (avatars/<sha256>.<ext>), shown instead of the generated art */
+	image: string | null;
+	updatedAt?: string;
 }
 
 export interface Credential {

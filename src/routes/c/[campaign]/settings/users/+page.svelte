@@ -1,4 +1,5 @@
 <script lang="ts">
+	import UserAvatar from '#lib/components/avatar/UserAvatar.svelte';
 	import { enhance } from '$app/forms';
 	import AdminTabs from '#lib/components/AdminTabs.svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -90,6 +91,7 @@
 	const ACTION_LABEL: Record<string, string> = {
 		'gm.setup': 'Game Master account initialized',
 		'account.created': 'Account created',
+		'profile.image': 'Profile image uploaded',
 		'account.updated': 'Account edited',
 		'account.role-changed': 'Role changed',
 		'account.disabled': 'Account disabled',
@@ -217,7 +219,7 @@
 				<tbody>
 					{#each rows as u (u.id)}
 						<tr class:open={managing === u.id} class:disabled={u.status === 'disabled'}>
-							<td data-label="Username"><strong>{u.username}</strong>{#if u.self}<span class="chip">You</span>{/if}</td>
+							<td data-label="Username"><span class="user-cell"><UserAvatar user={u.avatar} size={30} decorative /><strong>{u.username}</strong>{#if u.self}<span class="chip">You</span>{/if}</span></td>
 							<td data-label="Display Name">{u.name}</td>
 							<td data-label="Email" class="email">{u.email || '—'}</td>
 							<td data-label="Role"><span class="chip role-{u.role}" class:accent={u.role === 'game_master'}>{roleLabel(u.role)}</span></td>
@@ -345,7 +347,7 @@
 					<li>
 						<time datetime={a.at} title={exactTime(a.at)}>{timeAgo(a.at)}</time>
 						<span><strong>{ACTION_LABEL[a.action] ?? a.action}</strong>{a.target ? `: ${a.target}` : ''}{a.detail ? ` (${a.detail})` : ''}</span>
-						<span class="by">by {a.actor}</span>
+						<span class="by">by {#if a.actorAvatar}<UserAvatar user={a.actorAvatar} size={18} decorative />{/if} {a.actor}</span>
 					</li>
 				{/each}
 			</ol>
@@ -356,6 +358,11 @@
 </div>
 
 <style>
+	.user-cell {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
 	.head {
 		display: flex;
 		flex-wrap: wrap;

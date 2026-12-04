@@ -10,6 +10,7 @@ import { hasMockWorld } from '#lib/server/foundry-mock';
 import { relationsFor } from '#lib/server/relations';
 import { servedCampaign } from '#lib/server/instance';
 import { can, ROLE_LABEL, systemRoleOf } from '#lib/server/auth/permissions';
+import { avatarSrc } from '#lib/server/avatars';
 
 export const load = ({ params, locals, cookies, url }) => {
 	const data = db();
@@ -38,7 +39,7 @@ export const load = ({ params, locals, cookies, url }) => {
 		realRole: realRoleIn(campaign, viewer)!,
 		mode,
 		worldTree: world,
-		viewer: { id: viewer.id, name: viewer.name, username: viewer.handle, roleLabel: ROLE_LABEL[systemRoleOf(viewer)] },
+		viewer: { id: viewer.id, name: viewer.name, username: viewer.handle, roleLabel: ROLE_LABEL[systemRoleOf(viewer)], src: avatarSrc(viewer) },
 		// User Management (Configuration): Game Masters only, and not while previewing as a player
 		canManageUsers: role === 'gm' && can(viewer, 'users.manage'),
 		// Dashboard settings, Appearance, Foundry, Integrations: Game Masters only

@@ -21,6 +21,7 @@ import { actorLabel, can, isRole, ROLE_LABEL, ROLES, STATUS_LABEL, statusOf, sys
 import { clientIp } from '#lib/server/auth/request';
 import { revokeSessions } from '#lib/server/auth/sessions';
 import { newId } from '#lib/server/auth/tokens';
+import { avatarFor, ensureAvatar } from '#lib/server/avatars';
 
 // Configuration → User Management. Game Masters only: everyone else,
 // Assistant Game Masters and a GM previewing as a player included, gets the same 404 as a page that
@@ -50,6 +51,7 @@ export const load = ({ params, locals }) => {
 			id: u.id,
 			username: u.handle,
 			name: u.name,
+			avatar: avatarFor(data, u.id),
 			email: u.email ?? '',
 			role: systemRoleOf(u),
 			status: statusOf(u),
@@ -69,6 +71,7 @@ export const load = ({ params, locals }) => {
 			action: a.action,
 			// "Display Name (Role)" as they were when it happened; null actor = System
 			actor: a.actorId ? actorLabel(a.actorName ?? nameOf(a.actorId), a.actorRole) : 'System',
+			actorAvatar: a.actorId ? avatarFor(data, a.actorId, a.actorName ?? nameOf(a.actorId)) : null,
 			target: a.targetId ? (a.targetName ?? nameOf(a.targetId)) : '',
 			detail: a.detail
 		}));
@@ -124,7 +127,7 @@ export const actions = {
 				createdAt: new Date().toISOString(),
 				lastLoginAt: null
 			};
-			data.users.push(user);
+			data.users.push(ensureAvatar(user));
 			syncMembership(data, user);
 			const { token, invitation } = issueInvitation(data, user, { purpose: 'activate', hours, actor });
 			audit(data, { actor, action: 'account.created', target: user, detail: `${ROLE_LABEL[values.role]}, invitation valid ${hours} h`, ip });
