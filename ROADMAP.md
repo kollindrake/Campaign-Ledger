@@ -136,7 +136,7 @@ Each one optional, switched on in Configuration, so the app doesn't get cluttere
 | Reputation Tracker | Track relationships between characters and factions |
 | Handout Manager | Reveal information to specific players |
 | Random Tables | Generate encounters, loot, names and events |
-| Location Maps | Interactive maps linked to world entries |
+| Location Maps | Interactive maps linked to world entries. Under way as its own six-phase plan: phases 1 and 2 (maps, viewer, markers, permissions) are in; see [docs/maps.md](docs/maps.md) |
 | Campaign Notebook | Personal notes for every user |
 
 ## Phase 7: performance and production polish

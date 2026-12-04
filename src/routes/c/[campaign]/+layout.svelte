@@ -52,7 +52,7 @@
 
 	// Admin pages (settings, appearance, Foundry) keep the plain Ledger look,
 	// so a broken theme can always be fixed from them.
-	const adminPage = $derived(/\/(settings|appearance|foundry|integrations)(\/|$)/.test(page.route.id ?? ''));
+	const adminPage = $derived(/\/(settings|appearance|foundry|integrations|profile)(\/|$)/.test(page.route.id ?? ''));
 	const previewingAsPlayer = $derived(data.mode === 'player' && data.realRole === 'gm');
 	const base = $derived(`/c/${data.campaign.slug}`);
 	const scope = $derived(data.campaign.id);

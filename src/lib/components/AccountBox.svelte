@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import UserAvatar from '#lib/components/avatar/UserAvatar.svelte';
 
 	// Account controls. Rendered outside the campaign theme scope, so a
 	// campaign's colours, fonts and custom CSS can never hide or restyle them.
@@ -9,7 +10,7 @@
 		mode,
 		base
 	}: {
-		viewer: { name: string; username: string; roleLabel: string };
+		viewer: { id: string; name: string; username: string; roleLabel: string; src: string };
 		realRole: 'gm' | 'player';
 		mode: 'manage' | 'player';
 		base: string;
@@ -19,8 +20,13 @@
 
 <div class="account">
 	<p class="kicker">Signed in</p>
-	<p class="who"><strong>{viewer.name}</strong> <span class="handle">@{viewer.username}</span></p>
-	<p class="note">{viewer.roleLabel}</p>
+	<a class="profile" href="{base}/profile" aria-current={page.url.pathname === `${base}/profile` ? 'page' : undefined} title="Your profile">
+		<UserAvatar user={viewer} size={40} decorative />
+		<span class="id">
+			<span class="who"><strong>{viewer.name}</strong> <span class="handle">@{viewer.username}</span></span>
+			<span class="note">{viewer.roleLabel}</span>
+		</span>
+	</a>
 	<div class="row">
 		{#if realRole === 'gm'}
 			<form method="POST" action="{base}/mode">
@@ -49,6 +55,28 @@
 		font-size: 1rem;
 		line-height: 1.5;
 	}
+	.profile {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		margin: 0 -0.35rem;
+		padding: 0.3rem 0.35rem;
+		border-radius: 8px;
+		color: inherit;
+		text-decoration: none;
+	}
+	.profile:hover,
+	.profile[aria-current='page'] {
+		background: color-mix(in srgb, var(--ink) 7%, transparent);
+	}
+	.profile:hover strong {
+		text-decoration: underline;
+	}
+	.id {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+	}
 	.who {
 		overflow-wrap: anywhere;
 	}
@@ -57,6 +85,7 @@
 		font-size: 0.875rem;
 	}
 	.note {
+		display: block;
 		font-size: 0.78rem;
 		color: var(--ink-3);
 	}

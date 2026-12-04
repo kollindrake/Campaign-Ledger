@@ -3,6 +3,7 @@ import { slugify } from '#lib/slug';
 import type { Campaign, LedgerData } from '#lib/types';
 import { CURRENT_VERSION } from './migrations';
 import { createSeed } from './seed';
+import { starterCategories } from './maps/defaults';
 
 // One deployment is one campaign (one knowledge base). More campaigns run as
 // separate Docker Compose stacks, each with its own database and storage.
@@ -88,7 +89,11 @@ export function createBlank(opts: BlankOptions = {}): LedgerData {
 		credentials: [],
 		invitations: [],
 		sessions: [],
-		auditLog: []
+		auditLog: [],
+		maps: [],
+		mapFolders: [],
+		mapMarkerCategories: starterCategories(campaign.worldId, now),
+		mapMarkers: []
 	};
 }
 
