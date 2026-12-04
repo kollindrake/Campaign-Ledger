@@ -4,7 +4,6 @@ The Foundry VTT integration is **not built yet**. These screens exist for visual
 
 | Screen | Route | Who |
 | --- | --- | --- |
-| Player signup with invitation code and Actor ID | `/signup` | anyone |
 | My Character and Inventory (search, category and equipped filters) | `/c/:slug/character` | players |
 | Compact character summary on the campaign home | `/c/:slug` | players |
 | Link or change linked character | `/c/:slug/character/change` | players |
@@ -14,7 +13,7 @@ Only **The Glass Prairie** has a sample Foundry world (Foundry 13, D&D 5e). The 
 
 ## Trying the states
 
-Sign in as **Dana Reyes** with the Viewing as menu, then open The Glass Prairie.
+In demonstration mode with The Glass Prairie, invite **Dana Reyes** from User Management, sign in as her, then open the campaign.
 
 - `/c/glass-prairie/character?state=offline` (also `missing`, `forbidden`, `pending`, `ok`) switches the sample sync status.
 - On the change and signup forms:

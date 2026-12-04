@@ -55,7 +55,7 @@ Contents:
 | Search | In-memory substring search over visible entries and property text | `search` in `views.ts` | **Keep**; move to SQL later |
 | Webhooks | Outbound, HMAC-signed, persisted deliveries with retry/backoff, SSRF-safe destinations | `webhooks.ts` | **Keep**; basis for integration events |
 | Foundry | Screens only, sample data, nothing connected | `foundry-mock.ts` | Replace with the real bridge in Phase 7 |
-| Accounts | **None**: the "Viewing as" cookie picks any user | `hooks.server.ts` | **New** (P0 increment 2) |
+| Accounts | Sessions, invitations, system roles (docs/authentication.md) | `hooks.server.ts`, `src/lib/server/auth` | **Done** |
 
 ### Limitations and technical debt
 

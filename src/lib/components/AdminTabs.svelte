@@ -8,7 +8,9 @@
 		{ href: `/c/${slug}/settings`, label: 'Dashboard Settings', nested: false },
 		{ href: `/c/${slug}/appearance`, label: 'Theme', nested: false },
 		{ href: `/c/${slug}/appearance/homepage`, label: 'Homepage Builder', nested: false },
-		{ href: `/c/${slug}/appearance/directory`, label: 'Directory Manager', nested: true }
+		{ href: `/c/${slug}/appearance/directory`, label: 'Directory Manager', nested: true },
+		// Configuration → User Management, administrators only (the page itself checks on the server)
+		...(page.data.canManageUsers ? [{ href: `/c/${slug}/settings/users`, label: 'User Management', nested: false }] : [])
 	]);
 </script>
 

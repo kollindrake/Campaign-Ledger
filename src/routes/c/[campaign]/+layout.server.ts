@@ -9,6 +9,7 @@ import { draftFor, publishedTheme, stylesheetFor } from '#lib/server/themes';
 import { hasMockWorld } from '#lib/server/foundry-mock';
 import { relationsFor } from '#lib/server/relations';
 import { servedCampaign } from '#lib/server/instance';
+import { can, ROLE_LABEL, systemRoleOf } from '#lib/server/auth/permissions';
 
 export const load = ({ params, locals, cookies, url }) => {
 	const data = db();
@@ -37,12 +38,9 @@ export const load = ({ params, locals, cookies, url }) => {
 		realRole: realRoleIn(campaign, viewer)!,
 		mode,
 		worldTree: world,
-		viewer: { id: viewer.id, name: viewer.name },
-		viewers: data.users.filter((u) => realRoleIn(campaign, u)).map((u) => ({
-			id: u.id,
-			name: u.name,
-			roles: realRoleIn(campaign, u) === 'gm' ? 'GM' : 'player'
-		})),
+		viewer: { id: viewer.id, name: viewer.name, username: viewer.handle, roleLabel: ROLE_LABEL[systemRoleOf(viewer)] },
+		// User Management (Configuration): administrators only, and not while previewing as a player
+		canManageUsers: role === 'gm' && can(viewer, 'users.manage'),
 		campaign: {
 			id: campaign.id,
 			slug: campaign.slug,

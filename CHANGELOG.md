@@ -4,6 +4,17 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Added: accounts, sign-in and User Management
+**Data version 10** and **schema migration `0004_accounts`** (four new tables: `user_credentials`, `invitations`, `auth_sessions`, `audit_log`; `users` gains `email`, `status`, `system_role`). See docs/authentication.md.
+- **Every page needs a sign-in.** Sign in with username or email and password; server-side sessions in an `HttpOnly`, `SameSite=Lax` cookie (stored only as a SHA-256 hash). Sign out from the account box. The demo **Viewing as** switch and the `/viewer` route are gone, as is the sample public sign-up (`/signup` now goes to sign in).
+- **Administrator setup** at `/setup`, only while `ADMIN_SETUP_ENABLED=true`, and only until an administrator exists (enforced on the server). No default accounts: new installs start with none (`LEDGER_ADMIN_NAME` is no longer used).
+- **Configuration → User Management** (administrators only): table with username, display name, email, role, status, created and last login; search, filters and sorting; create player or administrator accounts (no password: Pending until the invitation is used); edit; change role; generate, regenerate, revoke and copy invitation links; password reset links; disable (ends every session) and reactivate; delete. Never leaves zero active administrators; you can't disable, delete or change the role of your own account. Audit log of every change.
+- **Invitations**: 256-bit random, stored as hashes, single-use, revocable, regenerable, expiring (`INVITE_EXPIRY_HOURS`, default 72, or chosen per link).
+- **Security**: Argon2id (WebAssembly build, OWASP parameters), rate limits on sign-in (per address and per account), invitation links and setup, same-time answers for unknown accounts, `no-referrer` on invitation pages.
+- **Preview as player** is back, in the account box, for game masters.
+- **Upgrade:** existing users become pending accounts without passwords (game masters as administrators, usernames made lowercase and unique). Run once with `ADMIN_SETUP_ENABLED=true`: setup takes over the existing game master profile.
+- `scripts/verify-auth.mjs` Playwright journey; the older `verify-*.mjs` scripts used the Viewing as cookie and need a signed-in browser now.
+
 ### Changed: one campaign per deployment, starting blank
 No data version bump and no schema migration: existing data is kept as it is. See docs/single-campaign.md.
 - **One deployment is one campaign.** Campaign and world switching, the world list (`/worlds`) and "Start a world" (`/admin`) are gone; old addresses redirect into the campaign. A ledger with several campaigns keeps them all; the deployment serves `LEDGER_CAMPAIGN` (else the first) and `ledger split-campaign FILE SLUG OUT` writes any one of them to its own file for its own stack.

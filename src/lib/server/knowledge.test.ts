@@ -10,7 +10,7 @@ import { propertyViews } from './properties';
 import { createTemplate, deleteTemplate, readTemplateForm, setPageTemplate, templateFromKit, updateTemplate } from './templates';
 import { renderDoc } from './views';
 import { toV8 } from './legacy.test-helper';
-import { migrate } from './migrations';
+import { CURRENT_VERSION, migrate } from './migrations';
 import { readRelationForm, relationsFor } from './relations';
 import { createType, deleteType, readTypeForm, setTypeArchived, typesOf, updateType } from './relationship-types';
 import { createSeed } from './seed';
@@ -42,7 +42,7 @@ describe('upgrade to version 9', () => {
 	it('gives every world the starting types and keeps every relation as it reads', () => {
 		const v8 = toV8(data);
 		const up = migrate(v8 as never)!.data;
-		expect(up.version).toBe(9);
+		expect(up.version).toBe(CURRENT_VERSION);
 		for (const w of up.worlds) expect(typesOf(up, w.id).map((t) => t.name)).toContain('member of');
 		expect(up.relations.map((r) => [r.id, r.label, r.reverseLabel, r.visibility])).toEqual(data.relations.map((r) => [r.id, r.label, r.reverseLabel, r.visibility]));
 		for (const r of up.relations) expect([r.description, r.metadata]).toEqual(['', {}]);

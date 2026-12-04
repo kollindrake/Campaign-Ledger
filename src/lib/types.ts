@@ -18,10 +18,72 @@ export type EntryKind =
 
 export type NavGroupId = 'world' | 'time' | 'sessions' | 'config';
 
+// ---------- accounts (data version 10) ----------
+// A User is an account: `handle` is the username, `name` the display name.
+// Secrets never live on the User object (it is passed around and rendered):
+// password hashes are in `credentials`, invitation and session tokens are
+// stored only as hashes in `invitations` and `sessions`. See
+// docs/authentication.md and #lib/server/auth.
+
+/** System-wide role. Campaign roles (gm/player) live in Campaign.members. */
+export type SystemRole = 'admin' | 'player';
+export type AccountStatus = 'pending' | 'active' | 'disabled';
+
 export interface User {
 	id: string;
+	/** display name */
 	name: string;
+	/** username, lowercase, unique */
 	handle: string;
+	// ---- added in data version 10; optional so older code paths and test fixtures keep working ----
+	email?: string | null;
+	systemRole?: SystemRole;
+	status?: AccountStatus;
+	createdAt?: string;
+	lastLoginAt?: string | null;
+}
+
+export interface Credential {
+	userId: string;
+	/** PHC string, Argon2id */
+	passwordHash: string;
+	updatedAt: string;
+}
+
+export type InvitationPurpose = 'activate' | 'reset';
+
+export interface Invitation {
+	id: string;
+	userId: string;
+	purpose: InvitationPurpose;
+	/** sha256 of the token in the link; the token itself is never stored */
+	tokenHash: string;
+	createdAt: string;
+	createdBy: string | null;
+	expiresAt: string;
+	usedAt: string | null;
+	revokedAt: string | null;
+}
+
+export interface AuthSession {
+	/** sha256 of the session cookie value */
+	id: string;
+	userId: string;
+	createdAt: string;
+	expiresAt: string;
+	lastSeenAt: string;
+	ip: string | null;
+	userAgent: string | null;
+}
+
+export interface AuditEvent {
+	id: string;
+	at: string;
+	actorId: string | null;
+	action: string;
+	targetId: string | null;
+	detail: string;
+	ip: string | null;
 }
 
 export interface Member {
@@ -450,6 +512,11 @@ export interface LedgerData {
 	relationshipTypes: RelationshipType[];
 	revisions: Revision[];
 	templates: PageTemplate[];
+	// ---- added in data version 10 (accounts and sign-in) ----
+	credentials: Credential[];
+	invitations: Invitation[];
+	sessions: AuthSession[];
+	auditLog: AuditEvent[];
 }
 
 export interface TemplateField extends PropertyConfig {

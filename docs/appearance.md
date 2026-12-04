@@ -7,7 +7,7 @@ GMs open **Appearance** in a campaign's sidebar (`/c/:slug/appearance`). Players
 - Each campaign stores one **published** theme, up to 10 earlier published versions, and one private **draft** per GM (`themes` in the data file, added by the v3 → v4 migration).
 - A campaign without a stored theme uses the **Ledger default**, which renders exactly like the dashboard did before themes existed. Existing campaigns need no action.
 - Every standard setting becomes a CSS custom property on `[data-ledger-theme="<campaign id>"]` (see `src/lib/theme.ts`). The topbar, sidebar and main content of all three layouts (Exploration, Session, Directory) carry that attribute and read the same properties.
-- The **Viewing as** account box, the sign-up page and the admin pages (Dashboard settings, Appearance, Foundry and players) are outside the themed scope, so a broken theme can always be fixed from there.
+- The account box, the sign-in, setup and invitation pages and the admin pages (Dashboard settings, Appearance, Foundry and players) are outside the themed scope, so a broken theme can always be fixed from there.
 
 ## Editor actions
 

@@ -7,7 +7,7 @@ import { canView } from './access';
 import { createDirectory, DIR_CHILD_MAX, moveDirectory, readDirectoryForm, setArchived } from './directories';
 import { folderOptions, sidebarTree, worldTree } from './directory';
 import { createEntry, readEntryForm, updateEntry } from './entries';
-import { createBlank, createInitial, defaultViewer, demoMode, keepOneCampaign, primaryCampaign, servedCampaign } from './instance';
+import { createBlank, createInitial, demoMode, keepOneCampaign, primaryCampaign, servedCampaign } from './instance';
 import { createSeed } from './seed';
 import * as store from './store';
 import { validateLedger } from './db/validate';
@@ -43,6 +43,9 @@ const write = (name: string, fields: Record<string, string> = {}) => {
 /** A blank ledger with a player added, as a GM would after inviting one. */
 function blankWithPlayer(): LedgerData {
 	const d = createBlank({ campaignName: 'The Hollow Coast', now: Date.parse('2026-12-02T00:00:00Z') });
+	// what administrator setup does on a blank install (see routes/setup)
+	d.users.push({ id: 'u-admin', name: 'Game Master', handle: 'admin', systemRole: 'admin', status: 'active' });
+	d.campaigns[0].members.push({ userId: 'u-admin', role: 'gm' });
 	d.users.push({ id: 'u-pat', name: 'Pat', handle: 'pat' });
 	d.campaigns[0].members.push({ userId: 'u-pat', role: 'player' });
 	return d;
@@ -58,12 +61,14 @@ beforeEach(() => {
 afterEach(() => store.__setData(null));
 
 describe('a new installation', () => {
-	it('starts with an empty knowledge base: one campaign, one GM, nothing else', () => {
+	it('starts with an empty knowledge base: one campaign, no accounts, nothing else', () => {
 		const d = createBlank();
 		expect(d.campaigns).toHaveLength(1);
 		expect(d.worlds).toHaveLength(1);
-		expect(d.users).toHaveLength(1);
-		expect(d.campaigns[0].members).toEqual([{ userId: d.users[0].id, role: 'gm' }]);
+		// no default accounts: the first administrator is made on /setup
+		expect(d.users).toHaveLength(0);
+		expect(d.credentials).toHaveLength(0);
+		expect(d.campaigns[0].members).toEqual([]);
 		for (const key of ['directories', 'entries', 'templates', 'relationshipTypes', 'propertyKits', 'properties', 'relations', 'timelineEras', 'reminders'] as const)
 			expect(d[key], key).toHaveLength(0);
 		expect(d.campaigns[0].directory).toBeUndefined();
@@ -86,10 +91,6 @@ describe('a new installation', () => {
 		const demo = createInitial({ LEDGER_DEMO: 'ninefold-tide' }).data;
 		expect(demo.campaigns.map((c) => c.slug)).toEqual(['ninefold-tide']);
 		expect(new Set(demo.entries.map((e) => e.worldId))).toEqual(new Set([demo.campaigns[0].worldId]));
-	});
-
-	it('greets a visitor as the campaign GM until someone is picked in "Viewing as"', () => {
-		expect(defaultViewer(data).id).toBe(gm.id);
 	});
 });
 
@@ -274,7 +275,7 @@ describe('persistence', () => {
 		expect(d.entries).toHaveLength(0);
 		expect(d.campaigns).toHaveLength(1);
 		const c = d.campaigns[0];
-		const r = dirs.createDirectory(d, c.worldId, d.users[0].id, null, dirInput('Kept'));
+		const r = dirs.createDirectory(d, c.worldId, 'u-admin', null, dirInput('Kept'));
 		expect('error' in r).toBe(false);
 		s.__reload();
 		expect(s.db().directories.map((x) => x.name)).toEqual(['Kept']);

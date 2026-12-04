@@ -25,7 +25,7 @@ Baseline on the integration branch, before any P0 change: `npm run check` 0 erro
 | PostgreSQL schema and data access | JSON file, whole ledger in memory, synchronous `db()`/`mutate()` everywhere | Every collection already carries `campaignId` and stable string ids; versioned data migrations with backups | **Done in increment 1** (see architecture.md) |
 | JSON → PostgreSQL migration | n/a | `migrate()` brings any v3+ file to v7 | **Done in increment 1**: dry run, validation report, backup, verify by reading back |
 | Docker Compose | none | `scripts/start.js`, adapter-node | **Done in increment 1**: Dockerfile, compose.yaml, health check, migrate job |
-| Real accounts and sessions | `ledger_viewer` cookie picks any user ("Viewing as") | `campaign.members` roles; all reads go through `canView`/`roleIn` in `access.ts` | Increment 2 |
+| Real accounts and sessions | **Done**: Argon2id passwords, server-side sessions, invitations, User Management, audit log (docs/authentication.md) | `campaign.members` roles; all reads go through `canView`/`roleIn` in `access.ts` | Increment 2 |
 | Centralised campaign authorization | One rule (`canView`) used consistently; GM-only actions checked per route | `access.ts`, Player preview via AsyncLocalStorage | Increment 2: route-level guard, CSRF/origin, rate limits, audit log |
 | Durable background jobs | Webhook sender on a 5 s in-process interval; calendar auto-advance runs on incoming requests | Webhook deliveries are already persisted with attempts/backoff | Increment 3 |
 | Backups and restore | JSON `.bak` copies on data migration | | Increment 4 |

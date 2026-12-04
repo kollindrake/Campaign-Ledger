@@ -394,9 +394,78 @@ create table revisions (
 	}
 };
 
+// Accounts and sign-in (data version 10). Password hashes, invitation and
+// session tokens are each in their own table, never in users.doc, and tokens
+// are stored only as SHA-256 hashes. Usernames are unique case-insensitively
+// in the app (data version 10 makes them lowercase and unique); emails are
+// unique here too. Sessions and invitations go with their account.
+const m0004: Migration = {
+	async up(db) {
+		await exec(
+			db,
+			`
+set constraints all immediate;
+
+alter table users add column email text;
+alter table users add column status text not null default 'pending' check (status in ('pending', 'active', 'disabled'));
+alter table users add column system_role text not null default 'player' check (system_role in ('admin', 'player'));
+create unique index users_email_unique on users(lower(email)) where email is not null;
+create index users_handle_lower on users(lower(handle));
+
+create table user_credentials (
+	user_id text primary key references users(id) on delete cascade ${deferred},
+	position integer not null,
+	doc jsonb not null
+);
+
+create table invitations (
+	id text primary key,
+	user_id text not null references users(id) on delete cascade ${deferred},
+	purpose text not null check (purpose in ('activate', 'reset')),
+	token_hash text not null unique,
+	expires_at timestamptz not null,
+	used_at timestamptz,
+	revoked_at timestamptz,
+	position integer not null,
+	doc jsonb not null
+);
+create index invitations_user on invitations(user_id);
+
+create table auth_sessions (
+	id text primary key,
+	user_id text not null references users(id) on delete cascade ${deferred},
+	expires_at timestamptz not null,
+	position integer not null,
+	doc jsonb not null
+);
+create index auth_sessions_user on auth_sessions(user_id);
+
+-- no foreign keys: the log outlives deleted accounts
+create table audit_log (
+	id text primary key,
+	at timestamptz not null,
+	actor_id text,
+	action text not null,
+	target_id text,
+	position integer not null,
+	doc jsonb not null
+);
+create index audit_log_at on audit_log(at);
+`
+		);
+	},
+	async down(db) {
+		await exec(
+			db,
+			`drop table audit_log; drop table auth_sessions; drop table invitations; drop table user_credentials; drop index users_handle_lower; drop index users_email_unique; alter table users drop column system_role; alter table users drop column status; alter table users drop column email;`
+		);
+	}
+};
+
 /** In code rather than files, so the bundled server and CLI carry them. Names sort in order. */
 export const schemaMigrations: Record<string, Migration> = {
 	'0001_ledger_tables': m0001,
 	'0002_worlds': m0002,
-	'0003_knowledge': m0003
+	'0003_knowledge': m0003,
+	'0004_accounts': m0004
 };

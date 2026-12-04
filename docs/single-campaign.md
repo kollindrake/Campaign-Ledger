@@ -9,7 +9,7 @@ The app gives you the tools; you decide the structure. Nothing about genre, game
 The first start on an empty data file or empty database creates:
 
 - one campaign, named by `LEDGER_CAMPAIGN_NAME` (default "My Campaign"), with its address taken from the name;
-- one GM account, named by `LEDGER_ADMIN_NAME` (default "Game Master").
+- no accounts: the first administrator is created on `/setup` while `ADMIN_SETUP_ENABLED=true` and becomes the campaign's GM (see docs/authentication.md).
 
 Nothing else: no directories, entries, characters, locations, factions, templates, relationship types or sample content. Rename the campaign later in **Campaign settings → Dashboard Settings**.
 
@@ -69,7 +69,7 @@ What exists today:
 
 Moving an entry or directory changes what players see immediately: the effective restrictions are recalculated from the tree on every change.
 
-Still to come with real accounts and the permission engine (Phase 4): restrictions by individual **user account**, by **group**, and by **character assignment**. Until then accounts are the demo "Viewing as" switcher.
+Still to come with real accounts and the permission engine (Phase 4): restrictions by individual **user account**, by **group**, and by **character assignment**. Accounts, sign-in and system roles are in place (docs/authentication.md); the permission engine builds on them.
 
 ## Upgrading an existing ledger
 

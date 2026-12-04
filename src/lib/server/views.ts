@@ -1,3 +1,4 @@
+import { can } from './auth/permissions';
 import { bodyText } from './world-search';
 import { dateFor, relativeDays } from '#lib/calendar';
 import { KINDS, NAV_GROUPS } from '#lib/nav';
@@ -82,6 +83,7 @@ export function navFor(data: LedgerData, viewer: User, campaign: Campaign) {
 					items.push({ kind: 'templates', label: 'Page templates', icon: 'file', count: templates, href: `${admin}/templates` });
 					items.push({ kind: 'relationship-types', label: 'Relationship types', icon: 'web', count: types, href: `${admin}/relationship-types` });
 				}
+				if (isGm && can(viewer, 'users.manage')) items.push({ kind: 'users', label: 'User Management', icon: 'users', count: data.users.length, href: `${base}/settings/users` });
 			}
 			return { id: g.id, label: g.label, icon: g.icon, items };
 		})

@@ -142,7 +142,7 @@
 		<div class="side-scope themed" data-ledger-theme={scope}>
 			<Sidebar {...sidebarProps} {collapsed} onToggle={toggleCollapse} />
 		</div>
-		{#if !collapsed}<AccountBox viewer={data.viewer} viewers={data.viewers} role={data.role} idPrefix="s" />{/if}
+		{#if !collapsed}<AccountBox viewer={data.viewer} realRole={data.realRole} mode={data.mode} {base} />{/if}
 	</aside>
 
 	<dialog
@@ -156,7 +156,7 @@
 			<div class="side-scope themed" data-ledger-theme={scope}>
 				<Sidebar {...sidebarProps} inDrawer onClose={() => drawer.close()} />
 			</div>
-			<AccountBox viewer={data.viewer} viewers={data.viewers} role={data.role} idPrefix="d" />
+			<AccountBox viewer={data.viewer} realRole={data.realRole} mode={data.mode} {base} />
 		</div>
 	</dialog>
 

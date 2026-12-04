@@ -191,5 +191,22 @@ export function validateLedger(data: LedgerData): Issue[] {
 		if (!webhooks.has(d.webhookId)) add('webhook_deliveries', d.id, `webhook ${d.webhookId} does not exist`);
 		if (!['pending', 'success', 'failed'].includes(d.state)) add('webhook_deliveries', d.id, `state "${d.state}" is not valid`);
 	}
+	// accounts (data version 10)
+	const emails = new Set<string>();
+	for (const u of data.users) {
+		if (u.status && !['pending', 'active', 'disabled'].includes(u.status)) add('users', u.id, `status "${u.status}" is not valid`);
+		if (u.systemRole && !['admin', 'player'].includes(u.systemRole)) add('users', u.id, `system role "${u.systemRole}" is not valid`);
+		if (u.email) {
+			const e = u.email.toLowerCase();
+			if (emails.has(e)) add('users', u.id, `email ${e} is used by another account`);
+			emails.add(e);
+		}
+	}
+	for (const c of data.credentials ?? []) if (!users.has(c.userId)) add('user_credentials', c.userId, 'unknown user');
+	for (const i of data.invitations ?? []) {
+		if (!users.has(i.userId)) add('invitations', i.id, 'unknown user');
+		if (!['activate', 'reset'].includes(i.purpose)) add('invitations', i.id, `purpose "${i.purpose}" is not valid`);
+	}
+	for (const s of data.sessions ?? []) if (!users.has(s.userId)) add('auth_sessions', s.id.slice(0, 12), 'unknown user');
 	return issues;
 }

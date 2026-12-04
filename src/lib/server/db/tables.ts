@@ -38,7 +38,27 @@ const str = (v: unknown) => (v === undefined || v === null || v === '' ? null : 
 
 /** Parents before children, so the order also reads naturally in reports. */
 export const TABLES: TableSpec[] = [
-	primary('users', 'users', ['id'], (o) => ({ id: o.id, name: o.name ?? '', handle: o.handle ?? '' })),
+	primary('users', 'users', ['id'], (o) => ({
+		id: o.id,
+		name: o.name ?? '',
+		handle: o.handle ?? '',
+		email: str(o.email),
+		status: o.status ?? 'pending',
+		system_role: o.systemRole ?? 'player'
+	})),
+	// ---- accounts (schema 0004, data version 10) ----
+	primary('user_credentials', 'credentials', ['user_id'], (o) => ({ user_id: o.userId })),
+	primary('invitations', 'invitations', ['id'], (o) => ({
+		id: o.id,
+		user_id: o.userId,
+		purpose: o.purpose,
+		token_hash: o.tokenHash,
+		expires_at: o.expiresAt,
+		used_at: str(o.usedAt),
+		revoked_at: str(o.revokedAt)
+	})),
+	primary('auth_sessions', 'sessions', ['id'], (o) => ({ id: o.id, user_id: o.userId, expires_at: o.expiresAt })),
+	primary('audit_log', 'auditLog', ['id'], (o) => ({ id: o.id, at: o.at, actor_id: str(o.actorId), action: o.action, target_id: str(o.targetId) })),
 	primary('worlds', 'worlds', ['id'], (o) => ({ id: o.id, slug: o.slug, name: o.name ?? '', archived_at: str(o.archivedAt) })),
 	{
 		table: 'world_members',

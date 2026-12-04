@@ -29,7 +29,7 @@ Anyone who may not see a world, directory or page gets the same 404 as for a pag
 - **GM**: a GM of any campaign in the world, or a world member marked GM.
 - **Member**: a player in any campaign in the world.
 
-GMs see every page; members see pages shared with players. "Viewing as" works on world pages and in administration the same way it does in campaigns.
+GMs see every page; members see pages shared with players. Access follows the signed-in account the same way it does in campaigns.
 
 ## Scope: whole world or one campaign
 
@@ -77,5 +77,5 @@ There is no automatic downgrade. To go back, restore the backup into the previou
 - Webhooks fire for the campaign where a change was made; pages created in world administration notify every campaign that can see them.
 - A calendar shared by two campaigns has one current date; auto-advance moves it for both.
 - Uploads are stored per campaign; world pages find images uploaded in any campaign of the world.
-- Accounts are still the demo "Viewing as" switcher, so world pages are not public. Public websites come with accounts and permissions (Phases 4 and 5).
+- World pages need a sign-in like everything else, so they are not public. Public websites come with accounts and permissions (Phases 4 and 5).
 - World pages use the plain look; themes for the world website come in Phase 5.

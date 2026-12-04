@@ -9,8 +9,11 @@
 #   campaign-ledger-migrate  one-shot: applies schema/data migrations, then exits
 #   campaign-ledger          the web app; starts only after the migration succeeded
 #
-# Not internet-ready yet: sign-in is still the demo "Viewing as" switcher
-# until real accounts land. Keep LEDGER_BIND=127.0.0.1 or a private network.
+# Accounts: a new stack has NO accounts and no default credentials. Set
+# ADMIN_SETUP_ENABLED=true in .env for the first start, open /setup (linked
+# from the sign-in page) to create the administrator, then set it back to
+# false and run `docker compose up -d` again. See docs/authentication.md.
+# Serve it over HTTPS (a reverse proxy) before exposing it to the internet.
 
 name: campaign-ledger
 
@@ -21,7 +24,10 @@ x-ledger-env: &ledger-env
   LEDGER_DEMO: ${LEDGER_DEMO:-false}
   LEDGER_DEMO_SEED: ${LEDGER_DEMO_SEED:-false}
   LEDGER_CAMPAIGN_NAME: ${LEDGER_CAMPAIGN_NAME:-}
-  LEDGER_ADMIN_NAME: ${LEDGER_ADMIN_NAME:-}
+  # accounts (docs/authentication.md)
+  ADMIN_SETUP_ENABLED: ${ADMIN_SETUP_ENABLED:-false}
+  INVITE_EXPIRY_HOURS: ${INVITE_EXPIRY_HOURS:-72}
+  SESSION_DAYS: ${SESSION_DAYS:-14}
   LEDGER_CAMPAIGN: ${LEDGER_CAMPAIGN:-}
   BODY_SIZE_LIMIT: 9M
   ADDRESS_HEADER: ${ADDRESS_HEADER:-}

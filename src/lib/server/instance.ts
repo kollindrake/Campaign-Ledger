@@ -1,14 +1,16 @@
 import { COVER_PRESETS } from '#lib/covers';
 import { slugify } from '#lib/slug';
-import type { Campaign, LedgerData, User } from '#lib/types';
+import type { Campaign, LedgerData } from '#lib/types';
 import { CURRENT_VERSION } from './migrations';
 import { createSeed } from './seed';
 
 // One deployment is one campaign (one knowledge base). More campaigns run as
 // separate Docker Compose stacks, each with its own database and storage.
 //
-// - A new installation starts blank: one campaign with nothing in it, and one
-//   GM account. No directories, entries, templates, relationship types or
+// - A new installation starts blank: one campaign with nothing in it and no
+//   accounts at all (no default credentials). The first administrator is
+//   created on /setup while ADMIN_SETUP_ENABLED=true, and becomes the
+//   campaign's GM. No directories, entries, templates, relationship types or
 //   genre content are created.
 // - Demo content exists only when demonstration mode is switched on
 //   (LEDGER_DEMO=true, or the slug of one demo campaign). The demo is a single
@@ -31,17 +33,14 @@ export function demoMode(env: Record<string, string | undefined> = process.env):
 
 export interface BlankOptions {
 	campaignName?: string;
-	adminName?: string;
 	now?: number;
 }
 
-/** An empty knowledge base: one campaign, one GM, nothing else. */
+/** An empty knowledge base: one campaign, no accounts, nothing else. */
 export function createBlank(opts: BlankOptions = {}): LedgerData {
 	const now = new Date(opts.now ?? Date.now()).toISOString();
 	const name = (opts.campaignName ?? process.env.LEDGER_CAMPAIGN_NAME ?? '').trim().slice(0, 120) || 'My Campaign';
-	const adminName = (opts.adminName ?? process.env.LEDGER_ADMIN_NAME ?? '').trim().slice(0, 80) || 'Game Master';
 	const slug = slugify(name, 'campaign');
-	const admin: User = { id: 'u-admin', name: adminName, handle: 'admin' };
 	const preset = 'dusk-river';
 	const campaign: Campaign = {
 		id: `c-${slug}`,
@@ -61,12 +60,12 @@ export function createBlank(opts: BlankOptions = {}): LedgerData {
 		coverPreset: preset,
 		cover: COVER_PRESETS[preset].art,
 		accent: '#1f6a85',
-		members: [{ userId: admin.id, role: 'gm' }]
+		members: []
 	};
 	return {
 		version: CURRENT_VERSION,
-		users: [admin],
-		worlds: [{ id: campaign.worldId, slug, name, summary: '', members: [{ userId: admin.id, role: 'owner' }], createdAt: now, updatedAt: now, archivedAt: null }],
+		users: [],
+		worlds: [{ id: campaign.worldId, slug, name, summary: '', members: [], createdAt: now, updatedAt: now, archivedAt: null }],
 		directories: [],
 		slugRedirects: [],
 		campaigns: [campaign],
@@ -85,7 +84,11 @@ export function createBlank(opts: BlankOptions = {}): LedgerData {
 		webhookDeliveries: [],
 		relationshipTypes: [],
 		revisions: [],
-		templates: []
+		templates: [],
+		credentials: [],
+		invitations: [],
+		sessions: [],
+		auditLog: []
 	};
 }
 
@@ -115,6 +118,11 @@ export function keepOneCampaign(data: LedgerData, slug: string): LedgerData | nu
 	for (const [key, value] of Object.entries(data)) {
 		if (!Array.isArray(value)) {
 			out[key] = value;
+			continue;
+		}
+		// account rows follow their account
+		if (key === 'credentials' || key === 'invitations' || key === 'sessions') {
+			out[key] = (value as Row[]).filter((r) => userIds.has(r.userId as string));
 			continue;
 		}
 		out[key] = (value as Row[]).filter((r) => {
@@ -172,13 +180,6 @@ export function storedOnlyCampaigns(data: LedgerData, env: Record<string, string
 export function servedCampaign(data: LedgerData, slug: string): Campaign | undefined {
 	const p = primaryCampaign(data);
 	return p && p.slug === slug ? p : undefined;
-}
-
-/** Who a visitor is before choosing in "Viewing as": the campaign's first GM, else the first account. */
-export function defaultViewer(data: LedgerData): User {
-	const c = primaryCampaign(data);
-	const gm = c?.members.find((m) => m.role === 'gm');
-	return data.users.find((u) => u.id === gm?.userId) ?? data.users[0] ?? { id: 'u-nobody', name: 'Nobody', handle: 'nobody' };
 }
 
 /** Where this deployment's campaign lives, for redirects from the old /worlds and /admin addresses. */

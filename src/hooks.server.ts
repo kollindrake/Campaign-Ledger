@@ -1,11 +1,13 @@
+import { redirect } from '@sveltejs/kit';
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { db, flushWrites, initStore } from '#lib/server/store';
-import { VIEWER_COOKIE } from '#lib/server/viewer';
-import { defaultViewer } from '#lib/server/instance';
 import { realRoleIn } from '#lib/server/access';
 import { readMode, withPlayerPreview } from '#lib/server/view-mode';
 import { autoAdvanceTick } from '#lib/server/calendars';
 import { startWebhookWorker } from '#lib/server/webhooks';
+import { ANONYMOUS, adminExists } from '#lib/server/auth/accounts';
+import { adminSetupEnabled } from '#lib/server/auth/config';
+import { clearSessionCookie, resolveSession, SESSION_COOKIE } from '#lib/server/auth/sessions';
 
 // Load the ledger (from PostgreSQL when DATABASE_URL is set) before the
 // first request. Background work that must survive restarts starts after
@@ -15,21 +17,47 @@ import { startWebhookWorker } from '#lib/server/webhooks';
 export const init: ServerInit = async () => {
 	await initStore();
 	startWebhookWorker();
+	const data = db();
+	if (adminSetupEnabled() && adminExists(data))
+		console.warn('[auth] ADMIN_SETUP_ENABLED is true but an administrator already exists. Set it to false; administrator setup stays closed.');
+	if (!adminSetupEnabled() && !adminExists(data))
+		console.warn('[auth] No administrator account yet. Set ADMIN_SETUP_ENABLED=true and open /setup to create one.');
 };
 
-// Demo sign-in: the viewer is chosen with the "Viewing as" switcher and kept in
-// a cookie. Real authentication replaces this hook later; everything
-// downstream only reads locals.viewer.
+// Pages anyone may open without signing in. Everything else needs a session.
+const PUBLIC = [/^\/login\/?$/, /^\/logout\/?$/, /^\/setup\/?$/, /^\/invite\/[^/]+\/?$/, /^\/healthz\/?$/, /^\/favicon\.(ico|svg|png)$/, /^\/robots\.txt$/];
+
+// Authentication: a server-side session from the ledger_session cookie (see
+// #lib/server/auth/sessions). Everything downstream reads locals.viewer (an
+// account, or a member of nothing when signed out) and locals.user (the
+// signed-in account or null). Signed-out visitors are sent to /login, or get
+// 401 from non-page requests.
 export const handle: Handle = async ({ event, resolve }) => {
 	autoAdvanceTick();
 	const data = db();
-	const id = event.cookies.get(VIEWER_COOKIE);
-	event.locals.viewer = (id && data.users.find((u) => u.id === id)) || defaultViewer(data);
+	const token = event.cookies.get(SESSION_COOKIE);
+	const signedIn = resolveSession(token);
+	if (token && !signedIn) clearSessionCookie(event.cookies, event.url);
+	event.locals.user = signedIn?.user ?? null;
+	event.locals.viewer = signedIn?.user ?? ANONYMOUS;
+	event.locals.sessionId = signedIn?.session.id ?? null;
+	// the old demo "Viewing as" cookie means nothing now
+	if (event.cookies.get('ledger_viewer')) event.cookies.delete('ledger_viewer', { path: '/' });
+
+	const path = event.url.pathname;
+	if (!signedIn && !PUBLIC.some((re) => re.test(path))) {
+		const wantsPage = event.request.method === 'GET' && (event.request.headers.get('accept') ?? '').includes('text/html');
+		if (wantsPage || path === '/') {
+			const next = path === '/' ? '' : `?next=${encodeURIComponent(path + event.url.search)}`;
+			redirect(303, `/login${next}`);
+		}
+		return new Response('Sign in required', { status: 401, headers: { 'content-type': 'text/plain', 'cache-control': 'no-store' } });
+	}
+
 	// Player preview: GMs who switched a campaign to "Player preview" are
 	// treated as players there for this whole request (see #lib/server/view-mode).
-	const asPlayer = data.campaigns
-		.filter((c) => readMode(event.cookies, c.id) === 'player' && realRoleIn(c, event.locals.viewer) === 'gm')
-		.map((c) => c.id);
+	const viewer = event.locals.viewer;
+	const asPlayer = signedIn ? data.campaigns.filter((c) => readMode(event.cookies, c.id) === 'player' && realRoleIn(c, viewer) === 'gm').map((c) => c.id) : [];
 	const response = await (asPlayer.length ? withPlayerPreview(asPlayer, () => resolve(event)) : resolve(event));
 	// Nothing is reported as saved until PostgreSQL has committed it.
 	try {

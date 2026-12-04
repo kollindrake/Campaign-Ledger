@@ -11,13 +11,13 @@ npm install
 npm run dev          # http://localhost:5173
 ```
 
-Open **http://localhost:5173/** first. It redirects to the exploration campaign, `/c/long-spring`.
+Open **http://localhost:5173/**. You'll get the sign-in page. A new installation has no accounts, so the first time start it with `ADMIN_SETUP_ENABLED=true npm run dev` and use **Create Administrator Account** on the sign-in page. See [Accounts and sign-in](#accounts-and-sign-in).
 
 ### Production (PostgreSQL and Docker)
 
 Without `DATABASE_URL` the app keeps everything in `data/ledger.json`, as before. With it, PostgreSQL is the store. To self-host with Docker Compose or Portainer, and to move an existing `ledger.json` into PostgreSQL, see [docs/production/deployment.md](docs/production/deployment.md). Design and decisions: [docs/production/architecture.md](docs/production/architecture.md); P0 status: [docs/production/gap-analysis.md](docs/production/gap-analysis.md).
 
-Sign-in is still simulated, so don't expose a deployment to the internet yet.
+Put it behind HTTPS (a reverse proxy) before exposing it to the internet.
 
 ### No native binaries
 
@@ -54,7 +54,7 @@ npm start            # http://localhost:3000 (set PORT / ORIGIN to change)
 
 One Campaign Ledger deployment is one campaign (one knowledge base). Run more campaigns as separate Docker Compose stacks, each with its own database and storage. See [docs/single-campaign.md](docs/single-campaign.md).
 
-A new installation starts **empty**: one campaign, one GM account ("Game Master"), and no directories, entries, templates or relationship types. Build the World in **Campaign settings → Directory Manager**. `LEDGER_CAMPAIGN_NAME` and `LEDGER_ADMIN_NAME` name them on first start.
+A new installation starts **empty**: one campaign, no accounts, and no directories, entries, templates or relationship types. Create the administrator on `/setup` (see below), then build the World in **Campaign settings → Directory Manager**. `LEDGER_CAMPAIGN_NAME` names the campaign on first start.
 
 Without `DATABASE_URL` the ledger is a JSON file, `data/ledger.json` (git-ignored), created on first start. Uploaded images go in `data/uploads/`. An older file is migrated in place on start (`src/lib/server/migrations.ts`) after a copy is saved as `ledger.json.v<N>.bak`; nothing is deleted. A file from a newer build is never overwritten.
 
@@ -62,7 +62,17 @@ Without `DATABASE_URL` the ledger is a JSON file, `data/ledger.json` (git-ignore
 - Start again: `npm run reset-demo` deletes the data file; the next start is blank (or the demo in demonstration mode).
 - Use another file: `LEDGER_DATA=/path/to/file.json npm run dev`.
 
-Sign-in is simulated. The **Viewing as** menu at the bottom of the sidebar switches between the campaign's members (a cookie). Real accounts come next.
+## Accounts and sign-in
+
+Everything needs a sign-in. There is no public sign-up and no default account. Full details: [docs/authentication.md](docs/authentication.md).
+
+1. **First administrator.** Start with `ADMIN_SETUP_ENABLED=true` (an environment variable; in Docker Compose, in `.env`). The sign-in page shows **Create Administrator Account**: username, email, password and confirmation. It closes for good once an administrator exists. Then start without the variable (or with `false`): the link, the page and its form are gone (404).
+2. **Players.** In **Configuration → User Management** (also a tab in Campaign settings) the administrator creates accounts (username, display name, email, role) and gets a one-time invitation link to send. The player opens it, sees their account, chooses a password, and signs in.
+3. From the same table: search, filter and sort; edit accounts and roles; regenerate or revoke invitations; start a password reset (another one-time link); disable and reactivate (disabling signs them out everywhere); delete. The audit log underneath records every change.
+
+The sidebar's account box shows who is signed in, has **Sign out**, and for game masters **Preview as player**.
+
+Upgrading a ledger from before accounts: everyone in it becomes a *pending* account with no password (game masters as administrators). Run once with `ADMIN_SETUP_ENABLED=true`: setup takes over the existing game master profile, keeping its campaign and bookmarks. Then invite the players from User Management.
 
 ### Demo campaigns (demonstration mode)
 
@@ -118,7 +128,7 @@ GMs theme each campaign at `/c/:slug/appearance`: nine starting presets, saved t
 
 ### Foundry screens (sample data)
 
-My Character and Inventory, player signup with a Foundry Actor ID, Change linked character and the GM's Foundry and players page are **visual previews on sample data**. Foundry is not connected yet. See [docs/foundry-mock.md](docs/foundry-mock.md) for the routes and the sample codes that trigger each message.
+My Character and Inventory, Change linked character and the GM's Foundry and players page are **visual previews on sample data**. Foundry is not connected yet. See [docs/foundry-mock.md](docs/foundry-mock.md) for the routes and the sample codes that trigger each message.
 
 ## How it's built
 

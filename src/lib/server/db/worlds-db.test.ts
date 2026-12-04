@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { sql } from 'kysely';
 import type { LedgerData } from '#lib/types';
+import { CURRENT_VERSION } from '../migrations';
 import { createSeed } from '../seed';
 import { toV7 } from '../legacy.test-helper';
 import { migrateSchema, pendingMigrations, type Db } from './connect';
@@ -43,13 +44,13 @@ describe('schema 0002: worlds', () => {
 		close = t.close;
 		const v7 = toV7(createSeed(Date.parse('2026-12-01T00:00:00Z')));
 		await writeV7(t.db, v7);
-		expect(await pendingMigrations(t.db)).toEqual(['0002_worlds', '0003_knowledge']);
+		expect(await pendingMigrations(t.db)).toEqual(['0002_worlds', '0003_knowledge', '0004_accounts']);
 
-		expect(await migrateSchema(t.db)).toEqual(['0002_worlds', '0003_knowledge']);
+		expect(await migrateSchema(t.db)).toEqual(['0002_worlds', '0003_knowledge', '0004_accounts']);
 		expect(await upgradeStoredData(t.db)).toBe(7);
 		const back = (await loadLedger(t.db))!.data;
 
-		expect(back.version).toBe(9);
+		expect(back.version).toBe(CURRENT_VERSION);
 		expect(validateLedger(back)).toEqual([]);
 		expect(back.worlds.map((w) => w.id).sort()).toEqual((v7.campaigns as { slug: string }[]).map((c) => `w-${c.slug}`).sort());
 		// stripping the world fields again gives exactly the stored version 7 data

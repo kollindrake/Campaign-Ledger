@@ -1,0 +1,58 @@
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import AuthPage from '#lib/components/auth/AuthPage.svelte';
+
+	let { data, form } = $props();
+	let busy = $state(false);
+	const v = $derived(form?.values ?? { username: '', email: '' });
+	const errors = $derived<Record<string, string>>(form?.errors ?? {});
+	const err = (k: string) => (errors[k] ? `e-${k}` : undefined);
+</script>
+
+<AuthPage title="Create administrator account" campaign={data.campaign}>
+	<h1>Create administrator account</h1>
+	{#if data.closed}
+		<p class="notice bad" role="status">An administrator account already exists, so setup is closed. Ask the server owner to set <code>ADMIN_SETUP_ENABLED</code> to <code>false</code>.</p>
+		<p class="alt"><a href="/login">Go to sign in</a></p>
+	{:else}
+		<p class="lead">
+			The administrator runs this ledger: they create player accounts, send invitations and change settings.
+			{#if data.claimName}This ledger already has a game master profile, <strong>{data.claimName}</strong>; your account takes it over, with its campaign and bookmarks.{/if}
+		</p>
+		<form
+			method="POST"
+			class="card"
+			use:enhance={() => {
+				busy = true;
+				return async ({ update }) => {
+					await update({ reset: false });
+					busy = false;
+				};
+			}}
+		>
+			<div class="field">
+				<label for="username">Username</label>
+				<input id="username" name="username" value={v.username} autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="32" aria-invalid={!!errors.username} aria-describedby={err('username') ?? 'h-username'} />
+				{#if errors.username}<p class="error" id="e-username">{errors.username}</p>{:else}<p class="hint" id="h-username">Lowercase letters, numbers, dots, dashes or underscores.</p>{/if}
+			</div>
+			<div class="field">
+				<label for="email">Email address</label>
+				<input id="email" name="email" type="email" value={v.email} autocomplete="email" required maxlength="254" aria-invalid={!!errors.email} aria-describedby={err('email')} />
+				{#if errors.email}<p class="error" id="e-email">{errors.email}</p>{/if}
+			</div>
+			<div class="field">
+				<label for="password">Password</label>
+				<input id="password" name="password" type="password" autocomplete="new-password" required minlength="12" aria-invalid={!!errors.password} aria-describedby={err('password') ?? 'h-password'} />
+				{#if errors.password}<p class="error" id="e-password">{errors.password}</p>{:else}<p class="hint" id="h-password">At least 12 characters. A short sentence is easy to remember.</p>{/if}
+			</div>
+			<div class="field">
+				<label for="confirm">Confirm password</label>
+				<input id="confirm" name="confirm" type="password" autocomplete="new-password" required aria-invalid={!!errors.confirm} aria-describedby={err('confirm')} />
+				{#if errors.confirm}<p class="error" id="e-confirm">{errors.confirm}</p>{/if}
+			</div>
+			{#if form?.error}<p class="error" role="alert">{form.error}</p>{/if}
+			<button class="btn primary" disabled={busy}>{busy ? 'Creating…' : 'Create administrator account'}</button>
+		</form>
+		<p class="alt"><a href="/login">Back to sign in</a></p>
+	{/if}
+</AuthPage>

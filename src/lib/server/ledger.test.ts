@@ -126,7 +126,7 @@ describe('data migrations', () => {
 		expect(publishedTheme(out.data, 'c-glass-prairie')).toEqual(defaultTheme());
 	});
 	it('v4 -> v5 adds "Previously on" switched off, without touching anything else (then v6 adds relations)', async () => {
-		const { migrate } = await import('./migrations');
+		const { migrate, CURRENT_VERSION } = await import('./migrations');
 		const { toV7 } = await import('./legacy.test-helper');
 		const seed = toV7(createSeed(Date.parse('2026-12-01T00:00:00Z'))) as unknown as LedgerData;
 		const v4 = {
@@ -135,7 +135,7 @@ describe('data migrations', () => {
 			campaigns: seed.campaigns.map((c) => ({ ...structuredClone(c), sections: c.sections.filter((x) => x.type !== 'last-session') }))
 		};
 		const full = migrate(v4 as never)!;
-		expect(full.data.version).toBe(9);
+		expect(full.data.version).toBe(CURRENT_VERSION);
 		const out = { data: toV7(full.data) as unknown as LedgerData };
 		for (const [i, c] of out.data.campaigns.entries()) {
 			expect(c.sections.slice(0, -1)).toEqual(v4.campaigns[i].sections);
