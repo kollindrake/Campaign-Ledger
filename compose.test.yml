@@ -1,0 +1,33 @@
+# Campaign Ledger, test install. Paste into Portainer (Stacks > Add stack >
+# Web editor) and deploy; nothing to fill in. Then open http://SERVER-IP:3000,
+# choose "Create Campaign Owner Account" and enter the setup code from the
+# campaign-ledger container's log. Plain HTTP: for your local network only.
+# Optional: LEDGER_PORT (3000), LEDGER_TAG (dev), LEDGER_CAMPAIGN_NAME, DEMO_MODE (false).
+
+services:
+  campaign-ledger:
+    image: ${LEDGER_IMAGE:-ghcr.io/kollindrake/campaign-ledger}:${LEDGER_TAG:-dev}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - ${LEDGER_PORT:-3000}:3000
+    environment:
+      LEDGER_CAMPAIGN_NAME: ${LEDGER_CAMPAIGN_NAME:-}
+      DEMO_MODE: ${DEMO_MODE:-false}
+    volumes:
+      - uploads:/app/uploads
+      - app-data:/app/data
+
+  db:
+    image: ${LEDGER_IMAGE:-ghcr.io/kollindrake/campaign-ledger}:db-${LEDGER_TAG:-dev}
+    restart: unless-stopped
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - app-data:/ledger-config
+
+volumes:
+  uploads:
+  app-data:
+  db-data:

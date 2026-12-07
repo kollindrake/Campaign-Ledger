@@ -4,6 +4,17 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Changed: plug-and-play Docker install
+No data version or schema migration. See DEPLOYMENT.md.
+- **One stack, no settings needed**: `compose.yml` (published image) and the new `compose.test.yml` (`dev` image, for trying it out) run the app and PostgreSQL on Compose's default network, with no external network, fixed container names, static addresses or database host port. Volume names come from the stack name, so several installs can run side by side (change `LEDGER_PORT`).
+- **Secrets made on first start** and kept in the stack's `app-data` volume: the app's database password (the database container sets it on every start) and the encryption key (`/app/data/encryption.key`). `POSTGRES_PASSWORD` and `ENCRYPTION_KEY` still win when set. A missing key file on a database with data stops start-up instead of making a new key.
+- **`ORIGIN` is optional**: without it, plain `http://SERVER-IP:PORT` works (forms and sign-in included); set it behind an HTTPS proxy. Blank variables passed by Compose are ignored.
+- **Setup is on by default** in the compose files and closes by itself once the Campaign Owner exists.
+- **Short compose files** (about 30 lines): defaults live in the images. The database runs a small image of its own, `ghcr.io/kollindrake/campaign-ledger:db-<tag>` (PostgreSQL 17 plus the account set-up script in `deploy/db/`), published with the app. The CI smoke test now starts `compose.test.yml` itself.
+- **Split stacks** (`compose.db.yml` + `compose.app.yml`) stay as the advanced option.
+- **Backups by stack name**: `deploy/backup.sh [STACK]` and `deploy/restore.sh DIR [STACK]` find containers and volumes by their Compose labels (`DB_STACK` for split stacks) and include the generated settings.
+- `.env.example` lists only optional settings.
+
 ### Added: Docker and Portainer deployment with PostgreSQL
 No data version or schema migration. See DEPLOYMENT.md.
 - **Two independent stacks** for Portainer's web editor: `compose.app.yml` (the app, published image, no build) and `compose.db.yml` (PostgreSQL 17, app account without superuser rights, no host port), joined by the external network `campaign-ledger`; `compose.yml` runs both in one stack with the same names. `compose.yaml` and its one-shot migrate service are gone: the app migrates on start.

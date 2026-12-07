@@ -150,18 +150,18 @@ export function validateEnv(env: Env = process.env): EnvReport {
 		} catch {
 			errors.push('ORIGIN is not a valid URL (for example https://ledger.example.com).');
 		}
-	} else if (prod && !(pick(env, 'PROTOCOL_HEADER') && pick(env, 'HOST_HEADER'))) {
-		errors.push('ORIGIN is not set. Set it to the address people open in the browser, for example https://ledger.example.com.');
+	} else if (prod) {
+		// Fine for direct access (http://SERVER-IP:3000): each request's own
+		// address is used. Behind an HTTPS proxy it must be set.
+		warnings.push('ORIGIN is not set: using the address of each request (fine for direct http:// access). Behind a reverse proxy or HTTPS, set ORIGIN to the public address, e.g. https://ledger.example.com.');
 	}
 
 	const key = encryptionKeyText(env);
 	if (key) {
 		if (!/^[0-9a-f]{64}$/i.test(key) && !(Buffer.from(key, 'base64').length === 32 && /^[A-Za-z0-9+/_-]+=*$/.test(key)) && key.length < 32)
 			errors.push('ENCRYPTION_KEY must be 32 random bytes as base64 or hex (openssl rand -base64 32), or at least 32 characters.');
-	} else if (prod) {
-		const file = encryptionKeyFile(env);
-		if (!file) errors.push('ENCRYPTION_KEY is not set. Generate one with `openssl rand -base64 32`, keep a copy with your backups, and never change it: it encrypts two-factor secrets.');
-		else if (!fs.existsSync(file)) errors.push(`The encryption key file ${file} does not exist. In production the key must be provided, not generated inside a container.`);
+	} else if (prod && !encryptionKeyFile(env)) {
+		errors.push('Set ENCRYPTION_KEY (openssl rand -base64 32), or ENCRYPTION_KEY_FILE pointing into a persistent volume where the key is generated once. The Docker image sets ENCRYPTION_KEY_FILE=/app/data/encryption.key.');
 	}
 
 	const demo = demoSetting(env);

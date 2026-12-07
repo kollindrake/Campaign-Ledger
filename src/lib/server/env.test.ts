@@ -63,10 +63,13 @@ describe('start-up validation', () => {
 		const { DATABASE_URL: _, ...rest } = prod;
 		expect(validateEnv(rest).errors.join(' ')).toMatch(/No database configured/);
 	});
-	it('production needs ORIGIN and the encryption key', () => {
+	it('production needs a key or a key file; ORIGIN is only recommended', () => {
 		const r = validateEnv({ NODE_ENV: 'production', DATABASE_URL: prod.DATABASE_URL });
-		expect(r.errors.some((e) => e.startsWith('ORIGIN'))).toBe(true);
-		expect(r.errors.some((e) => e.startsWith('ENCRYPTION_KEY'))).toBe(true);
+		expect(r.errors).toHaveLength(1);
+		expect(r.errors[0]).toMatch(/ENCRYPTION_KEY/);
+		expect(r.warnings.some((w) => w.startsWith('ORIGIN is not set'))).toBe(true);
+		// the Docker image: a key file in the data volume, made on first start
+		expect(validateEnv({ NODE_ENV: 'production', DATABASE_URL: prod.DATABASE_URL, ENCRYPTION_KEY_FILE: '/app/data/encryption.key' }).errors).toEqual([]);
 	});
 	it('development needs none of them', () => {
 		expect(validateEnv({}).errors).toEqual([]);

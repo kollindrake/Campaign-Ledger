@@ -14,9 +14,11 @@ import { encryptionKeyFile, encryptionKeyText, isProduction } from '../env';
 //    production (see #lib/server/env validateEnv).
 // 2. The key file ENCRYPTION_KEY_FILE / LEDGER_KEY_FILE (default: secret.key
 //    next to the ledger data file). Outside production it is created with a
-//    random key, mode 0600, the first time it's needed; in production it
-//    must already exist, because a key made inside a disposable container
-//    would be lost on the next update.
+//    random key, mode 0600, the first time it's needed. In production that
+//    happens only when the file is named explicitly (the Docker image uses
+//    /app/data/encryption.key in its "data" volume, so it survives updates).
+//    It is never made again once the database has recorded a key: the store
+//    refuses to start instead (see keyAvailable).
 //
 // The PostgreSQL store also keeps a check value sealed with the key
 // (ledger_meta.encryption_key_check) and refuses to start with a different
@@ -53,18 +55,26 @@ function loadKey(): { key: Buffer; source: string } {
 	} catch (e) {
 		if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
 	}
-	if (isProduction()) throw new Error('ENCRYPTION_KEY is not set and no key file exists. Set ENCRYPTION_KEY (see DEPLOYMENT.md).');
+	if (isProduction() && !encryptionKeyFile()) throw new Error('ENCRYPTION_KEY is not set and no key file is configured. Set ENCRYPTION_KEY or ENCRYPTION_KEY_FILE (see DEPLOYMENT.md).');
 	fs.mkdirSync(path.dirname(file), { recursive: true });
 	const key = randomBytes(32);
 	// 'wx': never overwrite a key another process just wrote
 	try {
 		fs.writeFileSync(file, key.toString('base64') + '\n', { mode: 0o600, flag: 'wx' });
-		console.log(`[auth] created the encryption key ${file}. Back it up with your data.`);
 		return (cached = { key, source: file });
 	} catch {
 		return (cached = { key: fromEnv(fs.readFileSync(file, 'utf8').trim()), source: file });
 	}
 }
+
+/** Whether a key exists already (set in the environment, or its file present), without making one. */
+export function keyAvailable(): boolean {
+	if (cached || encryptionKeyText()) return true;
+	return fs.existsSync(keyFilePath());
+}
+
+/** Where the key comes from, for start-up messages (never the key itself). */
+export const keySource = () => loadKey().source;
 
 /** For tests: forget the cached key. */
 export const resetKeyCache = () => {

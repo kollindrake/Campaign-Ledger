@@ -204,6 +204,38 @@ describe('store on PostgreSQL', () => {
 		}
 	});
 
+	it('makes a key file once, and refuses to start if it disappears later', async () => {
+		const fs = await import('node:fs');
+		const os = await import('node:os');
+		const path = await import('node:path');
+		const { resetKeyCache } = await import('../auth/secret-box');
+		const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'key-')), 'encryption.key');
+		const saved = { key: process.env.ENCRYPTION_KEY, file: process.env.ENCRYPTION_KEY_FILE };
+		try {
+			delete process.env.ENCRYPTION_KEY;
+			process.env.ENCRYPTION_KEY_FILE = file;
+			resetKeyCache();
+			store.__reload();
+			await store.initStore({ db, exitOnWriteFailure: false, checkKey: true });
+			const first = fs.readFileSync(file, 'utf8');
+			resetKeyCache();
+			store.__reload();
+			await store.initStore({ db, exitOnWriteFailure: false, checkKey: true });
+			expect(fs.readFileSync(file, 'utf8')).toBe(first); // not regenerated
+			fs.rmSync(file);
+			resetKeyCache();
+			store.__reload();
+			await expect(store.initStore({ db, exitOnWriteFailure: false, checkKey: true })).rejects.toThrow(/encryption key is missing/);
+			expect(fs.existsSync(file)).toBe(false);
+		} finally {
+			for (const [k, v] of [['ENCRYPTION_KEY', saved.key], ['ENCRYPTION_KEY_FILE', saved.file]] as const) {
+				if (v === undefined) delete process.env[k];
+				else process.env[k] = v;
+			}
+			resetKeyCache();
+		}
+	});
+
 	it('writes one demo campaign to an empty database in demonstration mode', async () => {
 		process.env.LEDGER_DEMO = 'true';
 		try {

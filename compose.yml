@@ -1,123 +1,50 @@
-# Campaign Ledger: everything in one stack (app + PostgreSQL), for a single
-# Docker host. The same services, volumes and network names as the two
-# separate stacks (compose.app.yml + compose.db.yml), so you can split them
-# later without moving data. See DEPLOYMENT.md.
-#
-#   cp .env.example .env      # then fill in ORIGIN, POSTGRES_PASSWORD,
-#                             # POSTGRES_ADMIN_PASSWORD and ENCRYPTION_KEY
-#   docker compose up -d
-#
-# Portainer: paste this file into a stack's Web editor and add the same
-# variables. Nothing is built; the published image is pulled.
-
-name: campaign-ledger
+# Campaign Ledger, standard install: the app and its PostgreSQL database in
+# one stack. Portainer: Stacks > Add stack > Web editor, paste, Deploy.
+# Nothing is required: the database password and encryption key are made on
+# the first start and kept in the "app-data" volume (backups include it).
+# Optional variables:
+#   ORIGIN               public address behind HTTPS, e.g. https://ledger.example.com
+#   LEDGER_PORT          host port (3000); give each install on a host its own
+#   LEDGER_TAG           image version (latest, or pin one such as v0.2.0)
+#   LEDGER_CAMPAIGN_NAME name of the new, empty campaign
+#   ENCRYPTION_KEY, POSTGRES_PASSWORD   your own secrets instead of generated ones
+#   ADDRESS_HEADER, XFF_DEPTH           behind a reverse proxy (see DEPLOYMENT.md)
 
 services:
   campaign-ledger:
     image: ${LEDGER_IMAGE:-ghcr.io/kollindrake/campaign-ledger}:${LEDGER_TAG:-latest}
-    container_name: campaign-ledger
     restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - ${LEDGER_PORT:-3000}:3000
     environment:
-      HOST: 0.0.0.0
-      PORT: ${PORT:-3000}
-      ORIGIN: ${ORIGIN:?set ORIGIN to the address people open, e.g. https://ledger.example.com}
-      # Database: DATABASE_URL wins; otherwise the POSTGRES_* parts are used.
-      DATABASE_URL: ${DATABASE_URL:-}
-      POSTGRES_HOST: ${POSTGRES_HOST:-campaign-ledger-db}
-      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
-      POSTGRES_DB: ${POSTGRES_DB:-campaign_ledger}
-      POSTGRES_USER: ${POSTGRES_USER:-ledger}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
-      POSTGRES_SSLMODE: ${POSTGRES_SSLMODE:-}
-      # Encrypts two-factor secrets. Generate once, back it up, never change it.
-      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?set ENCRYPTION_KEY (openssl rand -base64 32)}
-      # Campaign Owner setup: true for the first start only (the setup code is in the logs).
-      INITIAL_SETUP_ENABLED: ${INITIAL_SETUP_ENABLED:-false}
-      INITIAL_SETUP_TOKEN: ${INITIAL_SETUP_TOKEN:-}
-      GM_SETUP_ENABLED: ${GM_SETUP_ENABLED:-}
-      DEMO_MODE: ${DEMO_MODE:-false}
+      ORIGIN: ${ORIGIN:-}
       LEDGER_CAMPAIGN_NAME: ${LEDGER_CAMPAIGN_NAME:-}
-      UPLOAD_DIR: /app/uploads
-      MAX_UPLOAD_SIZE_MB: ${MAX_UPLOAD_SIZE_MB:-50}
-      INVITE_EXPIRY_HOURS: ${INVITE_EXPIRY_HOURS:-72}
-      SESSION_DAYS: ${SESSION_DAYS:-14}
-      SESSION_IDLE_HOURS: ${SESSION_IDLE_HOURS:-168}
-      MIGRATE_ON_START: ${MIGRATE_ON_START:-true}
-      TZ: ${TZ:-UTC}
-      LOG_LEVEL: ${LOG_LEVEL:-info}
-      # Behind a reverse proxy (see DEPLOYMENT.md, "Reverse proxies")
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
       ADDRESS_HEADER: ${ADDRESS_HEADER:-}
       XFF_DEPTH: ${XFF_DEPTH:-}
-      PROTOCOL_HEADER: ${PROTOCOL_HEADER:-}
-      HOST_HEADER: ${HOST_HEADER:-}
-    ports:
-      - '${LEDGER_BIND:-0.0.0.0}:${LEDGER_PORT:-3000}:${PORT:-3000}'
     volumes:
       - uploads:/app/uploads
-    depends_on:
-      campaign-ledger-db:
-        condition: service_healthy
-    networks:
-      - campaign-ledger
+      - app-data:/app/data
     read_only: true
-    tmpfs:
-      - /tmp
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    stop_grace_period: 40s
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
 
-  campaign-ledger-db:
-    image: postgres:17.12-alpine
-    container_name: campaign-ledger-db
+  db:
+    image: ${LEDGER_IMAGE:-ghcr.io/kollindrake/campaign-ledger}:db-${LEDGER_TAG:-latest}
     restart: unless-stopped
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?set POSTGRES_ADMIN_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB:-campaign_ledger}
-      LEDGER_DB_USER: ${POSTGRES_USER:-ledger}
-      LEDGER_DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
-      TZ: ${TZ:-UTC}
-    # On the first start only (empty data volume), create the app's account
-    # (not a superuser) and make it the owner of the ledger database. Inline so
-    # the stack needs no extra files in Portainer's web editor.
-    entrypoint:
-      - sh
-      - -c
-      - |
-        cat > /docker-entrypoint-initdb.d/10-ledger-role.sh <<'EOF'
-        set -e
-        psql -v ON_ERROR_STOP=1 --username "$$POSTGRES_USER" --dbname "$$POSTGRES_DB" \
-          --set=role="$$LEDGER_DB_USER" --set=pw="$$LEDGER_DB_PASSWORD" --set=db="$$POSTGRES_DB" <<'SQL'
-        create role :"role" login password :'pw' nosuperuser nocreatedb nocreaterole;
-        alter database :"db" owner to :"role";
-        alter schema public owner to :"role";
-        revoke all on database :"db" from public;
-        SQL
-        EOF
-        exec docker-entrypoint.sh postgres
+      LEDGER_DB_PASSWORD: ${POSTGRES_PASSWORD:-}
     volumes:
       - db-data:/var/lib/postgresql/data
-    networks:
-      - campaign-ledger
-    shm_size: 128mb
-    security_opt:
-      - no-new-privileges:true
-    healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U "$${LEDGER_DB_USER}" -d "$${POSTGRES_DB}"']
-      interval: 10s
-      timeout: 5s
-      retries: 10
-      start_period: 30s
-    stop_grace_period: 60s
+      - app-data:/ledger-config
+    security_opt: [no-new-privileges:true]
 
 volumes:
   uploads:
-    name: campaign-ledger-uploads
+  app-data:
   db-data:
-    name: campaign-ledger-db-data
-
-networks:
-  campaign-ledger:
-    name: campaign-ledger

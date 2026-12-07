@@ -17,7 +17,7 @@ Open **http://localhost:5173/**. You'll get the sign-in page. A new installation
 
 ### Production (PostgreSQL and Docker)
 
-In production (the Docker image) PostgreSQL is the only store. `npm run dev` without a database keeps using `data/ledger.json` for development. To self-host with Portainer or Docker Compose (separate app and database stacks, published image `ghcr.io/kollindrake/campaign-ledger`), move an existing `ledger.json` into PostgreSQL, and back up or restore, see [DEPLOYMENT.md](DEPLOYMENT.md). Design and decisions: [docs/production/architecture.md](docs/production/architecture.md); P0 status: [docs/production/gap-analysis.md](docs/production/gap-analysis.md).
+In production (the Docker image) PostgreSQL is the only store. `npm run dev` without a database keeps using `data/ledger.json` for development. To self-host with Portainer or Docker Compose (one stack with the app and PostgreSQL, no settings needed; published image `ghcr.io/kollindrake/campaign-ledger`), move an existing `ledger.json` into PostgreSQL, and back up or restore, see [DEPLOYMENT.md](DEPLOYMENT.md). Design and decisions: [docs/production/architecture.md](docs/production/architecture.md); P0 status: [docs/production/gap-analysis.md](docs/production/gap-analysis.md).
 
 Put it behind HTTPS (a reverse proxy) before exposing it to the internet.
 
