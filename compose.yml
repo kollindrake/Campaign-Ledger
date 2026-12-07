@@ -1,28 +1,14 @@
-# Campaign Ledger: standard deployment (recommended). One stack, two
-# containers (the app and its PostgreSQL database), each updatable on its own.
-# Portainer: Stacks > Add stack > Web editor, paste this file, Deploy.
-# Step-by-step guide: DEPLOYMENT.md.
-#
-# Nothing is required. Secrets are generated on the first start and kept in
-# the "app-data" volume (backups include it). Optional variables:
-#   ORIGIN                 the public address once behind HTTPS, e.g. https://ledger.example.com
-#   LEDGER_PORT            host port (3000)
-#   LEDGER_TAG             image tag (latest; pin a version such as v0.2.0)
-#   INITIAL_SETUP_ENABLED  true until the Campaign Owner exists (setup then closes by itself)
-#   LEDGER_CAMPAIGN_NAME   name of the new, empty campaign
-#   POSTGRES_PASSWORD, ENCRYPTION_KEY   your own values instead of generated ones
-#
-# Several installs can share one host: give each stack its own name and LEDGER_PORT.
-#
-# Optional, for a reverse proxy container on this host (Nginx Proxy Manager,
-# Traefik, cloudflared): let it reach "campaign-ledger:3000" by adding, under
-# the campaign-ledger service,
-#     networks: [default, proxy]
-# and at the end of the file (with the proxy network's real name)
-#     networks:
-#       proxy:
-#         external: true
-#         name: nginx-proxy-manager_default
+# Campaign Ledger, standard install: the app and its PostgreSQL database in
+# one stack. Portainer: Stacks > Add stack > Web editor, paste, Deploy.
+# Nothing is required: the database password and encryption key are made on
+# the first start and kept in the "app-data" volume (backups include it).
+# Optional variables:
+#   ORIGIN               public address behind HTTPS, e.g. https://ledger.example.com
+#   LEDGER_PORT          host port (3000); give each install on a host its own
+#   LEDGER_TAG           image version (latest, or pin one such as v0.2.0)
+#   LEDGER_CAMPAIGN_NAME name of the new, empty campaign
+#   ENCRYPTION_KEY, POSTGRES_PASSWORD   your own secrets instead of generated ones
+#   ADDRESS_HEADER, XFF_DEPTH           behind a reverse proxy (see DEPLOYMENT.md)
 
 services:
   campaign-ledger:
@@ -31,119 +17,32 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    ports:
+      - ${LEDGER_PORT:-3000}:3000
     environment:
       ORIGIN: ${ORIGIN:-}
-      INITIAL_SETUP_ENABLED: ${INITIAL_SETUP_ENABLED:-true}
       LEDGER_CAMPAIGN_NAME: ${LEDGER_CAMPAIGN_NAME:-}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
-      DATABASE_URL: ${DATABASE_URL:-}
-      POSTGRES_HOST: ${POSTGRES_HOST:-db}
-      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
-      POSTGRES_DB: ${POSTGRES_DB:-campaign_ledger}
-      POSTGRES_USER: ${POSTGRES_USER:-ledger}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
-      POSTGRES_PASSWORD_FILE: /app/data/db-password
-      POSTGRES_SSLMODE: ${POSTGRES_SSLMODE:-}
-      DEMO_MODE: ${DEMO_MODE:-false}
-      MAX_UPLOAD_SIZE_MB: ${MAX_UPLOAD_SIZE_MB:-50}
-      TZ: ${TZ:-UTC}
-      LOG_LEVEL: ${LOG_LEVEL:-info}
       ADDRESS_HEADER: ${ADDRESS_HEADER:-}
       XFF_DEPTH: ${XFF_DEPTH:-}
-      PROTOCOL_HEADER: ${PROTOCOL_HEADER:-}
-      HOST_HEADER: ${HOST_HEADER:-}
-    ports:
-      - '${LEDGER_PORT:-3000}:3000'
     volumes:
       - uploads:/app/uploads
       - app-data:/app/data
     read_only: true
-    tmpfs:
-      - /tmp
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    stop_grace_period: 40s
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
 
   db:
-    image: postgres:17.12-alpine
+    image: ${LEDGER_IMAGE:-ghcr.io/kollindrake/campaign-ledger}:db-${LEDGER_TAG:-latest}
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-campaign_ledger}
-      LEDGER_DB_USER: ${POSTGRES_USER:-ledger}
       LEDGER_DB_PASSWORD: ${POSTGRES_PASSWORD:-}
-      POSTGRES_ADMIN_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:-}
-      TZ: ${TZ:-UTC}
-    entrypoint:
-      - sh
-      - -c
-      - |
-        set -eu
-        # Campaign Ledger database start-up:
-        # 1. the app's password: POSTGRES_PASSWORD if set, otherwise one generated
-        #    once into the shared app-data volume (single stack);
-        # 2. start PostgreSQL;
-        # 3. create or update the app's account (can log in, not a superuser) and
-        #    make it the owner of the database, on every start, so the password in
-        #    use always matches;
-        # 4. only then report healthy.
-        ready=/tmp/ledger-db-ready
-        rm -f "$$ready"
-        cfg=/ledger-config
-        if [ -n "$${LEDGER_DB_PASSWORD:-}" ]; then
-          app_pw="$$LEDGER_DB_PASSWORD"
-        elif [ -d "$$cfg" ]; then
-          if [ ! -s "$$cfg/db-password" ]; then
-            (umask 077; head -c 64 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 40 > "$$cfg/db-password")
-            echo "[ledger-db] generated the database password (kept in the app-data volume)"
-          fi
-          chown 1000:1000 "$$cfg" "$$cfg/db-password"
-          chmod 700 "$$cfg"
-          chmod 400 "$$cfg/db-password"
-          app_pw="$$(cat "$$cfg/db-password")"
-        else
-          echo "[ledger-db] POSTGRES_PASSWORD is not set"
-          exit 1
-        fi
-        # The "postgres" superuser is for maintenance from inside this container
-        # (docker exec ... psql -U postgres). Its network password is random unless
-        # POSTGRES_ADMIN_PASSWORD is set.
-        export POSTGRES_USER=postgres
-        export POSTGRES_PASSWORD="$${POSTGRES_ADMIN_PASSWORD:-$$(head -c 64 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 40)}"
-        docker-entrypoint.sh postgres &
-        pid=$$!
-        trap 'kill -TERM $$pid 2>/dev/null' TERM INT
-        until pg_isready -q -h 127.0.0.1 -p 5432; do
-          kill -0 $$pid 2>/dev/null || exit 1
-          sleep 1
-        done
-        psql -q -v ON_ERROR_STOP=1 -h /var/run/postgresql -U postgres -d postgres \
-          --set=role="$$LEDGER_DB_USER" --set=pw="$$app_pw" --set=db="$$POSTGRES_DB" <<'SQL'
-        select format('create role %I login', :'role') where not exists (select from pg_roles where rolname = :'role') \gexec
-        select format('alter role %I with login nosuperuser nocreatedb nocreaterole password %L', :'role', :'pw') \gexec
-        select format('create database %I owner %I', :'db', :'role') where not exists (select from pg_database where datname = :'db') \gexec
-        select format('alter database %I owner to %I', :'db', :'role') \gexec
-        SQL
-        psql -q -v ON_ERROR_STOP=1 -h /var/run/postgresql -U postgres -d "$$POSTGRES_DB" --set=role="$$LEDGER_DB_USER" <<'SQL'
-        select format('alter schema public owner to %I', :'role') \gexec
-        SQL
-        touch "$$ready"
-        echo "[ledger-db] ready"
-        while kill -0 $$pid 2>/dev/null; do wait $$pid || true; done
     volumes:
       - db-data:/var/lib/postgresql/data
       - app-data:/ledger-config
-    shm_size: 128mb
-    security_opt:
-      - no-new-privileges:true
-    healthcheck:
-      test: ['CMD-SHELL', 'test -f /tmp/ledger-db-ready && pg_isready -q -h 127.0.0.1 -U "$${LEDGER_DB_USER}" -d "$${POSTGRES_DB}"']
-      interval: 5s
-      timeout: 5s
-      retries: 30
-      start_period: 60s
-    stop_grace_period: 60s
+    security_opt: [no-new-privileges:true]
 
 volumes:
   uploads:

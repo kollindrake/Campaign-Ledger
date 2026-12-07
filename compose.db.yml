@@ -1,93 +1,19 @@
-# Campaign Ledger: PostgreSQL stack (ADVANCED: split deployment).
-# Most installs should use compose.yml. Use this pair (with compose.app.yml)
-# to manage the database separately from the app.
-#
-# Deploy this stack FIRST: it creates the network "campaign-ledger" that the
-# app stack joins. Required: POSTGRES_PASSWORD (the same value in the app
-# stack). No port is published to the host.
+# Campaign Ledger database stack (ADVANCED: split install; most people should
+# use compose.yml). Deploy this first: it creates the network
+# "campaign-ledger" that compose.app.yml joins. Required: POSTGRES_PASSWORD
+# (the same value in the app stack). No port is published to the host.
 
 name: campaign-ledger-db
 
 services:
   campaign-ledger-db:
-    image: postgres:17.12-alpine
+    image: ${LEDGER_IMAGE:-ghcr.io/kollindrake/campaign-ledger}:db-${LEDGER_TAG:-latest}
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-campaign_ledger}
-      LEDGER_DB_USER: ${POSTGRES_USER:-ledger}
       LEDGER_DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
-      POSTGRES_ADMIN_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:-}
-      TZ: ${TZ:-UTC}
-    entrypoint:
-      - sh
-      - -c
-      - |
-        set -eu
-        # Campaign Ledger database start-up:
-        # 1. the app's password: POSTGRES_PASSWORD if set, otherwise one generated
-        #    once into the shared app-data volume (single stack);
-        # 2. start PostgreSQL;
-        # 3. create or update the app's account (can log in, not a superuser) and
-        #    make it the owner of the database, on every start, so the password in
-        #    use always matches;
-        # 4. only then report healthy.
-        ready=/tmp/ledger-db-ready
-        rm -f "$$ready"
-        cfg=/ledger-config
-        if [ -n "$${LEDGER_DB_PASSWORD:-}" ]; then
-          app_pw="$$LEDGER_DB_PASSWORD"
-        elif [ -d "$$cfg" ]; then
-          if [ ! -s "$$cfg/db-password" ]; then
-            (umask 077; head -c 64 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 40 > "$$cfg/db-password")
-            echo "[ledger-db] generated the database password (kept in the app-data volume)"
-          fi
-          chown 1000:1000 "$$cfg" "$$cfg/db-password"
-          chmod 700 "$$cfg"
-          chmod 400 "$$cfg/db-password"
-          app_pw="$$(cat "$$cfg/db-password")"
-        else
-          echo "[ledger-db] POSTGRES_PASSWORD is not set"
-          exit 1
-        fi
-        # The "postgres" superuser is for maintenance from inside this container
-        # (docker exec ... psql -U postgres). Its network password is random unless
-        # POSTGRES_ADMIN_PASSWORD is set.
-        export POSTGRES_USER=postgres
-        export POSTGRES_PASSWORD="$${POSTGRES_ADMIN_PASSWORD:-$$(head -c 64 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 40)}"
-        docker-entrypoint.sh postgres &
-        pid=$$!
-        trap 'kill -TERM $$pid 2>/dev/null' TERM INT
-        until pg_isready -q -h 127.0.0.1 -p 5432; do
-          kill -0 $$pid 2>/dev/null || exit 1
-          sleep 1
-        done
-        psql -q -v ON_ERROR_STOP=1 -h /var/run/postgresql -U postgres -d postgres \
-          --set=role="$$LEDGER_DB_USER" --set=pw="$$app_pw" --set=db="$$POSTGRES_DB" <<'SQL'
-        select format('create role %I login', :'role') where not exists (select from pg_roles where rolname = :'role') \gexec
-        select format('alter role %I with login nosuperuser nocreatedb nocreaterole password %L', :'role', :'pw') \gexec
-        select format('create database %I owner %I', :'db', :'role') where not exists (select from pg_database where datname = :'db') \gexec
-        select format('alter database %I owner to %I', :'db', :'role') \gexec
-        SQL
-        psql -q -v ON_ERROR_STOP=1 -h /var/run/postgresql -U postgres -d "$$POSTGRES_DB" --set=role="$$LEDGER_DB_USER" <<'SQL'
-        select format('alter schema public owner to %I', :'role') \gexec
-        SQL
-        touch "$$ready"
-        echo "[ledger-db] ready"
-        while kill -0 $$pid 2>/dev/null; do wait $$pid || true; done
     volumes:
       - db-data:/var/lib/postgresql/data
-    shm_size: 128mb
-    security_opt:
-      - no-new-privileges:true
-    healthcheck:
-      test: ['CMD-SHELL', 'test -f /tmp/ledger-db-ready && pg_isready -q -h 127.0.0.1 -U "$${LEDGER_DB_USER}" -d "$${POSTGRES_DB}"']
-      interval: 5s
-      timeout: 5s
-      retries: 30
-      start_period: 60s
-    stop_grace_period: 60s
-    networks:
-      - campaign-ledger
+    networks: [campaign-ledger]
 
 volumes:
   db-data:

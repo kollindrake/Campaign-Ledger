@@ -74,7 +74,7 @@ GitHub packages of a private repository are private. Either:
 
 (Command line: `echo YOUR_TOKEN | docker login ghcr.io -u YOUR_GITHUB_NAME --password-stdin`.)
 
-**Build it yourself** (development): from a checkout of the repository, `docker build -t campaign-ledger:local .`, then set `LEDGER_IMAGE=campaign-ledger` and `LEDGER_TAG=local` on the stack.
+**Build it yourself** (development): from a checkout of the repository, `docker build -t campaign-ledger:local . && docker build -t campaign-ledger:db-local deploy/db`, then set `LEDGER_IMAGE=campaign-ledger` and `LEDGER_TAG=local` on the stack.
 
 ---
 
@@ -129,7 +129,7 @@ The database container and all volumes stay as they are.
 
 Command line: `docker compose -p campaign-ledger pull campaign-ledger && docker compose -p campaign-ledger up -d campaign-ledger`.
 
-The PostgreSQL image (`postgres:17.12-alpine`) changes only when you edit it. Minor versions (17.x) can be swapped in place; a new major version (18) needs a backup and restore into a fresh database volume.
+The database runs `ghcr.io/kollindrake/campaign-ledger:db-<tag>`: the official `postgres:17.12-alpine` image plus a start-up script (`deploy/db/`) that sets up the app's database account. It is published with the app under the same tags, prefixed `db-`, so one image setting or registry login covers both. Minor PostgreSQL versions (17.x) are swapped in place by an update; a new major version (18) will need a backup and restore into a fresh database volume, and its release notes will say so.
 
 ### Rolling back
 
@@ -323,7 +323,7 @@ Every kind of record has its own table (users and memberships, campaigns, worlds
 
 **Kysely, not Drizzle**: Kysely (type-safe, parameterized queries, versioned migrations with a lock) on the pure-JavaScript `pg` driver was already in place and tested on PGlite and PostgreSQL 17. Drizzle would add nothing here and its tooling would need checking against the project's no-native-binaries rule, so there is no `drizzle.config.ts`.
 
-The four compose files are generated from `deploy/render-compose.py` so they stay identical where they should; edit that script and run it, and CI checks the files match.
+The compose files are kept short on purpose: the defaults live in the images (the app's `Dockerfile` and `deploy/db/Dockerfile`), and the compose files only list the settings you are likely to change. Any other setting in the table above can still be added under `environment:`.
 
 ---
 

@@ -36,12 +36,22 @@ LABEL org.opencontainers.image.title="Campaign Ledger" \
       org.opencontainers.image.source="https://github.com/kollindrake/Campaign-Ledger" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${REVISION}"
+# Defaults for the standard stack (compose.yml): the database service is
+# called "db" and shares the generated password through /app/data. Setup is
+# on until the Campaign Owner exists, then closes by itself. Any of these can
+# be overridden with an environment variable.
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=3000 \
     UPLOAD_DIR=/app/uploads \
     ENCRYPTION_KEY_FILE=/app/data/encryption.key \
     LEDGER_BACKUP_DIR=/tmp \
+    INITIAL_SETUP_ENABLED=true \
+    POSTGRES_HOST=db \
+    POSTGRES_DB=campaign_ledger \
+    POSTGRES_USER=ledger \
+    POSTGRES_PASSWORD_FILE=/app/data/db-password \
+    SHUTDOWN_TIMEOUT=8 \
     LEDGER_VERSION=${VERSION}
 WORKDIR /app
 COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules

@@ -1,10 +1,7 @@
-# Campaign Ledger: application stack (ADVANCED: split deployment).
-# Deploy the database stack (compose.db.yml) first; this one joins its
-# "campaign-ledger" network. For your own PostgreSQL server instead, set
-# DATABASE_URL or POSTGRES_HOST and remove the networks lines.
-#
-# Required: POSTGRES_PASSWORD (or DATABASE_URL). The encryption key is
-# generated into the "app-data" volume unless ENCRYPTION_KEY is set.
+# Campaign Ledger app stack (ADVANCED: split install). Deploy compose.db.yml
+# first; this joins its "campaign-ledger" network. For your own PostgreSQL
+# server, set DATABASE_URL (or POSTGRES_HOST) and remove the networks lines.
+# Required: POSTGRES_PASSWORD (or DATABASE_URL). Optional: as in compose.yml.
 
 name: campaign-ledger
 
@@ -12,41 +9,25 @@ services:
   campaign-ledger:
     image: ${LEDGER_IMAGE:-ghcr.io/kollindrake/campaign-ledger}:${LEDGER_TAG:-latest}
     restart: unless-stopped
+    ports:
+      - ${LEDGER_PORT:-3000}:3000
     environment:
+      POSTGRES_HOST: ${POSTGRES_HOST:-campaign-ledger-db}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      DATABASE_URL: ${DATABASE_URL:-}
       ORIGIN: ${ORIGIN:-}
-      INITIAL_SETUP_ENABLED: ${INITIAL_SETUP_ENABLED:-true}
       LEDGER_CAMPAIGN_NAME: ${LEDGER_CAMPAIGN_NAME:-}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
-      DATABASE_URL: ${DATABASE_URL:-}
-      POSTGRES_HOST: ${POSTGRES_HOST:-campaign-ledger-db}
-      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
-      POSTGRES_DB: ${POSTGRES_DB:-campaign_ledger}
-      POSTGRES_USER: ${POSTGRES_USER:-ledger}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
-      POSTGRES_SSLMODE: ${POSTGRES_SSLMODE:-}
-      DEMO_MODE: ${DEMO_MODE:-false}
-      MAX_UPLOAD_SIZE_MB: ${MAX_UPLOAD_SIZE_MB:-50}
-      TZ: ${TZ:-UTC}
-      LOG_LEVEL: ${LOG_LEVEL:-info}
       ADDRESS_HEADER: ${ADDRESS_HEADER:-}
       XFF_DEPTH: ${XFF_DEPTH:-}
-      PROTOCOL_HEADER: ${PROTOCOL_HEADER:-}
-      HOST_HEADER: ${HOST_HEADER:-}
-    ports:
-      - '${LEDGER_PORT:-3000}:3000'
     volumes:
       - uploads:/app/uploads
       - app-data:/app/data
     read_only: true
-    tmpfs:
-      - /tmp
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    stop_grace_period: 40s
-    networks:
-      - campaign-ledger
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    networks: [campaign-ledger]
 
 volumes:
   uploads:
