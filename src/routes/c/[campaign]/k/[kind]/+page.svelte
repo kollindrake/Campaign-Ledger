@@ -22,7 +22,7 @@
 	<div class="head">
 		<h1>{info.label}</h1>
 		{#if data.isGm}
-			<a class="btn primary" href="/c/{data.campaign.slug}/new?kind={data.kind}"><Icon name="plus" size={18} /> New {info.singular.toLowerCase()}</a>
+			<a class="btn primary" href="/c/{data.campaign.slug}/new?kind={data.kind}"><Icon name="plus" size="md" /> New {info.singular.toLowerCase()}</a>
 		{/if}
 	</div>
 
@@ -54,7 +54,7 @@
 				</select>
 			</div>
 			<label class="check"><input type="checkbox" name="replace" /> Replace existing values</label>
-			<button class="btn" disabled={!selected.length}><Icon name="kit" size={18} /> Apply kit to {selected.length || 'selected'}</button>
+			<button class="btn" disabled={!selected.length}><Icon name="layers" size="md" /> Apply kit to {selected.length || 'selected'}</button>
 			{#if form?.kitError}<p class="form-error" role="alert">{form.kitError}</p>{/if}
 			{#if form?.kitApplied}
 				<p role="status" class="ok">

@@ -7,7 +7,7 @@
 	const kit = $derived(data.kits.find((k) => k.id === kitId));
 </script>
 
-<svelte:head><title>Page Templates · Configuration · {data.campaign.name}</title></svelte:head>
+<svelte:head><title>Page Templates · Campaign Settings · {data.campaign.name}</title></svelte:head>
 
 <p class="kicker">Templates</p>
 <h1>Page Templates</h1>

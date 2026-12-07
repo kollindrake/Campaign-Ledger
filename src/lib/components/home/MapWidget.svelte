@@ -47,7 +47,7 @@
 			onfocus={() => (active = m.id)}
 			onblur={() => (active = null)}
 		>
-			<Icon name="pin" size={big ? 26 : 22} />
+			<Icon name="map-pin" size="lg" />
 			<span class="pin-label">{m.label}</span>
 		</svelte:element>
 	{/each}
@@ -62,8 +62,8 @@
 			</div>
 		</div>
 		<div class="actions">
-			{#if href}<a class="btn" {href}><Icon name="external" size={18} /> Open full map</a>{/if}
-			<button class="btn ghost" onclick={() => ((zoom = 1), dialog?.showModal())}><Icon name="fit" size={18} /> View full screen</button>
+			{#if href}<a class="btn" {href}><Icon name="external-link" size="md" /> Open full map</a>{/if}
+			<button class="btn ghost" onclick={() => ((zoom = 1), dialog?.showModal())}><Icon name="maximize" size="md" /> View full screen</button>
 			{#if markers.length}<span class="count">{markers.length} marker{markers.length === 1 ? '' : 's'}</span>{/if}
 		</div>
 		<dialog bind:this={dialog} class="map-dialog" aria-label="{title}, full screen" onclick={(e) => e.target === dialog && dialog?.close()}>
@@ -72,7 +72,7 @@
 				<button class="btn" onclick={() => (zoom = Math.max(1, zoom - 0.5))} aria-label="Zoom out">−</button>
 				<output aria-live="polite">{Math.round(zoom * 100)}%</output>
 				<button class="btn" onclick={() => (zoom = Math.min(4, zoom + 0.5))} aria-label="Zoom in">+</button>
-				<button class="btn" onclick={() => dialog?.close()} aria-label="Close full screen map"><Icon name="close" size={18} /></button>
+				<button class="btn" onclick={() => dialog?.close()} aria-label="Close full screen map"><Icon name="x" size="md" /></button>
 			</div>
 			<div class="dialog-scroll">
 				<div class="canvas big" style="width:{zoom * 100}%">
@@ -83,7 +83,7 @@
 		</dialog>
 	{:else}
 		<div class="empty-map">
-			<Icon name="pin" size={28} />
+			<Icon name="map-pin" size="lg" />
 			<p>{page.data.role === 'gm' ? 'No map yet. Upload a map image in the homepage builder to place markers on it.' : 'No map has been added yet.'}</p>
 		</div>
 	{/if}

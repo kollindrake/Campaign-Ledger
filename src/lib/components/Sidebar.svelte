@@ -41,7 +41,7 @@
 		worldTree?: { folders: SidebarFolder[]; loose: SidebarEntry[] } | null;
 		mode?: 'manage' | 'player';
 		isGm?: boolean;
-		/** the viewer can open at least one Configuration tab (see #lib/config-nav) */
+		/** the viewer can open at least one Campaign Settings tab (see #lib/config-nav) */
 		hasConfig?: boolean;
 		hasCharacter?: boolean;
 		collapsed?: boolean;
@@ -66,7 +66,7 @@
 			<span class="updated">Updated {campaign.updatedLabel}</span>
 		</div>
 		{#if inDrawer}
-			<button class="icon-btn on-cover" onclick={onClose} aria-label="Close menu"><Icon name="close" /></button>
+			<button class="icon-btn on-cover" onclick={onClose} aria-label="Close menu"><Icon name="x" size="nav" /></button>
 		{:else}
 			<button
 				class="icon-btn on-cover"
@@ -76,13 +76,13 @@
 				aria-controls="desktop-nav"
 				title={collapsed ? 'Expand navigation' : 'Collapse navigation'}
 			>
-				<Icon name="sidebar" />
+				<Icon name="panel-left" size="nav" />
 			</button>
 		{/if}
 	</div>
 
 	<button class="search-btn" onclick={onSearch} aria-keyshortcuts="Control+K Meta+K /" title="Search ({shortcut})">
-		<Icon name="search" size={18} />
+		<Icon name="search" size="md" />
 		<span class="label">Search</span>
 		<kbd class="label">{shortcut}</kbd>
 	</button>
@@ -92,19 +92,19 @@
 		<ul class="nav-list">
 			<li>
 				<a class="ledger-nav-link" href={base} aria-current={current(base)} title={rail ? 'Dashboard' : undefined}>
-					<Icon name="home" /><span class="label">Dashboard</span>
+					<Icon name="layout-dashboard" size="nav" /><span class="label">Dashboard</span>
 				</a>
 			</li>
 			{#if hasCharacter}
 				<li>
 					<a class="ledger-nav-link" href="{base}/character" aria-current={path.startsWith(`${base}/character`) ? 'page' : undefined} title={rail ? 'My Character' : undefined}>
-						<Icon name="user" /><span class="label">My Character</span>
+						<Icon name="user" size="nav" /><span class="label">My Character</span>
 					</a>
 				</li>
 			{/if}
 			<li>
 				<a class="ledger-nav-link" href="{base}/bookmarks" aria-current={current(`${base}/bookmarks`)} title={rail ? 'Bookmarks' : undefined}>
-					<Icon name="bookmark" /><span class="label">Bookmarks</span>
+					<Icon name="bookmark" size="nav" /><span class="label">Bookmarks</span>
 					{#if bookmarks.length}<span class="count label">{bookmarks.length}</span>{/if}
 				</a>
 				{#if !rail && bookmarks.length}
@@ -117,20 +117,20 @@
 			</li>
 			<li>
 				<a class="ledger-nav-link" href="{base}/relations" aria-current={path.startsWith(`${base}/relations`) ? 'page' : undefined} title={rail ? 'Relations' : undefined}>
-					<Icon name="web" /><span class="label">Relations</span>
+					<Icon name="network" size="nav" /><span class="label">Relations</span>
 					{#if relationCount}<span class="count label">{relationCount}</span>{/if}
 				</a>
 			</li>
 			<li>
 				<a class="ledger-nav-link" href="{base}/maps" aria-current={path.startsWith(`${base}/maps`) ? 'page' : undefined} title={rail ? 'Maps' : undefined}>
-					<Icon name="map" /><span class="label">Maps</span>
+					<Icon name="map" size="nav" /><span class="label">Maps</span>
 				</a>
 			</li>
 			<!-- Session logs sit with the main links, no heading of their own -->
 			{#each nav.filter((g) => g.id === 'sessions').flatMap((g) => g.items) as item (item.kind)}
 				<li>
 					<a class="ledger-nav-link" href={item.href} aria-current={path.startsWith(item.href) ? 'page' : undefined} title={rail ? item.label : undefined}>
-						<Icon name={item.icon} /><span class="label">{item.label}</span>
+						<Icon name={item.icon} size="nav" /><span class="label">{item.label}</span>
 						<span class="count label">{item.count}</span>
 					</a>
 				</li>
@@ -147,7 +147,7 @@
 						{@const href = item.href}
 						<li>
 							<a class="ledger-nav-link" {href} aria-current={path.startsWith(href) ? 'page' : undefined} title={rail ? item.label : undefined}>
-								<Icon name={item.icon} /><span class="label">{item.label}</span>
+								<Icon name={item.icon} size="nav" /><span class="label">{item.label}</span>
 								<span class="count label">{item.count}</span>
 							</a>
 						</li>
@@ -161,15 +161,15 @@
 				<div class="group-head">
 					<p class="group-label kicker" id="{inDrawer ? 'd' : 's'}-grp-world"><span class="label">World</span></p>
 					{#if role === 'gm' && !rail}
-						<a class="mini label" href="{base}/new" title="New entry" aria-label="New entry"><Icon name="plus" size={15} /></a>
-						<a class="mini label" href="{base}/configuration/structure/directories" title="Directory Manager" aria-label="Directory Manager"><Icon name="settings" size={15} /></a>
+						<a class="mini label" href="{base}/new" title="New entry" aria-label="New entry"><Icon name="file-plus" size="sm" /></a>
+						<a class="mini label" href="{base}/configuration/structure/directories" title="Directory Manager" aria-label="Directory Manager"><Icon name="settings" size="sm" /></a>
 					{/if}
 				</div>
 				{#if rail}
 					<ul class="nav-list">
 						<li>
 							<a class="ledger-nav-link" href="{base}/w" aria-current={path.startsWith(`${base}/w`) ? 'page' : undefined} title="World">
-								<Icon name="globe" /><span class="label">World</span>
+								<Icon name="globe" size="nav" /><span class="label">World</span>
 							</a>
 						</li>
 					</ul>
@@ -187,11 +187,11 @@
 		{#each nav.filter((g) => g.id !== 'sessions') as group (group.id)}{@render navGroup(group)}{/each}
 
 		{#if hasConfig}
-			<!-- Every setting lives in the Configuration workspace; this is its only sidebar entry. -->
+			<!-- Every setting lives in the Campaign Settings workspace; this is its only sidebar entry. -->
 			<ul class="nav-list config-link">
 				<li>
-					<a class="ledger-nav-link" href="{base}/configuration" aria-current={path.startsWith(`${base}/configuration`) ? 'page' : undefined} title={rail ? 'Configuration' : undefined}>
-						<Icon name="settings" /><span class="label">Configuration</span>
+					<a class="ledger-nav-link" href="{base}/configuration" aria-current={path.startsWith(`${base}/configuration`) ? 'page' : undefined} title={rail ? 'Campaign Settings' : undefined}>
+						<Icon name="settings" size="nav" /><span class="label">Campaign Settings</span>
 					</a>
 				</li>
 			</ul>

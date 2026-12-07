@@ -2,6 +2,7 @@
 	import { applyAction, deserialize, enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import Icon from '#lib/components/Icon.svelte';
+	import IconPicker from '#lib/components/IconPicker.svelte';
 	import type { DirNode } from '#lib/server/directories';
 	import { tick } from 'svelte';
 
@@ -159,8 +160,7 @@
 			<input type="hidden" name="parentId" value={parentId ?? ''} />
 			<label class="visually-hidden" for="add-{parentId ?? 'root'}">{label}</label>
 			<input id="add-{parentId ?? 'root'}" name="name" required maxlength={data.nameMax} placeholder="Directory name" autocomplete="off" />
-			<label class="visually-hidden" for="add-icon-{parentId ?? 'root'}">Icon</label>
-			<select id="add-icon-{parentId ?? 'root'}" name="icon">{#each data.icons as i (i)}<option value={i}>{i}</option>{/each}</select>
+			<IconPicker id="add-icon-{parentId ?? 'root'}" label="Icon for the new directory" />
 			<button class="btn primary">Create</button>
 			{#if parentId}<button type="button" class="btn ghost" onclick={() => (adding = null)}>Cancel</button>{/if}
 		</form>
@@ -194,8 +194,8 @@
 				ondragleave={() => spot?.id === n.id && (spot = null)}
 				ondrop={drop}
 			>
-				<span class="grip" draggable="true" ondragstart={(e) => start(e, n)} ondragend={end} title="Drag to move" aria-hidden="true"><Icon name="grip" size={18} /></span>
-				<span class="icon"><Icon name={n.icon} size={20} /></span>
+				<span class="grip" draggable="true" ondragstart={(e) => start(e, n)} ondragend={end} data-tip="Drag to reorder directory" aria-hidden="true"><Icon name="grip-vertical" size="md" /></span>
+				<span class="icon"><Icon name={n.icon} size="nav" /></span>
 				<div class="main">
 					{#if renaming === n.id}
 						<form method="POST" action="?/rename" class="rename" use:enhance={keep}>
@@ -215,23 +215,29 @@
 					{#if kidsLive > limit}<span class="chip warn" title="From before the limit: reorganise before adding more">{kidsLive} inside, over {limit}</span>{/if}
 				</div>
 				<div class="tools">
-					<button class="btn ghost small" id="nudge-{n.id}-up" disabled={i <= 0} onclick={() => nudge(n, -1)} aria-label="Move {n.name} up"><Icon name="up" size={15} /></button>
-					<button class="btn ghost small" id="nudge-{n.id}-down" disabled={i < 0 || i >= sibs.length - 1} onclick={() => nudge(n, 1)} aria-label="Move {n.name} down"><Icon name="down" size={15} /></button>
-					<button class="btn ghost small" disabled={full || n.archived} title={full ? `Already ${limit} directories inside` : undefined} onclick={() => (adding = n.id)} aria-label="Add a directory inside {n.name}"><Icon name="plus" size={15} /></button>
-					<button class="btn ghost small" onclick={() => (renaming = n.id)} aria-label="Rename {n.name}"><Icon name="edit" size={15} /></button>
-					<a class="btn ghost small" href="{base}/{n.id}" aria-label="{n.name}: settings, landing page and permissions"><Icon name="settings" size={15} /></a>
+					<button class="btn ghost small" id="nudge-{n.id}-up" disabled={i <= 0} onclick={() => nudge(n, -1)} aria-label="Move {n.name} up" data-tip={i <= 0 ? 'Already first: can’t move up' : 'Move directory up'}><Icon name="chevron-up" size="sm" /></button>
+					<button class="btn ghost small" id="nudge-{n.id}-down" disabled={i < 0 || i >= sibs.length - 1} onclick={() => nudge(n, 1)} aria-label="Move {n.name} down" data-tip={i < 0 || i >= sibs.length - 1 ? 'Already last: can’t move down' : 'Move directory down'}><Icon name="chevron-down" size="sm" /></button>
+					<button
+						class="btn ghost small"
+						disabled={full || n.archived}
+						onclick={() => (adding = n.id)}
+						aria-label="Add a directory inside {n.name}"
+						data-tip={n.archived ? 'Restore the directory to add inside it' : full ? `Already ${limit} directories inside` : 'Add child directory'}><Icon name="folder-plus" size="sm" /></button
+					>
+					<button class="btn ghost small" onclick={() => (renaming = n.id)} aria-label="Rename {n.name}" data-tip="Rename directory"><Icon name="pencil" size="sm" /></button>
+					<a class="btn ghost small" href="{base}/{n.id}" aria-label="{n.name}: settings, landing page and permissions" data-tip="Directory settings"><Icon name="settings" size="sm" /></a>
 					<form method="POST" action="?/archive" use:enhance={keep}>
 						<input type="hidden" name="id" value={n.id} />
 						{#if n.archived}
-							<input type="hidden" name="restore" value="true" /><button class="btn ghost small">Restore</button>
+							<input type="hidden" name="restore" value="true" /><button class="btn ghost small" aria-label="Restore {n.name}" data-tip="Restore directory"><Icon name="archive-restore" size="sm" /></button>
 						{:else}
-							<button class="btn ghost small">Archive</button>
+							<button class="btn ghost small" aria-label="Archive {n.name}" data-tip="Archive directory"><Icon name="archive" size="sm" /></button>
 						{/if}
 					</form>
 					{#if empty}
 						<form method="POST" action="?/delete" use:enhance={keep}>
 							<input type="hidden" name="id" value={n.id} />
-							<button class="btn ghost small danger" aria-label="Delete {n.name}"><Icon name="trash" size={15} /></button>
+							<button class="btn ghost small danger" aria-label="Delete {n.name}" data-tip="Delete directory (it is empty)"><Icon name="trash-2" size="sm" /></button>
 						</form>
 					{/if}
 				</div>

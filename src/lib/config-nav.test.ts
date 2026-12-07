@@ -6,7 +6,7 @@ const agm: ConfigGrants = { configure: false, content: true, users: false, audit
 const player: ConfigGrants = { configure: false, content: false, users: false, audit: false, kits: false, security: false };
 const ids = (g: ConfigGrants) => visibleConfig(g).map((c) => `${c.id}:${c.tabs.map((t) => t.id).join(',')}`);
 
-describe('Configuration registry', () => {
+describe('Campaign Settings registry', () => {
 	it('has the five categories in order', () => {
 		expect(CONFIG_CATEGORIES.map((c) => c.label)).toEqual(['General', 'Structure', 'Appearance', 'User Management', 'Integrations']);
 	});

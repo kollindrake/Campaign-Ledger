@@ -3,10 +3,10 @@ import { activeConfig, categoryLanding, CONFIG_COOKIE, configHref, findTab, writ
 import { campaignContext } from '#lib/server/context';
 import { configMemory, configNavFor } from '#lib/server/config';
 
-// The Configuration workspace: category tabs, then the category's tabs, then
+// The Campaign Settings workspace: category tabs, then the category's tabs, then
 // the page. Viewers with nothing to configure get the same 404 as a missing
 // page. The last tab opened is remembered (cookie ledger_config) so the
-// sidebar's Configuration link and each category tab return to it.
+// sidebar's Campaign Settings link and each category tab return to it.
 export const load = ({ params, locals, cookies, url }) => {
 	const { data, campaign, role, viewer } = campaignContext(params.campaign, locals.viewer);
 	const nav = configNavFor(data, viewer, campaign, role);

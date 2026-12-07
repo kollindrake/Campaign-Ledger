@@ -147,7 +147,7 @@ export interface AuthThrottle {
 
 export type MfaRequirement = 'optional' | 'required';
 
-/** Configuration → User Management → Security. One row (id 'security'); missing fields use the defaults in #lib/server/auth/policy. */
+/** Campaign Settings → User Management → Security. One row (id 'security'); missing fields use the defaults in #lib/server/auth/policy. */
 export interface SecuritySettings {
 	id: 'security';
 	mfa?: Partial<Record<SystemRole, MfaRequirement>>;

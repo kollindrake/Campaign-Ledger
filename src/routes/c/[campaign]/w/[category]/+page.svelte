@@ -25,7 +25,7 @@
 			{/each}
 		</nav>
 		<header class="head">
-			<span class="icon" aria-hidden="true" style:color={data.category.color}><Icon name={data.category.icon} size={28} /></span>
+			<span class="icon" aria-hidden="true" style:color={data.category.color}><Icon name={data.category.icon} size="lg" /></span>
 			<div>
 				<h1>{data.category.name}</h1>
 				{#if data.category.gmOnly}<span class="chip gm gm-marker">GM only</span>{/if}
@@ -33,8 +33,8 @@
 				{#if data.category.description}<p class="desc">{data.category.description}</p>{/if}
 				{#if data.gm && !data.legacy}
 					<p class="gm-tools" data-admin>
-						<a class="btn" href="/c/{data.campaign.slug}/new?directory={data.category.id}"><Icon name="plus" size={16} /> New entry here</a>
-						<a class="btn ghost" href="/c/{data.campaign.slug}/configuration/structure/directories/{data.category.id}"><Icon name="settings" size={16} /> Directory settings</a>
+						<a class="btn" href="/c/{data.campaign.slug}/new?directory={data.category.id}"><Icon name="plus" size="sm" /> New entry here</a>
+						<a class="btn ghost" href="/c/{data.campaign.slug}/configuration/structure/directories/{data.category.id}"><Icon name="settings" size="sm" /> Directory settings</a>
 					</p>
 				{/if}
 			</div>

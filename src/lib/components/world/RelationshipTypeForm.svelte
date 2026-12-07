@@ -109,13 +109,13 @@
 					<input id="{uid}-o{i}" name="fieldOptions" bind:value={f.optionText} placeholder="Comma, separated" autocomplete="off" />
 				</div>
 				<div class="tools">
-					<button type="button" class="icon-only" aria-label="Move {f.label || 'field'} up" disabled={i === 0} onclick={() => move(i, -1)}><Icon name="up" size={16} /></button>
-					<button type="button" class="icon-only" aria-label="Move {f.label || 'field'} down" disabled={i === v.fields.length - 1} onclick={() => move(i, 1)}><Icon name="down" size={16} /></button>
-					<button type="button" class="icon-only" aria-label="Remove {f.label || 'field'}" onclick={() => v.fields.splice(i, 1)}><Icon name="trash" size={16} /></button>
+					<button type="button" class="icon-only" aria-label="Move {f.label || 'field'} up" disabled={i === 0} onclick={() => move(i, -1)}><Icon name="chevron-up" size="sm" /></button>
+					<button type="button" class="icon-only" aria-label="Move {f.label || 'field'} down" disabled={i === v.fields.length - 1} onclick={() => move(i, 1)}><Icon name="chevron-down" size="sm" /></button>
+					<button type="button" class="icon-only" aria-label="Remove {f.label || 'field'}" onclick={() => v.fields.splice(i, 1)}><Icon name="trash-2" size="sm" /></button>
 				</div>
 			</div>
 		{/each}
-		<div><button type="button" class="btn small" onclick={addField}><Icon name="plus" size={14} /> Add a field</button></div>
+		<div><button type="button" class="btn small" onclick={addField}><Icon name="plus" size="sm" /> Add a field</button></div>
 	</fieldset>
 
 	{#if error}<p class="form-error" role="alert">{error}</p>{/if}

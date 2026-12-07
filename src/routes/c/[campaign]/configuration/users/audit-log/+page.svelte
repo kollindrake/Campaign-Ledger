@@ -41,7 +41,7 @@
 	};
 </script>
 
-<svelte:head><title>Audit Log · Configuration · {data.campaign.name}</title></svelte:head>
+<svelte:head><title>Audit Log · Campaign Settings · {data.campaign.name}</title></svelte:head>
 
 <div class="page">
 	<p class="kicker">User Management</p>

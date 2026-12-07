@@ -13,7 +13,7 @@
 	<dl>
 		{#each pinned as p (p.id)}
 			<div>
-				<dt>{#if p.icon}<Icon name={p.icon} size={14} />{/if}{p.name}{#if p.gmOnly}<span class="chip gm">GM</span>{/if}</dt>
+				<dt>{#if p.icon}<Icon name={p.icon} size="sm" />{/if}{p.name}{#if p.gmOnly}<span class="chip gm">GM</span>{/if}</dt>
 				<dd><PropertyValue {p} editable={editable && (gm || !['paragraph', 'entry'].includes(p.type))} compact /></dd>
 			</div>
 		{/each}

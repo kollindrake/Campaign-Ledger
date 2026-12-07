@@ -15,7 +15,7 @@
 	<p class="kicker"><a href="{base}/maps">Maps</a> / <a href="{base}/maps/{data.map.id}">{data.map.name}</a></p>
 	<div class="head">
 		<h1>Map settings</h1>
-		<a class="btn" href="{base}/maps/{data.map.id}"><Icon name="external" size={18} /> Open map</a>
+		<a class="btn" href="{base}/maps/{data.map.id}"><Icon name="external-link" size="md" /> Open map</a>
 	</div>
 	{#if page.url.searchParams.get('duplicated')}<p class="notice" role="status">Map duplicated with all its markers. This is the copy.</p>{/if}
 	{#if form?.done}<p class="notice" role="status">{form.done}</p>{/if}
@@ -27,20 +27,20 @@
 		<h2 id="more-h">More actions</h2>
 		<div class="buttons">
 			{#if !data.map.isDefault && !data.map.archived}
-				<form method="POST" action="?/makeDefault" use:enhance><button class="btn"><Icon name="star" size={18} /> Make default map</button></form>
+				<form method="POST" action="?/makeDefault" use:enhance><button class="btn"><Icon name="star" size="md" /> Make default map</button></form>
 			{/if}
-			<form method="POST" action="?/duplicate"><button class="btn"><Icon name="file" size={18} /> Duplicate with markers</button></form>
+			<form method="POST" action="?/duplicate"><button class="btn"><Icon name="file-text" size="md" /> Duplicate with markers</button></form>
 			{#if data.map.archived}
-				<form method="POST" action="?/restore" use:enhance><button class="btn"><Icon name="refresh" size={18} /> Restore</button></form>
+				<form method="POST" action="?/restore" use:enhance><button class="btn"><Icon name="refresh-cw" size="md" /> Restore</button></form>
 			{:else}
-				<form method="POST" action="?/archive" use:enhance><button class="btn"><Icon name="bag" size={18} /> Archive</button></form>
+				<form method="POST" action="?/archive" use:enhance><button class="btn"><Icon name="backpack" size="md" /> Archive</button></form>
 			{/if}
 		</div>
 		<form class="ledger-form delete" method="POST" action="?/delete">
 			<label for="confirm-delete">Delete this map and its {data.markerCount} marker{data.markerCount === 1 ? '' : 's'} for good. Type <strong>{data.map.name}</strong> to confirm.</label>
 			<div class="del-row">
 				<input id="confirm-delete" name="confirm" bind:value={confirm} autocomplete="off" />
-				<button class="btn danger" disabled={confirm !== data.map.name}><Icon name="trash" size={18} /> Delete map</button>
+				<button class="btn danger" disabled={confirm !== data.map.name}><Icon name="trash-2" size="md" /> Delete map</button>
 			</div>
 			{#if form && 'deleteError' in form}<p class="form-error" role="alert">{form.deleteError}</p>{/if}
 		</form>

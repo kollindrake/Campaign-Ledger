@@ -51,14 +51,14 @@
 		aria-label={b.showTitle || b.collapsible ? undefined : b.title}
 	>
 		{#if editable}
-			<button class="edit-btn" onclick={() => select(b.id)} aria-label="Edit {b.title}"><Icon name="edit" size={16} /> Edit</button>
+			<button class="edit-btn" onclick={() => select(b.id)} aria-label="Edit {b.title}"><Icon name="pencil" size="sm" /> Edit</button>
 		{/if}
 		{#if b.showTitle || b.collapsible}
 			<div class="block-head">
 				<h2 id="{b.id}-h" class="ledger-section-title block-title">
 					{#if b.collapsible}
 						<button class="collapse" aria-expanded={!closed} aria-controls="{b.id}-body" onclick={() => toggle(b)}>
-							<span class="chev" class:open={!closed}><Icon name="chevron" size={18} /></span>{b.title}
+							<span class="chev" class:open={!closed}><Icon name="chevron-right" size="md" /></span>{b.title}
 						</button>
 					{:else}{b.title}{/if}
 				</h2>

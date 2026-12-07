@@ -35,8 +35,8 @@
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="topbar">
 	<nav class="crumbs" aria-label="Site">
-		<a class="brand" href={home}><Icon name="home" size={18} /> {world?.name ?? 'Campaign'}</a>
-		{#if admin}<span aria-hidden="true">/</span><a href="{home}/configuration">Configuration</a>{/if}
+		<a class="brand" href={home}><Icon name="house" size="md" /> {world?.name ?? 'Campaign'}</a>
+		{#if admin}<span aria-hidden="true">/</span><a href="{home}/configuration">Campaign Settings</a>{/if}
 	</nav>
 	<div class="right">
 		<form method="POST" action="/viewer" class="viewer">

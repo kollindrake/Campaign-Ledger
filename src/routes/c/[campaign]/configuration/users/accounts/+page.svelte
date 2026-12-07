@@ -94,7 +94,7 @@
 	const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 </script>
 
-<svelte:head><title>Accounts · Configuration · {data.campaignName}</title></svelte:head>
+<svelte:head><title>Accounts · Campaign Settings · {data.campaignName}</title></svelte:head>
 
 {#snippet expirySelect(id: string, def: number = data.expiry.default)}
 	<label class="inline" for={id}>Link valid for</label>
@@ -107,7 +107,7 @@
 	<p class="kicker">User Management</p>
 	<div class="head">
 		<h1>Accounts</h1>
-		{#if !creating}<button class="btn primary" onclick={() => (creating = true)}><Icon name="plus" size={18} /> New account</button>{/if}
+		{#if !creating}<button class="btn primary" onclick={() => (creating = true)}><Icon name="plus" size="md" /> New account</button>{/if}
 	</div>
 	<p class="lede">
 		Accounts for everyone at this table. You create an account and send its invitation link; they choose their own password. The <strong>Campaign Owner</strong> (one per
@@ -170,7 +170,7 @@
 		<h2 id="users-h">Accounts <span class="count">{data.users.length}</span></h2>
 		<div class="filters" role="search">
 			<div class="search">
-				<Icon name="search" size={16} />
+				<Icon name="search" size="sm" />
 				<input type="search" bind:value={q} placeholder="Search username, name or email" aria-label="Search accounts" />
 			</div>
 			<label class="inline">Role
@@ -219,7 +219,7 @@
 							<td data-label="Last Login">{#if u.lastLoginAt}<time datetime={u.lastLoginAt} title={exactTime(u.lastLoginAt)}>{timeAgo(u.lastLoginAt)}</time>{:else}Never{/if}</td>
 							<td data-label="Actions">
 								<button type="button" class="btn small" disabled={!u.manageable && !u.self} title={u.self ? 'Your own account: change it from Your account' : !u.manageable ? 'Only the Campaign Owner can manage this account' : undefined} aria-expanded={managing === u.id} aria-controls="manage-{u.id}" onclick={() => { managing = managing === u.id ? null : u.id; confirmDelete = null; }}>
-									<Icon name="edit" size={15} /> {managing === u.id ? 'Close' : u.manageable ? 'Manage' : 'View'}
+									<Icon name="pencil" size="sm" /> {managing === u.id ? 'Close' : u.manageable ? 'Manage' : 'View'}
 								</button>
 							</td>
 						</tr>
@@ -328,7 +328,7 @@
 														</div>
 													</form>
 												{:else}
-													<button type="button" class="btn small danger" onclick={() => (confirmDelete = u.id)}><Icon name="trash" size={15} /> Delete</button>
+													<button type="button" class="btn small danger" onclick={() => (confirmDelete = u.id)}><Icon name="trash-2" size="sm" /> Delete</button>
 												{/if}
 											</div>
 											<p class="hint">

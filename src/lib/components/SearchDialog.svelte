@@ -106,7 +106,7 @@
 	<div class="inner">
 		<h2 id="search-title" class="visually-hidden">Search {campaignName}</h2>
 		<div class="field">
-			<Icon name="search" />
+			<Icon name="search" size="nav" />
 			<input
 				bind:this={input}
 				bind:value={q}

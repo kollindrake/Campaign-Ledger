@@ -12,10 +12,9 @@ import {
 	setArchived,
 	updateDirectory
 } from '#lib/server/directories';
-import { DIRECTORY_ICONS } from '#lib/server/directory';
 import type { Directory } from '#lib/types';
 
-// Campaign settings → Directory Manager (GMs only): the knowledge base's
+// Campaign Settings → Directory Manager (GMs only): the knowledge base's
 // directory hierarchy. Up to six directories at the top and six inside each
 // directory, ordered by hand; entries inside are always A to Z. Every limit
 // and loop check lives in #lib/server/directories, so the form actions here
@@ -36,7 +35,6 @@ export const load = ({ params, locals }) => {
 		unfiled: loose.length,
 		limit: DIR_CHILD_MAX,
 		nameMax: DIR_NAME_MAX,
-		icons: DIRECTORY_ICONS,
 		archivedCount: directoriesOf(data, campaign.worldId).filter((d) => d.archivedAt).length
 	};
 };

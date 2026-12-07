@@ -9,8 +9,8 @@ Data version 7. Everything here runs inside the Ledger, uses no new dependencies
 | Timelines | Time → Timelines; each timeline is an entry (`/c/:slug/e/:id`) | Everyone reads; GMs edit |
 | Calendars and reminders | Time → Calendars; month, year and agenda views on each calendar entry; dashboard card | Everyone reads; GMs add reminders and move the date |
 | Properties | "Properties" on every entry page, pinned ones in the side column | GMs configure; GMs and a character's own player change values |
-| Property Kits | Configuration → Property Kits (`/c/:slug/kits`) | GMs |
-| Webhooks | Campaign settings → Integrations (`/c/:slug/settings/integrations`) | GMs |
+| Property Kits | Campaign Settings → Property Kits (`/c/:slug/kits`) | GMs |
+| Webhooks | Campaign Settings → Integrations (`/c/:slug/settings/integrations`) | GMs |
 | New / edit / delete any entry | "New …" on each list, "Edit" on each entry | GMs |
 
 ## Timelines

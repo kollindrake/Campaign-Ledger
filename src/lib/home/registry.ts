@@ -381,7 +381,7 @@ export const BLOCKS: BlockDef[] = [
 		label: 'World directories',
 		group: 'entries',
 		icon: 'globe',
-		description: 'The World’s directories (set up in Campaign settings → Directory Manager).',
+		description: 'The World’s directories (set up in Campaign Settings → Directory Manager).',
 		title: 'World encyclopedia',
 		showTitle: true,
 		fields: [

@@ -134,14 +134,14 @@
 					}}
 				>
 					<button class="btn" class:primary={e.bookmarked} aria-pressed={e.bookmarked} disabled={pending}>
-						<Icon name={e.bookmarked ? 'bookmark-fill' : 'bookmark'} size={18} />
+						<Icon name={e.bookmarked ? 'bookmark-fill' : 'bookmark'} size="md" />
 						{e.bookmarked ? 'Bookmarked' : 'Bookmark'}
 					</button>
 				</form>
 				{#if canWrite}
 					<div class="mode" role="group" aria-label="Page mode">
 						<button type="button" aria-pressed={!writing} onclick={() => stopWriting()}>Read</button>
-						<button type="button" aria-pressed={writing} onclick={startWriting}><Icon name="edit" size={16} /> Edit</button>
+						<button type="button" aria-pressed={writing} onclick={startWriting}><Icon name="pencil" size="sm" /> Edit</button>
 					</div>
 					<a class="details-link" href="/c/{data.campaign.slug}/e/{e.ref.id}/edit">Name, summary and settings</a>
 					<a class="details-link" href="/c/{data.campaign.slug}/e/{e.ref.id}/history">History</a>
@@ -194,7 +194,7 @@
 							};
 						}}
 					>
-						<p class="kicker"><Icon name="flag" size={16} /> What did the party leave open?</p>
+						<p class="kicker"><Icon name="flag" size="sm" /> What did the party leave open?</p>
 						<label for="lo-clue">Open question or clue</label>
 						<input id="lo-clue" name="clue" value={lf.clue} maxlength="200" placeholder="Who paid the stranger who tailed Pell?" autocomplete="off" />
 						<div class="lo-picks">
@@ -224,7 +224,7 @@
 				{:else}
 					<p class="lo-tools">
 						<button class="btn ghost" onclick={() => ((editing = true), (loStatus = ''))}>
-							<Icon name="flag" size={16} />
+							<Icon name="flag" size="sm" />
 							{lf.clue ? 'Edit what’s left open' : 'Note what the party left open'}
 						</button>
 						<span class="status" role="status">{loStatus}</span>
@@ -290,7 +290,7 @@
 
 			{#if e.gmNote}
 				<aside class="gm-note" aria-label="GM note">
-					<p class="kicker"><Icon name="eye-off" size={16} /> GM note · players never see this</p>
+					<p class="kicker"><Icon name="eye-off" size="sm" /> GM note · players never see this</p>
 					<p>{e.gmNote}</p>
 				</aside>
 			{/if}
@@ -315,7 +315,7 @@
 						</ul>
 					{/if}
 					{#if e.isGm && data.editing?.calendars.length && e.ref.kind !== 'calendar'}
-						<button class="btn small" onclick={() => (addingReminder = true)}><Icon name="plus" size={16} /> Add a reminder</button>
+						<button class="btn small" onclick={() => (addingReminder = true)}><Icon name="plus" size="sm" /> Add a reminder</button>
 					{/if}
 				</section>
 			{/if}
@@ -350,7 +350,7 @@
 							</li>
 						{/each}
 					</ul>
-					<a class="web-link" href="/c/{data.campaign.slug}/relations/web?focus={e.ref.id}"><Icon name="web" size={16} /> See in the relations web</a>
+					<a class="web-link" href="/c/{data.campaign.slug}/relations/web?focus={e.ref.id}"><Icon name="network" size="sm" /> See in the relations web</a>
 				</section>
 			{/if}
 			{#if e.people.length}

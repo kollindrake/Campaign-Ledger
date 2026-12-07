@@ -6,7 +6,7 @@
 	const deleted = $derived(page.url.searchParams.get('deleted'));
 </script>
 
-<svelte:head><title>Property Kits · Configuration · {data.campaign.name}</title></svelte:head>
+<svelte:head><title>Property Kits · Campaign Settings · {data.campaign.name}</title></svelte:head>
 
 <p class="kicker">Templates</p>
 <h1>Property Kits</h1>

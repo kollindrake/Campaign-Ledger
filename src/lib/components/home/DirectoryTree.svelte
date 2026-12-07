@@ -22,7 +22,7 @@
 	<ul class="ledger-directory tiles">
 		{#each nodes as n (n.id)}
 			<li class="tile">
-				<span class="icon" aria-hidden="true"><Icon name={n.icon} size={22} /></span>
+				<span class="icon" aria-hidden="true"><Icon name={n.icon} size="lg" /></span>
 				<div class="tile-body">
 					<p class="tile-title">
 						<a href="{base}/{n.id}" class="stretched">{n.name}</a>
@@ -44,12 +44,12 @@
 				<div class="row" class:current={current === n.id}>
 					{#if n.children.length}
 						<button class="twisty" class:open={isOpen(n)} onclick={() => (open = { ...open, [n.id]: !isOpen(n) })} aria-label="{isOpen(n) ? 'Collapse' : 'Expand'} {n.name}">
-							<Icon name="chevron" size={16} />
+							<Icon name="chevron-right" size="sm" />
 						</button>
 					{:else}
 						<span class="twisty-gap"></span>
 					{/if}
-					<Icon name={n.icon} size={18} />
+					<Icon name={n.icon} size="md" />
 					<a href="{base}/{n.id}" aria-current={current === n.id ? 'page' : undefined}>{n.name}</a>
 					{#if showCounts}<span class="count" aria-label="{n.total} entries">{n.total}</span>{/if}
 					{#if n.gmOnly}<span class="chip gm gm-marker">GM only</span>{/if}

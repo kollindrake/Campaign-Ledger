@@ -126,7 +126,7 @@
 						<button class="btn small">Set date</button>
 					</form>
 				</details>
-				{#if cal.autoAdvance}<p class="hint"><Icon name="clock" size={14} /> Advances by itself at midnight UTC.</p>{/if}
+				{#if cal.autoAdvance}<p class="hint"><Icon name="clock" size="sm" /> Advances by itself at midnight UTC.</p>{/if}
 				<p class="status" role="status">{status}</p>
 			</div>
 		{/if}
@@ -148,7 +148,7 @@
 			<button class="btn small">Go</button>
 			<a class="btn small" href={href({ view: cal.view })}>Today</a>
 		</form>
-		{#if gm && editing}<button class="btn small primary" onclick={() => (adding = true)}><Icon name="plus" size={16} /> Reminder</button>{/if}
+		{#if gm && editing}<button class="btn small primary" onclick={() => (adding = true)}><Icon name="plus" size="sm" /> Reminder</button>{/if}
 	</div>
 
 	{#if cal.view === 'month' && cal.month}
@@ -200,7 +200,7 @@
 							{#if gm && it.type === 'reminder' && !it.inheritedFrom}
 								<form method="POST" action="?/reminderDelete" use:enhance>
 									<input type="hidden" name="id" value={it.id} />
-									<button class="icon-only" aria-label="Delete reminder {it.title}"><Icon name="trash" size={16} /></button>
+									<button class="icon-only" aria-label="Delete reminder {it.title}"><Icon name="trash-2" size="sm" /></button>
 								</form>
 							{/if}
 						</li>
@@ -249,7 +249,7 @@
 						{#if gm && it.type === 'reminder' && !it.inheritedFrom}
 							<form method="POST" action="?/reminderDelete" use:enhance>
 								<input type="hidden" name="id" value={it.id} />
-								<button class="icon-only" aria-label="Delete reminder {it.title}"><Icon name="trash" size={16} /></button>
+								<button class="icon-only" aria-label="Delete reminder {it.title}"><Icon name="trash-2" size="sm" /></button>
 							</form>
 						{/if}
 					</li>
@@ -258,7 +258,7 @@
 		{:else}
 			<p class="empty">Nothing in the next 90 days.</p>
 		{/if}
-		<a class="btn small" href={href({ view: 'agenda', from: a.to + 1 })}>Later <Icon name="chevron" size={14} /></a>
+		<a class="btn small" href={href({ view: 'agenda', from: a.to + 1 })}>Later <Icon name="chevron-right" size="sm" /></a>
 	{/if}
 </section>
 

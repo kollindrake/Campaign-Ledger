@@ -17,7 +17,7 @@
 	{#if open}
 		<header>
 			<h2 id="{uid}-t">{title}</h2>
-			<button class="x" type="button" aria-label="Close" onclick={() => el.close()}><Icon name="close" /></button>
+			<button class="x" type="button" aria-label="Close" onclick={() => el.close()}><Icon name="x" size="nav" /></button>
 		</header>
 		<div class="body">{@render children()}</div>
 	{/if}

@@ -16,7 +16,7 @@
 	</header>
 	<form class="search" role="search" action={base}>
 		<label for="dq" class="visually-hidden">Search the {data.title.toLocaleLowerCase()}</label>
-		<Icon name="search" size={18} />
+		<Icon name="search" size="md" />
 		<input id="dq" name="q" type="search" value={data.q} placeholder="Search the {data.title.toLocaleLowerCase()}" />
 		<button class="btn">Search</button>
 	</form>

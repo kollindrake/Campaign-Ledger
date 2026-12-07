@@ -24,11 +24,11 @@
 	<p>It disappears for everyone. Links to it stay in other entries and show as “Unknown”; its properties, reminders and timeline elements are kept and come back if it is restored from the {KINDS[data.entry.kind].label} list.</p>
 	{#if confirming}
 		<form method="POST" action="?/delete" use:enhance class="row">
-			<button class="btn danger"><Icon name="trash" size={18} /> Yes, delete {data.entry.name}</button>
+			<button class="btn danger"><Icon name="trash-2" size="md" /> Yes, delete {data.entry.name}</button>
 			<button class="btn ghost" type="button" onclick={() => (confirming = false)}>Cancel</button>
 		</form>
 	{:else}
-		<button class="btn danger" onclick={() => (confirming = true)}><Icon name="trash" size={18} /> Delete…</button>
+		<button class="btn danger" onclick={() => (confirming = true)}><Icon name="trash-2" size="md" /> Delete…</button>
 	{/if}
 </section>
 

@@ -48,7 +48,7 @@
 			<p class="refreshed" title={character.lastSuccessAt ? exactTime(character.lastSuccessAt) : undefined}>
 				{character.lastSuccessAt ? `Refreshed ${timeAgo(character.lastSuccessAt)}` : 'Not fetched yet'}
 			</p>
-			<a class="btn" href="/c/{slug}/character#inventory"><Icon name="bag" size={18} /> Inventory</a>
+			<a class="btn" href="/c/{slug}/character#inventory"><Icon name="backpack" size="md" /> Inventory</a>
 		</div>
 	{:else}
 		<div class="body">

@@ -1,6 +1,6 @@
-import type { IconName } from './nav';
+import type { IconName } from './icons/registry';
 
-// The Configuration workspace (/c/:slug/configuration/<category>/<tab>).
+// The Campaign Settings workspace (/c/:slug/configuration/<category>/<tab>).
 //
 // One registry drives everything: the category and tab rows in the
 // workspace, which of them a viewer sees, the "last tab" memory and the
@@ -47,27 +47,27 @@ export const CONFIG_CATEGORIES: ConfigCategory[] = [
 		label: 'General',
 		icon: 'settings',
 		tabs: [
-			{ id: 'campaign', label: 'Campaign Settings', icon: 'settings', access: 'configure' },
-			{ id: 'dashboard', label: 'Dashboard', icon: 'home', access: 'configure' }
+			{ id: 'campaign', label: 'Campaign Details', icon: 'settings', access: 'configure' },
+			{ id: 'dashboard', label: 'Dashboard', icon: 'layout-dashboard', access: 'configure' }
 		]
 	},
 	{
 		id: 'structure',
 		label: 'Structure',
-		icon: 'list',
+		icon: 'folder',
 		tabs: [
-			{ id: 'directories', label: 'Directory Manager', icon: 'list', access: 'content' },
+			{ id: 'directories', label: 'Directory Manager', icon: 'folder', access: 'content' },
 			{
 				id: 'templates',
 				label: 'Templates',
-				icon: 'file',
+				icon: 'layout-template',
 				access: 'kits',
 				children: [
-					{ id: 'pages', label: 'Page Templates', icon: 'file', access: 'content' },
-					{ id: 'kits', label: 'Property Kits', icon: 'kit', access: 'kits' }
+					{ id: 'pages', label: 'Page Templates', icon: 'file-text', access: 'content' },
+					{ id: 'kits', label: 'Property Kits', icon: 'layers', access: 'kits' }
 				]
 			},
-			{ id: 'relationship-types', label: 'Relationship Types', icon: 'web', access: 'content' }
+			{ id: 'relationship-types', label: 'Relationship Types', icon: 'network', access: 'content' }
 		]
 	},
 	{
@@ -76,19 +76,19 @@ export const CONFIG_CATEGORIES: ConfigCategory[] = [
 		icon: 'palette',
 		tabs: [
 			{ id: 'theme', label: 'Theme', icon: 'palette', access: 'configure' },
-			{ id: 'homepage', label: 'Homepage Builder', icon: 'home', access: 'configure' },
+			{ id: 'homepage', label: 'Homepage Builder', icon: 'house', access: 'configure' },
 			{ id: 'navigation', label: 'Navigation', icon: 'menu', access: 'configure' }
 		]
 	},
 	{
 		id: 'users',
 		label: 'User Management',
-		icon: 'users',
+		icon: 'users-round',
 		tabs: [
-			{ id: 'accounts', label: 'Accounts', icon: 'users', access: 'users' },
-			{ id: 'permissions', label: 'Permissions', icon: 'shield', access: 'users' },
-			{ id: 'security', label: 'Security', icon: 'shield', access: 'security' },
-			{ id: 'audit-log', label: 'Audit Log', icon: 'clock', access: 'audit' }
+			{ id: 'accounts', label: 'Accounts', icon: 'users-round', access: 'users' },
+			{ id: 'permissions', label: 'Permissions', icon: 'shield-check', access: 'users' },
+			{ id: 'security', label: 'Security', icon: 'lock', access: 'security' },
+			{ id: 'audit-log', label: 'Audit Log', icon: 'history', access: 'audit' }
 		]
 	},
 	{
@@ -183,7 +183,7 @@ const LEGACY_WORLD: [RegExp, string][] = [
 ];
 
 /**
- * The Configuration address for a settings page's old URL, or null.
+ * The Campaign Settings address for a settings page's old URL, or null.
  * `home` is the served campaign's base (/c/:slug), used for the old
  * /admin/worlds/:id pages, which had no campaign in their path.
  */

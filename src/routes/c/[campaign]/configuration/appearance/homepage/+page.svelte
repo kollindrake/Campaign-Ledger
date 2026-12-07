@@ -349,7 +349,7 @@
 				{@const def = BLOCK_MAP[selected.type]}
 				<section class="panel-box settings" id="block-settings" tabindex="-1" aria-labelledby="bs-h">
 					<button class="btn ghost back" onclick={() => (selectedId = null)}>← All rows</button>
-					<h2 id="bs-h"><Icon name={def.icon} size={20} /> {def.label}</h2>
+					<h2 id="bs-h"><Icon name={def.icon} size="nav" /> {def.label}</h2>
 					<p class="hint">{def.description}</p>
 					<div class="common">
 						<label class="label" for="bt">Title</label>
@@ -399,7 +399,7 @@
 					{/if}
 					<div class="block-actions">
 						<button class="btn" onclick={() => duplicateBlock(selected.id)}>Duplicate</button>
-						<button class="btn ghost danger" onclick={() => removeBlock(selected.id)}><Icon name="trash" size={16} /> Remove</button>
+						<button class="btn ghost danger" onclick={() => removeBlock(selected.id)}><Icon name="trash-2" size="sm" /> Remove</button>
 					</div>
 				</section>
 			{:else}
@@ -432,9 +432,9 @@
 								<span class="spacer"></span>
 								<button class="icon" onclick={() => moveRow(ri, -1)} disabled={ri === 0} aria-label="Move {rowLabel(row, ri)} up">↑</button>
 								<button class="icon" onclick={() => moveRow(ri, 1)} disabled={ri === layout.rows.length - 1} aria-label="Move {rowLabel(row, ri)} down">↓</button>
-								<button class="icon" onclick={() => layout.rows.splice(ri + 1, 0, cloneRow(row))} aria-label="Duplicate {rowLabel(row, ri)}" title="Duplicate"><Icon name="file" size={14} /></button>
-								<button class="icon" onclick={() => (openRow = openRow === row.id ? null : row.id)} aria-expanded={openRow === row.id} aria-label="{rowLabel(row, ri)} settings" title="Row settings"><Icon name="settings" size={14} /></button>
-								<button class="icon" onclick={() => removeRow(ri)} aria-label="Remove {rowLabel(row, ri)}" title="Remove"><Icon name="trash" size={14} /></button>
+								<button class="icon" onclick={() => layout.rows.splice(ri + 1, 0, cloneRow(row))} aria-label="Duplicate {rowLabel(row, ri)}" title="Duplicate"><Icon name="file-text" size="sm" /></button>
+								<button class="icon" onclick={() => (openRow = openRow === row.id ? null : row.id)} aria-expanded={openRow === row.id} aria-label="{rowLabel(row, ri)} settings" title="Row settings"><Icon name="settings" size="sm" /></button>
+								<button class="icon" onclick={() => removeRow(ri)} aria-label="Remove {rowLabel(row, ri)}" title="Remove"><Icon name="trash-2" size="sm" /></button>
 							</div>
 							{#if openRow === row.id}
 								<div class="row-settings">
@@ -494,7 +494,7 @@
 						<button class="dev" aria-pressed={device === id} onclick={() => (device = id as typeof device)}>{label}</button>
 					{/each}
 				</div>
-				<a class="btn ghost small" href="/c/{slug}?homepage=draft" target="_blank" rel="noopener">Open draft in a new tab <Icon name="external" size={14} /></a>
+				<a class="btn ghost small" href="/c/{slug}?homepage=draft" target="_blank" rel="noopener">Open draft in a new tab <Icon name="external-link" size="sm" /></a>
 			</div>
 			<p class="hint">Hover a block in the preview and press Edit to open its settings.</p>
 			<div class="frame-box" bind:this={frameBox} style="height:{frameH * scale}px">
@@ -508,7 +508,7 @@
 	<div class="pal-head">
 		<h2 id="pal-h">Add a block</h2>
 		<input type="search" placeholder="Search blocks" bind:value={paletteQuery} aria-label="Search blocks" />
-		<button class="icon" onclick={() => paletteDialog?.close()} aria-label="Close"><Icon name="close" size={16} /></button>
+		<button class="icon" onclick={() => paletteDialog?.close()} aria-label="Close"><Icon name="x" size="sm" /></button>
 	</div>
 	<div class="pal-body">
 		{#each GROUPS as g (g.id)}
@@ -519,7 +519,7 @@
 					{#each items as b (b.type)}
 						<li>
 							<button class="pal-item" onclick={() => addBlock(b.type)}>
-								<Icon name={b.icon} size={20} />
+								<Icon name={b.icon} size="nav" />
 								<span><strong>{b.label}</strong><span class="d">{b.description}</span></span>
 							</button>
 						</li>
@@ -535,7 +535,7 @@
 		{#each blocks as b, bi (b.id)}
 			{@render chip(b, ref, bi, siblings)}
 		{/each}
-		<button class="add" onclick={() => openPalette(ref)}><Icon name="plus" size={14} /> Add block</button>
+		<button class="add" onclick={() => openPalette(ref)}><Icon name="plus" size="sm" /> Add block</button>
 	</div>
 {/snippet}
 
@@ -556,7 +556,7 @@
 	>
 		<div class="chip-row">
 			<button class="pick" onclick={() => selectBlock(b.id)} aria-label="Edit {b.title} ({BLOCK_MAP[b.type].label})">
-				<Icon name={blockIcon(b)} size={15} />
+				<Icon name={blockIcon(b)} size="sm" />
 				<span class="t">{b.title || BLOCK_MAP[b.type].label}</span>
 			</button>
 			<span class="mini-actions">

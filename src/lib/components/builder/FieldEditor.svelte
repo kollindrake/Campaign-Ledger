@@ -180,7 +180,7 @@
 					<span class="grow">{e?.name ?? 'Missing entry'}{e?.gmOnly ? ' (GM only)' : ''}</span>
 					<button type="button" class="icon" onclick={() => (settings[key] = move(ids, i, -1))} disabled={i === 0} aria-label="Move up">↑</button>
 					<button type="button" class="icon" onclick={() => (settings[key] = move(ids, i, 1))} disabled={i === ids.length - 1} aria-label="Move down">↓</button>
-					<button type="button" class="icon" onclick={() => (settings[key] = ids.filter((x) => x !== eid))} aria-label="Remove {e?.name}"><Icon name="close" size={14} /></button>
+					<button type="button" class="icon" onclick={() => (settings[key] = ids.filter((x) => x !== eid))} aria-label="Remove {e?.name}"><Icon name="x" size="sm" /></button>
 				</li>
 			{/each}
 		</ol>
@@ -221,7 +221,7 @@
 				<button type="button" class="btn small ghost" onclick={() => (settings[key] = '')}>Remove</button>
 			</div>
 		{:else}
-			<label class="btn small upload" id={fid}><Icon name="image" size={16} /> Upload image<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange={(e) => uploadTo(e)} /></label>
+			<label class="btn small upload" id={fid}><Icon name="image" size="sm" /> Upload image<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange={(e) => uploadTo(e)} /></label>
 		{/if}
 		<p class="hint">PNG, JPEG, WebP or GIF up to 8 MB. Large photos are resized in your browser before upload.</p>
 	{:else if field.kind === 'images'}
@@ -236,12 +236,12 @@
 					</div>
 					<div class="col">
 						<button type="button" class="icon" onclick={() => (settings[key] = move(imgs, i, -1))} disabled={i === 0} aria-label="Move up">↑</button>
-						<button type="button" class="icon" onclick={() => (settings[key] = imgs.filter((_, j) => j !== i))} aria-label="Remove image {i + 1}"><Icon name="close" size={14} /></button>
+						<button type="button" class="icon" onclick={() => (settings[key] = imgs.filter((_, j) => j !== i))} aria-label="Remove image {i + 1}"><Icon name="x" size="sm" /></button>
 					</div>
 				</li>
 			{/each}
 		</ol>
-		<label class="btn small upload" id={fid}><Icon name="plus" size={16} /> Add images<input type="file" multiple accept="image/png,image/jpeg,image/webp,image/gif" onchange={(e) => uploadTo(e, true)} /></label>
+		<label class="btn small upload" id={fid}><Icon name="plus" size="sm" /> Add images<input type="file" multiple accept="image/png,image/jpeg,image/webp,image/gif" onchange={(e) => uploadTo(e, true)} /></label>
 	{:else if field.kind === 'links'}
 		{@const links = list<LinkItem>()}
 		<ol class="items links">
@@ -282,13 +282,13 @@
 							<option value="secondary">Secondary</option>
 						</select>
 						<button type="button" class="icon" onclick={() => (settings[key] = move(links, i, -1))} disabled={i === 0} aria-label="Move up">↑</button>
-						<button type="button" class="icon" onclick={() => (settings[key] = links.filter((_, j) => j !== i))} aria-label="Remove link {i + 1}"><Icon name="close" size={14} /></button>
+						<button type="button" class="icon" onclick={() => (settings[key] = links.filter((_, j) => j !== i))} aria-label="Remove link {i + 1}"><Icon name="x" size="sm" /></button>
 					</div>
 				</li>
 			{/each}
 		</ol>
 		<button type="button" class="btn small" id={fid} onclick={() => (settings[key] = [...links, { label: '', target: defaultTarget('entry'), style: links.length ? 'secondary' : 'primary' }])}>
-			<Icon name="plus" size={16} /> Add link
+			<Icon name="plus" size="sm" /> Add link
 		</button>
 	{:else if field.kind === 'primer'}
 		{@const items = list<PrimerItem>()}
@@ -302,7 +302,7 @@
 					</div>
 					<button type="button" class="icon" onclick={() => (settings[key] = move(items, i, -1))} disabled={i === 0} aria-label="Move up">↑</button>
 					<button type="button" class="icon" onclick={() => (settings[key] = move(items, i, 1))} disabled={i === items.length - 1} aria-label="Move down">↓</button>
-					<button type="button" class="icon" onclick={() => (settings[key] = items.filter((_, j) => j !== i))} aria-label="Remove {e?.name}"><Icon name="close" size={14} /></button>
+					<button type="button" class="icon" onclick={() => (settings[key] = items.filter((_, j) => j !== i))} aria-label="Remove {e?.name}"><Icon name="x" size="sm" /></button>
 				</li>
 			{/each}
 		</ol>
@@ -333,7 +333,7 @@
 							<label class="check tiny"><input type="checkbox" checked={m.visibility === 'gm'} onchange={(e) => setMarker(i, { visibility: e.currentTarget.checked ? 'gm' : 'members' })} /> GM only</label>
 						</div>
 					</div>
-					<button type="button" class="icon" onclick={() => (settings[key] = markers.filter((_, j) => j !== i))} aria-label="Remove marker {i + 1}"><Icon name="close" size={14} /></button>
+					<button type="button" class="icon" onclick={() => (settings[key] = markers.filter((_, j) => j !== i))} aria-label="Remove marker {i + 1}"><Icon name="x" size="sm" /></button>
 				</li>
 			{/each}
 		</ol>

@@ -11,15 +11,13 @@
 
 import { childrenOf, normalizeDirectory } from '#lib/home/directory';
 import type { DirectoryNode } from '#lib/home/view';
-import { KINDS, MARKER_ICONS, type IconName } from '#lib/nav';
+import { KINDS, type IconName } from '#lib/nav';
 import type { Campaign, Directory, DirectoryCategory, Entry, EntryKind, LedgerData, User, WorldDirectory } from '#lib/types';
 import { directoryRestricted, roleIn, visibleEntries } from './access';
 import { directoryPath, directoryTreeOf, sortByName, type DirNode } from './directories';
 import { mutate } from './store';
 
 /** Icons a directory can have. */
-export const DIRECTORY_ICONS: string[] = [...new Set(['book', 'globe', 'user', 'pin', 'flag', 'scroll', 'calendar', 'clock', 'timeline', 'dice', 'image', 'file', 'list', 'web', ...MARKER_ICONS])];
-
 /** Kinds with their own sidebar groups (Time, Sessions): listed in the World only when filed in a directory. */
 export const OWN_GROUP_KINDS: EntryKind[] = ['session', 'calendar', 'event', 'timeline'];
 

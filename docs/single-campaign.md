@@ -11,7 +11,7 @@ The first start on an empty data file or empty database creates:
 - one campaign, named by `LEDGER_CAMPAIGN_NAME` (default "My Campaign"), with its address taken from the name;
 - no accounts: the first Game Master is created on `/setup` while `GM_SETUP_ENABLED=true` and becomes the campaign's GM (see docs/authentication.md).
 
-Nothing else: no directories, entries, characters, locations, factions, templates, relationship types or sample content. Rename the campaign later in **Campaign settings → Dashboard Settings**.
+Nothing else: no directories, entries, characters, locations, factions, templates, relationship types or sample content. Rename the campaign later in **Campaign Settings → Dashboard Settings**.
 
 ### Demonstration mode
 
@@ -26,7 +26,7 @@ The demo is a single campaign too. Demonstration mode never touches a ledger tha
 
 ## Directory Manager
 
-**Campaign settings → Directory Manager** manages the knowledge base hierarchy that the sidebar's **World** shows. (It replaces the former World directory tab and the world explorer; there is one directory system.)
+**Campaign Settings → Directory Manager** manages the knowledge base hierarchy that the sidebar's **World** shows. (It replaces the former World directory tab and the world explorer; there is one directory system.)
 
 | | Limit | Order |
 | --- | --- | --- |
@@ -86,4 +86,4 @@ There is no data version bump and no schema migration; nothing is rewritten or d
 
 - **Directories made by the worlds upgrade** (one per kind: Characters, Locations, …) stay; rename, reorganise or archive them in the Directory Manager.
 - **World directory categories** (the old encyclopedia on `/w`) are kept in the data, read-only. Homepage blocks and links that point at one keep working; new ones pick directories.
-- Old `/worlds/...` addresses redirect into the campaign; `/admin` goes to the Directory Manager. Page templates and relationship types are still edited at `/admin/worlds/{id}/...`, linked from the sidebar's Configuration group.
+- Old `/worlds/...` addresses redirect into the campaign; `/admin` goes to the Directory Manager. Page templates and relationship types are still edited at `/admin/worlds/{id}/...`, linked from the sidebar's Campaign Settings group.

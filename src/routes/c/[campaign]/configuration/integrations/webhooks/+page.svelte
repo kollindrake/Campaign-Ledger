@@ -119,10 +119,10 @@
 {/snippet}
 
 <div class="page">
-	<p class="kicker">Campaign settings</p>
+	<p class="kicker">Campaign Settings</p>
 	<div class="head">
 		<h1>Integrations</h1>
-		{#if editing !== 'new'}<button class="btn primary" onclick={() => (editing = 'new')}><Icon name="plus" size={18} /> New webhook</button>{/if}
+		{#if editing !== 'new'}<button class="btn primary" onclick={() => (editing = 'new')}><Icon name="plus" size="md" /> New webhook</button>{/if}
 	</div>
 	<p class="lede">
 		Webhooks post to another service, such as a Discord channel, when something changes in this campaign. They're sent from the server over HTTPS, signed with a
@@ -175,7 +175,7 @@
 								<p class={form.testOk ? 'ok' : 'form-error'} role="status">Test {form.testOk ? 'delivered' : 'failed'}: {form.testResult}</p>
 							{/if}
 							<div class="actions">
-								<button type="button" class="btn small" onclick={() => (editing = h.id)}><Icon name="edit" size={16} /> Edit</button>
+								<button type="button" class="btn small" onclick={() => (editing = h.id)}><Icon name="pencil" size="sm" /> Edit</button>
 								<form method="POST" action="?/test" use:enhance={keep}><input type="hidden" name="id" value={h.id} /><button class="btn small">Send test</button></form>
 								<form method="POST" action="?/toggle" use:enhance={keep}><input type="hidden" name="id" value={h.id} /><button class="btn small">{h.enabled ? 'Pause' : 'Enable'}</button></form>
 								<form method="POST" action="?/rotate" use:enhance={keep}><input type="hidden" name="id" value={h.id} /><button class="btn small ghost">New secret</button></form>
@@ -186,7 +186,7 @@
 									</form>
 									<button type="button" class="btn small ghost" onclick={() => (confirming = null)}>Keep</button>
 								{:else}
-									<button type="button" class="btn small danger" onclick={() => (confirming = h.id)}><Icon name="trash" size={16} /> Delete</button>
+									<button type="button" class="btn small danger" onclick={() => (confirming = h.id)}><Icon name="trash-2" size="sm" /> Delete</button>
 								{/if}
 							</div>
 						</div>
@@ -236,7 +236,7 @@
 
 	<section aria-labelledby="vtt-h">
 		<h2 id="vtt-h">Virtual tabletop</h2>
-		<p class="panel vtt"><Icon name="plug" size={18} /> <span>The Foundry VTT bridge is a preview with sample data. <a href="/c/{data.campaign.slug}/configuration/integrations/foundry">Open Integrations → Foundry VTT</a></span></p>
+		<p class="panel vtt"><Icon name="plug" size="md" /> <span>The Foundry VTT bridge is a preview with sample data. <a href="/c/{data.campaign.slug}/configuration/integrations/foundry">Open Integrations → Foundry VTT</a></span></p>
 	</section>
 </div>
 

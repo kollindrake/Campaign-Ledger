@@ -43,7 +43,7 @@ You need a Docker host with Portainer, and access to the image (see [Getting the
 7. In a browser, open `http://SERVER-IP:3000`, where SERVER-IP is your Docker host's address (Portainer shows it as the published port's link under the container, `3000:3000`).
 8. On the sign-in page click **Create Campaign Owner Account**. Paste the setup code, choose a username, email and password (at least 8 characters), and click **Create Campaign Owner account**.
 9. Set up two-factor sign-in (required for the Owner): scan the QR code with an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password, Bitwarden, …), type the 6-digit code, then **save the recovery codes** somewhere safe and click **I've saved them, continue**.
-10. You're in your new, empty campaign. Invite people from **Configuration → User Management** (Game Masters, Assistant Game Masters, Players): each gets a link to set their own password.
+10. You're in your new, empty campaign. Invite people from **Campaign Settings → User Management** (Game Masters, Assistant Game Masters, Players): each gets a link to set their own password.
 
 Setup closes by itself once the Owner exists. Your accounts, campaign and uploads survive restarts, updates and container recreation.
 

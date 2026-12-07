@@ -75,7 +75,7 @@
 	<SectionHeading id="props-h" title="Properties" count={d.count}>
 		{#snippet actions()}
 			{#if d.canConfigure}
-				<button class="btn small" onclick={openNew}><Icon name="plus" size={16} /> Add property</button>
+				<button class="btn small" onclick={openNew}><Icon name="plus" size="sm" /> Add property</button>
 			{/if}
 		{/snippet}
 	</SectionHeading>
@@ -125,16 +125,16 @@
 					ondrop={() => drop(g.section!.id)}
 				>
 					<button class="sec-toggle" aria-expanded={!collapsed[key]} aria-controls="grp-{key}" onclick={() => toggle(key)}>
-						<span class="chev" class:open={!collapsed[key]}><Icon name="chevron" size={16} /></span>
+						<span class="chev" class:open={!collapsed[key]}><Icon name="chevron-right" size="sm" /></span>
 						<h3>{g.section.name}</h3>
 						<span class="n">{g.items.length}</span>
 					</button>
 					{#if g.section.gmOnly}<span class="chip gm">GM only</span>{/if}
 					{#if d.canConfigure}
 						<span class="tools">
-							<button class="icon-only" aria-label="Move {g.section.name} up" onclick={() => move(g.section!.id, -1)}><Icon name="up" size={16} /></button>
-							<button class="icon-only" aria-label="Move {g.section.name} down" onclick={() => move(g.section!.id, 1)}><Icon name="down" size={16} /></button>
-							<button class="icon-only" aria-label="Edit {g.section.name}" onclick={() => openEdit(g.section!)}><Icon name="edit" size={16} /></button>
+							<button class="icon-only" aria-label="Move {g.section.name} up" onclick={() => move(g.section!.id, -1)}><Icon name="chevron-up" size="sm" /></button>
+							<button class="icon-only" aria-label="Move {g.section.name} down" onclick={() => move(g.section!.id, 1)}><Icon name="chevron-down" size="sm" /></button>
+							<button class="icon-only" aria-label="Edit {g.section.name}" onclick={() => openEdit(g.section!)}><Icon name="pencil" size="sm" /></button>
 						</span>
 					{/if}
 				</div>
@@ -155,8 +155,8 @@
 							ondragleave={() => (overId = null)}
 							ondrop={(e) => (e.preventDefault(), drop(p.id))}
 						>
-							{#if d.canConfigure}<span class="grip" aria-hidden="true" title="Drag to reorder"><Icon name="grip" size={16} /></span>{/if}
-							<span class="glyph" title={p.typeLabel} aria-label="{p.typeLabel} property">{#if p.icon}<Icon name={p.icon} size={16} />{:else}{p.glyph}{/if}</span>
+							{#if d.canConfigure}<span class="grip" aria-hidden="true" title="Drag to reorder"><Icon name="grip-vertical" size="sm" /></span>{/if}
+							<span class="glyph" title={p.typeLabel} aria-label="{p.typeLabel} property">{#if p.icon}<Icon name={p.icon} size="sm" />{:else}{p.glyph}{/if}</span>
 							<span class="name">
 								{p.name}
 								{#if p.description}<span class="desc">{p.description}</span>{/if}
@@ -171,20 +171,20 @@
 								<span class="tools">
 									<form method="POST" action="?/propPin" use:enhance>
 										<input type="hidden" name="id" value={p.id} />
-										<button class="icon-only" class:on={p.pinned} aria-pressed={p.pinned} aria-label="{p.pinned ? 'Unpin' : 'Pin'} {p.name}" title={p.pinned ? 'Pinned to the sidebar' : 'Pin to the sidebar'}><Icon name="pin" size={16} /></button>
+										<button class="icon-only" class:on={p.pinned} aria-pressed={p.pinned} aria-label="{p.pinned ? 'Unpin' : 'Pin'} {p.name}" title={p.pinned ? 'Pinned to the sidebar' : 'Pin to the sidebar'}><Icon name="map-pin" size="sm" /></button>
 									</form>
 									{#if p.type === 'random'}
 										<form method="POST" action="?/propReroll" use:enhance>
 											<input type="hidden" name="id" value={p.id} />
-											<button class="icon-only" aria-label="Roll {p.name} again" title="Roll again"><Icon name="dice" size={16} /></button>
+											<button class="icon-only" aria-label="Roll {p.name} again" title="Roll again"><Icon name="dices" size="sm" /></button>
 										</form>
 									{/if}
-									<button class="icon-only" aria-label="Move {p.name} up" onclick={() => move(p.id, -1)}><Icon name="up" size={16} /></button>
-									<button class="icon-only" aria-label="Move {p.name} down" onclick={() => move(p.id, 1)}><Icon name="down" size={16} /></button>
-									<button class="icon-only" aria-label="Edit {p.name}" onclick={() => openEdit(p)}><Icon name="edit" size={16} /></button>
+									<button class="icon-only" aria-label="Move {p.name} up" onclick={() => move(p.id, -1)}><Icon name="chevron-up" size="sm" /></button>
+									<button class="icon-only" aria-label="Move {p.name} down" onclick={() => move(p.id, 1)}><Icon name="chevron-down" size="sm" /></button>
+									<button class="icon-only" aria-label="Edit {p.name}" onclick={() => openEdit(p)}><Icon name="pencil" size="sm" /></button>
 									<form method="POST" action="?/propDelete" use:enhance>
 										<input type="hidden" name="id" value={p.id} />
-										<button class="icon-only" aria-label="Delete {p.name}"><Icon name="trash" size={16} /></button>
+										<button class="icon-only" aria-label="Delete {p.name}"><Icon name="trash-2" size="sm" /></button>
 									</form>
 								</span>
 							{/if}

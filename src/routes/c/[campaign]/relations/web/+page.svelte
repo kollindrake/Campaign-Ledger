@@ -99,18 +99,18 @@
 		<div class="toolbar" role="toolbar" aria-label="Web tools">
 			{#if data.isGm}
 				<div class="menu-wrap">
-					<button class="btn primary" aria-haspopup="menu" aria-expanded={menu === 'add'} onclick={() => toggleMenu('add')}><Icon name="plus" size={18} /> Add</button>
+					<button class="btn primary" aria-haspopup="menu" aria-expanded={menu === 'add'} onclick={() => toggleMenu('add')}><Icon name="plus" size="md" /> Add</button>
 					{#if menu === 'add'}
 						<ul class="menu panel" role="menu">
 							<li role="none">
 								<button role="menuitem" onclick={newEntry}>
-									<Icon name="scroll" size={18} />
+									<Icon name="scroll" size="md" />
 									<span><strong>New entry</strong><small>A character, place, faction or article{selNode ? `, connected to ${selNode.name}` : ''}</small></span>
 								</button>
 							</li>
 							<li role="none">
 								<button role="menuitem" onclick={() => newRelation(selNode?.id ?? '')}>
-									<Icon name="link" size={18} />
+									<Icon name="link" size="md" />
 									<span><strong>Connect two entries</strong><small>Say how two existing entries relate</small></span>
 								</button>
 							</li>
@@ -120,8 +120,8 @@
 			{/if}
 			<span class="group">
 				<button class="btn icon" onclick={() => web?.zoom(1 / 1.25)} aria-label="Zoom out" title="Zoom out">−</button>
-				<button class="btn icon" onclick={() => web?.zoom(1.25)} aria-label="Zoom in" title="Zoom in"><Icon name="plus" size={16} /></button>
-				<button class="btn icon" onclick={() => web?.fit()} aria-label="Fit the whole web" title="Fit the whole web"><Icon name="fit" size={18} /></button>
+				<button class="btn icon" onclick={() => web?.zoom(1.25)} aria-label="Zoom in" title="Zoom in"><Icon name="plus" size="sm" /></button>
+				<button class="btn icon" onclick={() => web?.fit()} aria-label="Fit the whole web" title="Fit the whole web"><Icon name="maximize" size="md" /></button>
 			</span>
 			<button class="btn" aria-pressed={showLabels} onclick={() => (showLabels = !showLabels)}>Labels</button>
 			{#if unconnected}
@@ -129,15 +129,15 @@
 			{/if}
 			<div class="menu-wrap">
 				<button class="btn" aria-haspopup="menu" aria-expanded={menu === 'download'} onclick={() => toggleMenu('download')} disabled={!!exporting || !nodes.length}>
-					<Icon name="download" size={18} /> {exporting ? 'Saving…' : 'Download'}
+					<Icon name="download" size="md" /> {exporting ? 'Saving…' : 'Download'}
 				</button>
 				{#if menu === 'download'}
 					<ul class="menu panel right" role="menu">
 						<li role="none">
-							<button role="menuitem" onclick={() => download('png')}><Icon name="image" size={18} /><span><strong>Image (PNG)</strong><small>The whole web, for sharing or a VTT handout</small></span></button>
+							<button role="menuitem" onclick={() => download('png')}><Icon name="image" size="md" /><span><strong>Image (PNG)</strong><small>The whole web, for sharing or a VTT handout</small></span></button>
 						</li>
 						<li role="none">
-							<button role="menuitem" onclick={() => download('pdf')}><Icon name="file" size={18} /><span><strong>PDF</strong><small>One A4 page, ready to print</small></span></button>
+							<button role="menuitem" onclick={() => download('pdf')}><Icon name="file-text" size="md" /><span><strong>PDF</strong><small>One A4 page, ready to print</small></span></button>
 						</li>
 					</ul>
 				{/if}
@@ -151,9 +151,9 @@
 			<RelationWeb bind:this={web} {nodes} edges={data.relations} {selected} onSelect={(s) => (selected = s)} {showLabels} title={data.campaign.name} />
 		{:else}
 			<div class="empty-state">
-				<Icon name="web" size={32} />
+				<Icon name="network" size={32} />
 				<p>No relations to draw yet.</p>
-				{#if data.isGm}<button class="btn primary" onclick={() => newRelation()}><Icon name="plus" size={18} /> Connect two entries</button>{/if}
+				{#if data.isGm}<button class="btn primary" onclick={() => newRelation()}><Icon name="plus" size="md" /> Connect two entries</button>{/if}
 			</div>
 		{/if}
 
@@ -166,7 +166,7 @@
 
 		{#if selNode || selEdge}
 			<aside class="preview panel" aria-label={selNode ? `Preview: ${selNode.name}` : 'Relation'}>
-				<button class="close" onclick={() => (selected = null)} aria-label="Close preview"><Icon name="close" size={18} /></button>
+				<button class="close" onclick={() => (selected = null)} aria-label="Close preview"><Icon name="x" size="md" /></button>
 				{#if selNode}
 					<header class="p-head">
 						<Art art={selNode.image} crop="face" class="p-art" fallback={selNode.name} />
@@ -177,8 +177,8 @@
 					</header>
 					{#if selNode.summary}<p class="p-sum">{selNode.summary}</p>{/if}
 					<div class="p-actions">
-						<a class="btn" href="{base}/e/{selNode.id}">Open entry <Icon name="chevron" size={16} /></a>
-						{#if data.isGm}<button class="btn ghost" onclick={() => newRelation(selNode!.id)}><Icon name="link" size={16} /> Connect…</button>{/if}
+						<a class="btn" href="{base}/e/{selNode.id}">Open entry <Icon name="chevron-right" size="sm" /></a>
+						{#if data.isGm}<button class="btn ghost" onclick={() => newRelation(selNode!.id)}><Icon name="link" size="sm" /> Connect…</button>{/if}
 					</div>
 					<h3 class="kicker">{selNodeRelations.length ? `Relations (${selNodeRelations.length})` : 'No relations yet'}</h3>
 					<ul class="p-rels">

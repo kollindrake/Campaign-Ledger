@@ -17,7 +17,7 @@
 </script>
 
 <span class="badge {tone}">
-	<Icon name={status === 'ok' ? 'check' : status === 'pending' ? 'refresh' : status === 'unlinked' ? 'link' : 'alert'} size={14} />
+	<Icon name={status === 'ok' ? 'check' : status === 'pending' ? 'refresh-cw' : status === 'unlinked' ? 'link' : 'triangle-alert'} size="sm" />
 	{LABELS[status]}
 </span>
 

@@ -18,7 +18,7 @@ Code: `src/lib/server/auth/` (accounts, sessions, invitations, passwords, two-fa
 | `PASSWORD_BLOCKLIST_FILE` | unset | Extra passwords to refuse, one per line. |
 | `ADDRESS_HEADER`, `XFF_DEPTH` | unset | Behind a reverse proxy: the header with the client's address (`X-Forwarded-For`) and how many proxies sit in front. Sign-in limits and the audit log use this address, so set it only when the proxy overwrites the header. |
 
-`SESSION_DAYS`, `SESSION_IDLE_HOURS` and `INVITE_EXPIRY_HOURS` are defaults: the Campaign Owner can change each one under Configuration → User Management → **Security**, and that setting wins.
+`SESSION_DAYS`, `SESSION_IDLE_HOURS` and `INVITE_EXPIRY_HOURS` are defaults: the Campaign Owner can change each one under Campaign Settings → User Management → **Security**, and that setting wins.
 
 In Docker they go in the app stack's environment (see `.env.example` and DEPLOYMENT.md).
 
@@ -37,7 +37,7 @@ Nobody can delete, suspend, disable or demote the Owner, or reset its two-factor
 
 ## Accounts and invitations
 
-Configuration → **User Management** (in the sidebar's Configuration group and as a Campaign settings tab) is for the Owner and Game Masters. Anyone else, Assistant Game Masters and anyone using Preview as player included, gets 404.
+Campaign Settings → **User Management** (the sidebar's Campaign Settings entry) is for the Owner and Game Masters. Anyone else, Assistant Game Masters and anyone using Preview as player included, gets 404.
 
 Who manages whom: the **Owner** manages and grants Game Master, Assistant Game Master and Player. A **Game Master** manages and grants only Assistant Game Master and Player; other Game Masters and the Owner show in the table but can't be opened, and the server refuses any action on them however it is sent. Nobody can make a second Owner, change their own role, or suspend, disable or delete themselves.
 
@@ -73,7 +73,7 @@ An authenticator app (Microsoft Authenticator, Google Authenticator, Bitwarden, 
 
 - **Setup** (`/account/two-factor`): scan the QR code or type the key, then enter a code to confirm. Nothing is stored until the code is right. You then get **10 recovery codes**, shown once, to copy, download or print.
 - **Signing in**: after the password, the code (or a recovery code). Each code works once; one step of clock drift either way is accepted. Five wrong codes end the attempt.
-- **Who must use it**: the Campaign Owner, always. Game Masters, Assistant Game Masters and Players are optional by default; the Owner can make a whole role *Required* (Configuration → User Management → Security), and the Owner or a Game Master can require it for one account (Accounts → Require two-factor authentication). Anyone may turn it on for themselves. A required account without it is signed out when the requirement starts, is sent to setup right after its next sign-in, can open nothing else (pages redirect to setup; other requests get 403) and can't turn two-factor off.
+- **Who must use it**: the Campaign Owner, always. Game Masters, Assistant Game Masters and Players are optional by default; the Owner can make a whole role *Required* (Campaign Settings → User Management → Security), and the Owner or a Game Master can require it for one account (Accounts → Require two-factor authentication). Anyone may turn it on for themselves. A required account without it is signed out when the requirement starts, is sent to setup right after its next sign-in, can open nothing else (pages redirect to setup; other requests get 403) and can't turn two-factor off.
 - **Replace authenticator** (Your account → Security): set up the new app with your password, a code from the current app and a code from the new one. The old app and old recovery codes stop working only once the new app is confirmed, and you get new recovery codes.
 - **Lost phone**: use a recovery code, then set up again or make new codes. Without codes, whoever manages the account (a Game Master for Assistant Game Masters and Players, the Owner for Game Masters) uses Accounts → Manage → **Reset 2FA**. Nobody resets their own this way, and nobody can reset the Owner's.
 - **Storage**: the secret is encrypted with AES-256-GCM using the server key (see `ENCRYPTION_KEY`), bound to the account. Recovery codes have 80 bits of randomness and only their SHA-256 is stored.

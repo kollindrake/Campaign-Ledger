@@ -2,7 +2,7 @@ import type { LedgerData } from '#lib/types';
 import { actorLabel } from './permissions';
 import { avatarFor } from '../avatars';
 
-/** The newest audit events first, for Configuration → User Management → Audit Log. */
+/** The newest audit events first, for Campaign Settings → User Management → Audit Log. */
 export function auditRows(data: LedgerData, limit = 100) {
 	const nameOf = (id: string | null) => {
 		const u = id ? data.users.find((x) => x.id === id) : undefined;

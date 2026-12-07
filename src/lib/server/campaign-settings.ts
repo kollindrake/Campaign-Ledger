@@ -6,7 +6,7 @@ import { inScope } from '#lib/server/access';
 import { mutate } from '#lib/server/store';
 import type { LayoutId, NavGroupId } from '#lib/types';
 
-// Campaign Settings, Dashboard and Navigation (Configuration → General and
+// Campaign Details, Dashboard and Navigation (Campaign Settings → General and
 // Appearance). One load and one save action shared by the three tabs; the
 // form's hidden "part" says which fields it carries, and only those are
 // read and changed. A form without "part" (older clients) carries them all.
@@ -14,7 +14,7 @@ import type { LayoutId, NavGroupId } from '#lib/types';
 export type SettingsPart = 'campaign' | 'dashboard' | 'navigation';
 const PARTS: SettingsPart[] = ['campaign', 'dashboard', 'navigation'];
 
-/** The navigation groups a GM can switch on. Configuration is no longer a sidebar group (it has its own entry). */
+/** The navigation groups a GM can switch on. Campaign Settings is no longer a sidebar group (it has its own entry). */
 const SIDEBAR_GROUPS = NAV_GROUPS.filter((g) => g.id !== 'config');
 
 function gmOnly(slug: string, viewer: App.Locals['viewer']) {

@@ -56,7 +56,7 @@ npm start            # http://localhost:3000 (set PORT / ORIGIN to change)
 
 One Campaign Ledger deployment is one campaign (one knowledge base). Run more campaigns as separate Docker Compose stacks, each with its own database and storage. See [docs/single-campaign.md](docs/single-campaign.md).
 
-A new installation starts **empty**: one campaign, no accounts, and no directories, entries, templates or relationship types. Create the Game Master on `/setup` (see below), then build the World in **Campaign settings → Directory Manager**. `LEDGER_CAMPAIGN_NAME` names the campaign on first start.
+A new installation starts **empty**: one campaign, no accounts, and no directories, entries, templates or relationship types. Create the Game Master on `/setup` (see below), then build the World in **Campaign Settings → Directory Manager**. `LEDGER_CAMPAIGN_NAME` names the campaign on first start.
 
 Without `DATABASE_URL` the ledger is a JSON file, `data/ledger.json` (git-ignored), created on first start. Uploaded images go in `data/uploads/`. An older file is migrated in place on start (`src/lib/server/migrations.ts`) after a copy is saved as `ledger.json.v<N>.bak`; nothing is deleted. A file from a newer build is never overwritten.
 
@@ -69,7 +69,7 @@ Without `DATABASE_URL` the ledger is a JSON file, `data/ledger.json` (git-ignore
 Everything needs a sign-in. There is no public sign-up and no default account. Full details: [docs/authentication.md](docs/authentication.md).
 
 1. **First Game Master.** Start with `GM_SETUP_ENABLED=true` (an environment variable; in Docker Compose, in `.env`; the old name `ADMIN_SETUP_ENABLED` still works). The sign-in page shows **Create Game Master Account**: username, email, password and confirmation. It closes for good once a Game Master account exists. Then start without the variable (or with `false`): the link, the page and its form are gone (404).
-2. **Players and assistants.** In **Configuration → User Management** (also a tab in Campaign settings) the Game Master creates accounts (username, display name, email, role: Game Master, Assistant Game Master or Player) and gets a one-time invitation link to send. The player opens it, sees their account, chooses a password, and signs in.
+2. **Players and assistants.** In **Campaign Settings → User Management**  the Game Master creates accounts (username, display name, email, role: Game Master, Assistant Game Master or Player) and gets a one-time invitation link to send. The player opens it, sees their account, chooses a password, and signs in.
 3. From the same table: search, filter and sort; edit accounts and roles; regenerate or revoke invitations; start a password reset (another one-time link); disable and reactivate (disabling signs them out everywhere); delete. The audit log underneath records every change and who made it, as "Display Name (Role)".
 
 **Roles.** *Game Master*: everything, including settings, integrations and accounts. *Assistant Game Master*: campaign content (entries, directories, kits, templates, GM-only material) but no settings or accounts. *Player*: what's shared with players.
@@ -113,8 +113,8 @@ Full details, the data model and limits are in [docs/worldbuilding.md](docs/worl
 - **Timelines** (Time → Timelines). Eras and events on a central axis with alternating cards, collapsible eras, filters, drag-and-drop or button reordering, and a single column on phones. Ordered by year unless the GM arranges an era by hand.
 - **Calendars and reminders.** Month, year and agenda views; leap rules, optional year zero, seasons, moons; years from −2 billion to 2 billion with no `Date` maths. Reminders can last several days and repeat yearly, monthly or weekly. A child calendar shows its parent's reminders. GMs advance the day from the calendar or the dashboard card, or switch on automatic advancement.
 - **Properties** on any entry: text, number, checkbox, dropdown, paragraph, entry link, formula (`ceil(({Constitution} * {Level}) / 2)`), random, and sections. GM-only properties never leak through a shared formula.
-- **Property Kits** (Configuration → Property Kits): reusable property sets, applied when creating an entry, to ticked entries, or in bulk from a list.
-- **Webhooks** (Campaign settings → Integrations): signed HTTPS posts to Discord, Slack or your own scripts when entries, properties, calendars, reminders or timelines change, with retries and a delivery history. Local and private network destinations are refused, and GM-only material is left out unless a hook includes it.
+- **Property Kits** (Campaign Settings → Property Kits): reusable property sets, applied when creating an entry, to ticked entries, or in bulk from a list.
+- **Webhooks** (Campaign Settings → Integrations): signed HTTPS posts to Discord, Slack or your own scripts when entries, properties, calendars, reminders or timelines change, with retries and a delivery history. Local and private network destinations are refused, and GM-only material is left out unless a hook includes it.
 - GMs create, edit and delete any entry ("New …" on each list, "Edit" on each entry). Deleted entries can be restored from their list.
 ### World maps
 
@@ -128,7 +128,7 @@ Within a world, relationship types name relations both ways and record their det
 
 ### World presentation
 
-A fourth dashboard layout presents the campaign as a world: a homepage built from rows, columns and 37 kinds of block (banner, world primer, entry cards, calendar, timeline, image map, galleries, callouts and more), a nested world directory over existing entries and a server-enforced player preview. GMs build it at **Campaign settings → Homepage builder** with a live preview at desktop, tablet and phone widths. Rich text gains tables, callouts, spoilers, collapsible sections, columns and images. See [docs/homepage.md](docs/homepage.md).
+A fourth dashboard layout presents the campaign as a world: a homepage built from rows, columns and 37 kinds of block (banner, world primer, entry cards, calendar, timeline, image map, galleries, callouts and more), a nested world directory over existing entries and a server-enforced player preview. GMs build it at **Campaign Settings → Homepage builder** with a live preview at desktop, tablet and phone widths. Rich text gains tables, callouts, spoilers, collapsible sections, columns and images. See [docs/homepage.md](docs/homepage.md).
 
 ### Appearance
 

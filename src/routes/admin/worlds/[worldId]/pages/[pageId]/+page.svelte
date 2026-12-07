@@ -76,8 +76,8 @@
 	<section class="panel" aria-labelledby="open-h">
 		<h2 id="open-h">Open</h2>
 		<ul class="plain">
-			<li><a href="{data.home}/e/{p.id}"><Icon name="book" size={16} /> Read the entry</a></li>
-			{#each data.editIn as c (c.href)}<li><a href={c.href}><Icon name="edit" size={16} /> Edit text in {c.name}</a></li>{/each}
+			<li><a href="{data.home}/e/{p.id}"><Icon name="book-open" size="sm" /> Read the entry</a></li>
+			{#each data.editIn as c (c.href)}<li><a href={c.href}><Icon name="pencil" size="sm" /> Edit text in {c.name}</a></li>{/each}
 		</ul>
 		{#if !data.editIn.length}<p class="hint">You are not a GM of a campaign that can see this page, so its text can’t be edited yet.</p>{/if}
 		{#if data.oldAddresses.length}

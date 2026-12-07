@@ -2,7 +2,7 @@ import type { LedgerData, MfaRequirement, SecuritySettings, SystemRole, User } f
 import { inviteExpiryHours, sessionDays } from './config';
 import { systemRoleOf } from './permissions';
 
-// Security settings (Configuration → User Management → Security). Stored as
+// Security settings (Campaign Settings → User Management → Security). Stored as
 // one row in `securitySettings`; anything not set there falls back to the
 // defaults below, and the environment variables (INVITE_EXPIRY_HOURS,
 // SESSION_DAYS, SESSION_IDLE_HOURS) give the defaults for their settings.

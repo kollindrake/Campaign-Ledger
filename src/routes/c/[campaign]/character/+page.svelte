@@ -52,7 +52,7 @@
 
 	{#if data.role === 'gm'}
 		<h1>My Character</h1>
-		<p class="lead">Game masters don't link a character. Player links and sync status are under <a href="{base}/configuration/integrations/players">Configuration → Players</a>.</p>
+		<p class="lead">Game masters don't link a character. Player links and sync status are under <a href="{base}/configuration/integrations/players">Campaign Settings → Players</a>.</p>
 	{:else if !data.connected}
 		<h1>My Character</h1>
 		<p class="lead">This campaign isn't connected to a Foundry world yet. Once your GM connects it, you can link your character here.</p>
@@ -75,13 +75,13 @@
 				<p title={ch.lastSuccessAt ? exactTime(ch.lastSuccessAt) : undefined}>
 					{ch.lastSuccessAt ? `Last refreshed ${timeAgo(ch.lastSuccessAt)}` : 'Not fetched yet'}
 				</p>
-				<a class="change" href="{base}/character/change"><Icon name="swap" size={16} /> Change linked character</a>
+				<a class="change" href="{base}/character/change"><Icon name="arrow-left-right" size="sm" /> Change linked character</a>
 			</div>
 		</header>
 
 		{#if ch.status !== 'ok'}
 			<div class="status-note {ch.status}" role="status">
-				<Icon name="alert" size={18} />
+				<Icon name="triangle-alert" size="md" />
 				<div>
 					{#if ch.status === 'offline' || ch.status === 'error'}
 						<strong>Showing the last data we could read from Foundry.</strong>
@@ -133,7 +133,7 @@
 				<div class="controls" role="search" aria-label="Filter inventory">
 					<label class="field">
 						<span class="visually-hidden">Search inventory</span>
-						<Icon name="search" size={18} />
+						<Icon name="search" size="md" />
 						<input type="search" bind:value={q} placeholder="Search items" autocomplete="off" />
 					</label>
 					<label class="select">

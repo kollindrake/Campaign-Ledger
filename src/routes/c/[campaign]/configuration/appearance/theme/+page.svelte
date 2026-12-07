@@ -268,7 +268,7 @@
 		</div>
 		<div class="bar" role="toolbar" aria-label="Theme actions">
 			<span class="state" class:dirty>{dirty ? 'Unsaved changes' : hasDraft ? 'Draft saved, only you see it' : 'Matches the published theme'}</span>
-			<button class="btn" onclick={previewDraft} disabled={!!busy}><Icon name="search" size={18} /> Preview</button>
+			<button class="btn" onclick={previewDraft} disabled={!!busy}><Icon name="search" size="md" /> Preview</button>
 			<button class="btn primary" onclick={publishTheme} disabled={!!busy || scoped.failed}>Publish</button>
 			<button class="btn ghost" onclick={discard} disabled={!!busy || (!hasDraft && !dirty)}>Discard</button>
 			<details class="more">
@@ -322,7 +322,7 @@
 									<span class="grow"><strong>{t.name}</strong><span class="hint"> · {t.savedBy}, {timeAgo(t.savedAt)}</span></span>
 									<button class="btn ghost tiny" onclick={() => useSaved(t.theme, t.name)}>Load</button>
 									<button class="btn ghost tiny" onclick={() => { saveName = `${t.name} copy`; useSaved(t.theme, t.name); }}>Duplicate</button>
-									<button class="btn ghost tiny" onclick={() => deleteSaved(t.id, t.name)} aria-label="Delete {t.name}"><Icon name="trash" size={14} /></button>
+									<button class="btn ghost tiny" onclick={() => deleteSaved(t.id, t.name)} aria-label="Delete {t.name}"><Icon name="trash-2" size="sm" /></button>
 								</li>
 							{/each}
 						</ul>
@@ -330,8 +330,8 @@
 					<h2>Import and export</h2>
 					<p class="hint">A theme file holds the settings and custom CSS, not uploaded images, so it can be shared with other campaigns.</p>
 					<div class="inline">
-						<button class="btn" onclick={exportJson}><Icon name="download" size={16} /> Export theme</button>
-						<label class="btn file-btn"><Icon name="file" size={16} /> Import theme…<input type="file" accept="application/json,.json" onchange={importJson} /></label>
+						<button class="btn" onclick={exportJson}><Icon name="download" size="sm" /> Export theme</button>
+						<label class="btn file-btn"><Icon name="file-text" size="sm" /> Import theme…<input type="file" accept="application/json,.json" onchange={importJson} /></label>
 					</div>
 				</div>
 			{:else if tab === 'banner'}
@@ -353,7 +353,7 @@
 							<img class="logo-prev" src="/c/{slug}/theme-assets/{theme.banner.logo}" alt="Current logo" />
 							<button class="btn ghost tiny" onclick={() => (theme.banner.logo = null)}>Remove logo</button>
 						{/if}
-						<label class="btn file-btn"><Icon name="image" size={16} /> {theme.banner.logo ? 'Replace logo' : 'Upload logo'}<input type="file" accept="image/png,image/webp,image/gif,image/jpeg" onchange={(e) => uploadAsset(e, (f) => (theme.banner.logo = f))} /></label>
+						<label class="btn file-btn"><Icon name="image" size="sm" /> {theme.banner.logo ? 'Replace logo' : 'Upload logo'}<input type="file" accept="image/png,image/webp,image/gif,image/jpeg" onchange={(e) => uploadAsset(e, (f) => (theme.banner.logo = f))} /></label>
 						<p class="hint">A PNG or WebP with a transparent background works best. Shown on the homepage banner, header and Logo block.</p>
 					</div>
 					<div class="field">
@@ -365,7 +365,7 @@
 								<button class="btn ghost tiny" onclick={() => (theme.banner.favicon = null)}>Reset to default</button>
 							{/if}
 						</div>
-						<label class="btn file-btn"><Icon name="image" size={16} /> {theme.banner.favicon ? 'Replace icon' : 'Upload icon'}<input type="file" accept=".ico,image/x-icon,image/vnd.microsoft.icon,image/png,image/webp,image/gif,image/jpeg" onchange={(e) => uploadAsset(e, (f) => (theme.banner.favicon = f), 'favicon')} /></label>
+						<label class="btn file-btn"><Icon name="image" size="sm" /> {theme.banner.favicon ? 'Replace icon' : 'Upload icon'}<input type="file" accept=".ico,image/x-icon,image/vnd.microsoft.icon,image/png,image/webp,image/gif,image/jpeg" onchange={(e) => uploadAsset(e, (f) => (theme.banner.favicon = f), 'favicon')} /></label>
 						<p class="hint">The icon in the browser tab and bookmarks. An ICO file, or a square PNG of at least 64 px, up to 1 MB.</p>
 					</div>
 					{#if theme.banner.source !== 'none'}
@@ -539,7 +539,7 @@
 							<img class="logo-prev wide" src="/c/{slug}/theme-assets/{theme.background.image}" alt="Current background" />
 							<button class="btn ghost tiny" onclick={() => (theme.background.image = null)}>Remove image</button>
 						{/if}
-						<label class="btn file-btn"><Icon name="image" size={16} /> {theme.background.image ? 'Replace image' : 'Upload image'}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange={(e) => uploadAsset(e, (f) => (theme.background.image = f))} /></label>
+						<label class="btn file-btn"><Icon name="image" size="sm" /> {theme.background.image ? 'Replace image' : 'Upload image'}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange={(e) => uploadAsset(e, (f) => (theme.background.image = f))} /></label>
 					</div>
 					<div class="two">
 						<div class="field"><label for="bp">Position</label><select id="bp" bind:value={theme.background.position}><option value="center">Centre</option><option value="top">Top</option><option value="bottom">Bottom</option><option value="left">Left</option><option value="right">Right</option></select></div>
@@ -586,7 +586,7 @@
 						<ul class="checks">
 							{#each checks as c (c.label)}
 								<li class:bad={!c.ok}>
-									<Icon name={c.ok ? 'check' : 'alert'} size={16} />
+									<Icon name={c.ok ? 'check' : 'triangle-alert'} size="sm" />
 									{c.label}: {c.ratio}:1 {c.ok ? '' : `(needs ${c.min}:1)`}
 								</li>
 							{/each}
@@ -660,8 +660,8 @@
 					<label for="css" class="label">Custom CSS</label>
 					<CssEditor id="css" bind:value={theme.customCss} rows={14} placeholder={`.ledger-banner-title {\n  letter-spacing: 0.04em;\n}`} />
 					<div class="inline">
-						<button class="btn tiny" onclick={() => download(`${fileSlug}-custom.css`, theme.customCss, 'text/css')} disabled={!theme.customCss.trim()}><Icon name="download" size={14} /> Export .css</button>
-						<label class="btn tiny file-btn"><Icon name="file" size={14} /> Import .css<input type="file" accept="text/css,.css" onchange={importCss} /></label>
+						<button class="btn tiny" onclick={() => download(`${fileSlug}-custom.css`, theme.customCss, 'text/css')} disabled={!theme.customCss.trim()}><Icon name="download" size="sm" /> Export .css</button>
+						<label class="btn tiny file-btn"><Icon name="file-text" size="sm" /> Import .css<input type="file" accept="text/css,.css" onchange={importCss} /></label>
 						<button class="btn ghost tiny" onclick={() => confirm('Clear all custom CSS?') && (theme.customCss = '')} disabled={!theme.customCss}>Reset</button>
 					</div>
 					{#if allProblems.length}
@@ -669,7 +669,7 @@
 							{#each allProblems as p, i (i)}<li>{p.line ? `Line ${p.line}: ` : ''}{p.message}</li>{/each}
 						</ul>
 					{:else if theme.customCss.trim()}
-						<p class="ok"><Icon name="check" size={16} /> Parsed and scoped.</p>
+						<p class="ok"><Icon name="check" size="sm" /> Parsed and scoped.</p>
 					{/if}
 					<details class="sel">
 						<summary>Documented selectors</summary>

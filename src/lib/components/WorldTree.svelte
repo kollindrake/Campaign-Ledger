@@ -64,8 +64,8 @@
 {#snippet entryRow(e: SidebarEntry)}
 	<li>
 		<a class="entry" href="{base}/e/{e.id}" aria-current={currentEntry === e.id ? 'page' : undefined}>
-			<Icon name={e.icon} size={15} /><span class="name">{e.name}</span>
-			{#if e.gmOnly}<span class="gm" title="GM only"><Icon name="eye-off" size={13} /></span>{/if}
+			<Icon name={e.icon} size="sm" /><span class="name">{e.name}</span>
+			{#if e.gmOnly}<span class="gm" title="GM only"><Icon name="eye-off" size="sm" /></span>{/if}
 		</a>
 	</li>
 {/snippet}
@@ -83,11 +83,11 @@
 				disabled={empty}
 				onclick={() => toggle(f.id, expanded)}
 			>
-				<span class="chev" class:open={expanded && !empty}><Icon name="chevron" size={14} /></span>
+				<span class="chev" class:open={expanded && !empty}><Icon name="chevron-right" size="sm" /></span>
 			</button>
 			<a class="dir" href="{base}/w/{f.slug}" aria-current={isCurrentDir(f) ? 'page' : undefined}>
-				<span class="dir-icon"><Icon name={f.icon} size={16} /></span><span class="name">{f.name}</span>
-				{#if f.gmOnly}<span class="gm" title="GM only"><Icon name="eye-off" size={13} /></span>{/if}
+				<span class="dir-icon"><Icon name={f.icon} size="sm" /></span><span class="name">{f.name}</span>
+				{#if f.gmOnly}<span class="gm" title="GM only"><Icon name="eye-off" size="sm" /></span>{/if}
 			</a>
 		</div>
 		{#if expanded && !empty}
