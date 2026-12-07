@@ -36,7 +36,7 @@ export const init: ServerInit = async () => {
 	startWebhookWorker();
 	const data = db();
 	const setupVar = setupVarName();
-	if (gmSetupEnabled() && ownerExists(data)) console.warn(`[auth] ${setupVar} is true but the Campaign Owner account already exists. Set it to false; setup stays closed.`);
+	if (gmSetupEnabled() && ownerExists(data)) console.log(`[auth] The Campaign Owner account exists, so setup is closed (you may set ${setupVar} to false).`);
 	else if (gmSetupEnabled()) {
 		const code = setupCode();
 		console.log(

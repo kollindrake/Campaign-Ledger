@@ -190,8 +190,17 @@ async function startPostgres(opts: { db?: Db; exitOnWriteFailure?: boolean; migr
  */
 async function checkEncryptionKey(conn: Db, ledger: typeof import('./db/ledger')) {
 	const { keyCheckValue, keyMatches } = await import('./auth/secret-box');
+
 	// stored as an object: a bare JSON string would come back already parsed
+	const { keyAvailable, keySource } = await import('./auth/secret-box');
 	const stored = await ledger.getMeta<{ sealed: string }>(conn, 'encryption_key_check');
+	// Never make a new key for a database that already has one: that would
+	// silently break every authenticator app. Stop and say what is missing.
+	if (stored !== null && !keyAvailable())
+		throw new Error('The encryption key is missing (ENCRYPTION_KEY is not set and the key file is gone). Restore the key file into the data volume, or set ENCRYPTION_KEY to the original key (see DEPLOYMENT.md, "Encryption key").');
+	const existed = keyAvailable();
+	const source = keySource();
+	if (!existed) log(`made a new encryption key in ${source} (keep it: backups include it)`);
 	if (stored === null) {
 		await ledger.setMeta(conn, 'encryption_key_check', { sealed: keyCheckValue() });
 		log('recorded a check value for the encryption key');

@@ -1,73 +1,23 @@
-# Campaign Ledger: PostgreSQL stack (Stack 2 of 2).
-# Portainer: Stacks > Add stack > Web editor, paste this file, then add the
-# environment variables below (Advanced mode accepts a pasted .env).
-# See DEPLOYMENT.md.
-#
-# Before the first deploy, create the shared network once:
-#   Portainer: Networks > Add network > name "campaign-ledger" (driver bridge)
-#   or:        docker network create campaign-ledger
-#
-# Required variables:
-#   POSTGRES_PASSWORD        password of the app's database account (same value in the app stack)
-#   POSTGRES_ADMIN_PASSWORD  password of the "postgres" superuser (maintenance only; the app never uses it)
-# Optional:
-#   POSTGRES_DB (campaign_ledger), POSTGRES_USER (ledger), TZ
-#
-# PostgreSQL is reachable only on the campaign-ledger network: no port is
-# published to the host. The app's account owns its database but is not a
-# superuser. Updating or recreating this stack keeps the data volume.
+# Campaign Ledger database stack (ADVANCED: split install; most people should
+# use compose.yml). Deploy this first: it creates the network
+# "campaign-ledger" that compose.app.yml joins. Required: POSTGRES_PASSWORD
+# (the same value in the app stack). No port is published to the host.
 
 name: campaign-ledger-db
 
 services:
   campaign-ledger-db:
-    image: postgres:17.12-alpine
-    container_name: campaign-ledger-db
+    image: ${LEDGER_IMAGE:-ghcr.io/kollindrake/campaign-ledger}:db-${LEDGER_TAG:-latest}
     restart: unless-stopped
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?set POSTGRES_ADMIN_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB:-campaign_ledger}
-      LEDGER_DB_USER: ${POSTGRES_USER:-ledger}
       LEDGER_DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
-      TZ: ${TZ:-UTC}
-    # On the first start only (empty data volume), create the app's account
-    # (not a superuser) and make it the owner of the ledger database. Inline so
-    # the stack needs no extra files in Portainer's web editor.
-    entrypoint:
-      - sh
-      - -c
-      - |
-        cat > /docker-entrypoint-initdb.d/10-ledger-role.sh <<'EOF'
-        set -e
-        psql -v ON_ERROR_STOP=1 --username "$$POSTGRES_USER" --dbname "$$POSTGRES_DB" \
-          --set=role="$$LEDGER_DB_USER" --set=pw="$$LEDGER_DB_PASSWORD" --set=db="$$POSTGRES_DB" <<'SQL'
-        create role :"role" login password :'pw' nosuperuser nocreatedb nocreaterole;
-        alter database :"db" owner to :"role";
-        alter schema public owner to :"role";
-        revoke all on database :"db" from public;
-        SQL
-        EOF
-        exec docker-entrypoint.sh postgres
     volumes:
       - db-data:/var/lib/postgresql/data
-    networks:
-      - campaign-ledger
-    shm_size: 128mb
-    security_opt:
-      - no-new-privileges:true
-    healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U "$${LEDGER_DB_USER}" -d "$${POSTGRES_DB}"']
-      interval: 10s
-      timeout: 5s
-      retries: 10
-      start_period: 30s
-    stop_grace_period: 60s
+    networks: [campaign-ledger]
 
 volumes:
   db-data:
-    name: campaign-ledger-db-data
 
 networks:
   campaign-ledger:
-    external: true
+    name: campaign-ledger
