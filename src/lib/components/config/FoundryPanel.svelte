@@ -7,7 +7,7 @@
 	import MockNotice from '#lib/components/character/MockNotice.svelte';
 	import { exactTime, timeAgo, timeUntil } from '#lib/time';
 
-	// Configuration → Integrations: Foundry VTT (the connection) and Players
+	// Campaign Settings → Integrations: Foundry VTT (the connection) and Players
 	// (linked characters, sync and invitations). One component and one set
 	// of actions (#lib/server/foundry-config) behind both tabs.
 	let { data, form, part, slug }: { data: ReturnType<typeof load> & { campaign: { name: string } }; form: any; part: 'foundry' | 'players'; slug: string } = $props();
@@ -25,7 +25,7 @@
 	);
 </script>
 
-<svelte:head><title>{part === 'foundry' ? 'Foundry VTT' : 'Players'} · Configuration · {data.campaign.name}</title></svelte:head>
+<svelte:head><title>{part === 'foundry' ? 'Foundry VTT' : 'Players'} · Campaign Settings · {data.campaign.name}</title></svelte:head>
 
 <div class="page">
 	<MockNotice text={data.mock} />
@@ -52,7 +52,7 @@
 		<section class="card" aria-labelledby="conn-h">
 			<div class="row-head">
 				<h2 id="conn-h">Connection</h2>
-				<span class="ok-dot"><Icon name="check" size={14} /> Module connected, last seen {timeAgo(data.world.lastSeenAt)}</span>
+				<span class="ok-dot"><Icon name="check" size="sm" /> Module connected, last seen {timeAgo(data.world.lastSeenAt)}</span>
 			</div>
 			<dl class="facts">
 				<div><dt>World</dt><dd>{data.world.worldTitle} <code>{data.world.worldId}</code></dd></div>
@@ -64,12 +64,12 @@
 			</dl>
 			<div class="actions">
 				<form method="POST" action="?/test" use:enhance={track('test')}>
-					<button class="btn" disabled={pending === 'test'}><Icon name="link" size={18} /> {pending === 'test' ? 'Testing…' : 'Test connection'}</button>
+					<button class="btn" disabled={pending === 'test'}><Icon name="link" size="md" /> {pending === 'test' ? 'Testing…' : 'Test connection'}</button>
 				</form>
 				<button class="btn ghost" disabled title="Not available in the preview">Rotate token</button>
 			</div>
 			{#if form && 'test' in form && form.test}
-				<p class="result good" role="status"><Icon name="check" size={16} /> {form.test.message}</p>
+				<p class="result good" role="status"><Icon name="check" size="sm" /> {form.test.message}</p>
 			{/if}
 		</section>
 	{:else}
@@ -77,7 +77,7 @@
 			<div class="row-head">
 				<h2 id="sync-h">Linked characters</h2>
 				<form method="POST" action="?/sync" use:enhance={track('all')}>
-					<button class="btn primary" disabled={pending === 'all'}><Icon name="refresh" size={18} /> {pending === 'all' ? 'Queuing…' : 'Sync all now'}</button>
+					<button class="btn primary" disabled={pending === 'all'}><Icon name="refresh-cw" size="md" /> {pending === 'all' ? 'Queuing…' : 'Sync all now'}</button>
 				</form>
 			</div>
 			{#if data.scheduler}
@@ -89,7 +89,7 @@
 				</p>
 			{/if}
 			{#if form && 'synced' in form && form.synced}
-				<p class="result good" role="status"><Icon name="check" size={16} /> {form.synced.message}</p>
+				<p class="result good" role="status"><Icon name="check" size="sm" /> {form.synced.message}</p>
 			{/if}
 
 			<div class="table-wrap">
@@ -132,7 +132,7 @@
 										<form method="POST" action="?/sync" use:enhance={track(r.userId)}>
 											<input type="hidden" name="user" value={r.userId} />
 											<button class="btn ghost small" disabled={pending === r.userId} aria-label="Sync {r.character} now">
-												<Icon name="refresh" size={16} /> {pending === r.userId ? 'Queuing…' : 'Sync now'}
+												<Icon name="refresh-cw" size="sm" /> {pending === r.userId ? 'Queuing…' : 'Sync now'}
 											</button>
 										</form>
 									{/if}

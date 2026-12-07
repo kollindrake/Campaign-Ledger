@@ -12,6 +12,7 @@ import { servedCampaign } from '#lib/server/instance';
 import { ROLE_LABEL, systemRoleOf } from '#lib/server/auth/permissions';
 import { configNavFor } from '#lib/server/config';
 import { avatarSrc } from '#lib/server/avatars';
+import { isBundledIcon } from '#lib/icons/registry';
 
 export const load = ({ params, locals, cookies, url }) => {
 	const data = db();
@@ -41,7 +42,7 @@ export const load = ({ params, locals, cookies, url }) => {
 		mode,
 		worldTree: world,
 		viewer: { id: viewer.id, name: viewer.name, username: viewer.handle, roleLabel: ROLE_LABEL[systemRoleOf(viewer)], src: avatarSrc(viewer) },
-		// the sidebar's Configuration entry: shown when at least one tab is open to this viewer
+		// the sidebar's Campaign Settings entry: shown when at least one tab is open to this viewer
 		hasConfig: configNavFor(data, viewer, campaign, role).length > 0,
 		campaign: {
 			id: campaign.id,
@@ -60,7 +61,9 @@ export const load = ({ params, locals, cookies, url }) => {
 		theme: { css, banner: theme.banner, preview },
 		// shown once after signing in (failed attempts since the last sign-in)
 		signInNotice: takeNotice(locals.sessionId),
-		foundry: { connected: hasMockWorld(campaign) }
+		foundry: { connected: hasMockWorld(campaign) },
+		// directory icons outside the bundled set: +layout.ts loads the full Lucide set before drawing them
+		extraIcons: [...new Set(data.directories.filter((d) => d.worldId === campaign.worldId && !isBundledIcon(d.icon)).map((d) => d.icon))]
 	};
 };
 

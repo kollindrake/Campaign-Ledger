@@ -19,7 +19,7 @@
 </script>
 
 {#if p.error}
-	<span class="err" title={p.error.message}><Icon name="alert" size={16} /><span class="msg">{p.error.code === 'hidden' ? 'Hidden' : p.error.message}</span></span>
+	<span class="err" title={p.error.message}><Icon name="triangle-alert" size="sm" /><span class="msg">{p.error.code === 'hidden' ? 'Hidden' : p.error.message}</span></span>
 {:else if inline}
 	<form
 		bind:this={form}

@@ -48,9 +48,9 @@
 			<p class="lede">Who owes whom, who hunts whom, and where everyone stands.</p>
 		</div>
 		<div class="head-tools">
-			<a class="btn primary" href="{base}/relations/web"><Icon name="web" size={18} /> Open the web</a>
+			<a class="btn primary" href="{base}/relations/web"><Icon name="network" size="md" /> Open the web</a>
 			{#if data.isGm}
-				<button class="btn" onclick={() => ((editing = 'new'), (status = ''))}><Icon name="plus" size={18} /> New relation</button>
+				<button class="btn" onclick={() => ((editing = 'new'), (status = ''))}><Icon name="plus" size="md" /> New relation</button>
 			{/if}
 		</div>
 	</header>
@@ -61,7 +61,7 @@
 		<div class="filters">
 			<label class="search">
 				<span class="visually-hidden">Filter relations</span>
-				<Icon name="search" size={18} />
+				<Icon name="search" size="md" />
 				<input type="search" bind:value={q} placeholder="Filter by name or description" autocomplete="off" />
 			</label>
 			<div class="tone-filter" role="group" aria-label="Tone">
@@ -102,12 +102,12 @@
 				</label>
 				{#if visibleTicked.length}
 					<button class="btn" name="op" value="share" disabled={bulkPending}>Show to players</button>
-					<button class="btn" name="op" value="hide" disabled={bulkPending}><Icon name="eye-off" size={16} /> Make GM only</button>
+					<button class="btn" name="op" value="hide" disabled={bulkPending}><Icon name="eye-off" size="sm" /> Make GM only</button>
 					{#if confirmDelete}
 						<button class="btn danger-solid" name="op" value="remove" disabled={bulkPending}>Delete {visibleTicked.length}</button>
 						<button class="btn ghost" type="button" onclick={() => (confirmDelete = false)}>Keep them</button>
 					{:else}
-						<button class="btn ghost danger" type="button" onclick={() => (confirmDelete = true)}><Icon name="trash" size={16} /> Delete…</button>
+						<button class="btn ghost danger" type="button" onclick={() => (confirmDelete = true)}><Icon name="trash-2" size="sm" /> Delete…</button>
 					{/if}
 				{/if}
 				{#if bulkError}<p class="error" role="alert">{bulkError}</p>{/if}
@@ -134,7 +134,7 @@
 							<span class="chip tone-chip">{TONE_INFO[r.tone].label}</span>
 							{#if r.gmOnly}<span class="chip gm">GM only</span>{:else if !r.playersSee}<span class="chip gm" title="Shared, but one end is a GM-only entry, so players don’t see it">Hidden end</span>{/if}
 							{#if data.isGm}
-								<button class="btn ghost edit" onclick={() => ((editing = r), (status = ''))} aria-label="Edit: {r.from.name} {r.label} {r.to.name}"><Icon name="edit" size={16} /></button>
+								<button class="btn ghost edit" onclick={() => ((editing = r), (status = ''))} aria-label="Edit: {r.from.name} {r.label} {r.to.name}"><Icon name="pencil" size="sm" /></button>
 							{/if}
 						</div>
 					</li>
@@ -146,10 +146,10 @@
 		{/if}
 	{:else}
 		<div class="empty-state panel">
-			<Icon name="web" size={32} />
+			<Icon name="network" size={32} />
 			<p>No relations yet.</p>
 			<p class="hint">{data.isGm ? 'Add one to say how two entries are connected: a rivalry, a debt, a family tie.' : 'When the GM shares how characters and places are connected, they appear here.'}</p>
-			{#if data.isGm}<button class="btn primary" onclick={() => (editing = 'new')}><Icon name="plus" size={18} /> New relation</button>{/if}
+			{#if data.isGm}<button class="btn primary" onclick={() => (editing = 'new')}><Icon name="plus" size="md" /> New relation</button>{/if}
 		</div>
 	{/if}
 </div>

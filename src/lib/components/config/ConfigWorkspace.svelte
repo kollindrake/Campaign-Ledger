@@ -4,7 +4,7 @@
 	import { afterNavigate } from '$app/navigation';
 	import Icon from '#lib/components/Icon.svelte';
 
-	// The Configuration workspace frame: a row of category tabs, the chosen
+	// The Campaign Settings workspace frame: a row of category tabs, the chosen
 	// category's own tabs under it, then the page. The rows come from the
 	// registry in #lib/config-nav, already filtered on the server to what this
 	// viewer may open; the active category and tab come from the address, so
@@ -48,11 +48,11 @@
 
 <div class="config">
 	<header class="config-head">
-		<p class="config-title"><Icon name="settings" size={18} /> Configuration</p>
-		<nav class="cats" aria-label="Configuration" bind:this={cats}>
+		<p class="config-title"><Icon name="settings" size="md" /> Campaign Settings</p>
+		<nav class="cats" aria-label="Campaign Settings" bind:this={cats}>
 			{#each nav as c (c.id)}
 				<a href={c.href} aria-current={c.id === category?.id ? 'page' : undefined} data-sveltekit-noscroll>
-					<Icon name={c.icon} size={17} /><span>{c.label}</span>
+					<Icon name={c.icon} size="md" /><span>{c.label}</span>
 				</a>
 			{/each}
 		</nav>
@@ -60,7 +60,7 @@
 			<nav class="tabs" aria-label="{category.label} pages" bind:this={tabs}>
 				{#each category.tabs as t (t.id)}
 					<a href={t.href} aria-current={t.id === tab?.id ? (path === t.href && !t.children?.length ? 'page' : 'location') : undefined} data-sveltekit-noscroll>
-						<Icon name={t.icon} size={15} /><span>{t.label}</span>
+						<Icon name={t.icon} size="sm" /><span>{t.label}</span>
 					</a>
 				{/each}
 			</nav>
@@ -69,7 +69,7 @@
 			<nav class="subs" aria-label="{tab.label} pages" bind:this={subs}>
 				{#each tab.children as k (k.id)}
 					<a href={k.href} aria-current={k.id === child?.id ? (path === k.href ? 'page' : 'location') : undefined} data-sveltekit-noscroll>
-						<Icon name={k.icon} size={15} /><span>{k.label}</span>
+						<Icon name={k.icon} size="sm" /><span>{k.label}</span>
 					</a>
 				{/each}
 			</nav>

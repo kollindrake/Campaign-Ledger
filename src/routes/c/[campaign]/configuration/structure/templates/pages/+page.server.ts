@@ -17,7 +17,7 @@ import {
 import { campaignsOfWorld } from '#lib/server/worlds';
 import type { EntryKind } from '#lib/types';
 
-// Configuration → Structure → Templates → Page Templates: the world's page
+// Campaign Settings → Structure → Templates → Page Templates: the world's page
 // templates (list, preview, duplicate, archive, import, export), and the
 // campaign kits that can be copied into a new one. Game Masters and
 // Assistant Game Masters (worldConfigContext).

@@ -12,7 +12,7 @@ export const load = ({ params, locals }) => {
 		maps,
 		folders: folderViews(data, campaign, canManage ? null : maps),
 		canManage,
-		// Game Masters get a link to the map permission in Configuration
+		// Game Masters get a link to the map permission in Campaign Settings
 		canConfigure: role === 'gm' && can(viewer, 'users.manage'),
 		settings: mapSettings(campaign)
 	};

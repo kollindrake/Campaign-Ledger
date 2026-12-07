@@ -44,7 +44,7 @@
 						{#if !s.isCurrent}
 							<form method="POST" action="?/restore">
 								<input type="hidden" name="revision" value={s.id} />
-								<button class="btn primary"><Icon name="refresh" size={16} /> Restore this version</button>
+								<button class="btn primary"><Icon name="refresh-cw" size="sm" /> Restore this version</button>
 							</form>
 						{/if}
 					</div>

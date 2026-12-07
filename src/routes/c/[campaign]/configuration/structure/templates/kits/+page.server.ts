@@ -6,7 +6,7 @@ import { duplicateKit, entriesUsingKit, kitsFor, kitUsage, setKitArchived } from
 import { previewFields, uploadedText } from '#lib/server/template-library';
 import { importKits, KIT_FORMAT, readExportFile } from '#lib/server/templates';
 
-// Configuration → Structure → Templates → Property Kits. Game Masters and
+// Campaign Settings → Structure → Templates → Property Kits. Game Masters and
 // Assistant Game Masters manage kits; players see the kits shared with
 // members (read only, GM-only properties left out).
 export const load = ({ params, locals }) => {

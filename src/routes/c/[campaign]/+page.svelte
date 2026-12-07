@@ -126,7 +126,7 @@
 					<div class="filter">
 						<label for="dir-filter">Filter the directory</label>
 						<div class="filter-field">
-							<Icon name="search" size={18} />
+							<Icon name="search" size="md" />
 							<input id="dir-filter" type="search" bind:value={filter} placeholder="Character or player name" autocomplete="off" />
 						</div>
 						<p class="hint">Filters these lists only. For the whole campaign, use Search.</p>

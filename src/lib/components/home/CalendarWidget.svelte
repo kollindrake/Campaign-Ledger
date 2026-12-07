@@ -22,7 +22,7 @@
 
 <div class="ledger-widget calendar-widget">
 	<div class="today">
-		<Icon name="calendar" size={26} />
+		<Icon name="calendar-days" size="lg" />
 		<div>
 			<p class="kicker">Today in <a href="{base}/e/{cal.ref.id}">{cal.ref.name}</a></p>
 			<p class="date">{cal.todayWeekday}, {cal.todayLabel}</p>
@@ -33,9 +33,9 @@
 	{#if showMonth}
 		<div class="month">
 			<div class="month-head">
-				<button class="nav" onclick={() => go(-1)} aria-label="Previous month"><span class="flip"><Icon name="chevron" size={18} /></span></button>
+				<button class="nav" onclick={() => go(-1)} aria-label="Previous month"><span class="flip"><Icon name="chevron-right" size="md" /></span></button>
 				<p class="month-label" aria-live="polite" id="{id}-month">{grid.label}</p>
-				<button class="nav" onclick={() => go(1)} aria-label="Next month"><Icon name="chevron" size={18} /></button>
+				<button class="nav" onclick={() => go(1)} aria-label="Next month"><Icon name="chevron-right" size="md" /></button>
 			</div>
 			<table class="grid" aria-labelledby="{id}-month">
 				<thead>

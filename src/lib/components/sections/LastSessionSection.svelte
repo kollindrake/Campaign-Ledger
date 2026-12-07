@@ -19,7 +19,7 @@
 </script>
 
 <section class="last panel ledger-card" aria-labelledby="{id}-h">
-	<p class="kicker"><Icon name="scroll" size={16} /> {title}</p>
+	<p class="kicker"><Icon name="scroll" size="sm" /> {title}</p>
 	{#if session}
 		<h2 id="{id}-h"><a {href}>{session.ref.name}</a></h2>
 		<p class="meta">Session #{session.number} · played {formatDate(session.playedOn)}</p>

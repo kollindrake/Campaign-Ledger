@@ -72,7 +72,7 @@ export function navFor(data: LedgerData, viewer: User, campaign: Campaign) {
 	const visible = visibleEntries(data, viewer, campaign);
 	const isGm = roleIn(campaign, viewer) === 'gm';
 	const base = `/c/${campaign.slug}`;
-	// 'world' is the directory tree; 'config' became the Configuration workspace (its own sidebar entry)
+	// 'world' is the directory tree; 'config' became the Campaign Settings workspace (its own sidebar entry)
 	return NAV_GROUPS.filter((g) => campaign.navGroups.includes(g.id) && g.id !== 'world' && g.id !== 'config')
 		.map((g) => {
 			const items: NavItem[] = g.kinds

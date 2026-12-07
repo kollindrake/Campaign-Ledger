@@ -148,8 +148,8 @@
 		</div>
 		{#if tl.canEdit && editing}
 			<div class="btns">
-				<button class="btn small" onclick={() => (modal = { kind: 'era', era: { visibility: 'members' } as unknown as Partial<Era> })}><Icon name="plus" size={16} /> Era</button>
-				<button class="btn small primary" onclick={() => openEl({ eraId: null })}><Icon name="plus" size={16} /> Element</button>
+				<button class="btn small" onclick={() => (modal = { kind: 'era', era: { visibility: 'members' } as unknown as Partial<Era> })}><Icon name="plus" size="sm" /> Era</button>
+				<button class="btn small primary" onclick={() => openEl({ eraId: null })}><Icon name="plus" size="sm" /> Element</button>
 			</div>
 		{/if}
 	</div>
@@ -172,10 +172,10 @@
 					ondragleave={() => (over = null)}
 					ondrop={(e) => (e.preventDefault(), dropOn(g, null))}
 				>
-					<span class="era-marker" aria-hidden="true">{#if g.icon}<Icon name={g.icon} size={18} />{/if}</span>
+					<span class="era-marker" aria-hidden="true">{#if g.icon}<Icon name={g.icon} size="md" />{/if}</span>
 					<div class="era-text">
 						<button class="era-toggle" aria-expanded={open} aria-controls="era-body-{k}" onclick={() => (closedEras[k] = open)}>
-							<span class="chev" class:open><Icon name="chevron" size={16} /></span>
+							<span class="chev" class:open><Icon name="chevron-right" size="sm" /></span>
 							<h3 id="era-{k}">{g.name}</h3>
 						</button>
 						<p class="era-meta">
@@ -188,10 +188,10 @@
 						{#if open && g.description.length}<div class="era-desc lore"><RichText body={g.description} /></div>{/if}
 						{#if tl.canEdit && g.id}
 							<div class="tools">
-								<button class="icon-only" aria-label="Move era {g.name} up" disabled={gi === 0} onclick={() => moveEra(g.id!, -1)}><Icon name="up" size={16} /></button>
-								<button class="icon-only" aria-label="Move era {g.name} down" onclick={() => moveEra(g.id!, 1)}><Icon name="down" size={16} /></button>
-								<button class="icon-only" aria-label="Edit era {g.name}" onclick={() => (modal = { kind: 'era', era: g })}><Icon name="edit" size={16} /></button>
-								<button class="icon-only" aria-label="Add an element to {g.name}" onclick={() => openEl({ eraId: g.id })}><Icon name="plus" size={16} /></button>
+								<button class="icon-only" aria-label="Move era {g.name} up" disabled={gi === 0} onclick={() => moveEra(g.id!, -1)}><Icon name="chevron-up" size="sm" /></button>
+								<button class="icon-only" aria-label="Move era {g.name} down" onclick={() => moveEra(g.id!, 1)}><Icon name="chevron-down" size="sm" /></button>
+								<button class="icon-only" aria-label="Edit era {g.name}" onclick={() => (modal = { kind: 'era', era: g })}><Icon name="pencil" size="sm" /></button>
+								<button class="icon-only" aria-label="Add an element to {g.name}" onclick={() => openEl({ eraId: g.id })}><Icon name="plus" size="sm" /></button>
 								{#if g.sort === 'manual'}
 									<form method="POST" action="?/eraSort" use:enhance>
 										<input type="hidden" name="id" value={g.id} /><input type="hidden" name="sort" value="auto" />
@@ -200,7 +200,7 @@
 								{/if}
 								<form method="POST" action="?/eraDelete" use:enhance={({ cancel }) => { if (!confirm(`Delete the era “${g.name}”? Its elements are kept and move to “Outside any era”.`)) cancel(); }}>
 									<input type="hidden" name="id" value={g.id} />
-									<button class="icon-only" aria-label="Delete era {g.name}"><Icon name="trash" size={16} /></button>
+									<button class="icon-only" aria-label="Delete era {g.name}"><Icon name="trash-2" size="sm" /></button>
 								</form>
 							</div>
 						{/if}
@@ -222,7 +222,7 @@
 								ondrop={(ev) => (ev.preventDefault(), dropOn(g, e.id))}
 							>
 								<span class="year" aria-hidden={!e.yearLabel}>{e.yearLabel}</span>
-								<span class="marker" title={e.yearLabel || undefined}>{#if e.icon}<Icon name={e.icon} size={16} />{/if}</span>
+								<span class="marker" title={e.yearLabel || undefined}>{#if e.icon}<Icon name={e.icon} size="sm" />{/if}</span>
 								<article class="card" aria-labelledby="el-{e.id}">
 									<header>
 										{#if tl.canEdit && !filtering}
@@ -237,7 +237,7 @@
 													drag = { id: e.id, from: g.id };
 													ev.dataTransfer?.setData('text/plain', e.id);
 												}}
-												ondragend={() => ((drag = null), (over = null))}><Icon name="grip" size={16} /></span
+												ondragend={() => ((drag = null), (over = null))}><Icon name="grip-vertical" size="sm" /></span
 											>
 										{/if}
 										<button class="card-toggle" aria-expanded={cardOpen} aria-controls="el-body-{e.id}" onclick={() => (closedCards[e.id] = cardOpen)}>
@@ -253,7 +253,7 @@
 											{:else if e.ref}
 												<p class="link"><EntryLink ref={e.ref} thumb /></p>
 											{/if}
-											{#if e.calendarLabel}<p class="cal"><Icon name="calendar" size={14} /> {e.calendarLabel}</p>{/if}
+											{#if e.calendarLabel}<p class="cal"><Icon name="calendar-days" size="sm" /> {e.calendarLabel}</p>{/if}
 											{#if e.description.length}
 												<div class="desc" class:clamped={!openDesc[e.id]} id="el-desc-{e.id}"><RichText body={e.description} /></div>
 												{#if e.description.length > 1 || e.description.some((b) => b.t !== 'p' || b.segs.reduce((n, sg) => n + ('text' in sg ? sg.text.length : 12), 0) > 160)}
@@ -262,12 +262,12 @@
 											{/if}
 											{#if tl.canEdit}
 												<div class="tools">
-													<button class="icon-only" aria-label="Move {e.name} earlier" disabled={filtering || ei === 0} onclick={() => moveEl(g, e.id, -1)}><Icon name="up" size={16} /></button>
-													<button class="icon-only" aria-label="Move {e.name} later" disabled={filtering || ei === g.shown.length - 1} onclick={() => moveEl(g, e.id, 1)}><Icon name="down" size={16} /></button>
-													<button class="icon-only" aria-label="Edit {e.name}" onclick={() => openEl(e)}><Icon name="edit" size={16} /></button>
+													<button class="icon-only" aria-label="Move {e.name} earlier" disabled={filtering || ei === 0} onclick={() => moveEl(g, e.id, -1)}><Icon name="chevron-up" size="sm" /></button>
+													<button class="icon-only" aria-label="Move {e.name} later" disabled={filtering || ei === g.shown.length - 1} onclick={() => moveEl(g, e.id, 1)}><Icon name="chevron-down" size="sm" /></button>
+													<button class="icon-only" aria-label="Edit {e.name}" onclick={() => openEl(e)}><Icon name="pencil" size="sm" /></button>
 													<form method="POST" action="?/elDelete" use:enhance={({ cancel }) => { if (!confirm(`Remove “${e.name}” from the timeline?`)) cancel(); }}>
 														<input type="hidden" name="id" value={e.id} />
-														<button class="icon-only" aria-label="Delete {e.name}"><Icon name="trash" size={16} /></button>
+														<button class="icon-only" aria-label="Delete {e.name}"><Icon name="trash-2" size="sm" /></button>
 													</form>
 												</div>
 											{/if}

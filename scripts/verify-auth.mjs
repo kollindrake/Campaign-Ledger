@@ -143,10 +143,10 @@ await check('signing in with the email address opens the campaign', () => !!base
 await check('the account box shows who is signed in', async () => (await admin.locator('.account').first().innerText()).includes('Campaign Owner'));
 
 // ---- User Management ----
-await check('the sidebar has one Configuration entry for the Owner', async () => (await admin.locator('aside').getByRole('link', { name: 'Configuration' }).count()) === 1);
+await check('the sidebar has one Campaign Settings entry for the Owner', async () => (await admin.locator('aside').getByRole('link', { name: 'Campaign Settings' }).count()) === 1);
 await admin.goto(`${BASE}${base}/configuration/users/accounts`);
 await ready(admin);
-await check('Configuration has a User Management category with Accounts, Permissions, Security and Audit Log', async () =>
+await check('Campaign Settings has a User Management category with Accounts, Permissions, Security and Audit Log', async () =>
 	(await admin.locator('nav.cats a').allInnerTexts()).includes('User Management') && (await admin.locator('nav.tabs a').allInnerTexts()).join('|') === 'Accounts|Permissions|Security|Audit Log'
 );
 await check('the table has the columns the spec lists', async () =>
@@ -302,9 +302,9 @@ await gil.fill('#confirm', 'gils assistant words');
 await Promise.all([gil.waitForURL('**/login?done=activated'), gil.click('button.primary')]);
 await signIn(gil, 'gil', 'gils assistant words');
 await check('an Assistant Game Master signs in to the campaign', () => new URL(gil.url()).pathname.startsWith(base));
-await check('they see Configuration in the sidebar, and only its Structure category', async () => {
+await check('they see Campaign Settings in the sidebar, and only its Structure category', async () => {
 	const side = await gil.locator('aside').innerText();
-	if (!side.includes('Configuration') || side.includes('User Management') || side.includes('Integrations')) return false;
+	if (!side.includes('Campaign Settings') || side.includes('User Management') || side.includes('Integrations')) return false;
 	await gil.goto(`${BASE}${base}/configuration`);
 	await ready(gil);
 	return (await gil.locator('nav.cats a').allInnerTexts()).join('|') === 'Structure' && new URL(gil.url()).pathname.endsWith('/configuration/structure/directories');

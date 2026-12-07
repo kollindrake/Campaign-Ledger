@@ -16,7 +16,7 @@ import {
 	subtreeIds,
 	updateDirectory
 } from '#lib/server/directories';
-import { DIRECTORY_ICONS, folderOptions } from '#lib/server/directory';
+import { folderOptions } from '#lib/server/directory';
 import { templatesOf } from '#lib/server/templates';
 
 // Directory Manager → one directory: name, address, icon, colour,
@@ -67,7 +67,6 @@ export const load = ({ params, locals }) => {
 		empty: !entries.length && !data.directories.some((d) => d.parentId === dir.id),
 		mentionable: data.entries.filter((e) => e.worldId === world && !e.deletedAt).map((e) => ({ id: e.id, name: e.name, kind: e.kind, gmOnly: e.visibility === 'gm' })),
 		kinds: Object.values(KINDS).map((k) => ({ value: k.kind, label: k.singular })),
-		icons: DIRECTORY_ICONS,
 		limit: DIR_CHILD_MAX,
 		templates: templatesOf(data, world).map((t) => ({ id: t.id, name: t.name, kind: KINDS[t.kind].singular }))
 	};

@@ -16,7 +16,7 @@
 
 <div class="left-open" class:gm={lo.gmOnly} class:compact>
 	<p class="kicker">
-		<Icon name="flag" size={16} /> Left open
+		<Icon name="flag" size="sm" /> Left open
 		{#if lo.gmOnly}<span class="chip gm" title="Players don’t see this line">GM only</span>{/if}
 	</p>
 	<p class="clue">{lo.clue}</p>

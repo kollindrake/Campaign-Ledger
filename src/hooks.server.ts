@@ -14,6 +14,11 @@ import { mfaEnabled } from '#lib/server/auth/mfa';
 import { mfaRequiredFor } from '#lib/server/auth/policy';
 import { legacyConfigPath } from '#lib/config-nav';
 import { campaignBase } from '#lib/server/instance';
+import { icons as lucideIcons } from 'lucide';
+import { registerAllIcons } from '#lib/icons/registry';
+
+// Every Lucide icon is available to server rendering (directory icons can be any of them).
+registerAllIcons(lucideIcons);
 
 // Start-up, before the first request (adapter-node listens only after this
 // resolves): check the configuration, then initStore() runs the database
@@ -81,7 +86,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 
 	const path = event.url.pathname;
 	// Old settings addresses (bookmarks, links in notes) open the same page in
-	// the Configuration workspace. Reads only; the old form posts are gone.
+	// the Campaign Settings workspace. Reads only; the old form posts are gone.
 	if (event.request.method === 'GET' || event.request.method === 'HEAD') {
 		const home = path.startsWith('/admin/') ? campaignBase(data) : '/';
 		const moved = legacyConfigPath(path, home === '/' ? null : home);

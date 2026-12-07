@@ -9,14 +9,14 @@
 	import { LAYOUT_LABELS } from '#lib/nav';
 	import { tick } from 'svelte';
 
-	// One form, three Configuration tabs: General → Campaign Settings,
+	// One form, three Campaign Settings tabs: General → Campaign Details,
 	// General → Dashboard and Appearance → Navigation. Each tab posts only its
 	// own fields (the hidden "part"); the save action in
 	// #lib/server/campaign-settings leaves the others as they are.
 	let { data, form, part }: { data: ReturnType<typeof load> & { campaign: { name: string; slug: string } }; form: { message?: string; saved?: boolean } | null; part: SettingsPart } = $props();
 	const s = $derived(data.settings);
 	const TITLES: Record<SettingsPart, { title: string; intro: string; save: string }> = {
-		campaign: { title: 'Campaign Settings', intro: 'The campaign’s name, introduction, cover and accent colour.', save: 'Save campaign settings' },
+		campaign: { title: 'Campaign Details', intro: 'The campaign’s name, introduction, cover and accent colour.', save: 'Save campaign settings' },
 		dashboard: { title: 'Dashboard', intro: 'Stored with the campaign, so every member sees the same dashboard.', save: 'Save dashboard' },
 		navigation: { title: 'Navigation', intro: 'Which groups appear in the sidebar for everyone in the campaign.', save: 'Save navigation' }
 	};
@@ -33,7 +33,7 @@
 	};
 </script>
 
-<svelte:head><title>{t.title} · Configuration · {data.campaign.name}</title></svelte:head>
+<svelte:head><title>{t.title} · Campaign Settings · {data.campaign.name}</title></svelte:head>
 
 <div class="page">
 	<p class="kicker">{data.campaign.name}</p>

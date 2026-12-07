@@ -223,7 +223,7 @@
 	</details>
 
 	<div class="actions">
-		<button class="btn primary" disabled={busy}>{#if busy}Saving…{:else}<Icon name="check" size={18} /> {submitLabel}{/if}</button>
+		<button class="btn primary" disabled={busy}>{#if busy}Saving…{:else}<Icon name="check" size="md" /> {submitLabel}{/if}</button>
 	</div>
 </form>
 

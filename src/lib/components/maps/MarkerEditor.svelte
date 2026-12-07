@@ -140,7 +140,7 @@
 		<div class="image-row">
 			{#if d.imageUrl}<img src={d.imageUrl} alt="" />{/if}
 			<label class="btn small">
-				<Icon name="image" size={16} /> {d.image ? 'Replace' : 'Upload'}
+				<Icon name="image" size="sm" /> {d.image ? 'Replace' : 'Upload'}
 				<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="visually-hidden" onchange={upload} />
 			</label>
 			{#if d.image}<button type="button" class="btn small ghost" onclick={() => ((d.image = null), (d.imageUrl = null))}>Remove</button>{/if}
@@ -160,20 +160,20 @@
 			<div class="prop-row">
 				<input aria-label="Property name" bind:value={p.name} placeholder="Name" maxlength="60" />
 				<input aria-label="Property value" bind:value={p.value} placeholder="Value" maxlength="500" />
-				<button type="button" class="icon-only" aria-label="Remove property" onclick={() => d.properties.splice(i, 1)}><Icon name="close" size={16} /></button>
+				<button type="button" class="icon-only" aria-label="Remove property" onclick={() => d.properties.splice(i, 1)}><Icon name="x" size="sm" /></button>
 			</div>
 		{/each}
-		<div><button type="button" class="btn small ghost" onclick={() => d.properties.push({ name: '', value: '' })}><Icon name="plus" size={16} /> Add property</button></div>
+		<div><button type="button" class="btn small ghost" onclick={() => d.properties.push({ name: '', value: '' })}><Icon name="plus" size="sm" /> Add property</button></div>
 	</fieldset>
 
 	<div class="actions">
-		<button class="btn primary" disabled={busy || uploading}><Icon name="check" size={18} /> {busy ? 'Saving…' : 'Save marker'}</button>
+		<button class="btn primary" disabled={busy || uploading}><Icon name="check" size="md" /> {busy ? 'Saving…' : 'Save marker'}</button>
 		<button type="button" class="btn ghost" onclick={oncancel}>Cancel</button>
 		{#if d.id}
 			{#if confirmDelete}
 				<button type="button" class="btn danger" onclick={() => ondelete(d.id!)}>Delete for good</button>
 			{:else}
-				<button type="button" class="btn ghost danger" onclick={() => (confirmDelete = true)}><Icon name="trash" size={16} /> Delete</button>
+				<button type="button" class="btn ghost danger" onclick={() => (confirmDelete = true)}><Icon name="trash-2" size="sm" /> Delete</button>
 			{/if}
 		{/if}
 	</div>

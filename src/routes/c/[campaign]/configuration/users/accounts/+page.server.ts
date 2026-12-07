@@ -28,7 +28,7 @@ import { revokeSessions } from '#lib/server/auth/sessions';
 import { newId } from '#lib/server/auth/tokens';
 import { avatarFor, ensureAvatar } from '#lib/server/avatars';
 
-// Configuration → User Management → Accounts. Game Masters only: everyone else,
+// Campaign Settings → User Management → Accounts. Game Masters only: everyone else,
 // Assistant Game Masters and a GM previewing as a player included, gets the same 404 as a page that
 // doesn't exist. Every action checks again on the server, runs inside one
 // synchronous write (so its checks can't race another request) and is

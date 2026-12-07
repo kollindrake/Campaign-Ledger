@@ -50,7 +50,7 @@
 		}
 	});
 
-	// The Configuration workspace keeps the plain Ledger look, so a broken
+	// The Campaign Settings workspace keeps the plain Ledger look, so a broken
 	// theme can always be fixed from it (and so does the profile page).
 	const adminPage = $derived(/\/(configuration|profile)(\/|$)/.test(page.route.id ?? ''));
 	let noticeClosed = $state(false);
@@ -147,11 +147,11 @@
 
 	<header class="topbar themed" data-ledger-theme={scope}>
 		<button bind:this={menuButton} class="top-btn" onclick={() => drawer.showModal()} aria-label="Open menu" aria-haspopup="dialog">
-			<Icon name="menu" />
+			<Icon name="menu" size="nav" />
 		</button>
 		<a class="top-name" href="/c/{data.campaign.slug}">{data.campaign.name}</a>
 		<button class="top-btn" onclick={openSearch} aria-label="Search {data.campaign.name}">
-			<Icon name="search" />
+			<Icon name="search" size="nav" />
 		</button>
 	</header>
 

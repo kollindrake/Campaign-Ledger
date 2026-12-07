@@ -6,7 +6,7 @@
 	const lock = (s: number) => (s >= 3600 ? `${s / 3600} h` : `${s / 60} min`);
 </script>
 
-<svelte:head><title>Security · Configuration · {data.campaign.name}</title></svelte:head>
+<svelte:head><title>Security · Campaign Settings · {data.campaign.name}</title></svelte:head>
 
 <div class="page">
 	<p class="kicker">User Management</p>

@@ -288,7 +288,7 @@ await oldApp.click('button.primary');
 await check('the old recovery codes no longer sign in', async () => path(oldApp) === '/login/mfa');
 await oldApp.close();
 
-// ---- Configuration → Security ----
+// ---- Campaign Settings → Security ----
 await second.goto(`${BASE}${base}/configuration/users/security`);
 await ready(second);
 await check('the Security settings lock two-factor on for the Owner', async () => (await second.locator('text=Required (always)').count()) === 1 && !(await second.locator('select[name="mfa-campaign_owner"]').count()));

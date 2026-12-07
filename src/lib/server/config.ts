@@ -5,7 +5,7 @@ import { can } from './auth/permissions';
 import { kitsFor } from './properties';
 
 /**
- * Which parts of the Configuration workspace this viewer sees. `role` is the
+ * Which parts of the Campaign Settings workspace this viewer sees. `role` is the
  * campaign role for this request (roleIn), so a GM previewing as a player
  * sees what a player sees. Navigation only: each page checks again.
  */

@@ -210,11 +210,12 @@ export function readDirectoryForm(form: FormData): DirectoryInput | { error: str
 	if (color && !COLOR_RE.test(color)) return { error: 'Pick a colour like #3f7486.' };
 	const kind = s('defaultKind');
 	const sort = DIRECTORY_SORTS.find((x) => x.value === s('sort'))?.value ?? 'name';
-	const icon = s('icon').slice(0, 40) || 'book';
+	// a Lucide id from the icon picker (or an older Campaign Ledger name)
+	const icon = s('icon').slice(0, 48) || 'folder';
 	return {
 		name,
 		slug: slugRaw || null,
-		icon: /^[a-z-]+$/.test(icon) ? icon : 'book',
+		icon: /^[a-z0-9]+(-[a-z0-9]+)*$/.test(icon) ? icon : 'folder',
 		color: color ? color.toLowerCase() : null,
 		description,
 		defaultKind: kind in KINDS ? (kind as EntryKind) : null,

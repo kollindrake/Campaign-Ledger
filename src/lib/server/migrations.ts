@@ -44,7 +44,7 @@ const steps: Record<number, (d: Raw) => Raw> = {
 	// campaign). Nothing existing is rewritten: entries, calendars and
 	// campaigns keep every field. Sample rows are added only next to demo
 	// entries that still exist; calendar extras (moons, seasons, a parent) only
-	// fill fields that are unset. The new "Configuration" navigation group is
+	// fill fields that are unset. The new "Campaign Settings" navigation group is
 	// appended so GMs can reach Property Kits.
 	6: (d) => {
 		const entries = d.entries as Pre8<Entry>[];

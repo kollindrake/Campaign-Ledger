@@ -48,7 +48,7 @@
 <section class="dir" aria-labelledby="{id}-h">
 	<h2 id="{id}-h">
 		<button class="toggle" aria-expanded={!collapsed} aria-controls="{id}-body" onclick={onToggle}>
-			<span class="chev" class:open={!collapsed}><Icon name="chevron" size={18} /></span>
+			<span class="chev" class:open={!collapsed}><Icon name="chevron-right" size="md" /></span>
 			<span class="t">{title}</span>
 			<span class="count">{needle ? `${shown} of ${total}` : total}</span>
 		</button>

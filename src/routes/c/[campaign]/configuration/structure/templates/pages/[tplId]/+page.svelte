@@ -66,7 +66,7 @@
 	const base = $derived(`/c/${data.campaign.slug}/configuration/structure/templates/pages`);
 </script>
 
-<svelte:head><title>{data.template ? data.template.name : 'New template'} · Page Templates · Configuration · {data.campaign.name}</title></svelte:head>
+<svelte:head><title>{data.template ? data.template.name : 'New template'} · Page Templates · Campaign Settings · {data.campaign.name}</title></svelte:head>
 
 <nav class="crumbs" aria-label="Breadcrumb"><span>Templates</span><span aria-hidden="true">›</span><a href={base}>Page Templates</a><span aria-hidden="true">›</span><span>{data.template ? data.template.name : 'New'}</span></nav>
 <h1>{data.template ? tpl.name || 'Untitled template' : 'New page template'}</h1>
@@ -130,9 +130,9 @@
 								<span class="nm">{p.name || 'Unnamed'}</span>
 								<span class="tp">{PROPERTY_TYPES[p.type].label}{p.visibility === 'gm' ? ' · GM only' : ''}{p.formula ? ` · ${p.formula}` : ''}</span>
 							</button>
-							<button type="button" class="icon-only" aria-label="Move {p.name || 'field'} up" disabled={i === 0} onclick={() => move(i, -1)}><Icon name="up" size={16} /></button>
-							<button type="button" class="icon-only" aria-label="Move {p.name || 'field'} down" disabled={i === tpl.fields.length - 1} onclick={() => move(i, 1)}><Icon name="down" size={16} /></button>
-							<button type="button" class="icon-only" aria-label="Remove {p.name || 'field'}" onclick={() => remove(i)}><Icon name="trash" size={16} /></button>
+							<button type="button" class="icon-only" aria-label="Move {p.name || 'field'} up" disabled={i === 0} onclick={() => move(i, -1)}><Icon name="chevron-up" size="sm" /></button>
+							<button type="button" class="icon-only" aria-label="Move {p.name || 'field'} down" disabled={i === tpl.fields.length - 1} onclick={() => move(i, 1)}><Icon name="chevron-down" size="sm" /></button>
+							<button type="button" class="icon-only" aria-label="Remove {p.name || 'field'}" onclick={() => remove(i)}><Icon name="trash-2" size="sm" /></button>
 						</div>
 						{#if open === i}
 							<div class="def-body"><PropertyFields bind:cfg={tpl.fields[i]} named={false} showValue={false} idPrefix="tf{keys[i]}" /></div>
@@ -141,8 +141,8 @@
 				{/each}
 			</ol>
 			<div class="actions">
-				<button type="button" class="btn small" onclick={() => add('text')}><Icon name="plus" size={16} /> Field</button>
-				<button type="button" class="btn small" onclick={() => add('section')}><Icon name="plus" size={16} /> Section heading</button>
+				<button type="button" class="btn small" onclick={() => add('text')}><Icon name="plus" size="sm" /> Field</button>
+				<button type="button" class="btn small" onclick={() => add('section')}><Icon name="plus" size="sm" /> Section heading</button>
 			</div>
 			<p class="hint">Removing a field keeps what pages already wrote in it, marked “no longer in the template” for GMs.</p>
 		</fieldset>
@@ -190,7 +190,7 @@
 						<button type="button" class="btn ghost" onclick={() => (confirmDelete = false)}>Keep it</button>
 					</form>
 				{:else}
-					<button type="button" class="btn danger" onclick={() => (confirmDelete = true)}><Icon name="trash" size={16} /> Delete</button>
+					<button type="button" class="btn danger" onclick={() => (confirmDelete = true)}><Icon name="trash-2" size="sm" /> Delete</button>
 				{/if}
 			{/if}
 		</aside>

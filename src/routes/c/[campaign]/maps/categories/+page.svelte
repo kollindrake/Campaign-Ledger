@@ -41,7 +41,7 @@
 			</div>
 		</fieldset>
 		<div class="actions">
-			<button class="btn small primary"><Icon name="check" size={16} /> Save</button>
+			<button class="btn small primary"><Icon name="check" size="sm" /> Save</button>
 			<button type="button" class="btn small ghost" onclick={() => ((editing = null), (adding = false))}>Cancel</button>
 		</div>
 	</form>
@@ -51,7 +51,7 @@
 	<p class="kicker"><a href="{base}/maps">Maps</a></p>
 	<div class="head">
 		<h1>Marker categories</h1>
-		{#if !adding}<button class="btn primary" onclick={() => (adding = true)}><Icon name="plus" size={18} /> New category</button>{/if}
+		{#if !adding}<button class="btn primary" onclick={() => (adding = true)}><Icon name="plus" size="md" /> New category</button>{/if}
 	</div>
 	<p class="lede">Categories give markers their default icon and colour, and appear in every map’s legend and filters. They are shared by all maps.</p>
 	{#if form?.done}<p class="notice" role="status">{form.done}</p>{/if}
@@ -75,13 +75,13 @@
 						<div class="cat-actions">
 							<form method="POST" action="?/move" use:enhance>
 								<input type="hidden" name="id" value={c.id} />
-								<button class="icon-only" name="dir" value="up" aria-label="Move {c.name} up" disabled={i === 0}><Icon name="up" size={18} /></button>
-								<button class="icon-only" name="dir" value="down" aria-label="Move {c.name} down" disabled={i === data.categories.length - 1}><Icon name="down" size={18} /></button>
+								<button class="icon-only" name="dir" value="up" aria-label="Move {c.name} up" disabled={i === 0}><Icon name="chevron-up" size="md" /></button>
+								<button class="icon-only" name="dir" value="down" aria-label="Move {c.name} down" disabled={i === data.categories.length - 1}><Icon name="chevron-down" size="md" /></button>
 							</form>
-							<button class="btn small ghost" onclick={() => (editing = c.id)}><Icon name="edit" size={16} /> Edit</button>
+							<button class="btn small ghost" onclick={() => (editing = c.id)}><Icon name="pencil" size="sm" /> Edit</button>
 							<form method="POST" action="?/delete" use:enhance>
 								<input type="hidden" name="id" value={c.id} />
-								<button class="btn small ghost danger" aria-label="Delete {c.name}"><Icon name="trash" size={16} /> Delete</button>
+								<button class="btn small ghost danger" aria-label="Delete {c.name}"><Icon name="trash-2" size="sm" /> Delete</button>
 							</form>
 						</div>
 					</div>

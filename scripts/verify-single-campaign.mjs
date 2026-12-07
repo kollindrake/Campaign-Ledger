@@ -96,7 +96,7 @@ await check('the move buttons reorder too', async () => {
 
 // archive frees a place, restore is refused while full
 const oddsRow = page.locator('.tree.top > .node').filter({ hasText: 'Odds and ends' }).first();
-await oddsRow.locator('.tools button', { hasText: 'Archive' }).first().click();
+await oddsRow.locator('.tools button[aria-label^="Archive "]').first().click();
 await page.waitForFunction(() => !!document.querySelector('#add-root'));
 await check('archiving frees a top-level place', async () => !!(await page.locator('#add-root').count()));
 await createRoot('Atlas');

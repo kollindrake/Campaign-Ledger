@@ -129,9 +129,9 @@
 								<span class="nm">{p.name || 'Unnamed'}</span>
 								<span class="tp">{PROPERTY_TYPES[p.type].label}{p.visibility === 'gm' ? ' · GM only' : ''}{p.formula ? ` · ${p.formula}` : ''}</span>
 							</button>
-							<button type="button" class="icon-only" aria-label="Move {p.name || 'property'} up" disabled={i === 0} onclick={() => move(i, -1)}><Icon name="up" size={16} /></button>
-							<button type="button" class="icon-only" aria-label="Move {p.name || 'property'} down" disabled={i === kit.props.length - 1} onclick={() => move(i, 1)}><Icon name="down" size={16} /></button>
-							<button type="button" class="icon-only" aria-label="Remove {p.name || 'property'}" onclick={() => remove(i)}><Icon name="trash" size={16} /></button>
+							<button type="button" class="icon-only" aria-label="Move {p.name || 'property'} up" disabled={i === 0} onclick={() => move(i, -1)}><Icon name="chevron-up" size="sm" /></button>
+							<button type="button" class="icon-only" aria-label="Move {p.name || 'property'} down" disabled={i === kit.props.length - 1} onclick={() => move(i, 1)}><Icon name="chevron-down" size="sm" /></button>
+							<button type="button" class="icon-only" aria-label="Remove {p.name || 'property'}" onclick={() => remove(i)}><Icon name="trash-2" size="sm" /></button>
 						</div>
 						{#if open === i}
 							<div class="def-body">
@@ -142,8 +142,8 @@
 				{/each}
 			</ol>
 			<div class="actions">
-				<button type="button" class="btn small" onclick={() => add('number')}><Icon name="plus" size={16} /> Property</button>
-				<button type="button" class="btn small" onclick={() => add('section')}><Icon name="plus" size={16} /> Section heading</button>
+				<button type="button" class="btn small" onclick={() => add('number')}><Icon name="plus" size="sm" /> Property</button>
+				<button type="button" class="btn small" onclick={() => add('section')}><Icon name="plus" size="sm" /> Section heading</button>
 			</div>
 		</fieldset>
 
@@ -178,7 +178,7 @@
 				</ul>
 				{#each picked.filter((id) => !shown.some((e) => e.id === id)) as id}<input type="hidden" name="ids" value={id} />{/each}
 				<label class="check"><input type="checkbox" name="replace" /> Replace values on properties that already exist</label>
-				<button class="btn" disabled={!picked.length}><Icon name="kit" size={18} /> Apply to {picked.length} {picked.length === 1 ? 'entry' : 'entries'}</button>
+				<button class="btn" disabled={!picked.length}><Icon name="layers" size="md" /> Apply to {picked.length} {picked.length === 1 ? 'entry' : 'entries'}</button>
 				{#if form?.applyError}<p class="form-error" role="alert">{form.applyError}</p>{/if}
 				{#if form?.applied}
 					<p role="status" class="ok">
@@ -196,7 +196,7 @@
 						<button type="button" class="btn ghost" onclick={() => (confirmDelete = false)}>Keep it</button>
 					</form>
 				{:else}
-					<button type="button" class="btn danger" onclick={() => (confirmDelete = true)}><Icon name="trash" size={18} /> Delete kit</button>
+					<button type="button" class="btn danger" onclick={() => (confirmDelete = true)}><Icon name="trash-2" size="md" /> Delete kit</button>
 				{/if}
 			</div>
 		</aside>

@@ -28,7 +28,7 @@ export function configContext(slug: string, viewer: User) {
 
 /**
  * The campaign's knowledge base (page templates, relationship types) from a
- * Configuration page: a campaign member first (404 otherwise), then the
+ * Campaign Settings page: a campaign member first (404 otherwise), then the
  * world's own check (its Game Masters and Assistant Game Masters).
  */
 export function worldConfigContext(slug: string, viewer: User) {

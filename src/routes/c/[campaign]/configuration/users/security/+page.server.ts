@@ -11,7 +11,7 @@ import { revokeSessions } from '#lib/server/auth/sessions';
 import { RULES } from '#lib/server/auth/throttle';
 import { confirmIdentity, needsPassword } from '#lib/server/auth/signin';
 
-// Configuration → User Management → Security. Campaign Owner only
+// Campaign Settings → User Management → Security. Campaign Owner only
 // (security.manage): only the Campaign Owner. Two-factor requirements by role, session limits, link
 // lifetimes and audit retention. Saving asks for the Game Master's password
 // (unless confirmed in the last ten minutes) and is written to the audit log.

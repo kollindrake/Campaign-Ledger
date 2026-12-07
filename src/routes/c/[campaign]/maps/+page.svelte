@@ -41,11 +41,11 @@
 		</div>
 		{#if data.canManage}
 			<div class="card-actions">
-				<a class="btn small ghost" href="{base}/maps/{m.id}/edit"><Icon name="settings" size={16} /> Settings</a>
+				<a class="btn small ghost" href="{base}/maps/{m.id}/edit"><Icon name="settings" size="sm" /> Settings</a>
 				{#if !m.isDefault}
 					<form method="POST" action="?/setDefault" use:enhance>
 						<input type="hidden" name="id" value={m.id} />
-						<button class="btn small ghost"><Icon name="star" size={16} /> Make default</button>
+						<button class="btn small ghost"><Icon name="star" size="sm" /> Make default</button>
 					</form>
 				{/if}
 			</div>
@@ -73,8 +73,8 @@
 		<h1>Maps</h1>
 		{#if data.canManage}
 			<div class="head-actions">
-				<a class="btn" href="{base}/maps/categories"><Icon name="list" size={18} /> Marker categories</a>
-				<a class="btn primary" href="{base}/maps/new"><Icon name="plus" size={18} /> New map</a>
+				<a class="btn" href="{base}/maps/categories"><Icon name="list" size="md" /> Marker categories</a>
+				<a class="btn primary" href="{base}/maps/new"><Icon name="plus" size="md" /> New map</a>
 			</div>
 		{/if}
 	</div>
@@ -89,7 +89,7 @@
 			<span class="featured-text">
 				<span class="kicker">Default map</span>
 				<strong>{defaultMap.name}</strong>
-				<span class="open">Open map <Icon name="chevron" size={16} /></span>
+				<span class="open">Open map <Icon name="chevron-right" size="sm" /></span>
 			</span>
 		</a>
 	{/if}
@@ -105,7 +105,7 @@
 
 	{#if data.canManage}
 		<details class="manage panel">
-			<summary><Icon name="list" size={18} /> Map categories</summary>
+			<summary><Icon name="list" size="md" /> Map categories</summary>
 			<p class="hint">Group maps into nested categories, such as continents, regions and cities. Deleting a category moves its maps up a level.</p>
 			{#if data.folders.length}
 				<ul class="folder-list">
@@ -126,10 +126,10 @@
 								</form>
 							{:else}
 								<span class="folder-name">{folderPath(f)}</span>
-								<button class="btn small ghost" onclick={() => (editing = f.id)}><Icon name="edit" size={16} /> Edit</button>
+								<button class="btn small ghost" onclick={() => (editing = f.id)}><Icon name="pencil" size="sm" /> Edit</button>
 								<form method="POST" action="?/deleteFolder" use:enhance>
 									<input type="hidden" name="id" value={f.id} />
-									<button class="btn small ghost danger"><Icon name="trash" size={16} /> Delete</button>
+									<button class="btn small ghost danger"><Icon name="trash-2" size="sm" /> Delete</button>
 								</form>
 							{/if}
 						</li>
@@ -144,20 +144,20 @@
 					<option value="">Top level</option>
 					{#each data.folders as p (p.id)}<option value={p.id}>{folderPath(p)}</option>{/each}
 				</select>
-				<button class="btn small"><Icon name="plus" size={16} /> Add category</button>
+				<button class="btn small"><Icon name="plus" size="sm" /> Add category</button>
 			</form>
 		</details>
 
 		{#if archived.length}
 			<details class="manage panel">
-				<summary><Icon name="bag" size={18} /> Archived maps ({archived.length})</summary>
+				<summary><Icon name="backpack" size="md" /> Archived maps ({archived.length})</summary>
 				<p class="hint">Archived maps are hidden from players. Open one's settings to restore or delete it.</p>
 				<ul class="grid">{#each archived as m (m.id)}{@render card(m)}{/each}</ul>
 			</details>
 		{/if}
 
 		{#if data.canConfigure}
-			<p class="hint">Who may create and edit maps is set in <a href="{base}/configuration/users/permissions">Configuration → User Management → Permissions</a>.</p>
+			<p class="hint">Who may create and edit maps is set in <a href="{base}/configuration/users/permissions">Campaign Settings → User Management → Permissions</a>.</p>
 		{/if}
 	{/if}
 </div>

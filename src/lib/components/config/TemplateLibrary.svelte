@@ -98,10 +98,10 @@
 
 {#if canManage}
 	<div class="bar">
-		<a class="btn primary" href={newHref}><Icon name="plus" size={16} /> New {noun.one}</a>
+		<a class="btn primary" href={newHref}><Icon name="plus" size="sm" /> New {noun.one}</a>
 		<form method="POST" action="?/import" enctype="multipart/form-data" bind:this={importForm} use:enhance>
 			<label class="btn">
-				<Icon name="up" size={16} /> Import
+				<Icon name="chevron-up" size="sm" /> Import
 				<input
 					bind:this={fileInput}
 					class="visually-hidden"
@@ -112,13 +112,13 @@
 				/>
 			</label>
 		</form>
-		{#if items.length}<a class="btn ghost" href={exportHref} download><Icon name="download" size={16} /> Export all</a>{/if}
+		{#if items.length}<a class="btn ghost" href={exportHref} download><Icon name="download" size="sm" /> Export all</a>{/if}
 	</div>
 {/if}
 
 <div class="toolbar" role="search">
 	<label class="search">
-		<Icon name="search" size={16} />
+		<Icon name="search" size="sm" />
 		<span class="visually-hidden">Search {noun.many}</span>
 		<input type="search" bind:value={q} placeholder="Search {noun.many} and their fields" />
 	</label>
@@ -177,20 +177,20 @@
 						aria-controls="pv-{i.id}"
 						onclick={() => (previewing = previewing === i.id ? null : i.id)}
 					>
-						<Icon name="file" size={15} /> {previewing === i.id ? 'Hide preview' : 'Preview'}
+						<Icon name="file-text" size="sm" /> {previewing === i.id ? 'Hide preview' : 'Preview'}
 					</button>
 					{#if canManage}
-						{#if i.href}<a class="btn ghost small" href={i.href}><Icon name="edit" size={15} /> Edit</a>{/if}
+						{#if i.href}<a class="btn ghost small" href={i.href}><Icon name="pencil" size="sm" /> Edit</a>{/if}
 						<form method="POST" action="?/duplicate" use:enhance>
 							<input type="hidden" name="id" value={i.id} />
-							<button class="btn ghost small"><Icon name="plus" size={15} /> Duplicate</button>
+							<button class="btn ghost small"><Icon name="plus" size="sm" /> Duplicate</button>
 						</form>
 						<form method="POST" action="?/archive" use:enhance>
 							<input type="hidden" name="id" value={i.id} />
 							{#if i.archived}<input type="hidden" name="restore" value="true" />{/if}
-							<button class="btn ghost small"><Icon name={i.archived ? 'refresh' : 'trash'} size={15} /> {i.archived ? 'Restore' : 'Archive'}</button>
+							<button class="btn ghost small"><Icon name={i.archived ? 'refresh-cw' : 'trash-2'} size="sm" /> {i.archived ? 'Restore' : 'Archive'}</button>
 						</form>
-						<a class="btn ghost small" href="{exportHref}?id={i.id}" download><Icon name="download" size={15} /> Export</a>
+						<a class="btn ghost small" href="{exportHref}?id={i.id}" download><Icon name="download" size="sm" /> Export</a>
 					{/if}
 				</div>
 				{#if previewing === i.id}

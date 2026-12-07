@@ -5,7 +5,7 @@ import { campaignContext } from '#lib/server/context';
 import { can, CAPABILITY_LABEL, capabilitiesOf, ROLE_LABEL, ROLES, systemRoleOf } from '#lib/server/auth/permissions';
 import type { Capability } from '#lib/server/auth/permissions';
 
-// Configuration → User Management → Permissions. Game Masters only (users.manage).
+// Campaign Settings → User Management → Permissions. Game Masters only (users.manage).
 // Read-only for now: it shows what each role may do, straight from the
 // capability table in #lib/server/auth/permissions. Per-user, directory and
 // page grants come with the permission engine; roles are assigned under Accounts.

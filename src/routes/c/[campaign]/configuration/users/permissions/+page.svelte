@@ -4,7 +4,7 @@
 	let { data, form } = $props();
 </script>
 
-<svelte:head><title>Permissions · Configuration · {data.campaign.name}</title></svelte:head>
+<svelte:head><title>Permissions · Campaign Settings · {data.campaign.name}</title></svelte:head>
 
 <div class="page">
 	<p class="kicker">User Management</p>
@@ -31,7 +31,7 @@
 						{#each data.roles as r (r.id)}
 							<td class="mark">
 								{#if r.grants.includes(c.id)}
-									<span class="yes"><Icon name="check" size={18} label="Allowed for {r.label}" /></span>
+									<span class="yes"><Icon name="check" size="md" label="Allowed for {r.label}" /></span>
 								{:else}
 									<span class="no" aria-label="Not allowed for {r.label}">–</span>
 								{/if}
@@ -44,7 +44,7 @@
 	</div>
 
 	<section class="card maps" aria-labelledby="maps-h">
-		<h2 id="maps-h"><Icon name="map" size={18} /> Maps</h2>
+		<h2 id="maps-h"><Icon name="map" size="md" /> Maps</h2>
 		<form method="POST" action="?/maps" use:enhance={() => async ({ update }) => update({ reset: false })}>
 			<label class="check">
 				<input type="checkbox" name="assistantsManage" checked={data.maps.assistantsManage} disabled={!data.maps.canChange} />

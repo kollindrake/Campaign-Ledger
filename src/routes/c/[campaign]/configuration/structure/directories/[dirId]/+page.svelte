@@ -1,14 +1,17 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import Icon from '#lib/components/Icon.svelte';
+	import IconPicker from '#lib/components/IconPicker.svelte';
 	import MarkdownEditor from '#lib/components/markdown/MarkdownEditor.svelte';
 	let { data, form } = $props();
 	const d = $derived(data.dir);
 	const slug = $derived(data.campaign.slug);
 	const manager = $derived(`/c/${slug}/configuration/structure/directories`);
 	let landing = $state('');
+	let pickColor = $state<string | null>(null);
 	$effect.pre(() => {
 		landing = data.dir.landing;
+		pickColor = data.dir.color;
 	});
 	const keep = () => async ({ update }: { update: (o?: { reset?: boolean }) => Promise<void> }) => update({ reset: false });
 </script>
@@ -21,11 +24,11 @@
 		{#each data.path as p (p.id)}<span aria-hidden="true">›</span><a href="{manager}/{p.id}">{p.name}</a>{/each}
 	</nav>
 	<div class="head">
-		<h1 style:--dir-color={d.color}><span class="icon"><Icon name={d.icon} size={28} /></span> {d.name}</h1>
+		<h1 style:--dir-color={d.color}><span class="icon"><Icon name={d.icon} size="lg" /></span> {d.name}</h1>
 		{#if d.archived}<span class="chip">Archived</span>{/if}
 		{#if d.visibility === 'gm'}<span class="chip gm">GM only</span>{/if}
-		<a class="btn ghost" href="/c/{slug}/w/{d.slug}"><Icon name="book" size={16} /> Open landing page</a>
-		<a class="btn ghost" href="/c/{slug}/new?directory={d.id}"><Icon name="plus" size={16} /> New entry here</a>
+		<a class="btn ghost" href="/c/{slug}/w/{d.slug}"><Icon name="book-open" size="sm" /> Open landing page</a>
+		<a class="btn ghost" href="/c/{slug}/new?directory={d.id}"><Icon name="file-plus" size="sm" /> New entry here</a>
 	</div>
 	{#if form?.error}<p class="form-error" role="alert">{form.error}</p>{/if}
 	{#if form?.saved}<p class="ok" role="status">{form.saved}</p>{/if}
@@ -44,11 +47,11 @@
 				<div class="row">
 					<div class="field">
 						<label for="d-icon">Icon</label>
-						<select id="d-icon" name="icon">{#each data.icons as i (i)}<option value={i} selected={i === d.icon}>{i}</option>{/each}</select>
+						<IconPicker id="d-icon" value={d.icon} color={pickColor} />
 					</div>
 					<div class="field">
 						<label for="d-color">Colour</label>
-						<input id="d-color" name="color" type="color" value={d.color ?? '#7d7466'} />
+						<input id="d-color" name="color" type="color" value={d.color ?? '#7d7466'} oninput={(e) => (pickColor = e.currentTarget.value)} />
 					</div>
 				</div>
 				<fieldset>
@@ -126,7 +129,7 @@
 				<h2 id="in-h">Inside</h2>
 				{#if data.subdirectories.length}
 					<ul class="list">
-						{#each data.subdirectories as s (s.id)}<li><Icon name="list" size={15} /> <a href="{manager}/{s.id}">{s.name}</a>{#if s.archived}<span class="chip">Archived</span>{/if}</li>{/each}
+						{#each data.subdirectories as s (s.id)}<li><Icon name="list" size="sm" /> <a href="{manager}/{s.id}">{s.name}</a>{#if s.archived}<span class="chip">Archived</span>{/if}</li>{/each}
 					</ul>
 				{/if}
 				{#if data.entries.length}

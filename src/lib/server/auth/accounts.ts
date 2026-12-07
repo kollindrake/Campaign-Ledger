@@ -152,7 +152,7 @@ export function audit(data: LedgerData, e: { actor: User | null; action: string;
 	};
 	data.auditLog.push(row);
 	if (data.auditLog.length > AUDIT_KEEP) data.auditLog.splice(0, data.auditLog.length - AUDIT_KEEP);
-	// retention (Configuration → User Management → Security): events are in time order
+	// retention (Campaign Settings → User Management → Security): events are in time order
 	const cutoff = new Date(Date.now() - securityPolicy(data).auditRetentionDays * 86_400_000).toISOString();
 	if (data.auditLog[0] && data.auditLog[0].at < cutoff) {
 		const keepFrom = data.auditLog.findIndex((a) => a.at >= cutoff);

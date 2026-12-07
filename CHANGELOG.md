@@ -4,6 +4,13 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Changed: Campaign Settings, tooltips and Lucide icons
+No data version or schema migration. Routes are unchanged (`/c/:slug/configuration/...`).
+- **Configuration is now Campaign Settings** in the sidebar, page headings, tab titles, breadcrumbs and docs, still with the gear icon. Its General tab "Campaign Settings" is now **Campaign Details**, so the two names don't clash.
+- **Tooltips everywhere**: one shared tooltip (`TooltipHost`, mounted in the root layout) shows on hover after a short delay and on keyboard focus for every control with `data-tip`, a `title`, or an `aria-label` on an icon-only button or link. It sits in the top layer (never clipped by dialogs or scroll areas), flips and stays inside the window, uses the theme's ink and surface colours, hides on Escape, and links extra text to the control with `aria-describedby`. Directory Manager controls have their own wording (drag, move up and down, add child, rename, settings, archive, restore, delete) and disabled ones say why.
+- **Lucide icons** (`lucide` package) replace the hand-drawn set, through one registry, `src/lib/icons/registry.ts`, and the existing `<Icon>` component (sizes `sm` 16, `md` 18, `nav` 20, `lg` 24; stroke 1.75; colour from the surrounding text). Map markers use the same registry. Older icon names stored on directories, timeline markers, properties and map markers keep working through aliases.
+- **Directory icon picker**: a searchable visual picker over all ~2,180 Lucide icons (name and keyword search, keyboard navigation, current icon highlighted, directory colour on the previews) replaces the text dropdown. Only the icons the app uses are in the main bundle; the full set and the search catalog load when needed. Regenerate the catalog with `scripts/icon-catalog.mjs` after upgrading `lucide`.
+
 ### Changed: plug-and-play Docker install
 No data version or schema migration. See DEPLOYMENT.md.
 - **One stack, no settings needed**: `compose.yml` (published image) and the new `compose.test.yml` (`dev` image, for trying it out) run the app and PostgreSQL on Compose's default network, with no external network, fixed container names, static addresses or database host port. Volume names come from the stack name, so several installs can run side by side (change `LEDGER_PORT`).

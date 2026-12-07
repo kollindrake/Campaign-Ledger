@@ -79,7 +79,7 @@
 	</div>
 	<div class="text">
 		{#if logoUrl}<img class="logo" src={logoUrl} alt="" />{/if}
-		{#if date}<p class="date"><Icon name="calendar" size={16} /> {date}</p>{/if}
+		{#if date}<p class="date"><Icon name="calendar-days" size="sm" /> {date}</p>{/if}
 		<h1 id="campaign-title" class="ledger-banner-title">{name}</h1>
 		{#if subtitle}<p class="ledger-banner-tagline subtitle">{subtitle}</p>{/if}
 		{#if author}<p class="author">{author}</p>{/if}
@@ -88,7 +88,7 @@
 			<div class="buttons">
 				{#each buttons as b (b.href + b.label)}
 					<a class="btn {b.style === 'primary' ? 'primary' : 'on-image'}" href={b.href} rel={b.external ? 'noopener noreferrer' : undefined} target={b.external ? '_blank' : undefined}>
-						<Icon name={b.icon} size={18} />{b.label}{#if b.external}<span class="visually-hidden"> (opens in a new tab)</span>{/if}
+						<Icon name={b.icon} size="md" />{b.label}{#if b.external}<span class="visually-hidden"> (opens in a new tab)</span>{/if}
 					</a>
 				{/each}
 			</div>

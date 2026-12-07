@@ -37,7 +37,7 @@
 {:else if v.type === 'campaignHeader'}
 	<header class="ledger-home-header head-{v.align}">
 		{#if v.showLogo && logoUrl}<img class="logo" src={logoUrl} alt="" />{/if}
-		{#if v.date}<p class="kicker"><Icon name="calendar" size={14} /> {v.date}</p>{/if}
+		{#if v.date}<p class="kicker"><Icon name="calendar-days" size="sm" /> {v.date}</p>{/if}
 		<h1 id="campaign-title">{v.name}</h1>
 		{#if v.subtitle}<p class="subtitle">{v.subtitle}</p>{/if}
 		{#if v.author}<p class="author">{v.author}</p>{/if}
@@ -114,7 +114,7 @@
 	<div class="random">
 		{#if v.preview}<EntryCard card={v.preview} variant="compact" />{/if}
 		{#if v.pool}
-			<a class="btn primary" href={v.href} data-sveltekit-preload-data="off" data-sveltekit-reload><Icon name="dice" size={18} />{v.label}</a>
+			<a class="btn primary" href={v.href} data-sveltekit-preload-data="off" data-sveltekit-reload><Icon name="dices" size="md" />{v.label}</a>
 			<p class="hint">From {v.pool} entr{v.pool === 1 ? 'y' : 'ies'} you can see.</p>
 		{:else}
 			<p class="empty">No entries match yet.</p>
@@ -257,7 +257,7 @@
 			{#each v.links as l (l.href + l.label)}
 				<li>
 					<a class={v.style === 'buttons' ? `btn ${l.style === 'primary' ? 'primary' : ''}` : 'ql'} href={l.href} rel={l.external ? 'noopener noreferrer' : undefined} target={l.external ? '_blank' : undefined}>
-						<Icon name={l.icon} size={18} /><span>{l.label}</span>{#if l.external}<span class="visually-hidden"> (opens in a new tab)</span>{/if}
+						<Icon name={l.icon} size="md" /><span>{l.label}</span>{#if l.external}<span class="visually-hidden"> (opens in a new tab)</span>{/if}
 					</a>
 				</li>
 			{/each}
