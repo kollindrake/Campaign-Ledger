@@ -1,0 +1,118 @@
+{
+  "base": "http://127.0.0.1:3201",
+  "project": "clb-10000-short",
+  "startedAt": "2026-12-09T17:25:11.842Z",
+  "n": 30,
+  "reads": {},
+  "writes": {
+    "text_save": {
+      "entry": "gen-200",
+      "ms": {
+        "n": 10,
+        "median": 785,
+        "p95": 851.2,
+        "min": 671.7,
+        "max": 851.2
+      },
+      "rowOpsTotal": {
+        "revisions": {
+          "ins": 1,
+          "upd": 9,
+          "del": 0
+        },
+        "entries": {
+          "ins": 0,
+          "upd": 10,
+          "del": 0
+        }
+      },
+      "saves": 10
+    },
+    "health_idle": {
+      "n": 100,
+      "median": 1.4,
+      "p95": 2.1,
+      "min": 0.9,
+      "max": 3.7
+    },
+    "health_during_saves": {
+      "n": 100,
+      "median": 658.5,
+      "p95": 790.3,
+      "min": 6,
+      "max": 887.1,
+      "saves": 100
+    },
+    "revision_cap_save": {
+      "entry": "gen-cap-0",
+      "ms": 897.1,
+      "rowOps": {
+        "revisions": {
+          "ins": 1,
+          "upd": 300,
+          "del": 1
+        },
+        "entries": {
+          "ins": 0,
+          "upd": 1,
+          "del": 0
+        }
+      }
+    },
+    "create_entry": {
+      "ms": {
+        "n": 5,
+        "median": 733.3,
+        "p95": 837.2,
+        "min": 643.7,
+        "max": 837.2
+      },
+      "rowOpsTotal": {
+        "entries": {
+          "ins": 5,
+          "upd": 0,
+          "del": 0
+        }
+      },
+      "creates": 5
+    },
+    "signin": {
+      "passwordStepMs": {
+        "n": 3,
+        "median": 44.4,
+        "p95": 139.6,
+        "min": 40.9,
+        "max": 139.6
+      },
+      "totpStepMs": {
+        "n": 3,
+        "median": 2099.3,
+        "p95": 2190.6,
+        "min": 1909,
+        "max": 2190.6
+      },
+      "rowOpsFirst": {
+        "user_mfa": {
+          "ins": 0,
+          "upd": 1,
+          "del": 0
+        },
+        "audit_log": {
+          "ins": 1,
+          "upd": 0,
+          "del": 0
+        },
+        "users": {
+          "ins": 0,
+          "upd": 1,
+          "del": 0
+        },
+        "auth_sessions": {
+          "ins": 1,
+          "upd": 0,
+          "del": 0
+        }
+      }
+    }
+  }
+}
