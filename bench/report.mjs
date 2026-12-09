@@ -12,7 +12,9 @@ const json = (d, f) => {
 	const t = read(d, f);
 	return t ? JSON.parse(t) : null;
 };
-const sizes = [...new Set(dirs.flatMap((d) => fs.readdirSync(d).filter((f) => /^\d+-full\.json$/.test(f)).map((f) => Number(f.split('-')[0]))))].sort((a, b) => a - b);
+// sizes the last run measured (a comparison is about it), or every size for a single run
+const sizesIn = (d) => fs.readdirSync(d).filter((f) => /^\d+-full\.json$/.test(f)).map((f) => Number(f.split('-')[0]));
+const sizes = [...new Set(sizesIn(dirs.at(-1)))].sort((a, b) => a - b);
 const fmt = (x) => (x === null || x === undefined ? '–' : x >= 100 ? String(Math.round(x)) : String(x));
 const kb = (b) => (b === undefined ? '–' : b >= 1e6 ? `${(b / 1e6).toFixed(2)} MB` : `${Math.round(b / 1000)} KB`);
 const change = (a, b) => (a && b ? `${b < a ? '−' : '+'}${Math.abs(Math.round((1 - b / a) * -100))}%` : '–');
