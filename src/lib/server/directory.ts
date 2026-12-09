@@ -15,7 +15,7 @@ import { KINDS, type IconName } from '#lib/nav';
 import type { Campaign, Directory, DirectoryCategory, Entry, EntryKind, LedgerData, User, WorldDirectory } from '#lib/types';
 import { directoryRestricted, roleIn, visibleEntries } from './access';
 import { directoryPath, directoryTreeOf, sortByName, type DirNode } from './directories';
-import { mutate } from './store';
+import { generation, mutate } from './store';
 
 /** Icons a directory can have. */
 /** Kinds with their own sidebar groups (Time, Sessions): listed in the World only when filed in a directory. */
@@ -58,8 +58,26 @@ const toNode = (n: DirNode): DirectoryNode => ({
 	children: n.children.map(toNode)
 });
 
+// The tree for one list of visible entries, shared by the calls a request
+// makes with that same list (a directory page asks for its own branch and
+// for the whole tree). Keyed by the list itself, so a new request (with its
+// own list) or another viewer never sees it; the generation check covers a
+// change to the ledger in between. Callers copy the nodes, never edit them.
+const trees = new WeakMap<Entry[], { gen: number; data: LedgerData; key: string; result: ReturnType<typeof directoryTreeOf> }>();
+
+function sharedTree(data: LedgerData, viewer: User, campaign: Campaign, visible: Entry[]) {
+	const gm = isGmIn(campaign, viewer);
+	const key = `${campaign.worldId}\u0000${gm}`;
+	const gen = generation();
+	const hit = trees.get(visible);
+	if (hit && hit.gen === gen && hit.data === data && hit.key === key) return hit.result;
+	const result = directoryTreeOf(data, campaign.worldId, visible, { gm });
+	trees.set(visible, { gen, data, key, result });
+	return result;
+}
+
 function folderTree(data: LedgerData, viewer: User, campaign: Campaign, visible: Entry[]): DirNode[] {
-	return directoryTreeOf(data, campaign.worldId, visible, { gm: isGmIn(campaign, viewer) }).tree;
+	return sharedTree(data, viewer, campaign, visible).tree;
 }
 
 function findNode(nodes: DirNode[], id: string): DirNode | null {
@@ -99,7 +117,10 @@ export interface SidebarFolder {
 	color: string | null;
 	gmOnly: boolean;
 	children: SidebarFolder[];
+	/** empty in the skeleton the layout sends: sidebarEntries() gives them when the folder is opened */
 	entries: SidebarEntry[];
+	/** entries filed directly here that this viewer may open */
+	count: number;
 }
 
 /**
@@ -107,9 +128,14 @@ export interface SidebarFolder {
  * to Z. Only what the viewer may open. Unfiled entries sit at the World root,
  * except kinds that have their own sidebar group.
  */
-export function sidebarTree(data: LedgerData, viewer: User, campaign: Campaign, visible = visibleEntries(data, viewer, campaign)): { folders: SidebarFolder[]; loose: SidebarEntry[] } {
-	const { tree, loose } = directoryTreeOf(data, campaign.worldId, visible, { gm: isGmIn(campaign, viewer) });
-	const entry = (p: DirNode['pages'][number]): SidebarEntry => ({ id: p.id, name: p.name, icon: KINDS[p.kind].icon, gmOnly: p.gmOnly });
+export function sidebarTree(
+	data: LedgerData,
+	viewer: User,
+	campaign: Campaign,
+	visible = visibleEntries(data, viewer, campaign),
+	opts: { skeleton?: boolean } = {}
+): { folders: SidebarFolder[]; loose: SidebarEntry[] } {
+	const { tree, loose } = sharedTree(data, viewer, campaign, visible);
 	const folder = (n: DirNode): SidebarFolder => ({
 		id: n.id,
 		slug: n.slug,
@@ -118,9 +144,33 @@ export function sidebarTree(data: LedgerData, viewer: User, campaign: Campaign, 
 		color: n.color,
 		gmOnly: n.gmOnly || n.inherited,
 		children: n.children.map(folder),
-		entries: n.pages.map(entry)
+		entries: opts.skeleton ? [] : n.pages.map(sidebarEntry),
+		count: n.pages.length
 	});
-	return { folders: tree.map(folder), loose: loose.filter((p) => !OWN_GROUP_KINDS.includes(p.kind)).map(entry) };
+	return { folders: tree.map(folder), loose: loose.filter((p) => !OWN_GROUP_KINDS.includes(p.kind)).map(sidebarEntry) };
+}
+
+const sidebarEntry = (p: DirNode['pages'][number]): SidebarEntry => ({ id: p.id, name: p.name, icon: KINDS[p.kind].icon, gmOnly: p.gmOnly });
+
+/** At most this many folders' entries per request (the sidebar asks for the ones open). */
+export const SIDEBAR_FOLDERS_MAX = 64;
+
+/**
+ * The entries of some sidebar folders, exactly as the full sidebar tree would
+ * list them (same visibility, same order). Folders this viewer can't see in
+ * the sidebar are left out, as if they didn't exist.
+ */
+export function sidebarEntries(data: LedgerData, viewer: User, campaign: Campaign, ids: string[], visible = visibleEntries(data, viewer, campaign)): Record<string, SidebarEntry[]> {
+	const want = new Set(ids.slice(0, SIDEBAR_FOLDERS_MAX));
+	const out: Record<string, SidebarEntry[]> = {};
+	const walk = (nodes: DirNode[]) => {
+		for (const n of nodes) {
+			if (want.has(n.id)) out[n.id] = n.pages.map(sidebarEntry);
+			walk(n.children);
+		}
+	};
+	walk(sharedTree(data, viewer, campaign, visible).tree);
+	return out;
 }
 
 // ---------- the directory selector ----------

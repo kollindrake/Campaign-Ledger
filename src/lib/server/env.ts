@@ -100,6 +100,11 @@ export const setupEnabled = (env: Env = process.env) => truthy(pick(env, 'INITIA
 export const setupVarName = (env: Env = process.env) =>
 	(['INITIAL_SETUP_ENABLED', 'GM_SETUP_ENABLED', 'ADMIN_SETUP_ENABLED'] as const).find((n) => pick(env, n) !== undefined) ?? 'INITIAL_SETUP_ENABLED';
 
+/** LEDGER_VERIFY_WRITES: check every tracked save against a full comparison (slower; troubleshooting). */
+export const verifyWritesSetting = (env: Env = process.env) => truthy(pick(env, 'LEDGER_VERIFY_WRITES'));
+/** LEDGER_WRITE_STATS: log how each save was prepared, its rows and time. */
+export const writeStatsSetting = (env: Env = process.env) => truthy(pick(env, 'LEDGER_WRITE_STATS'));
+
 /** DEMO_MODE (or LEDGER_DEMO): false, true, or the slug of one demo campaign. */
 export const demoSetting = (env: Env = process.env) => pick(env, 'DEMO_MODE', 'LEDGER_DEMO');
 

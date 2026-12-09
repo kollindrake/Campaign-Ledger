@@ -18,6 +18,7 @@
 	import { formatDate } from '#lib/time';
 	import { beforeNavigate, replaceState } from '$app/navigation';
 	import { tick } from 'svelte';
+	import type { PickEntry } from '#lib/components/properties/types';
 
 	let { data, form } = $props();
 	const e = $derived(data.entry);
@@ -60,6 +61,7 @@
 	}
 	async function startWriting() {
 		if (!canWrite || writing) return;
+		needPicks();
 		draft = saved = data.editing?.source ?? '';
 		textStatus = textError = '';
 		writing = true;
@@ -67,6 +69,32 @@
 		await tick();
 		document.getElementById('entry-md')?.focus();
 	}
+	// The entries the GM's editors offer (links, relation-type properties,
+	// reminders, timeline elements) are not sent with the page: they load on
+	// the GM's first interaction with it (pick.json), and again after a change.
+	let picks = $state<PickEntry[] | null>(null);
+	let picksFor: unknown = null;
+	let picksLoading = false;
+	function needPicks() {
+		if (!data.editing || picks || picksLoading) return;
+		const forData = data.editing;
+		picksLoading = true;
+		fetch(`/c/${data.campaign.slug}/pick.json`)
+			.then((r) => (r.ok ? r.json() : { entries: [] }))
+			.then((j: { entries: PickEntry[] }) => {
+				if (picksFor === forData) picks = j.entries;
+			})
+			.catch(() => {})
+			.finally(() => (picksLoading = false));
+	}
+	$effect(() => {
+		if (picksFor === data.editing) return;
+		picksFor = data.editing;
+		picks = null;
+		if (writing || addingReminder) needPicks();
+	});
+	const tools = $derived(data.editing ? { ...data.editing, entries: picks ?? [] } : null);
+
 	function stopWriting(force = false) {
 		if (dirty && !force) {
 			leaving = 'read';
@@ -107,7 +135,7 @@
 	{/if}
 </nav>
 
-<article class="entry" class:big class:portrait={isPortrait}>
+<article class="entry" class:big class:portrait={isPortrait} onpointerdown={e.isGm ? needPicks : undefined} onfocusin={e.isGm ? needPicks : undefined}>
 	<header class="head">
 		{#if e.ref.image}
 			<Art art={e.ref.image} label={isPortrait ? `Portrait of ${e.ref.name}` : ''} class="hero {isPortrait ? 'hero-portrait' : big ? 'hero-scene' : 'hero-emblem'}" />
@@ -255,7 +283,7 @@
 						};
 					}}
 				>
-					<MarkdownEditor id="entry-md" name="body" bind:value={draft} entries={data.editing.entries} slug={data.campaign.slug} uploadAction="?/upload" label="Text of {e.ref.name}" onsave={() => save('stay')} />
+					<MarkdownEditor id="entry-md" name="body" bind:value={draft} entries={tools?.entries ?? []} slug={data.campaign.slug} uploadAction="?/upload" label="Text of {e.ref.name}" onsave={() => save('stay')} />
 					{#if textError}<p class="form-error" role="alert">{textError}</p>{/if}
 					{#if leaving}
 						<div class="leave panel" role="alertdialog" aria-labelledby="leave-q">
@@ -281,11 +309,11 @@
 			{/if}
 
 			{#if data.calendar}
-				<CalendarView cal={data.calendar} calendarId={e.ref.id} gm={e.isGm} editing={data.editing} form={fm} />
+				<CalendarView cal={data.calendar} calendarId={e.ref.id} gm={e.isGm} editing={tools} form={fm} />
 			{/if}
 
 			{#if data.properties.count || data.properties.canConfigure || data.properties.groups.length}
-				<PropertiesPanel props={data.properties} entries={data.editing?.entries ?? []} kits={data.editing?.kits ?? []} formError={(fm?.propError as string) ?? null} />
+				<PropertiesPanel props={data.properties} entries={tools?.entries ?? []} kits={data.editing?.kits ?? []} formError={(fm?.propError as string) ?? null} />
 			{/if}
 
 			{#if e.gmNote}
@@ -389,13 +417,13 @@
 		</div>
 	</div>
 	{#if data.timeline}
-		<TimelineView tl={data.timeline} editing={data.editing} error={(fm?.tlError as string) ?? null} />
+		<TimelineView tl={data.timeline} editing={tools} error={(fm?.tlError as string) ?? null} />
 	{/if}
 </article>
 
 {#if addingReminder && data.editing}
 	<Modal open={addingReminder} title="Add a reminder about {e.ref.name}" onClose={() => (addingReminder = false)}>
-		<ReminderForm calendars={data.editing.calendars} entries={data.editing.entries} entryId={e.ref.id} error={(fm?.reminderError as string) ?? null} onDone={() => (addingReminder = false)} />
+		<ReminderForm calendars={data.editing.calendars} entries={tools?.entries ?? []} entryId={e.ref.id} error={(fm?.reminderError as string) ?? null} onDone={() => (addingReminder = false)} />
 	</Modal>
 {/if}
 

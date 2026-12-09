@@ -86,7 +86,7 @@ The script makes its own database in `.ledger/postgres` on port **5433**, so it 
 | `npm run host:share` | Makes port 3000 public in a codespace. |
 | `npm run host:backup` | Writes a backup to `.ledger/backups/`. |
 | `bash scripts/codespace.sh restore FILE` | Replaces the campaign with a backup (asks first). |
-| `bash scripts/codespace.sh ledger ARGS` | The operations CLI: `status`, `migrate`, `export-json FILE`, `import-json FILE`, `split-campaign ...`. |
+| `bash scripts/codespace.sh ledger ARGS` | The operations CLI: `status`, `migrate`, `export-json FILE`, `import-json FILE`, `renumber-history`, `split-campaign ...`. |
 
 If the app stops on its own (for example the database went away), the script starts it again after 5 seconds.
 
@@ -134,6 +134,17 @@ It asks first, stops the app, replaces the database, uploads and key, and starts
 ### Rolling back an update
 
 Older versions refuse to start on a newer database (the app never downgrades one). If no migration came in between, check out the old version and `npm run host:restart`. Otherwise restore the backup you made before updating, then run the old version; changes made after the update are lost. `CHANGELOG.md` names every migration.
+
+**Back to a version without stable history positions** (any build before the release that lists "stable audit and history order"): that release added no migration, but older builds expect the audit log and page history numbered 0, 1, 2… with no gaps. Renumber with the current version before you check out the old one. Nothing is lost and the order does not change:
+
+```bash
+npm run host:stop
+bash scripts/codespace.sh ledger renumber-history
+git checkout OLD-VERSION      # for example v0.4.0
+npm run host:start
+```
+
+Rolling forward again needs nothing: the newer build reads either numbering.
 
 ---
 
