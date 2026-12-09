@@ -174,7 +174,14 @@
 						</li>
 					</ul>
 				{:else}
-					<WorldTree tree={worldTree} {base} storageKey="ledger.world.{campaign.id}" idPrefix={inDrawer ? 'd' : 's'} />
+					<WorldTree tree={worldTree} {base} storageKey="ledger.world.{campaign.id}" idPrefix={inDrawer ? 'd' : 's'} gm={role === 'gm'}>
+						{#snippet tools()}
+							<div class="big-buttons">
+								<a class="big" href="{base}/w" aria-current={path === `${base}/w` ? 'page' : undefined} aria-label="World index" data-tip="World index"><Icon name="library" size="lg" /></a>
+								<a class="big" href="{base}/random" aria-label="Random entry" data-tip="Random entry" data-sveltekit-reload><Icon name="dices" size="lg" /></a>
+							</div>
+						{/snippet}
+					</WorldTree>
 					{#if !worldTree.folders.length && !worldTree.loose.length}
 						<p class="world-empty">
 							{#if role === 'gm'}Nothing here yet. Make your first directory in <a href="{base}/configuration/structure/directories">Directory Manager</a>, or <a href="{base}/new">write an entry</a>.{:else}Nothing shared yet.{/if}
@@ -186,7 +193,7 @@
 
 		{#each nav.filter((g) => g.id !== 'sessions') as group (group.id)}{@render navGroup(group)}{/each}
 
-		{#if hasConfig}
+		{#if hasConfig && !inDrawer}
 			<!-- Every setting lives in the Campaign Settings workspace; this is its only sidebar entry. -->
 			<ul class="nav-list config-link">
 				<li>
@@ -198,6 +205,20 @@
 		{/if}
 	</nav>
 
+	{#if inDrawer}
+		<!-- phone drawer footer: quick links and, for the GM, a full-width Create -->
+		<div class="drawer-foot">
+			<div class="foot-icons">
+				<a class="foot-btn" href="{base}/profile/preferences" aria-label="Your preferences" data-tip="Your preferences"><Icon name="sliders-horizontal" size="md" /></a>
+				{#if hasConfig}
+					<a class="foot-btn" href="{base}/configuration" aria-label="Campaign Settings" data-tip="Campaign Settings"><Icon name="settings" size="md" /></a>
+				{/if}
+			</div>
+			{#if role === 'gm'}
+				<a class="create" href="{base}/new"><Icon name="plus" size="md" /><span>Create</span></a>
+			{/if}
+		</div>
+	{/if}
 </div>
 
 <style>
@@ -388,6 +409,73 @@
 	.bookmarks :global(.thumb) {
 		width: 1.4rem !important;
 		height: 1.4rem !important;
+	}
+	.big-buttons {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 0.35rem;
+		margin-bottom: 0.15rem;
+	}
+	.big {
+		display: grid;
+		place-items: center;
+		height: 2.9rem;
+		border-radius: var(--radius-sm);
+		background: var(--surface-2);
+		border: var(--border-w, 1px) solid var(--rule);
+		color: var(--ink-2);
+	}
+	.big:hover {
+		color: var(--ink);
+		border-color: var(--rule-strong);
+		background: var(--surface);
+	}
+	.big[aria-current='page'] {
+		color: var(--accent);
+		border-color: var(--accent);
+	}
+	.drawer-foot {
+		margin-top: auto;
+		display: flex;
+		flex-direction: column;
+		gap: 0.6rem;
+		padding-top: 0.75rem;
+	}
+	.foot-icons {
+		display: flex;
+		gap: 0.25rem;
+	}
+	.foot-btn {
+		display: grid;
+		place-items: center;
+		width: 2.5rem;
+		height: 2.5rem;
+		border: 0;
+		border-radius: var(--radius-sm);
+		background: none;
+		color: var(--ink-3);
+		cursor: pointer;
+	}
+	.foot-btn:hover {
+		background: var(--surface-2);
+		color: var(--ink);
+	}
+	.create {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.4rem;
+		min-height: 2.9rem;
+		border-radius: var(--radius-sm);
+		background: var(--surface-2);
+		border: var(--border-w, 1px) solid var(--rule);
+		color: var(--ink);
+		font-weight: 700;
+		text-decoration: none;
+	}
+	.create:hover {
+		border-color: var(--accent);
+		color: var(--accent);
 	}
 	/* collapsed desktop rail */
 	.rail {

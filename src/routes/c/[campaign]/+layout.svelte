@@ -218,8 +218,13 @@
 		flex-direction: column;
 		border-right: 1px solid var(--rule);
 	}
+	.side-scope > :global(.sidebar) {
+		flex: 1;
+	}
 	.side-scope {
 		flex: 1;
+		display: flex;
+		flex-direction: column;
 		background: var(--sidebar-bg, color-mix(in srgb, var(--surface-2) 55%, var(--paper)));
 		color: var(--ink);
 	}
@@ -331,18 +336,20 @@
 			z-index: 20;
 			display: flex;
 			align-items: center;
-			gap: 0.5rem;
-			padding: 0.4rem 0.6rem;
-			background: color-mix(in srgb, var(--paper) 92%, transparent);
+			gap: 0.25rem;
+			min-height: 3.25rem;
+			padding: 0.25rem 0.4rem;
+			background: color-mix(in srgb, var(--sidebar-bg, var(--surface-2)) 94%, transparent);
 			backdrop-filter: blur(8px);
 			border-bottom: var(--border-w, 1px) solid var(--rule);
 		}
 		.top-name {
 			flex: 1;
 			min-width: 0;
+			padding-left: 0.25rem;
 			font-family: var(--font-display);
 			font-weight: 600;
-			font-size: 1.1rem;
+			font-size: 1.05rem;
 			color: var(--ink);
 			text-decoration: none;
 			overflow: hidden;
@@ -354,10 +361,15 @@
 			place-items: center;
 			width: 2.75rem;
 			height: 2.75rem;
-			border: var(--border-w, 1px) solid var(--rule);
+			border: 0;
 			border-radius: var(--radius-sm);
-			background: var(--surface);
+			background: none;
+			color: var(--ink-2);
 			cursor: pointer;
+		}
+		.top-btn:hover {
+			background: var(--surface-2);
+			color: var(--ink);
 		}
 		main {
 			--main-pad-x: 1rem;
