@@ -1,0 +1,379 @@
+{
+  "base": "http://127.0.0.1:3201",
+  "project": "clb-3000-full",
+  "startedAt": "2026-12-09T19:26:58.038Z",
+  "n": 30,
+  "reads": {
+    "dashboard": {
+      "path": "/c/long-spring",
+      "status": 200,
+      "bytes": 566756,
+      "firstMs": 149.4,
+      "ttfb": {
+        "n": 30,
+        "median": 24.1,
+        "p95": 44.7,
+        "min": 19.1,
+        "max": 52.6
+      },
+      "total": {
+        "n": 30,
+        "median": 25.4,
+        "p95": 47.6,
+        "min": 20.5,
+        "max": 55.1
+      }
+    },
+    "layout_only": {
+      "path": "/c/long-spring/e/gen-123/__data.json?x-sveltekit-invalidated=010",
+      "status": 200,
+      "bytes": 211095,
+      "firstMs": 26.5,
+      "ttfb": {
+        "n": 30,
+        "median": 13.6,
+        "p95": 19,
+        "min": 12.2,
+        "max": 25.6
+      },
+      "total": {
+        "n": 30,
+        "median": 14.1,
+        "p95": 19.7,
+        "min": 12.7,
+        "max": 26.2
+      }
+    },
+    "directory_page": {
+      "path": "/c/long-spring/w/gen-5",
+      "status": 200,
+      "bytes": 756532,
+      "firstMs": 68.8,
+      "ttfb": {
+        "n": 30,
+        "median": 22,
+        "p95": 30.2,
+        "min": 18.2,
+        "max": 30.4
+      },
+      "total": {
+        "n": 30,
+        "median": 23.7,
+        "p95": 33,
+        "min": 20.4,
+        "max": 33
+      }
+    },
+    "directory_nav_page_only": {
+      "path": "/c/long-spring/w/gen-5/__data.json?x-sveltekit-invalidated=001",
+      "status": 200,
+      "bytes": 22198,
+      "firstMs": 5.2,
+      "ttfb": {
+        "n": 30,
+        "median": 4,
+        "p95": 5.3,
+        "min": 3.6,
+        "max": 5.5
+      },
+      "total": {
+        "n": 30,
+        "median": 4.1,
+        "p95": 5.4,
+        "min": 3.7,
+        "max": 5.6
+      }
+    },
+    "world_page": {
+      "path": "/c/long-spring/w",
+      "status": 200,
+      "bytes": 1573043,
+      "firstMs": 47.1,
+      "ttfb": {
+        "n": 30,
+        "median": 37.6,
+        "p95": 55.5,
+        "min": 33.2,
+        "max": 55.8
+      },
+      "total": {
+        "n": 30,
+        "median": 42.1,
+        "p95": 60,
+        "min": 36.2,
+        "max": 60.7
+      }
+    },
+    "entry_page": {
+      "path": "/c/long-spring/e/gen-123",
+      "status": 200,
+      "bytes": 948733,
+      "firstMs": 58.6,
+      "ttfb": {
+        "n": 30,
+        "median": 42.5,
+        "p95": 47.6,
+        "min": 38.9,
+        "max": 53.9
+      },
+      "total": {
+        "n": 30,
+        "median": 44.9,
+        "p95": 50.1,
+        "min": 40.4,
+        "max": 56.9
+      }
+    },
+    "entry_nav_page_only": {
+      "path": "/c/long-spring/e/gen-123/__data.json?x-sveltekit-invalidated=001",
+      "status": 200,
+      "bytes": 211914,
+      "firstMs": 23.4,
+      "ttfb": {
+        "n": 30,
+        "median": 24.5,
+        "p95": 36.6,
+        "min": 20.6,
+        "max": 36.6
+      },
+      "total": {
+        "n": 30,
+        "median": 25.3,
+        "p95": 37.2,
+        "min": 21.1,
+        "max": 37.3
+      }
+    },
+    "editor_page": {
+      "path": "/c/long-spring/e/gen-123/edit",
+      "status": 200,
+      "bytes": 942982,
+      "firstMs": 45.6,
+      "ttfb": {
+        "n": 30,
+        "median": 29.7,
+        "p95": 40.6,
+        "min": 27.6,
+        "max": 63.9
+      },
+      "total": {
+        "n": 30,
+        "median": 32.1,
+        "p95": 42.2,
+        "min": 29.4,
+        "max": 65.6
+      }
+    },
+    "directory_manager": {
+      "path": "/c/long-spring/configuration/structure/directories",
+      "status": 200,
+      "bytes": 1487569,
+      "firstMs": 62.4,
+      "ttfb": {
+        "n": 30,
+        "median": 39.3,
+        "p95": 50.9,
+        "min": 35.3,
+        "max": 51.8
+      },
+      "total": {
+        "n": 30,
+        "median": 43.1,
+        "p95": 54.4,
+        "min": 38.4,
+        "max": 55
+      }
+    },
+    "quick_search_json": {
+      "path": "/c/long-spring/search.json?q=har",
+      "status": 200,
+      "bytes": 7696,
+      "firstMs": 25.5,
+      "ttfb": {
+        "n": 30,
+        "median": 6.4,
+        "p95": 8.9,
+        "min": 4.3,
+        "max": 9.1
+      },
+      "total": {
+        "n": 30,
+        "median": 6.5,
+        "p95": 9,
+        "min": 4.4,
+        "max": 9.2
+      }
+    },
+    "api_health": {
+      "path": "/api/health",
+      "status": 200,
+      "bytes": 15,
+      "firstMs": 3,
+      "ttfb": {
+        "n": 30,
+        "median": 0.9,
+        "p95": 1.1,
+        "min": 0.6,
+        "max": 1.1
+      },
+      "total": {
+        "n": 30,
+        "median": 1,
+        "p95": 1.1,
+        "min": 0.7,
+        "max": 1.2
+      }
+    },
+    "layout_only_player_preview": {
+      "path": "/c/long-spring/e/gen-123/__data.json?x-sveltekit-invalidated=010",
+      "status": 200,
+      "bytes": 163649,
+      "firstMs": 21.1,
+      "ttfb": {
+        "n": 30,
+        "median": 11.7,
+        "p95": 26.6,
+        "min": 10.4,
+        "max": 29.3
+      },
+      "total": {
+        "n": 30,
+        "median": 12.1,
+        "p95": 27,
+        "min": 10.8,
+        "max": 29.8
+      }
+    },
+    "directory_page_player_preview": {
+      "path": "/c/long-spring/w/gen-5",
+      "status": 200,
+      "bytes": 598239,
+      "firstMs": 23.4,
+      "ttfb": {
+        "n": 30,
+        "median": 19.9,
+        "p95": 31.2,
+        "min": 16.5,
+        "max": 31.4
+      },
+      "total": {
+        "n": 30,
+        "median": 20.8,
+        "p95": 32.1,
+        "min": 18,
+        "max": 32.6
+      }
+    }
+  },
+  "writes": {
+    "text_save": {
+      "entry": "gen-200",
+      "ms": {
+        "n": 10,
+        "median": 222.8,
+        "p95": 255,
+        "min": 199.1,
+        "max": 255
+      },
+      "rowOpsTotal": {
+        "revisions": {
+          "ins": 1,
+          "upd": 9,
+          "del": 0
+        },
+        "entries": {
+          "ins": 0,
+          "upd": 10,
+          "del": 0
+        }
+      },
+      "saves": 10
+    },
+    "health_idle": {
+      "n": 100,
+      "median": 1.1,
+      "p95": 2.4,
+      "min": 0.7,
+      "max": 60
+    },
+    "health_during_saves": {
+      "n": 100,
+      "median": 196.1,
+      "p95": 244.9,
+      "min": 171,
+      "max": 272,
+      "saves": 101
+    },
+    "revision_cap_save": {
+      "entry": "gen-cap-0",
+      "ms": 348.1,
+      "rowOps": {
+        "revisions": {
+          "ins": 1,
+          "upd": 300,
+          "del": 1
+        },
+        "entries": {
+          "ins": 0,
+          "upd": 1,
+          "del": 0
+        }
+      }
+    },
+    "create_entry": {
+      "ms": {
+        "n": 5,
+        "median": 217.6,
+        "p95": 225.8,
+        "min": 206.3,
+        "max": 225.8
+      },
+      "rowOpsTotal": {
+        "entries": {
+          "ins": 5,
+          "upd": 0,
+          "del": 0
+        }
+      },
+      "creates": 5
+    },
+    "signin": {
+      "passwordStepMs": {
+        "n": 3,
+        "median": 65.9,
+        "p95": 123.6,
+        "min": 41,
+        "max": 123.6
+      },
+      "totpStepMs": {
+        "n": 3,
+        "median": 1205.2,
+        "p95": 1246.8,
+        "min": 1161.2,
+        "max": 1246.8
+      },
+      "rowOpsFirst": {
+        "user_mfa": {
+          "ins": 0,
+          "upd": 1,
+          "del": 0
+        },
+        "audit_log": {
+          "ins": 1,
+          "upd": 19999,
+          "del": 1
+        },
+        "users": {
+          "ins": 0,
+          "upd": 1,
+          "del": 0
+        },
+        "auth_sessions": {
+          "ins": 1,
+          "upd": 0,
+          "del": 0
+        }
+      }
+    }
+  }
+}
