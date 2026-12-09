@@ -21,7 +21,7 @@ export interface Snapshot {
 	rows: Map<string, Map<string, string>>;
 	positions: Map<string, Map<string, number>>;
 	/** each collection's array and length when written: a different one means rows were added or removed */
-	arrays: Map<string, { ref: unknown; length: number }>;
+	arrays: Map<string, ArrayNote>;
 }
 
 /**
@@ -34,8 +34,18 @@ export const fingerprint = (json: string) => hash('sha256', json, 'base64');
 
 export const emptySnapshot = (): Snapshot => ({ rows: new Map(), positions: new Map(), arrays: new Map() });
 
+/** A collection as last written: the array, its length and its first and last objects. */
+interface ArrayNote {
+	ref: unknown;
+	length: number;
+	first: unknown;
+	last: unknown;
+}
+
+const noteOf = (a: unknown[] | undefined): ArrayNote => ({ ref: a, length: a?.length ?? 0, first: a?.[0], last: a?.at(-1) });
+
 function noteArrays(data: LedgerData, next: Snapshot) {
-	for (const spec of TABLES) if (spec.field) next.arrays.set(spec.field, { ref: data[spec.field], length: (data[spec.field] as unknown[] | undefined)?.length ?? 0 });
+	for (const spec of TABLES) if (spec.field) next.arrays.set(spec.field, noteOf(data[spec.field] as unknown[] | undefined));
 }
 
 const MAX_POSITION = 2 ** 31 - 1; // position is an integer column
@@ -159,9 +169,7 @@ export function incremental(data: LedgerData, prev: Snapshot, touched: Touched):
 	const all = new Map(touched);
 	for (const spec of TABLES) {
 		if (!spec.field || all.has(spec.field)) continue;
-		const was = prev.arrays.get(spec.field);
-		const now = data[spec.field] as unknown[] | undefined;
-		if (!was || was.ref !== now || was.length !== (now?.length ?? 0)) all.set(spec.field, new Set());
+		if (!unmoved(spec, data, prev)) all.set(spec.field, new Set());
 	}
 	touched = all;
 	for (const spec of TABLES) {
@@ -172,11 +180,62 @@ export function incremental(data: LedgerData, prev: Snapshot, touched: Touched):
 			diffTable(spec, data, prev, out, null);
 			continue;
 		}
+		if (own && own.size && unmoved(spec, data, prev) && patchTable(spec, data, prev, out, own)) continue;
 		const keyOfDoc = spec.docKey as (o: object) => string;
 		diffTable(spec, data, prev, out, new Set([...(own ?? [])].map((o) => keyOfDoc(o))));
 	}
 	noteArrays(data, out.next);
 	return out;
+}
+
+/**
+ * Did `spec`'s collection keep its rows where they were at the last write?
+ * The same array, length, first and last object: nothing was added or
+ * removed at either end and (as the rest of a change must be declared, and
+ * the other ways to reorder replace the array or are not tracked) nothing moved.
+ */
+function unmoved(spec: TableSpec, data: LedgerData, prev: Snapshot): boolean {
+	const was = prev.arrays.get(spec.field!);
+	const now = noteOf(data[spec.field!] as unknown[] | undefined);
+	return !!was && was.ref === now.ref && was.length === now.length && was.first === now.first && was.last === now.last;
+}
+
+/**
+ * The fast path for a table whose rows did not move: serialize only the
+ * objects the change named, at the positions they were written with, without
+ * reading the rest of the collection (at 10,000 pages, building every row of
+ * `entries` and `revisions` was most of a text save). Returns false, having
+ * changed nothing, when a named object is not where the snapshot has it.
+ */
+function patchTable(spec: TableSpec, data: LedgerData, prev: Snapshot, out: ChangeSet, objects: Set<object>): boolean {
+	if (!spec.rowOf || !spec.docKey) return false;
+	const before = prev.rows.get(spec.table)!;
+	const positions = prev.positions.get(spec.table)!;
+	const list = data[spec.field!] as unknown[];
+	const keyOfDoc = spec.docKey as (o: object) => string;
+	const rowOf = spec.rowOf as (o: object, position: number) => Row;
+	const changed = new Map<string, string>();
+	const upserts: Row[] = [];
+	for (const o of objects) {
+		const k = keyOfDoc(o);
+		const position = positions.get(k);
+		if (position === undefined || !before.has(k)) return false;
+		// index tables: the row must still be at its index; history tables keep
+		// sparse positions, so check that the object is still in the collection
+		if (spec.stableOrder ? !list.includes(o) : list[position] !== o) return false;
+		const row = rowOf(o, position);
+		const json = JSON.stringify(row);
+		if (before.get(k) === json) continue;
+		changed.set(k, json);
+		upserts.push('doc' in row ? { ...row, doc: JSON.stringify(row.doc) } : row);
+	}
+	if (!upserts.length) return true;
+	const after = new Map(before);
+	for (const [k, json] of changed) after.set(k, json);
+	out.next.rows.set(spec.table, after);
+	out.tables.push({ table: spec.table, key: spec.key, upserts, deletes: [] });
+	out.count += upserts.length;
+	return true;
 }
 
 /** The same change set? (tables, rows and serialized values; order of rows ignored) */
