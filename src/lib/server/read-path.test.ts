@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Campaign, Directory, Entry, LedgerData, Relation, User } from '#lib/types';
 import { canView, canViewRelation, entryById, inScope, roleIn, visibleEntries, visibleRelationCount } from './access';
 import { childDirectories, createDirectory, directoryTreeOf, readDirectoryForm, setArchived, sortByName, sortPages, DIR_DEPTH_MAX, type DirNode } from './directories';
-import { sidebarTree, worldTree } from './directory';
+import { sidebarEntries, sidebarTree, worldTree } from './directory';
 import { deleteEntry, restoreEntry } from './entries';
 import { updatePagePlacement } from './pages';
 import { relationsFor } from './relations';
@@ -261,6 +261,49 @@ describe('changes take effect immediately', () => {
 		// a player's tree for the same list is worked out for the player, not reused
 		expect(ids(worldTree(data, player(), c, null, visible))).toEqual(ids(refDirectoryTreeOf(data, W, visible, { gm: false }).tree));
 		expect(ids(worldTree(data, user('u-ines'), c, null, visible))).toEqual(ids(refDirectoryTreeOf(data, W, visible, { gm: true }).tree));
+	});
+});
+
+// ---------- Phase 4: the sidebar skeleton and its folders' entries ----------
+
+describe('sidebar skeleton', () => {
+	const folders = (t: ReturnType<typeof sidebarTree>) => {
+		const out: ReturnType<typeof sidebarTree>['folders'] = [];
+		const walk = (fs: typeof out) => fs.forEach((f) => (out.push(f), walk(f.children)));
+		walk(t.folders);
+		return out;
+	};
+	it.each(viewers.map((v) => [v.label, v] as const))('%s: counts and on-demand entries match the full tree', (_, v) => {
+		v.run(() => {
+			const who = v.who();
+			const full = sidebarTree(data, who, tide());
+			const skeleton = sidebarTree(data, who, tide(), undefined, { skeleton: true });
+			expect(skeleton.loose).toEqual(full.loose);
+			const all = folders(full);
+			expect(folders(skeleton).map((f) => [f.id, f.count, f.entries.length])).toEqual(all.map((f) => [f.id, f.entries.length, 0]));
+			const byId = sidebarEntries(data, who, tide(), all.map((f) => f.id));
+			for (const f of all) expect(byId[f.id]).toEqual(f.entries);
+		});
+	});
+
+	it('leaves out folders the viewer cannot see, and follows a change at once', () => {
+		for (const d of data.directories) if (d.worldId === W && !d.parentId && ['Calendars', 'Events', 'Timelines'].includes(d.name)) d.archivedAt = '2026-12-01T00:00:00Z';
+		const sealed = createDirectory(data, W, 'u-ines', null, (() => {
+			const f = new FormData();
+			f.set('name', 'Sealed shelf');
+			f.set('visibility', 'gm');
+			const r = readDirectoryForm(f);
+			if ('error' in r) throw new Error(r.error);
+			return r;
+		})());
+		if ('error' in sealed) throw new Error(sealed.error);
+		const page = data.entries.find((e) => e.worldId === W && e.visibility === 'members' && !e.deletedAt)!;
+		updatePagePlacement(data, 'u-ines', page.id, { directoryId: sealed.id });
+		expect(sidebarEntries(data, user('u-ines'), tide(), [sealed.id])[sealed.id].map((e) => e.id)).toContain(page.id);
+		expect(sidebarEntries(data, user('u-dana'), tide(), [sealed.id])).toEqual({});
+		withPlayerPreview([tide().id], () => expect(sidebarEntries(data, user('u-ines'), tide(), [sealed.id])).toEqual({}));
+		store.mutate((d) => (d.directories.find((x) => x.id === sealed.id)!.visibility = 'members'));
+		expect(sidebarEntries(data, user('u-dana'), tide(), [sealed.id])[sealed.id].map((e) => e.id)).toContain(page.id);
 	});
 });
 

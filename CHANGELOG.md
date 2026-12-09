@@ -4,6 +4,11 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Changed: smaller pages on large campaigns (performance plan, phase 4)
+
+- The sidebar's World section arrives as folders with counts; a folder's entries load when it is opened (and again after any change, so moves and edits show at once). The folders above the page you are on open by themselves, as before.
+- Entry pages no longer carry the list of every entry for the GM's editors. The list loads on the GM's first click or keypress on the page, before any editor needs it.
+
 ### Changed: less memory for large campaigns (performance plan, phase 5)
 
 - The save snapshot keeps a short digest of each row instead of its full text, so the app no longer holds a second copy of the whole ledger as strings. No setting, data or schema change.

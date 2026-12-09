@@ -31,7 +31,9 @@ export const load = ({ params, locals, cookies, url }) => {
 	const mode = rawMode === 'player' && realRoleIn(campaign, viewer) !== 'gm' ? 'manage' : rawMode;
 	const visible = visibleEntries(data, viewer, campaign);
 	// The World section: the directory tree from Directory Manager, only what this viewer may open.
-	const world = campaign.navGroups.includes('world') ? sidebarTree(data, viewer, campaign, visible) : null;
+	// Folders and counts only: a folder's entries load when it is opened (sidebar.json), which keeps
+	// this data, sent with every page and after every change, small on large campaigns.
+	const world = campaign.navGroups.includes('world') ? sidebarTree(data, viewer, campaign, visible, { skeleton: true }) : null;
 
 	const latest = visible.reduce((t, e) => (e.updatedAt > t ? e.updatedAt : t), '');
 
