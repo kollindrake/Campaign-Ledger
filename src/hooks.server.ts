@@ -27,7 +27,7 @@ registerAllIcons(lucideIcons);
 // starts after that: queued webhook deliveries are stored in the ledger and
 // resumed here, and calendars set to advance on their own catch up on missed
 // days (checked at most once a minute, on requests). Any failure stops the
-// process with a message, so Docker restarts it rather than serving half-ready.
+// process with a message, rather than serving half-ready.
 export const init: ServerInit = async () => {
 	const env = validateEnv();
 	for (const w of env.warnings) console.warn(`[config] ${w}`);

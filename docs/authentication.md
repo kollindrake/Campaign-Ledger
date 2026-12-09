@@ -8,19 +8,19 @@ Code: `src/lib/server/auth/` (accounts, sessions, invitations, passwords, two-fa
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `INITIAL_SETUP_ENABLED` | `false` (`true` in the Docker compose files) | `true` serves `/setup` and, while no Campaign Owner account exists, shows **Create Campaign Owner Account** on the sign-in page. Anything else: no link, and the page and its form answer 404. The earlier names `GM_SETUP_ENABLED` and `ADMIN_SETUP_ENABLED` are still read when the newer ones are unset. |
+| `INITIAL_SETUP_ENABLED` | `false` (`true` with `npm run host:start`) | `true` serves `/setup` and, while no Campaign Owner account exists, shows **Create Campaign Owner Account** on the sign-in page. Anything else: no link, and the page and its form answer 404. The earlier names `GM_SETUP_ENABLED` and `ADMIN_SETUP_ENABLED` are still read when the newer ones are unset. |
 | `INITIAL_SETUP_TOKEN` | random | The one-time **setup code** `/setup` asks for. Unset: a random code is printed in the server log at start-up (new on every restart). |
 | `INVITE_EXPIRY_HOURS` | `72` | Default lifetime of invitation and password-reset links. Game Masters can also pick 1, 3, 7 or 14 days per link. |
 | `SESSION_DAYS` | `14` | Default for the longest sign-in, in days. |
 | `SESSION_IDLE_HOURS` | `168` | Default for signing out after this many hours without use. |
-| `ENCRYPTION_KEY` | unset | Key that encrypts two-factor secrets: 32 bytes as base64 or hex (`openssl rand -base64 32`). Older name `LEDGER_SECRET_KEY`. Unset: a random key is made once in `ENCRYPTION_KEY_FILE` (the Docker image keeps it in the `app-data` volume, `/app/data/encryption.key`). In production one of the two must be set. With PostgreSQL the app refuses to start with a key other than the one the database was set up with. |
+| `ENCRYPTION_KEY` | unset | Key that encrypts two-factor secrets: 32 bytes as base64 or hex (`openssl rand -base64 32`). Older name `LEDGER_SECRET_KEY`. Unset: a random key is made once in `ENCRYPTION_KEY_FILE` (`npm run host:start` keeps it in `.ledger/encryption.key`). In production one of the two must be set. With PostgreSQL the app refuses to start with a key other than the one the database was set up with. |
 | `ENCRYPTION_KEY_FILE` | `secret.key` next to the data file | Where that key is kept when `ENCRYPTION_KEY` is unset (older name `LEDGER_KEY_FILE`). Made once if missing on a new database; if the database already has data and the file is gone, the app refuses to start rather than make a new key. |
 | `PASSWORD_BLOCKLIST_FILE` | unset | Extra passwords to refuse, one per line. |
 | `ADDRESS_HEADER`, `XFF_DEPTH` | unset | Behind a reverse proxy: the header with the client's address (`X-Forwarded-For`) and how many proxies sit in front. Sign-in limits and the audit log use this address, so set it only when the proxy overwrites the header. |
 
 `SESSION_DAYS`, `SESSION_IDLE_HOURS` and `INVITE_EXPIRY_HOURS` are defaults: the Campaign Owner can change each one under Campaign Settings → User Management → **Security**, and that setting wins.
 
-In Docker they go in the app stack's environment (see `.env.example` and DEPLOYMENT.md).
+With `npm run host:start` they go in `.ledger/settings.env` (see `.env.example` and DEPLOYMENT.md).
 
 ## The Campaign Owner
 
@@ -78,7 +78,7 @@ An authenticator app (Microsoft Authenticator, Google Authenticator, Bitwarden, 
 - **Lost phone**: use a recovery code, then set up again or make new codes. Without codes, whoever manages the account (a Game Master for Assistant Game Masters and Players, the Owner for Game Masters) uses Accounts → Manage → **Reset 2FA**. Nobody resets their own this way, and nobody can reset the Owner's.
 - **Storage**: the secret is encrypted with AES-256-GCM using the server key (see `ENCRYPTION_KEY`), bound to the account. Recovery codes have 80 bits of randomness and only their SHA-256 is stored.
 
-**Back up the key.** If the key is lost or changed, authenticator codes stop working (sign-in says so and offers recovery codes, which keep working). In Docker without `ENCRYPTION_KEY`, the key is in the stack's `app-data` volume (`/app/data/encryption.key`), which `deploy/backup.sh` includes; or set `ENCRYPTION_KEY` yourself and keep a copy.
+**Back up the key.** If the key is lost or changed, authenticator codes stop working (sign-in says so and offers recovery codes, which keep working). With `npm run host:start` and no `ENCRYPTION_KEY`, the key is `.ledger/encryption.key`, which `npm run host:backup` includes; or set `ENCRYPTION_KEY` yourself and keep a copy.
 
 ## Passwords
 

@@ -1,3 +1,3 @@
-# Deploying with Docker Compose
+# Hosting
 
-Moved to [DEPLOYMENT.md](../../DEPLOYMENT.md) at the top of the repository: two Portainer stacks (`compose.app.yml`, `compose.db.yml`) or one (`compose.yml`), settings, importing `ledger.json`, reverse proxies, updates and rollbacks, backups and restoring.
+Moved to [DEPLOYMENT.md](../../DEPLOYMENT.md) at the top of the repository: GitHub Codespaces, WSL or Linux with `npm run host:start`, settings, backups and restoring, importing `ledger.json`.

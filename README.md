@@ -15,11 +15,11 @@ npm run dev          # http://localhost:5173
 
 Open **http://localhost:5173/**. You'll get the sign-in page. A new installation has no accounts, so the first time start it with `INITIAL_SETUP_ENABLED=true npm run dev`, use **Create Campaign Owner Account** on the sign-in page, and enter the setup code printed in the terminal. See [Accounts and sign-in](#accounts-and-sign-in).
 
-### Production (PostgreSQL and Docker)
+### Hosting (GitHub Codespaces, WSL or Linux)
 
-In production (the Docker image) PostgreSQL is the only store. `npm run dev` without a database keeps using `data/ledger.json` for development. To self-host with Portainer or Docker Compose (one stack with the app and PostgreSQL, no settings needed; published image `ghcr.io/kollindrake/campaign-ledger`), move an existing `ledger.json` into PostgreSQL, and back up or restore, see [DEPLOYMENT.md](DEPLOYMENT.md). Design and decisions: [docs/production/architecture.md](docs/production/architecture.md); P0 status: [docs/production/gap-analysis.md](docs/production/gap-analysis.md).
+In production PostgreSQL is the only store; `npm run dev` without a database keeps using `data/ledger.json` for development. To host a campaign, open the repository in a **GitHub Codespace** (Code → Codespaces → Create codespace): it installs PostgreSQL, builds and starts the app on port 3000 by itself. On WSL or Linux, install PostgreSQL (`sudo apt install postgresql`) and run `npm run host:start`. Players, backups, settings and moving an existing `ledger.json` into PostgreSQL: [DEPLOYMENT.md](DEPLOYMENT.md). Design and decisions: [docs/production/architecture.md](docs/production/architecture.md); P0 status: [docs/production/gap-analysis.md](docs/production/gap-analysis.md).
 
-Put it behind HTTPS (a reverse proxy) before exposing it to the internet.
+Outside Codespaces, put it behind HTTPS (a reverse proxy or tunnel) before exposing it to the internet.
 
 ### No native binaries
 
@@ -54,7 +54,7 @@ npm start            # http://localhost:3000 (set PORT / ORIGIN to change)
 
 ## One campaign, starting blank
 
-One Campaign Ledger deployment is one campaign (one knowledge base). Run more campaigns as separate Docker Compose stacks, each with its own database and storage. See [docs/single-campaign.md](docs/single-campaign.md).
+One Campaign Ledger deployment is one campaign (one knowledge base). Run more campaigns as separate deployments (for example one codespace each), each with its own database and storage. See [docs/single-campaign.md](docs/single-campaign.md).
 
 A new installation starts **empty**: one campaign, no accounts, and no directories, entries, templates or relationship types. Create the Game Master on `/setup` (see below), then build the World in **Campaign Settings → Directory Manager**. `LEDGER_CAMPAIGN_NAME` names the campaign on first start.
 
@@ -68,7 +68,7 @@ Without `DATABASE_URL` the ledger is a JSON file, `data/ledger.json` (git-ignore
 
 Everything needs a sign-in. There is no public sign-up and no default account. Full details: [docs/authentication.md](docs/authentication.md).
 
-1. **First Game Master.** Start with `GM_SETUP_ENABLED=true` (an environment variable; in Docker Compose, in `.env`; the old name `ADMIN_SETUP_ENABLED` still works). The sign-in page shows **Create Game Master Account**: username, email, password and confirmation. It closes for good once a Game Master account exists. Then start without the variable (or with `false`): the link, the page and its form are gone (404).
+1. **First Game Master.** Start with `GM_SETUP_ENABLED=true` (an environment variable; with `npm run host:start` it is on by default; the old name `ADMIN_SETUP_ENABLED` still works). The sign-in page shows **Create Game Master Account**: username, email, password and confirmation. It closes for good once a Game Master account exists. Then start without the variable (or with `false`): the link, the page and its form are gone (404).
 2. **Players and assistants.** In **Campaign Settings → User Management**  the Game Master creates accounts (username, display name, email, role: Game Master, Assistant Game Master or Player) and gets a one-time invitation link to send. The player opens it, sees their account, chooses a password, and signs in.
 3. From the same table: search, filter and sort; edit accounts and roles; regenerate or revoke invitations; start a password reset (another one-time link); disable and reactivate (disabling signs them out everywhere); delete. The audit log underneath records every change and who made it, as "Display Name (Role)".
 

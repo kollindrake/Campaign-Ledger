@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { databaseSource, demoSetting, maxUploadBytes, setupEnabled, uploadDirSetting, validateEnv } from './env';
+import { codespaceAddress, databaseSource, demoSetting, maxUploadBytes, setupEnabled, uploadDirSetting, validateEnv } from './env';
 import { normalizeCode, retireSetupCode, setupCode, setupCodeMatches } from './auth/setup-code';
 import { isTransient } from './store';
 
@@ -68,8 +68,15 @@ describe('start-up validation', () => {
 		expect(r.errors).toHaveLength(1);
 		expect(r.errors[0]).toMatch(/ENCRYPTION_KEY/);
 		expect(r.warnings.some((w) => w.startsWith('ORIGIN is not set'))).toBe(true);
-		// the Docker image: a key file in the data volume, made on first start
-		expect(validateEnv({ NODE_ENV: 'production', DATABASE_URL: prod.DATABASE_URL, ENCRYPTION_KEY_FILE: '/app/data/encryption.key' }).errors).toEqual([]);
+		// scripts/codespace.sh: a key file in .ledger/, made on first start
+		expect(validateEnv({ NODE_ENV: 'production', DATABASE_URL: prod.DATABASE_URL, ENCRYPTION_KEY_FILE: '/workspaces/x/.ledger/encryption.key' }).errors).toEqual([]);
+	});
+	it('in a GitHub Codespace the forwarded address stands in for ORIGIN', () => {
+		const cs = { CODESPACE_NAME: 'Fuzzy-Tribble-x7', GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN: 'app.github.dev' };
+		expect(codespaceAddress({ ...cs, PORT: '3000' })).toBe('https://fuzzy-tribble-x7-3000.app.github.dev');
+		expect(codespaceAddress({ CODESPACE_NAME: 'x' })).toBeNull();
+		const r = validateEnv({ NODE_ENV: 'production', DATABASE_URL: prod.DATABASE_URL, ENCRYPTION_KEY_FILE: '/k', ...cs });
+		expect(r.warnings.some((w) => w.startsWith('ORIGIN is not set'))).toBe(false);
 	});
 	it('development needs none of them', () => {
 		expect(validateEnv({}).errors).toEqual([]);

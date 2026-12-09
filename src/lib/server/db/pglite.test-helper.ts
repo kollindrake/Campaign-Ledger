@@ -2,7 +2,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { Kysely, PostgresDialect, sql } from 'kysely';
 import { connect, migrateSchema, migrator, type Db } from './connect';
 
-// Tests only. A real PostgreSQL for tests without Docker or native code:
+// Tests only. A real PostgreSQL for tests without a database server or native code:
 // PGlite is PostgreSQL compiled to WebAssembly, run in-process. Set
 // TEST_DATABASE_URL to run the same tests against a server instead (each test
 // database is created and dropped).

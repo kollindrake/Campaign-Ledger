@@ -3,7 +3,7 @@
 Start with the [README](../README.md) to run the app, [CONTRIBUTING](../CONTRIBUTING.md) for branches and releases, and the [ROADMAP](../ROADMAP.md) for what's next. Changes per version are in the [CHANGELOG](../CHANGELOG.md).
 
 ## Running it in production
-- [Deployment](production/deployment.md): Docker Compose and Portainer, upgrades, import and export.
+- [Hosting](../DEPLOYMENT.md): GitHub Codespaces, WSL or Linux, settings, backups, import and export.
 - [Production architecture](production/architecture.md): storage, data versions and schema migrations.
 - [Gap analysis](production/gap-analysis.md)
 - [Accounts and sign-in](authentication.md): Game Master setup, roles, invitations, User Management.

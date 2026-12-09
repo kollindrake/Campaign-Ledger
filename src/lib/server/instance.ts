@@ -7,7 +7,8 @@ import { starterCategories } from './maps/defaults';
 import { demoSetting } from './env';
 
 // One deployment is one campaign (one knowledge base). More campaigns run as
-// separate Docker Compose stacks, each with its own database and storage.
+// separate deployments (for example one GitHub Codespace each), each with its
+// own database and storage.
 //
 // - A new installation starts blank: one campaign with nothing in it and no
 //   accounts at all (no default credentials). The Campaign Owner is

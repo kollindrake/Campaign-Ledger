@@ -4,6 +4,13 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Changed: hosting in GitHub Codespaces and on WSL instead of Docker
+No data version or schema migration. See DEPLOYMENT.md.
+- **Docker and Portainer are retired**: the Dockerfile, the database image (`deploy/db`), every compose file, the GHCR publishing workflow (`container.yml`), the CI Docker build and the Compose-based `deploy/backup.sh` / `restore.sh` are gone. No more images are published.
+- **GitHub Codespaces**: `.devcontainer/` installs PostgreSQL 17 and the packages when a codespace is created; every start of the codespace starts the database and the app on port 3000 by itself. `npm run host:share` (or the Ports tab) makes the port public for players.
+- **One start script for Codespaces, WSL and Linux**: `scripts/codespace.sh` (`npm run host:start`, `host:stop`, `host:restart`, `host:status`, `host:logs`, `host:share`, `host:backup`) runs its own PostgreSQL on 127.0.0.1:5433 in `.ledger/`, generates the database password and encryption key there, installs and rebuilds when the code changed, waits for `/api/ready`, restarts the app if it stops, and backs up / restores the database, uploads and key as one file. `DATABASE_URL` still points it at your own server instead.
+- **No `ORIGIN` needed in a codespace**: `scripts/start.js` recognizes requests forwarded for the codespace's own `*.app.github.dev` address and treats them as HTTPS with the visitor's address from `X-Forwarded-For`; everything else is plain `http://localhost`.
+
 ### Changed: smaller pages on large campaigns (performance plan, phase 4)
 
 - The sidebar's World section arrives as folders with counts; a folder's entries load when it is opened (and again after any change, so moves and edits show at once). The folders above the page you are on open by themselves, as before.

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 // every name, its older aliases and its default, plus the start-up check
 // (validateEnv) that refuses to start a production server with missing or
 // unsafe settings. Values are read on each call so tests (and a restarted
-// container) see the current environment. See .env.example and DEPLOYMENT.md.
+// server) see the current environment. See .env.example and DEPLOYMENT.md.
 //
 // Aliases: the first non-empty name wins.
 //   INITIAL_SETUP_ENABLED > GM_SETUP_ENABLED > ADMIN_SETUP_ENABLED
@@ -34,7 +34,7 @@ export const truthy = (v: string | undefined) => TRUE.includes((v ?? '').trim().
 
 export const isProduction = (env: Env = process.env) => (env.NODE_ENV ?? '').trim() === 'production';
 
-/** Read a *_FILE variable (Docker/Portainer secrets): the file's contents, trimmed. */
+/** Read a *_FILE variable (a secret kept in a file): the file's contents, trimmed. */
 function fromFile(env: Env, name: string): string | undefined {
 	const file = pick(env, name);
 	if (!file) return undefined;
@@ -70,6 +70,20 @@ export function databaseSource(env: Env = process.env): DbSource | null {
 }
 
 export const databaseUrl = (env: Env = process.env) => databaseSource(env)?.url ?? null;
+
+// ---------- GitHub Codespaces ----------
+
+/**
+ * The public address of the app's forwarded port when it runs in a GitHub
+ * Codespace (https://CODESPACE_NAME-PORT.app.github.dev), else null.
+ * scripts/start.js uses the same rule to trust the forwarding proxy.
+ */
+export function codespaceAddress(env: Env = process.env): string | null {
+	const name = pick(env, 'CODESPACE_NAME');
+	const domain = pick(env, 'GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN');
+	if (!name || !domain) return null;
+	return `https://${name}-${pick(env, 'PORT') ?? '3000'}.${domain}`.toLowerCase();
+}
 
 // ---------- secrets, setup, demo, uploads ----------
 
@@ -155,7 +169,7 @@ export function validateEnv(env: Env = process.env): EnvReport {
 		} catch {
 			errors.push('ORIGIN is not a valid URL (for example https://ledger.example.com).');
 		}
-	} else if (prod) {
+	} else if (prod && !codespaceAddress(env)) {
 		// Fine for direct access (http://SERVER-IP:3000): each request's own
 		// address is used. Behind an HTTPS proxy it must be set.
 		warnings.push('ORIGIN is not set: using the address of each request (fine for direct http:// access). Behind a reverse proxy or HTTPS, set ORIGIN to the public address, e.g. https://ledger.example.com.');
@@ -166,7 +180,7 @@ export function validateEnv(env: Env = process.env): EnvReport {
 		if (!/^[0-9a-f]{64}$/i.test(key) && !(Buffer.from(key, 'base64').length === 32 && /^[A-Za-z0-9+/_-]+=*$/.test(key)) && key.length < 32)
 			errors.push('ENCRYPTION_KEY must be 32 random bytes as base64 or hex (openssl rand -base64 32), or at least 32 characters.');
 	} else if (prod && !encryptionKeyFile(env)) {
-		errors.push('Set ENCRYPTION_KEY (openssl rand -base64 32), or ENCRYPTION_KEY_FILE pointing into a persistent volume where the key is generated once. The Docker image sets ENCRYPTION_KEY_FILE=/app/data/encryption.key.');
+		errors.push('Set ENCRYPTION_KEY (openssl rand -base64 32), or ENCRYPTION_KEY_FILE pointing into a persistent volume where the key is generated once. scripts/codespace.sh sets ENCRYPTION_KEY_FILE=.ledger/encryption.key.');
 	}
 
 	const demo = demoSetting(env);
