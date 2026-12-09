@@ -7,7 +7,9 @@ image of one commit, starts disposable stacks from the repository's own
 sign-in, health under load, startup and memory. Results go to
 `bench/results/<label>/` as JSON plus a `summary.md`.
 
-Nothing here is part of the app or its image (`bench/` is in `.dockerignore`).
+Nothing here is part of the app.
+
+**Docker was retired as the deployment in December 2026** (Codespaces/WSL, `scripts/codespace.sh`). This harness still builds Docker images from a worktree of the commit it measures, so it only works for commits that still have the `Dockerfile` and `compose.yml` (develop before the Codespaces change). Measuring later commits needs it ported to `scripts/codespace.sh`.
 
 ## Run it
 
