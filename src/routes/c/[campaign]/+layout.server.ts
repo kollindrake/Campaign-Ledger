@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { realRoleIn, roleIn, visibleEntries } from '#lib/server/access';
+import { realRoleIn, roleIn, visibleEntries, visibleRelationCount } from '#lib/server/access';
 import { sidebarTree } from '#lib/server/directory';
 import { readMode } from '#lib/server/view-mode';
 import { db, mutate } from '#lib/server/store';
@@ -7,7 +7,6 @@ import { bookmarksFor, navFor } from '#lib/server/views';
 import { timeAgo } from '#lib/time';
 import { draftFor, publishedTheme, stylesheetFor } from '#lib/server/themes';
 import { hasMockWorld } from '#lib/server/foundry-mock';
-import { relationsFor } from '#lib/server/relations';
 import { servedCampaign } from '#lib/server/instance';
 import { ROLE_LABEL, systemRoleOf } from '#lib/server/auth/permissions';
 import { configNavFor } from '#lib/server/config';
@@ -56,7 +55,7 @@ export const load = ({ params, locals, cookies, url }) => {
 		},
 		nav: navFor(data, viewer, campaign),
 		bookmarks: bookmarksFor(data, viewer, campaign),
-		relationCount: relationsFor(data, viewer, campaign).length,
+		relationCount: visibleRelationCount(data, viewer, campaign),
 		navCollapsed: cookies.get('ledger_nav') === 'collapsed',
 		theme: { css, banner: theme.banner, preview },
 		// shown once after signing in (failed attempts since the last sign-in)

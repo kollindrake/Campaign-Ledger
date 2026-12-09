@@ -4,6 +4,11 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Changed: faster page loads on large campaigns (performance plan, phase 1)
+
+- The sidebar, dashboard and directory pages sort and look up pages with less repeated work: name sorting reuses one comparison (same order as before, including names that differ only by case or accents), relation checks look entries up by id, and the sidebar's relation count no longer builds every relation's details. A directory page builds the directory tree once instead of twice.
+- "Mentioned in" (backlinks) on entry pages and the dashboard's featured page reuse each page's list of references until its text changes, instead of reading every page's text on each view.
+
 ### Changed: planet avatars
 No data version or schema migration.
 - **Every account's avatar is now a DiceBear "Planets" picture** (`@dicebear/core` + `@dicebear/styles`, pure JavaScript), seeded by the account's **username**, so the same username always gets the same planet. Drawn on the server at `/avatars/u/<id>.svg`; the look is set once in `src/lib/server/planet-avatar.ts` (`PLANET_OPTIONS`, bump `PLANET_STYLE_VERSION` when it changes).
