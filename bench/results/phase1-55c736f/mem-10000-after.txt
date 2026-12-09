@@ -1,0 +1,2 @@
+clb-10000-full-campaign-ledger-1 1.081GiB / 15.71GiB
+clb-10000-full-db-1 167.5MiB / 15.71GiB

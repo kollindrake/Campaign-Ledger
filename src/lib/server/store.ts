@@ -4,8 +4,8 @@ import type { LedgerData } from '#lib/types';
 import { CURRENT_VERSION, migrate } from './migrations';
 import { createInitial } from './instance';
 import type { Db } from './db/connect';
-import type { Snapshot } from './db/ledger';
-import { databaseUrl, isProduction, truthy, uploadDirSetting } from './env';
+import { diff as fullDiff, incremental, sameChanges, type ChangeSet, type Snapshot, type Touched } from './db/ledger';
+import { databaseUrl, isProduction, truthy, uploadDirSetting, verifyWritesSetting, writeStatsSetting } from './env';
 
 // The ledger store. The whole ledger is held in memory and read
 // synchronously through db(); every change goes through mutate(). Two
@@ -97,7 +97,6 @@ interface PgState {
 	/** tail of the write queue */
 	tail: Promise<void>;
 	failed: Error | null;
-	diff: typeof import('./db/ledger').diff;
 	apply: typeof import('./db/ledger').applyChanges;
 }
 
@@ -178,7 +177,7 @@ async function startPostgres(opts: { db?: Db; exitOnWriteFailure?: boolean; migr
 	if (opts.checkKey ?? !opts.db) await checkEncryptionKey(conn, ledger);
 	cache = loaded.data;
 	gen++;
-	pgState = { db: conn, snapshot: loaded.snapshot, tail: Promise.resolve(), failed: null, diff: ledger.diff, apply: ledger.applyChanges };
+	pgState = { db: conn, snapshot: loaded.snapshot, tail: Promise.resolve(), failed: null, apply: ledger.applyChanges };
 	exitOnFailure = opts.exitOnWriteFailure ?? !opts.db;
 	if (!opts.db) process.once('sveltekit:shutdown', () => void closeStore());
 }
@@ -276,10 +275,10 @@ function fail(e: Error) {
 	if (exitOnFailure) setTimeout(() => process.exit(1), 250).unref();
 }
 
-function queueWrite(data: LedgerData) {
+function queueWrite(data: LedgerData, touched: Touched | null, label: string) {
 	const s = pgState!;
 	if (s.failed) throw new Error('The ledger is not accepting changes (an earlier save failed).');
-	const changes = s.diff(data, s.snapshot);
+	const changes = changeSet(data, s.snapshot, touched, label);
 	if (!changes.count) return;
 	s.snapshot = changes.next;
 	s.tail = s.tail.then(async () => {
@@ -340,14 +339,93 @@ export function generation(): number {
 	return gen;
 }
 
+// ---------- what a change edited ----------
+// Saving compares the ledger with what was last written. Comparing every
+// row costs time proportional to the whole ledger (about a second at 10,000
+// pages), so frequent changes declare what they edit instead: mutate(fn,
+// { tracked: 'name' }), and inside it changed(field, object) for each object
+// edited or added (or changed(field) for a whole collection). Removed and
+// reordered rows are found without being declared. Shared helpers that run
+// inside a mutate (audit, recordRevision, session and throttle helpers) call
+// changed() themselves; outside a tracked change it does nothing.
+//
+// A change without `tracked` compares everything, as before (the fallback).
+// LEDGER_VERIFY_WRITES=true, and every test run, also compute the full
+// comparison for tracked changes and refuse a difference, so a declaration
+// that misses an edit is caught instead of losing it.
+
+let touching: Touched | null = null;
+
+/** Inside a tracked mutate: this object of `field` was edited or added (no object: anything in it may have changed). */
+export function changed(field: keyof LedgerData, obj?: object) {
+	if (!touching) return;
+	if (!obj) return void touching.set(field, 'all');
+	const cur = touching.get(field);
+	if (cur === 'all') return;
+	if (cur) cur.add(obj);
+	else touching.set(field, new Set([obj]));
+}
+
+const verifyWrites = () => verifyWritesSetting() || !!process.env.VITEST;
+const statsOn = () => writeStatsSetting();
+
+/** Writes so far by how their change set was made, for LEDGER_WRITE_STATS and tests. */
+export const writeStats = { tracked: 0, full: 0, trackedMs: 0, fullMs: 0, byLabel: new Map<string, number>() };
+
+function changeSet(data: LedgerData, prev: Snapshot, touched: Touched | null, label: string): ChangeSet {
+	const t0 = performance.now();
+	let changes = touched ? incremental(data, prev, touched) : fullDiff(data, prev);
+	if (touched && verifyWrites()) {
+		const reference = fullDiff(data, prev);
+		const problem = sameChanges(changes, reference);
+		if (problem) {
+			const message = `[ledger] the change "${label}" did not declare everything it edited (${problem})`;
+			if (process.env.VITEST) throw new Error(message);
+			console.error(`${message}; saved with the full comparison`);
+			changes = reference;
+		}
+	}
+	const ms = performance.now() - t0;
+	if (touched) (writeStats.tracked++, (writeStats.trackedMs += ms));
+	else {
+		writeStats.full++;
+		writeStats.fullMs += ms;
+		writeStats.byLabel.set(label, (writeStats.byLabel.get(label) ?? 0) + 1);
+	}
+	if (statsOn()) console.log(`[ledger] ${touched ? 'tracked' : 'full'} change ${label}: ${changes.count} rows, compared in ${ms.toFixed(1)} ms`);
+	return changes;
+}
+
+/** Where an untracked mutate was called from, for the fallback statistics. */
+function callerLabel(): string {
+	if (!statsOn() && !verifyWrites()) return 'untracked';
+	const line = new Error().stack?.split('\n')[3] ?? '';
+	return line.trim().replace(/^at /, '').replace(/\(?(?:file:\/\/)?[^()]*\/(src|build)\//, '($1/').slice(0, 120) || 'untracked';
+}
+
 /** Apply a change and persist it. Synchronous on purpose: see the note above. */
-export function mutate<T>(fn: (data: LedgerData) => T): T {
+export function mutate<T>(fn: (data: LedgerData) => T, opts: { tracked?: string } = {}): T {
 	const data = db();
 	if (pgState?.failed) throw new Error('The ledger is not accepting changes (an earlier save failed).');
-	const result = fn(data);
+	const outer = touching;
+	const touched: Touched | null = opts.tracked ? new Map() : null;
+	// without a database, tests still check the declaration against a full comparison
+	const shadow = touched && !pgState && verifyWrites() ? fullDiff(data).next : null;
+	touching = touched;
+	let result: T;
+	try {
+		result = fn(data);
+	} finally {
+		touching = outer;
+	}
 	gen++;
-	if (pgState) queueWrite(data);
-	else if (persist) write(data);
+	const label = opts.tracked ?? callerLabel();
+	if (pgState) queueWrite(data, touched, label);
+	else {
+		if (shadow) changeSet(data, shadow, touched, label);
+		if (persist) write(data);
+	}
+	// a change nested in a tracked one is saved on its own; nothing to merge
 	return result;
 }
 

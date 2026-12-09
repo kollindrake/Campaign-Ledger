@@ -1,6 +1,6 @@
 import type { Cookies } from '@sveltejs/kit';
 import type { AuthSession, LedgerData, User } from '#lib/types';
-import { db, mutate } from '../store';
+import { changed, db, mutate } from '../store';
 import { ensureAuthTables } from './accounts';
 import { securityPolicy } from './policy';
 import { statusOf } from './permissions';
@@ -67,9 +67,13 @@ export function startSession(
 			notice: meta.notice ?? null
 		};
 		data.sessions.push(s);
+		changed('sessions', s);
 		const u = data.users.find((x) => x.id === user.id);
-		if (u) u.lastLoginAt = at;
-	});
+		if (u) {
+			u.lastLoginAt = at;
+			changed('users', u);
+		}
+	}, { tracked: 'start session' });
 	return { token, maxAge: days * 86_400 };
 }
 
@@ -83,7 +87,7 @@ export function resolveSession(token: string | undefined, now = Date.now()): { u
 	if (sessionEnded(data, session, now)) {
 		mutate((d) => {
 			d.sessions = d.sessions.filter((s) => s.id !== id);
-		});
+		}, { tracked: 'end expired session' });
 		return null;
 	}
 	const user = data.users.find((u) => u.id === session.userId);
@@ -91,8 +95,11 @@ export function resolveSession(token: string | undefined, now = Date.now()): { u
 	if (now - Date.parse(session.lastSeenAt) > TOUCH_MS) {
 		mutate((d) => {
 			const s = (d.sessions ?? []).find((x) => x.id === id);
-			if (s) s.lastSeenAt = new Date(now).toISOString();
-		});
+			if (s) {
+				s.lastSeenAt = new Date(now).toISOString();
+				changed('sessions', s);
+			}
+		}, { tracked: 'session seen' });
 	}
 	return { user, session };
 }
@@ -104,7 +111,7 @@ export function endSession(token: string | undefined): AuthSession | null {
 	if (!s) return null;
 	mutate((data) => {
 		data.sessions = data.sessions.filter((x) => x.id !== id);
-	});
+	}, { tracked: 'sign out' });
 	return s;
 }
 
@@ -122,6 +129,7 @@ export function markAuthenticated(data: LedgerData, sessionId: string | null, op
 	if (!s) return;
 	s.authAt = new Date(now).toISOString();
 	if (opts.mfa) s.mfa = true;
+	changed('sessions', s);
 }
 
 export const recentlyAuthenticated = (s: AuthSession | null | undefined, now = Date.now()) => !!s?.authAt && now - Date.parse(s.authAt) < RECENT_AUTH_MS;

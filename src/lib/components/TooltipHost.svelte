@@ -157,9 +157,17 @@
 			if (!el) return;
 			const keyboard = (e.target as Element).matches?.(':focus-visible');
 			if (!keyboard) return;
+			focusSeq++;
 			schedule(el, TOOLTIP_FOCUS_DELAY);
 		};
-		const focusOut = () => close();
+		// focusout also fires while Svelte removes a focused button during an
+		// update, where changing state is not allowed: close a moment later,
+		// unless focus moved straight on to another control with a tooltip.
+		let focusSeq = 0;
+		const focusOut = () => {
+			const seq = ++focusSeq;
+			queueMicrotask(() => seq === focusSeq && close());
+		};
 		const key = (e: KeyboardEvent) => {
 			if (e.key === 'Escape' && shown) close();
 		};

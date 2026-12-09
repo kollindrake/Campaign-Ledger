@@ -2,7 +2,7 @@ import { error } from '@sveltejs/kit';
 import { realRoleIn, roleIn, visibleEntries, visibleRelationCount } from '#lib/server/access';
 import { sidebarTree } from '#lib/server/directory';
 import { readMode } from '#lib/server/view-mode';
-import { db, mutate } from '#lib/server/store';
+import { changed, db, mutate } from '#lib/server/store';
 import { bookmarksFor, navFor } from '#lib/server/views';
 import { timeAgo } from '#lib/time';
 import { draftFor, publishedTheme, stylesheetFor } from '#lib/server/themes';
@@ -72,9 +72,15 @@ function takeNotice(sessionId: string | null): string | null {
 	const s = sessionId ? (db().sessions ?? []).find((x) => x.id === sessionId) : undefined;
 	if (!s?.notice) return null;
 	const notice = s.notice;
-	mutate((d) => {
-		const x = d.sessions.find((y) => y.id === sessionId);
-		if (x) x.notice = null;
-	});
+	mutate(
+		(d) => {
+			const x = d.sessions.find((y) => y.id === sessionId);
+			if (x) {
+				x.notice = null;
+				changed('sessions', x);
+			}
+		},
+		{ tracked: 'sign-in notice shown' }
+	);
 	return notice;
 }

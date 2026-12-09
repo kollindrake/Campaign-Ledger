@@ -3,6 +3,7 @@ import { Secret, TOTP, URI } from 'otpauth';
 import QRCode from 'qrcode';
 import type { LedgerData, User, UserMfa } from '#lib/types';
 import { open, seal } from './secret-box';
+import { changed } from '../store';
 
 // Two-factor sign-in with an authenticator app: TOTP (RFC 6238), SHA-1,
 // 6 digits, 30 seconds, the settings every common app supports (Microsoft
@@ -127,6 +128,7 @@ export type MfaCheck = { ok: true; method: 'totp' | 'recovery'; remaining: numbe
 export function verifyMfa(data: LedgerData, user: User, input: string, now = Date.now()): MfaCheck {
 	const m = mfaOf(data, user.id);
 	if (!m) return { ok: false, reason: 'code' };
+	changed('mfa', m);
 	const code = normCode(input);
 	const remaining = () => m.recoveryCodes.filter((r) => !r.usedAt).length;
 	if (/^\d{6}$/.test(code)) {
