@@ -135,6 +135,15 @@ The database runs `ghcr.io/kollindrake/campaign-ledger:db-<tag>`: the official `
 
 - **No migration in between**: set `LEDGER_TAG` back to the old version and update the stack.
 - **A migration in between**: older versions refuse to start on a newer database (the app never downgrades a database). Restore the backup you made before updating, then run the old tag. Changes made after the update are lost.
+- **Back to a version without stable history positions** (any build before the release that lists "stable audit and history order"): that release added no migration, but older builds expect the audit log and page history numbered 0, 1, 2… with no gaps. Stop the app, renumber with the new image, then switch the tag. Nothing is lost and the order does not change:
+
+  ```bash
+  docker compose -p campaign-ledger stop campaign-ledger
+  docker compose -p campaign-ledger run --rm --no-deps --entrypoint node campaign-ledger build-cli/ledger.js renumber-history
+  # now set LEDGER_TAG to the old version and: docker compose -p campaign-ledger up -d campaign-ledger
+  ```
+
+  Rolling forward again needs nothing: the newer build reads either numbering.
 
 `CHANGELOG.md` and the release notes name every migration. So far: `0001`…`0006` (up to data version 13), `0007_account_security` (data 14) and `0008_campaign_owner` (data 15); going back across either of the last two needs a backup.
 

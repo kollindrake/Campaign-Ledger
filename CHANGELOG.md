@@ -4,6 +4,11 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Changed: stable audit and history order (performance plan, phase 2)
+
+- The audit log and page history keep a stable position per row. A sign-in when the audit log is at its 20,000-event cap now writes one new event and deletes the oldest, instead of rewriting all 20,000 rows; a save that pushes a page past 30 versions inserts one and deletes one. Order is unchanged, including events with the same time.
+- No database migration. Rolling back to an earlier build needs `ledger renumber-history` first (see DEPLOYMENT.md, "Rolling back").
+
 ### Changed: faster page loads on large campaigns (performance plan, phase 1)
 
 - The sidebar, dashboard and directory pages sort and look up pages with less repeated work: name sorting reuses one comparison (same order as before, including names that differ only by case or accents), relation checks look entries up by id, and the sidebar's relation count no longer builds every relation's details. A directory page builds the directory tree once instead of twice.
