@@ -43,3 +43,6 @@ Dockerfile
 deploy
 docs
 *.md
+
+# benchmark harness and results (bench/README.md)
+bench
