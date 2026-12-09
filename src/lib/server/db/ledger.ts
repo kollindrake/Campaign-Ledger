@@ -1,3 +1,4 @@
+import { hash } from 'node:crypto';
 import { sql } from 'kysely';
 import type { LedgerData } from '#lib/types';
 import type { Db } from './connect';
@@ -12,7 +13,7 @@ import { keyOf, SOURCES, TABLES, type Row, type TableSpec } from './tables';
 // (incremental). The change set is written in one transaction.
 
 /**
- * What was last written: table -> row key -> serialized row, and each row's
+ * What was last written: table -> row key -> fingerprint of the serialized row, and each row's
  * position (for the stable-order tables, see TableSpec.stableOrder, the
  * position to keep; for every table, to notice rows that moved).
  */
@@ -22,6 +23,14 @@ export interface Snapshot {
 	/** each collection's array and length when written: a different one means rows were added or removed */
 	arrays: Map<string, { ref: unknown; length: number }>;
 }
+
+/**
+ * What the snapshot keeps of a written row: a SHA-256 of its serialized form,
+ * not the text itself. The text of every row (the whole ledger again, as
+ * strings) was the largest part of the app's memory; a digest finds changes
+ * just as well (a changed row with the same digest would need a SHA-256 collision).
+ */
+export const fingerprint = (json: string) => hash('sha256', json, 'base64');
 
 export const emptySnapshot = (): Snapshot => ({ rows: new Map(), positions: new Map(), arrays: new Map() });
 
@@ -115,9 +124,9 @@ function diffTable(spec: TableSpec, data: LedgerData, prev: Snapshot, out: Chang
 		const position = row.position as number;
 		positions.set(k, position);
 		if (touched && before.has(k) && beforePos?.get(k) === position && !touched.has(k)) continue;
-		const json = JSON.stringify(row);
-		after.set(k, json);
-		if (before.get(k) !== json) upserts.push('doc' in row ? { ...row, doc: JSON.stringify(row.doc) } : row);
+		const sig = fingerprint(JSON.stringify(row));
+		after.set(k, sig);
+		if (before.get(k) !== sig) upserts.push('doc' in row ? { ...row, doc: JSON.stringify(row.doc) } : row);
 	}
 	const deletes: Row[] = [];
 	for (const k of before.keys())
