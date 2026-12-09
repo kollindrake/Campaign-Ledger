@@ -9,6 +9,7 @@ import { relationsFor } from './relations';
 import { createSeed } from './seed';
 import * as store from './store';
 import { withPlayerPreview } from './view-mode';
+import { entryDetail } from './views';
 
 // Phase 1 of the performance plan (read path): reused collators, an id ->
 // entry map per ledger generation, a relation count without view models,
@@ -303,5 +304,32 @@ describe('sidebar skeleton', () => {
 		withPlayerPreview([tide().id], () => expect(sidebarEntries(data, user('u-ines'), tide(), [sealed.id])).toEqual({}));
 		store.mutate((d) => (d.directories.find((x) => x.id === sealed.id)!.visibility = 'members'));
 		expect(sidebarEntries(data, user('u-dana'), tide(), [sealed.id])[sealed.id].map((e) => e.id)).toContain(page.id);
+	});
+});
+
+describe('backlinks ("Mentioned in")', () => {
+	const ref = (entryId: string) => ({ type: 'paragraph', content: [{ type: 'ref', attrs: { entryId, label: null } }] });
+	const setBody = (id: string, content: unknown[]) =>
+		store.mutate((d) => {
+			d.entries.find((e) => e.id === id)!.body = { type: 'doc', content } as Entry['body'];
+		});
+	const backlinks = (who: User, id: string) => ids(entryDetail(data, who, tide(), id)!.backlinks);
+	/** a shared, non-session page both the GM and the player can see, other than `not` */
+	const shared = (not?: string) => data.entries.find((e) => e.id !== not && e.kind !== 'session' && e.kind !== 'calendar' && inScope(e, tide()) && canView(player(), tide(), e))!;
+	const player = () => user('u-dana');
+
+	it('follow text changes, and keep GM secrets from players', () => {
+		const target = shared();
+		const source = shared(target.id);
+		expect(backlinks(user('u-ines'), target.id)).not.toContain(source.id);
+		setBody(source.id, [ref(target.id)]);
+		expect(backlinks(user('u-ines'), target.id)).toContain(source.id);
+		expect(backlinks(player(), target.id)).toContain(source.id);
+		setBody(source.id, [{ type: 'secret', content: [ref(target.id)] }]);
+		expect(backlinks(user('u-ines'), target.id)).toContain(source.id);
+		expect(backlinks(player(), target.id)).not.toContain(source.id);
+		withPlayerPreview([tide().id], () => expect(backlinks(user('u-ines'), target.id)).not.toContain(source.id));
+		setBody(source.id, []);
+		expect(backlinks(user('u-ines'), target.id)).not.toContain(source.id);
 	});
 });
