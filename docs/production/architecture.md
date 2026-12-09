@@ -36,7 +36,7 @@ One table per collection (`users`, `campaigns`, `entries`, `relations`, `reminde
 - **Projection columns** (`campaign_id`, `kind`, `visibility`, `deleted_at`, `from_id`, …) are rewritten from the object on every save and carry the constraints and indexes: primary keys, foreign keys, `check` constraints for visibility, roles and delivery states, slug format.
 - **Campaign isolation in the database.** Rows that point at entries carry `campaign_id` and reference `entries(campaign_id, id)`, so a relation, property, reminder, bookmark or timeline row cannot point into another campaign even if application code tried.
 - **Foreign keys are deferred** to commit, because one save is a whole consistent change set.
-- **`position`** keeps array order, which the app uses as display order.
+- **`position`** keeps array order, which the app uses as display order. In most tables it is the array index. In `audit_log` and `revisions` it is a stable sort key with gaps: a row keeps its position while the order allows, so appending an event and pruning the oldest writes two rows instead of renumbering every survivor (`stablePositions` in `src/lib/server/db/ledger.ts`; it falls back to renumbering when rows change order). Loading reads the stored positions back into the snapshot. `ledger renumber-history` turns them back into 0, 1, 2… before a rollback to an older build.
 - **`campaign_members`** is derived from `campaigns[].members` today. Accounts and authorization (increment 2) join on it.
 - **Ids** stay the existing text ids. Nothing is renumbered, so every reference, URL and bookmark keeps working.
 

@@ -4,6 +4,11 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Changed: stable audit and history order (performance plan, phase 2)
+
+- The audit log and page history keep a stable position per row. A sign-in when the audit log is at its 20,000-event cap now writes one new event and deletes the oldest, instead of rewriting all 20,000 rows; a save that pushes a page past 30 versions inserts one and deletes one. Order is unchanged, including events with the same time.
+- No database migration. Rolling back to an earlier build needs `ledger renumber-history` first (see DEPLOYMENT.md, "Rolling back").
+
 ### Changed: Campaign Settings, tooltips and Lucide icons
 No data version or schema migration. Routes are unchanged (`/c/:slug/configuration/...`).
 - **Configuration is now Campaign Settings** in the sidebar, page headings, tab titles, breadcrumbs and docs, still with the gear icon. Its General tab "Campaign Settings" is now **Campaign Details**, so the two names don't clash.
