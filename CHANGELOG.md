@@ -4,6 +4,12 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Changed: planet avatars
+No data version or schema migration.
+- **Every account's avatar is now a DiceBear "Planets" picture** (`@dicebear/core` + `@dicebear/styles`, pure JavaScript), seeded by the account's **username**, so the same username always gets the same planet. Drawn on the server at `/avatars/u/<id>.svg`; the look is set once in `src/lib/server/planet-avatar.ts` (`PLANET_OPTIONS`, bump `PLANET_STYLE_VERSION` when it changes).
+- **The twelve generated styles, palettes, colour, initials and Randomize are gone** from the profile page, along with `src/lib/avatar/generate.ts`. Accounts that had picked one of them now show their planet; the old fields stay on the user doc unused until the avatar is next saved.
+- **Uploading your own picture stays**: Profile → Avatar → Upload picture, and "Remove picture and use my planet" to go back. Download PNG/SVG still works.
+
 ### Changed: Campaign Settings, tooltips and Lucide icons
 No data version or schema migration. Routes are unchanged (`/c/:slug/configuration/...`).
 - **Configuration is now Campaign Settings** in the sidebar, page headings, tab titles, breadcrumbs and docs, still with the gear icon. Its General tab "Campaign Settings" is now **Campaign Details**, so the two names don't clash.

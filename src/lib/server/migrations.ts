@@ -88,8 +88,8 @@ const steps: Record<number, (d: Raw) => Raw> = {
 	// v10 -> v11: Game Master, Assistant Game Master and Player replace
 	// Administrator and Player; audit entries keep who did it and in what role.
 	10: (d) => gmRolesUpgrade(d),
-	// v11 -> v12: account avatars. Every account gets its generated default
-	// avatar (style and palette from its id) stored on its user doc. See ./avatars.
+	// v11 -> v12: account avatars. Every account gets a stored avatar on its
+	// user doc (no upload, so it shows its username's planet). See ./avatars.
 	11: (d) => avatarsUpgrade(d),
 	// v12 -> v13: world maps (maps, map categories, marker categories, markers).
 	// Each world gets the starter marker categories. See ./maps/defaults.

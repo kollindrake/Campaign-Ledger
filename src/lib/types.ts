@@ -47,7 +47,7 @@ export interface User {
 	createdAt?: string;
 	lastLoginAt?: string | null;
 	// ---- added in data version 12 ----
-	/** the account's profile picture: generated-art preferences and an optional uploaded image */
+	/** the account's profile picture: an optional uploaded image (otherwise its planet) */
 	avatar?: StoredAvatar | null;
 	// ---- added in data version 14 ----
 	/** the account's own settings from Your account → Preferences */
@@ -64,15 +64,13 @@ export interface UserPreferences {
 	signInAlerts?: boolean;
 }
 
-/** Stored on the user doc (users.doc in PostgreSQL). See #lib/avatar/generate for the fields. */
+/**
+ * Stored on the user doc (users.doc in PostgreSQL). With no uploaded image the
+ * account shows its DiceBear planet, seeded by its username (#lib/server/planet-avatar).
+ * Accounts saved before the planets may still carry unused style/palette fields.
+ */
 export interface StoredAvatar {
-	style: string;
-	palette: string;
-	color: string | null;
-	initials: string | null;
-	showInitials: boolean;
-	variant: number;
-	/** uploaded image file in the uploads folder (avatars/<sha256>.<ext>), shown instead of the generated art */
+	/** uploaded image file in the uploads folder (avatars/<sha256>.<ext>), shown instead of the planet */
 	image: string | null;
 	updatedAt?: string;
 }

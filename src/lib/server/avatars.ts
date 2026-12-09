@@ -2,20 +2,25 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { LedgerData, StoredAvatar, User } from '#lib/types';
-import { avatarVersion, defaultAvatarPrefs, normalizeAvatarPrefs, type AvatarPrefs } from '#lib/avatar/generate';
+import { PLANET_STYLE_VERSION } from './planet-avatar';
 import { uploadsDir } from './store';
 
-// Account avatars. Every account has one: generated art seeded by its id
-// (see #lib/avatar/generate), or an image the account holder uploaded. The
-// preferences live on the user doc, so the JSON file and PostgreSQL
-// (users.doc) both keep them with no extra table; uploaded images go in the
-// uploads folder next to banner images, named by content hash.
+// Account avatars. Every account has one: a DiceBear planet seeded by its
+// username (see ./planet-avatar), or an image the account holder uploaded on
+// their profile page. Only the upload is stored, on the user doc, so the JSON
+// file and PostgreSQL (users.doc) both keep it with no extra table; uploaded
+// images go in the uploads folder next to banner images, named by content hash.
+//
+// Accounts saved before the planets (data v12 to v15) may still carry the old
+// generated-art fields (style, palette, colour, initials, variant). Nothing
+// reads them any more, so those accounts simply show their planet; the fields
+// are dropped the next time the account's avatar is saved.
 //
 // Avatars belong to accounts. Character portraits are separate (#lib/art).
 
 /** What a page needs to show someone's avatar. */
 export interface AvatarRef {
-	/** account id (also the seed of the generated art) */
+	/** account id */
 	id: string;
 	name: string;
 	src: string;
@@ -34,36 +39,40 @@ const FILE_RE = /^[a-f0-9]{32}\.(png|jpg|gif|webp)$/;
 
 const avatarDir = () => path.join(uploadsDir(), 'avatars');
 
-/** The account's generated-art preferences (its defaults when it never changed them). */
-export function avatarPrefsOf(user: Pick<User, 'id' | 'avatar'>): AvatarPrefs {
-	return normalizeAvatarPrefs(user.avatar, user.id);
-}
-
-/** The original generated avatar, as stored for a new or reset account. */
-export function defaultStoredAvatar(userId: string): StoredAvatar {
-	return { ...defaultAvatarPrefs(userId), image: null };
+/** A fresh stored avatar: the planet, no upload. */
+export function defaultStoredAvatar(): StoredAvatar {
+	return { image: null };
 }
 
 /** Give an account its stored default avatar if it has none yet. */
 export function ensureAvatar(user: User): User {
-	if (!user.avatar) user.avatar = defaultStoredAvatar(user.id);
+	if (!user.avatar) user.avatar = defaultStoredAvatar();
 	return user;
 }
 
-export function avatarSrc(user: Pick<User, 'id' | 'name' | 'handle' | 'avatar'>): string {
-	const image = user.avatar?.image;
-	if (image && FILE_RE.test(image)) return `/avatars/img/${image}`;
-	const name = user.name?.trim() || user.handle || '';
-	return `/avatars/u/${encodeURIComponent(user.id)}.svg?v=${avatarVersion(user.id, name, avatarPrefsOf(user))}`;
+/** The planet's seed: the username, or the account id when there is none (a deleted account). */
+export const planetSeed = (user: Pick<User, 'id' | 'handle'>) => user.handle || user.id;
+
+/** Fingerprint for the planet URL, so it can be cached for good and still change with the seed or style. */
+const planetVersion = (seed: string) => crypto.createHash('sha1').update(`${PLANET_STYLE_VERSION}\n${seed}`).digest('hex').slice(0, 12);
+
+/** The account's planet avatar URL, whether or not it uploaded an image. */
+export function planetSrc(user: Pick<User, 'id' | 'handle'>): string {
+	return `/avatars/u/${encodeURIComponent(user.id)}.svg?v=${planetVersion(planetSeed(user))}`;
 }
 
-/** The avatar for an account id. A deleted account keeps its original generated art, under the given name. */
+export function avatarSrc(user: Pick<User, 'id' | 'handle' | 'avatar'>): string {
+	const image = user.avatar?.image;
+	if (image && FILE_RE.test(image)) return `/avatars/img/${image}`;
+	return planetSrc(user);
+}
+
+/** The avatar for an account id. A deleted account gets a planet seeded by its old id, under the given name. */
 export function avatarFor(data: LedgerData, id: string | null | undefined, fallbackName = 'Deleted account'): AvatarRef {
 	const user = id ? data.users.find((u) => u.id === id) : undefined;
 	if (user) return { id: user.id, name: user.name?.trim() || user.handle, src: avatarSrc(user) };
 	const seed = id || 'system';
-	// the name is only used for initials, should this account's default style be Monogram
-	return { id: seed, name: fallbackName, src: `${avatarSrc({ id: seed, name: fallbackName, handle: '', avatar: null })}&name=${encodeURIComponent(fallbackName)}` };
+	return { id: seed, name: fallbackName, src: planetSrc({ id: seed, handle: '' }) };
 }
 
 // ---------- uploaded images ----------
@@ -102,8 +111,8 @@ export function releaseAvatarImage(data: LedgerData, file: string | null | undef
 
 // ---------- data version 12 ----------
 
-/** v11 -> v12: every existing account gets its generated default avatar stored. */
+/** v11 -> v12: every existing account gets a stored avatar (now just "no upload": it shows its planet). */
 export function avatarsUpgrade<T extends Record<string, unknown> & { version: number }>(d: T): T {
-	const users = ((d.users as User[] | undefined) ?? []).map((u) => (u.avatar ? u : { ...u, avatar: defaultStoredAvatar(u.id) }));
+	const users = ((d.users as User[] | undefined) ?? []).map((u) => (u.avatar ? u : { ...u, avatar: defaultStoredAvatar() }));
 	return { ...d, version: 12, users };
 }
