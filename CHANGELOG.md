@@ -4,6 +4,10 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Changed: less memory for large campaigns (performance plan, phase 5)
+
+- The save snapshot keeps a short digest of each row instead of its full text, so the app no longer holds a second copy of the whole ledger as strings. No setting, data or schema change.
+
 ### Changed: saves write only what changed (performance plan, phase 3)
 
 - Saving a page's text, editing or creating a page, signing in and session activity no longer compare the whole ledger with the database. They declare what they edit, and only those rows (plus any added, removed or moved) are compared and written. Other changes still compare everything.
