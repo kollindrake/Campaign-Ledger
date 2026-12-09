@@ -3,7 +3,7 @@ import { storeHealth } from '#lib/server/store';
 
 // Readiness: 200 only when start-up finished (migrations applied, ledger
 // loaded), PostgreSQL answers right now and no save has failed; otherwise
-// 503. Used by the Docker health check and reverse proxies. The body says
+// 503. Used by scripts/codespace.sh to wait for start-up, and by reverse proxies. The body says
 // only which check failed: no versions, addresses, names or counts.
 export async function GET() {
 	const h = await storeHealth();

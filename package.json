@@ -14,7 +14,14 @@
     "check": "node --disable-warning=ExperimentalWarning node_modules/@sveltejs/kit/svelte-kit.js sync && svelte-check --tsconfig ./tsconfig.json",
     "test": "node --disable-warning=ExperimentalWarning node_modules/vitest/vitest.mjs run",
     "reset-demo": "node scripts/reset-demo.js",
-    "ledger": "node build-cli/ledger.js"
+    "ledger": "node build-cli/ledger.js",
+    "host:start": "bash scripts/codespace.sh start",
+    "host:stop": "bash scripts/codespace.sh stop",
+    "host:restart": "bash scripts/codespace.sh restart",
+    "host:status": "bash scripts/codespace.sh status",
+    "host:logs": "bash scripts/codespace.sh logs",
+    "host:share": "bash scripts/codespace.sh share",
+    "host:backup": "bash scripts/codespace.sh backup"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.1",

@@ -33,7 +33,7 @@ function database(): Db {
 async function withWriterLock<T>(db: Db, fn: () => Promise<T>): Promise<T> {
 	return db.connection().execute(async (conn) => {
 		const r = await sql<{ ok: boolean }>`select pg_try_advisory_lock(${WRITER_LOCK}) as ok`.execute(conn);
-		if (!r.rows[0].ok) throw new Error('A Campaign Ledger web process is running against this database. Stop the app container first (Portainer: Stop; or docker stop campaign-ledger).');
+		if (!r.rows[0].ok) throw new Error('A Campaign Ledger web process is running against this database. Stop the app first (in a codespace: bash scripts/codespace.sh stop; its ledger command starts only the database).');
 		try {
 			return await fn();
 		} finally {
@@ -86,7 +86,7 @@ async function main(argv: string[]) {
 		switch (cmd) {
 			case 'migrate': {
 				// Nothing to do: succeed without the lock, so a plain restart
-				// works while the web container is still up.
+				// works while the web app is still up.
 				if (!(await pendingMigrations(db)).length) {
 					const version = await getMeta<number>(db, DATA_VERSION_KEY);
 					if (version === null || version === CURRENT_VERSION) {

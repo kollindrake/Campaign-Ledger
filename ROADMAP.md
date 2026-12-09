@@ -36,8 +36,8 @@ This is the single development roadmap. Change it in a pull request when priorit
 ## Phase 1: repository and development
 
 - [x] One `main` branch holding the most developed version (every earlier feature branch merged).
-- [x] GitHub Actions: type check, tests, build, Docker build, and migrations against PostgreSQL 17 on every pull request.
-- [x] Release workflow: a `vX.Y.Z` tag publishes a versioned Docker image to GitHub Container Registry and a GitHub release.
+- [x] GitHub Actions: type check, tests, build, and migrations against PostgreSQL 17 on every pull request.
+- [x] Hosting in GitHub Codespaces or on WSL/Linux with one start script (`npm run host:start`); Docker images and Portainer stacks retired (Dec 2026).
 - [x] Branch structure and release process written down (CONTRIBUTING.md).
 - [x] Documentation index (docs/README.md).
 - [ ] `develop` branch created from `main`, and branch protection on both requiring CI.

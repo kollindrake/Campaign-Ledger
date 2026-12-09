@@ -1,6 +1,6 @@
 # One campaign, starting blank
 
-One Campaign Ledger deployment is one campaign: one knowledge base, with its own members, directories, entries, templates, calendars, timelines, relations, themes and homepage. More campaigns run as separate Docker Compose stacks, each with its own application container, PostgreSQL database, configuration and storage.
+One Campaign Ledger deployment is one campaign: one knowledge base, with its own members, directories, entries, templates, calendars, timelines, relations, themes and homepage. More campaigns run as separate deployments (for example one GitHub Codespace each), each with its own app, PostgreSQL database, configuration and storage.
 
 The app gives you the tools; you decide the structure. Nothing about genre, game system or how a world "should" be organised is built in.
 
@@ -75,12 +75,12 @@ Still to come with real accounts and the permission engine (Phase 4): restrictio
 
 There is no data version bump and no schema migration; nothing is rewritten or deleted.
 
-- **Several campaigns in one ledger** (anything from before this release, including the old four-campaign demo): all are kept. The deployment serves `LEDGER_CAMPAIGN` (a campaign's address) or, without it, the first one. The others answer 404 until you move each to its own stack:
+- **Several campaigns in one ledger** (anything from before this release, including the old four-campaign demo): all are kept. The deployment serves `LEDGER_CAMPAIGN` (a campaign's address) or, without it, the first one. The others answer 404 until you move each to its own deployment:
 
   ```sh
   npm run ledger -- export-json all.json                              # PostgreSQL; or use data/ledger.json
   npm run ledger -- split-campaign all.json ninefold-tide tide.json   # one campaign, its world and its members
-  # in the new stack, before its first start:
+  # in the new deployment, before its first start:
   npm run ledger -- migrate && npm run ledger -- import-json tide.json
   ```
 

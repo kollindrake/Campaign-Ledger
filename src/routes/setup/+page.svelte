@@ -34,7 +34,7 @@
 			<div class="field">
 				<label for="code">Setup code</label>
 				<input id="code" name="code" value={v.code ?? ''} autocomplete="off" autocapitalize="characters" spellcheck="false" required maxlength="64" aria-invalid={!!errors.code} aria-describedby={err('code') ?? 'h-code'} />
-				{#if errors.code}<p class="error" id="e-code">{errors.code}</p>{:else}<p class="hint" id="h-code">Printed in the server log when Campaign Ledger starts (for example in Portainer: the container's Logs). It proves you run this server.</p>{/if}
+				{#if errors.code}<p class="error" id="e-code">{errors.code}</p>{:else}<p class="hint" id="h-code">Printed in the server log when Campaign Ledger starts (in a GitHub Codespace: run bash scripts/codespace.sh status in the terminal). It proves you run this server.</p>{/if}
 			</div>
 			<div class="field">
 				<label for="username">Username</label>

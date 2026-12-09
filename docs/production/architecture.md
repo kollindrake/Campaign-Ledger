@@ -22,9 +22,9 @@ The application reads the ledger synchronously (`db()`) in hundreds of places an
 
 - **PostgreSQL is the durable store.** At startup (`init` in `hooks.server.ts`) the web process loads every table into the same `LedgerData` object the app always used.
 - **Write-through.** After each `mutate()`, the store compares every table's rows with the last saved state and queues just the rows that changed (inserts, updates, deletes) as one transaction. The request hook waits for the queue (`flushWrites()`) before responding, so a page never says "saved" before PostgreSQL has committed it.
-- **Retry, then fail stop.** A save that meets a connection error (database restarting) is retried for about 30 seconds. If it still fails, or fails for any other reason, the process refuses further changes, `/api/ready` turns 503 and the process exits; Docker restarts it and it reloads committed data. Memory never carries on ahead of the database.
-- **One writer.** The web process holds a PostgreSQL advisory lock for its lifetime. A second web container, or a `migrate`/`import-json` that would change data, refuses to run while it is held.
-- **The JSON file store remains for local development only.** With `NODE_ENV=production` (the Docker image) the app refuses to start without a database and never falls back to the file.
+- **Retry, then fail stop.** A save that meets a connection error (database restarting) is retried for about 30 seconds. If it still fails, or fails for any other reason, the process refuses further changes, `/api/ready` turns 503 and the process exits; the start script (`scripts/codespace.sh`) starts it again and it reloads committed data. Memory never carries on ahead of the database.
+- **One writer.** The web process holds a PostgreSQL advisory lock for its lifetime. A second web process, or a `migrate`/`import-json` that would change data, refuses to run while it is held.
+- **The JSON file store remains for local development only.** With `NODE_ENV=production` (`npm start`, `npm run host:start`) the app refuses to start without a database and never falls back to the file.
 
 Later work can move individual read paths (search, permission-filtered lists) to SQL queries against the same tables without changing this model.
 
@@ -43,7 +43,7 @@ One table per collection (`users`, `campaigns`, `entries`, `relations`, `reminde
 ### Libraries
 
 - **Kysely** (typed query builder and migrator) and **pg** (PostgreSQL client). Both are plain JavaScript: the project's `.npmrc` installs no native binaries, which Windows Application Control on the owner's machine requires. Prisma and Drizzle's migration kit were set aside because they depend on native engines or esbuild.
-- **PGlite** (PostgreSQL compiled to WebAssembly) runs the database tests in-process with no Docker. `TEST_DATABASE_URL=postgres://…` runs the same tests on a real server (done on PostgreSQL 17.12 for this increment).
+- **PGlite** (PostgreSQL compiled to WebAssembly) runs the database tests in-process with no database server. `TEST_DATABASE_URL=postgres://…` runs the same tests on a real server (done on PostgreSQL 17.12 for this increment).
 
 ## Migration and rollback
 
