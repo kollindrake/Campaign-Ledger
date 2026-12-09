@@ -128,7 +128,7 @@ export function completeSignIn(event: Ev, user: User, method: 'password' | 'totp
 	mutate((d) => {
 		clearFailures(d, accountKey(user.id));
 		audit(d, { actor: user, action: 'auth.signed-in', target: user, detail: method === 'password' ? 'password' : method === 'totp' ? 'password and authenticator code' : 'password and recovery code', ip });
-	});
+	}, { tracked: 'sign-in' });
 	const notice = failed ? `${failed} failed sign-in attempt${failed === 1 ? ' was' : 's were'} made on your account since you last signed in. If that wasn't you, change your password.` : null;
 	const { token, maxAge } = startSession(user, { ip, userAgent: event.request.headers.get('user-agent'), mfa: method !== 'password', notice });
 	// "Stay signed in" off: a browser-session cookie (the server-side limits still apply)
@@ -161,7 +161,7 @@ export async function confirmIdentity(event: Ev & { locals: App.Locals }, form: 
 		if (!password) return { ok: false, field: 'current', error: 'Enter your current password.' };
 		// never truncated: an over-long password is simply wrong
 		if (!cred || password.length > 1024 || !(await verifyPassword(password, cred.passwordHash))) {
-			mutate((d) => noteFailure(d, { user, ip, what: 'wrong current password' }));
+			mutate((d) => noteFailure(d, { user, ip, what: 'wrong current password' }), { tracked: 'confirm identity' });
 			return { ok: false, field: 'current', error: "That isn't your current password." };
 		}
 	}
@@ -169,14 +169,17 @@ export async function confirmIdentity(event: Ev & { locals: App.Locals }, form: 
 	if (needCode) {
 		const code = String(form.get('code') ?? '');
 		if (!code.trim()) return { ok: false, field: 'code', error: 'Enter a code from your authenticator app.' };
-		const res = mutate((d) => {
-			const r = verifyMfa(d, user, code);
-			if (!r.ok) noteFailure(d, { user, ip, what: 'wrong two-factor code' });
-			return r;
-		});
+		const res = mutate(
+			(d) => {
+				const r = verifyMfa(d, user, code);
+				if (!r.ok) noteFailure(d, { user, ip, what: 'wrong two-factor code' });
+				return r;
+			},
+			{ tracked: 'confirm identity' }
+		);
 		if (!res.ok) return { ok: false, field: 'code', error: res.reason === 'replay' ? 'That code was just used. Wait for the next one.' : "That code isn't right. Check your authenticator app and try again." };
 	}
-	if (needPassword || needCode) mutate((d) => markAuthenticated(d, sessionId ?? null));
+	if (needPassword || needCode) mutate((d) => markAuthenticated(d, sessionId ?? null), { tracked: 'confirm identity' });
 	return { ok: true };
 }
 

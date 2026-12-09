@@ -42,7 +42,7 @@ export const actions = {
 			if (r.ok && r.method === 'recovery') audit(d, { actor: user, action: 'mfa.recovery-used', target: user, detail: `${r.remaining} recovery code${r.remaining === 1 ? '' : 's'} left`, ip });
 			if (!r.ok) noteFailure(d, { user, ip, what: r.reason === 'unreadable' ? 'authenticator secret unreadable (encryption key changed?)' : 'wrong two-factor code' });
 			return r;
-		});
+		}, { tracked: 'two-factor code' });
 		if (!res.ok) {
 			if (res.reason === 'unreadable') console.error('[auth] a two-factor secret could not be decrypted. Was LEDGER_SECRET_KEY or the key file changed? Recovery codes still work.');
 			if (!challengeMiss(c.id)) {
