@@ -16,7 +16,13 @@ SHA=$(git -C "$ROOT" rev-parse --short=7 "$REF")
 WORK=${BENCH_WORK:-/tmp/cl-bench}/src-$SHA
 mkdir -p "$(dirname "$WORK")"
 if [ ! -d "$WORK" ]; then git -C "$ROOT" worktree add --detach "$WORK" "$SHA" >/dev/null; fi
-docker build -q -t cl-bench:db-$SHA "$WORK/deploy/db" >/dev/null
+# the database image depends only on deploy/db: reuse one built from the same
+# tree (saves a registry lookup per commit, which Docker Hub rate-limits)
+DBTREE=$(git -C "$ROOT" rev-parse --short=12 "$SHA:deploy/db")
+if ! docker image inspect cl-bench:dbtree-$DBTREE >/dev/null 2>&1; then
+	docker build -q -t cl-bench:dbtree-$DBTREE "$WORK/deploy/db" >/dev/null
+fi
+docker tag cl-bench:dbtree-$DBTREE cl-bench:db-$SHA
 if [ "$HOST_BUILD" = "--host-build" ]; then
 	( cd "$WORK" && npm ci --no-audit --no-fund >/dev/null && npm run build >/dev/null )
 	CTX=$(dirname "$WORK")/ctx-$SHA
