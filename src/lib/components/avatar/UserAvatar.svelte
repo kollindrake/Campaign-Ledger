@@ -1,9 +1,8 @@
 <script lang="ts">
-	import { avatarDataUri, defaultAvatarPrefs } from '#lib/avatar/generate';
-
-	// An account's profile picture: the image from the server (generated art
-	// or an upload), or, if that can't load, the account's original generated
-	// art drawn right here, so an avatar is never empty.
+	// An account's profile picture: the image from the server (its uploaded
+	// picture, or its DiceBear planet seeded by its username). If an upload
+	// can't load, the account's planet is shown instead; if that fails too,
+	// the plain round placeholder stays, so an avatar is never a broken image.
 	// Account avatars only; character portraits are #lib/components/Art.
 	let {
 		user,
@@ -21,10 +20,12 @@
 		shape?: 'circle' | 'rounded';
 	} = $props();
 
-	let failed = $state<string | null>(null);
-	const fallback = $derived(avatarDataUri({ seed: user.id, name: user.name, prefs: defaultAvatarPrefs(user.id) }));
-	const wanted = $derived(src ?? user.src ?? null);
-	const shown = $derived(!wanted || failed === wanted ? fallback : wanted);
+	// an empty transparent pixel: the CSS background shows through
+	const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+	let failed = $state<string[]>([]);
+	const planet = $derived(`/avatars/u/${encodeURIComponent(user.id)}.svg`);
+	const wanted = $derived(src ?? user.src ?? planet);
+	const shown = $derived([wanted, planet].find((s) => !failed.includes(s)) ?? BLANK);
 </script>
 
 <img
@@ -38,7 +39,9 @@
 	loading="lazy"
 	decoding="async"
 	draggable="false"
-	onerror={() => (failed = wanted)}
+	onerror={() => {
+		if (shown !== BLANK) failed = [...failed, shown];
+	}}
 />
 
 <style>

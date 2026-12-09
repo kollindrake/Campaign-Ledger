@@ -5,7 +5,7 @@ import type { BlockView, CardData, CardPage, HomepageView, ResolvedBlock, Resolv
 import { KINDS } from '#lib/nav';
 import { doc, refIds } from '#lib/richtext';
 import type { Campaign, CardVariant, DocNode, Entry, EntryKind, HomeBlock, HomepageLayout, LedgerData, User } from '#lib/types';
-import { roleIn, visibleEntries } from './access';
+import { roleIn, visibleEntries, visibleRelationCount } from './access';
 import { categoryEntries, findFolder, folderEntries, legacyCategory, worldTree } from './directory';
 import { presentDay } from './calendars';
 import { relationsFor } from './relations';
@@ -540,7 +540,7 @@ function resolveBlock(ctx: Ctx, b: HomeBlock): BlockView {
 		case 'statistics': {
 			const kinds = asList<EntryKind>(s.kinds);
 			const stats = kinds.map((k) => ({ label: KINDS[k].label, count: ctx.visible.filter((e) => e.kind === k).length, icon: KINDS[k].icon as string, href: `${ctx.base}/k/${k}` as string | null }));
-			if (s.relations) stats.push({ label: 'Relations', count: relationsFor(ctx.data, ctx.viewer, c).length, icon: 'web', href: `${ctx.base}/relations` });
+			if (s.relations) stats.push({ label: 'Relations', count: visibleRelationCount(ctx.data, ctx.viewer, c), icon: 'web', href: `${ctx.base}/relations` });
 			return { type: 'statistics', stats, style: asStr(s.style) };
 		}
 		case 'quickLinks':

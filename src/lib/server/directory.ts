@@ -15,7 +15,7 @@ import { KINDS, type IconName } from '#lib/nav';
 import type { Campaign, Directory, DirectoryCategory, Entry, EntryKind, LedgerData, User, WorldDirectory } from '#lib/types';
 import { directoryRestricted, roleIn, visibleEntries } from './access';
 import { directoryPath, directoryTreeOf, sortByName, type DirNode } from './directories';
-import { mutate } from './store';
+import { generation, mutate } from './store';
 
 /** Icons a directory can have. */
 /** Kinds with their own sidebar groups (Time, Sessions): listed in the World only when filed in a directory. */
@@ -58,8 +58,26 @@ const toNode = (n: DirNode): DirectoryNode => ({
 	children: n.children.map(toNode)
 });
 
+// The tree for one list of visible entries, shared by the calls a request
+// makes with that same list (a directory page asks for its own branch and
+// for the whole tree). Keyed by the list itself, so a new request (with its
+// own list) or another viewer never sees it; the generation check covers a
+// change to the ledger in between. Callers copy the nodes, never edit them.
+const trees = new WeakMap<Entry[], { gen: number; data: LedgerData; key: string; result: ReturnType<typeof directoryTreeOf> }>();
+
+function sharedTree(data: LedgerData, viewer: User, campaign: Campaign, visible: Entry[]) {
+	const gm = isGmIn(campaign, viewer);
+	const key = `${campaign.worldId}\u0000${gm}`;
+	const gen = generation();
+	const hit = trees.get(visible);
+	if (hit && hit.gen === gen && hit.data === data && hit.key === key) return hit.result;
+	const result = directoryTreeOf(data, campaign.worldId, visible, { gm });
+	trees.set(visible, { gen, data, key, result });
+	return result;
+}
+
 function folderTree(data: LedgerData, viewer: User, campaign: Campaign, visible: Entry[]): DirNode[] {
-	return directoryTreeOf(data, campaign.worldId, visible, { gm: isGmIn(campaign, viewer) }).tree;
+	return sharedTree(data, viewer, campaign, visible).tree;
 }
 
 function findNode(nodes: DirNode[], id: string): DirNode | null {
@@ -108,7 +126,7 @@ export interface SidebarFolder {
  * except kinds that have their own sidebar group.
  */
 export function sidebarTree(data: LedgerData, viewer: User, campaign: Campaign, visible = visibleEntries(data, viewer, campaign)): { folders: SidebarFolder[]; loose: SidebarEntry[] } {
-	const { tree, loose } = directoryTreeOf(data, campaign.worldId, visible, { gm: isGmIn(campaign, viewer) });
+	const { tree, loose } = sharedTree(data, viewer, campaign, visible);
 	const entry = (p: DirNode['pages'][number]): SidebarEntry => ({ id: p.id, name: p.name, icon: KINDS[p.kind].icon, gmOnly: p.gmOnly });
 	const folder = (n: DirNode): SidebarFolder => ({
 		id: n.id,

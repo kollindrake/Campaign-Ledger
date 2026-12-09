@@ -40,7 +40,7 @@ export function directoriesOf(data: LedgerData, worldId: string): Directory[] {
 export function childDirectories(data: LedgerData, worldId: string, parentId: string | null, includeArchived = false): Directory[] {
 	return directoriesOf(data, worldId)
 		.filter((d) => d.parentId === parentId && (includeArchived || !d.archivedAt))
-		.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
+		.sort((a, b) => a.order - b.order || DEFAULT_ORDER.compare(a.name, b.name));
 }
 
 /** Live directories directly under a parent (the top level for null). */
@@ -57,15 +57,23 @@ export function levelFull(data: LedgerData, worldId: string, parentId: string | 
 		: `The World already has ${DIR_CHILD_MAX} top-level directories. Move, archive or delete one first.`;
 }
 
-/** Pages are always listed by name, A to Z (directories keep their hand order). */
+// Reused collators. `x.localeCompare(y, locales, options)` builds a collator
+// on every call, which dominated page loads on large ledgers; a collator made
+// once with the same (default) locale and options compares identically.
+/** Same as localeCompare(…, undefined, { sensitivity: 'base' }): case and accents ignored. */
+const NAME_ORDER = new Intl.Collator(undefined, { sensitivity: 'base' });
+/** Same as a plain localeCompare(…). */
+export const DEFAULT_ORDER = new Intl.Collator();
+
+/** Pages are always listed by name, A to Z (directories keep their hand order). Equal names keep id order. */
 export function sortByName(pages: Entry[]): Entry[] {
-	return [...pages].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.id.localeCompare(b.id));
+	return [...pages].sort((a, b) => NAME_ORDER.compare(a.name, b.name) || DEFAULT_ORDER.compare(a.id, b.id));
 }
 
 /** Pages in one directory, in the directory's own order. */
 export function sortPages(dir: Pick<Directory, 'sort'> | null, pages: Entry[]): Entry[] {
 	const by = dir?.sort ?? 'name';
-	const name = (a: Entry, b: Entry) => a.name.localeCompare(b.name);
+	const name = (a: Entry, b: Entry) => DEFAULT_ORDER.compare(a.name, b.name);
 	return [...pages].sort((a, b) =>
 		by === 'manual'
 			? (a.order ?? 1e9) - (b.order ?? 1e9) || name(a, b)
@@ -146,15 +154,22 @@ export interface DirNode {
  */
 export function directoryTreeOf(data: LedgerData, worldId: string, visible: Entry[], opts: { gm: boolean; includeArchived?: boolean }): { tree: DirNode[]; loose: DirNode['pages'] } {
 	const pageRow = (e: Entry) => ({ id: e.id, name: e.name, slug: e.slug, kind: e.kind, gmOnly: e.visibility === 'gm', campaignId: e.campaignId, parentId: e.parentId });
+	const dirIds = new Set(data.directories.map((d) => d.id));
 	const byDir = new Map<string | null, Entry[]>();
 	for (const e of visible) {
-		const k = e.directoryId && data.directories.some((d) => d.id === e.directoryId) ? e.directoryId : null;
+		const k = e.directoryId && dirIds.has(e.directoryId) ? e.directoryId : null;
 		(byDir.get(k) ?? byDir.set(k, []).get(k)!).push(e);
 	}
+	// each level's directories, in the same order childDirectories gives
+	const archivedToo = opts.gm && !!opts.includeArchived;
+	const byParent = new Map<string | null, Directory[]>();
+	for (const d of data.directories)
+		if (d.worldId === worldId && (archivedToo || !d.archivedAt)) (byParent.get(d.parentId) ?? byParent.set(d.parentId, []).get(d.parentId)!).push(d);
+	for (const list of byParent.values()) list.sort((a, b) => a.order - b.order || DEFAULT_ORDER.compare(a.name, b.name));
 	const build = (parentId: string | null, depth: number, parentHidden: boolean): DirNode[] =>
 		depth > DIR_DEPTH_MAX
 			? []
-			: childDirectories(data, worldId, parentId, opts.gm && !!opts.includeArchived)
+			: (byParent.get(parentId) ?? [])
 					.filter((d) => opts.gm || (d.visibility === 'members' && !d.archivedAt))
 					.map((d) => {
 						const children = build(d.id, depth + 1, parentHidden || d.visibility === 'gm' || !!d.archivedAt);

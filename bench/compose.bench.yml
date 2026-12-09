@@ -1,0 +1,14 @@
+# Benchmark override for compose.yml: adds only what the harness needs to
+# set up a throwaway Campaign Owner, plus optional container limits so a run
+# can match the target host. Unset limits mean none (as in compose.yml).
+services:
+  campaign-ledger:
+    environment:
+      DEMO_MODE: ${DEMO_MODE:-}
+      INITIAL_SETUP_TOKEN: ${INITIAL_SETUP_TOKEN:-}
+      NODE_OPTIONS: ${BENCH_NODE_OPTIONS:-}
+    cpus: ${BENCH_APP_CPUS:-0}
+    mem_limit: ${BENCH_APP_MEM:-0}
+  db:
+    cpus: ${BENCH_DB_CPUS:-0}
+    mem_limit: ${BENCH_DB_MEM:-0}

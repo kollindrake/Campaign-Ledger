@@ -101,7 +101,7 @@ export function activity(data: LedgerData, viewer: User, campaign: Campaign, lim
 			editor: userName(data, e.updatedBy) ?? 'Unknown editor',
 			editorAvatar: avatarFor(data, e.updatedBy, userName(data, e.updatedBy) ?? 'Unknown editor'),
 			updatedAt: e.updatedAt,
-			relatesToFeature: !!campaign.featureId && e.id !== campaign.featureId && refIds(e.body).includes(campaign.featureId)
+			relatesToFeature: !!campaign.featureId && e.id !== campaign.featureId && bodyRefIds(e, false).includes(campaign.featureId)
 		}));
 }
 
@@ -318,13 +318,26 @@ function canSeeLeftOpen(viewer: User, campaign: Campaign, entry: Entry): boolean
 	return !!lo && canView(viewer, campaign, entry) && (lo.visibility === 'members' || roleIn(campaign, viewer) === 'gm');
 }
 
+/**
+ * The ids an entry's text references, with GM secrets or without, kept per
+ * entry until its body is replaced (edits assign a new body; nothing edits
+ * one in place). Backlinks read every visible entry's references, which
+ * walked every document on each entry page and dashboard.
+ */
+const refsByEntry = new WeakMap<Entry, { body: Entry['body']; gm?: readonly string[]; members?: readonly string[] }>();
+function bodyRefIds(e: Entry, gm: boolean): readonly string[] {
+	let c = refsByEntry.get(e);
+	if (!c || c.body !== e.body) refsByEntry.set(e, (c = { body: e.body }));
+	return gm ? (c.gm ??= refIds(e.body, true)) : (c.members ??= refIds(e.body, false));
+}
+
 /** Ids an entry links to that this viewer can know about: its text, plus a Left open line they may read. */
-function mentionIds(viewer: User, campaign: Campaign, e: Entry): string[] {
-	const ids = refIds(e.body, roleIn(campaign, viewer) === 'gm');
+function mentionIds(viewer: User, campaign: Campaign, e: Entry): readonly string[] {
+	const ids = bodyRefIds(e, roleIn(campaign, viewer) === 'gm');
 	const lo = e.session?.leftOpen;
 	if (lo && canSeeLeftOpen(viewer, campaign, e)) {
-		if (lo.knownById) ids.push(lo.knownById);
-		if (lo.followUpAtId) ids.push(lo.followUpAtId);
+		const more = [lo.knownById, lo.followUpAtId].filter((x): x is string => !!x);
+		if (more.length) return [...ids, ...more];
 	}
 	return ids;
 }

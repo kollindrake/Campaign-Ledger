@@ -1,7 +1,7 @@
-// End-to-end check of account avatars: every account shows a generated
-// avatar; the profile page (from the sidebar account box) changes style and
-// palette with a live preview, randomizes, downloads, uploads a custom image
-// (refusing non-images), and resets to the original; avatars show in User
+// End-to-end check of account avatars: every account shows a DiceBear planet
+// seeded by its username; the profile page (from the sidebar account box) has
+// no old style choices, downloads, uploads a custom picture (refusing
+// non-images) and removes it to bring the planet back; avatars show in User
 // Management, the audit log, the dashboard (activity, roster) and page
 // history; a player manages their own avatar too.
 // Usage: start the app on a NEW data file with the demo and setup switched on, e.g.
@@ -14,6 +14,7 @@ import fs from 'node:fs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
+const { TOTP, Secret } = require('otpauth');
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:5173';
 // the server must be started with the same INITIAL_SETUP_TOKEN (the /setup code)
@@ -39,7 +40,7 @@ const browser = await chromium.launch();
 const newPage = async (opts = {}) => {
 	const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 }, deviceScaleFactor: 2, acceptDownloads: true, ...opts });
 	const page = await ctx.newPage();
-	page.on('pageerror', (e) => log(false, `page error: ${e.message}`));
+	page.on('pageerror', (e) => log(false, `page error: ${e.message} ${process.env.STACK ? e.stack : ''}`));
 	return page;
 };
 const ready = (page) => page.waitForFunction(() => document.documentElement.dataset.hydrated === 'true');
@@ -72,14 +73,27 @@ await gm.fill('#username', 'ada');
 await gm.fill('#email', 'ada@example.test');
 await gm.fill('#password', PW);
 await gm.fill('#confirm', PW);
-await Promise.all([gm.waitForURL('**/login?done=setup'), gm.click('button.primary')]);
-await signIn(gm, 'ada', PW);
+// setup signs the Campaign Owner in and goes straight to mandatory two-factor
+await Promise.all([gm.waitForURL('**/account/two-factor'), gm.click('button.primary')]);
+await ready(gm);
+await gm.click('text=Type a key instead');
+const key = (await gm.locator('code.key').innerText()).replace(/\s/g, '');
+await gm.fill('#code', new TOTP({ secret: Secret.fromBase32(key), digits: 6, period: 30, algorithm: 'SHA1' }).generate());
+await gm.click('button.primary');
+await gm.waitForSelector('text=Save your recovery codes');
+await Promise.all([gm.waitForURL((u) => u.pathname !== '/account/two-factor'), gm.click("text=I've saved them, continue")]);
+await gm.waitForLoadState('networkidle');
+// it lands on Your account → Security: start from the dashboard
+await gm.goto(`${BASE}/`);
+await gm.waitForLoadState('networkidle');
 const base = new URL(gm.url()).pathname.match(/^\/c\/[^/]+/)?.[0];
 
 // ---- sidebar ----
 await check('the sidebar account box shows a generated avatar', async () => /^\/avatars\/u\/.+\.svg\?v=/.test((await sidebarAvatar(gm)) ?? ''));
 await check('every avatar on the dashboard loads', () => allLoaded(gm));
-await check('the dashboard activity feed shows editor avatars', async () => (await gm.locator('.activity img.user-avatar').count()) > 0);
+// (only where this campaign's dashboard lists recent edits)
+if (await gm.locator('.activity li').count())
+	await check('the dashboard activity feed shows editor avatars', async () => (await gm.locator('.activity img.user-avatar').count()) > 0);
 // (only where this campaign's dashboard has a roster of player characters)
 if (await gm.locator('.roster').count())
 	await check('the roster shows players’ account avatars beside character portraits', async () => (await gm.locator('.roster .player img.user-avatar').count()) > 0);
@@ -90,33 +104,15 @@ await gm.locator('.desktop-nav .account a.profile').click();
 await gm.waitForURL(`**${base}/profile`);
 await ready(gm);
 await check('clicking the name opens the profile page', async () => (await gm.locator('h1').innerText()).length > 0);
-await check('the profile shows a large preview and twelve styles', async () => (await gm.locator('.big img').getAttribute('width')) === '208' && (await gm.locator('.styles .style').count()) === 12);
-await check('Reset is off while the avatar is the original', () => gm.getByRole('button', { name: 'Reset to original avatar' }).isDisabled());
-await shot(gm, '2-profile-original');
+await check('the profile shows a large planet and no old style choices', async () => (await gm.locator('.big img').getAttribute('width')) === '208' && (await gm.locator('.styles, .palettes, #initials').count()) === 0 && !(await gm.getByRole('button', { name: 'Randomize' }).count()));
+await check('the hint names the username the planet comes from', async () => (await gm.locator('.preview .hint').first().innerText()).includes('ada'));
+await shot(gm, '2-profile-planet');
 const original = await sidebarAvatar(gm);
-const preview = () => gm.locator('.big img').getAttribute('src');
-const p0 = await preview();
-await gm.locator('.style', { hasText: 'Cosmic' }).click();
-await check('picking a style updates the live preview', async () => (await preview()) !== p0);
-await gm.locator('.palette', { hasText: 'Forest' }).click();
-await gm.fill('#initials', 'ad');
-await gm.check('input[name="showInitials"]');
-await check('the preview says it is not saved yet', async () => (await gm.locator('.preview .hint').first().innerText()).includes('not saved'));
-await gm.getByRole('button', { name: 'Save avatar' }).click();
-await gm.locator('.flash', { hasText: 'Avatar saved' }).waitFor();
-await check('saving updates the sidebar avatar', async () => (await sidebarAvatar(gm)) !== original);
-await check('the saved avatar is served as SVG with the chosen initials', async () => {
-	const r = await gm.request.get(BASE + (await sidebarAvatar(gm)));
+await check('the planet is a DiceBear SVG seeded by the username', async () => {
+	const r = await gm.request.get(BASE + original);
 	const t = await r.text();
-	return r.headers()['content-type'].startsWith('image/svg+xml') && t.includes('>AD</text>') && t.includes('#05060d');
+	return r.headers()['content-type'].startsWith('image/svg+xml') && t.includes('Generated by DiceBear');
 });
-await shot(gm, '3-profile-cosmic');
-
-const beforeRandom = await preview();
-await gm.getByRole('button', { name: 'Randomize' }).click();
-await check('Randomize gives a new picture', async () => (await preview()) !== beforeRandom);
-await gm.getByRole('button', { name: 'Undo changes' }).click();
-await check('Undo goes back to the saved avatar', async () => (await preview()) === beforeRandom);
 
 const [png] = await Promise.all([gm.waitForEvent('download'), gm.getByRole('button', { name: 'Download PNG' }).click()]);
 await check('Download PNG saves a PNG file', async () => {
@@ -136,15 +132,17 @@ await gm.locator('.flash', { hasText: 'Profile image uploaded' }).waitFor();
 await check('an uploaded image replaces the avatar everywhere', async () => /^\/avatars\/img\/[a-f0-9]{32}\.(webp|png|jpg)$/.test((await sidebarAvatar(gm)) ?? ''));
 await check('the uploaded image is cropped square', () => gm.locator('.desktop-nav .account img.user-avatar').evaluate((i) => i.naturalWidth === i.naturalHeight));
 await shot(gm, '4-profile-uploaded');
-await gm.getByRole('button', { name: 'Reset to original avatar' }).click();
+await gm.getByRole('button', { name: 'Remove picture and use my planet' }).click();
 await gm.waitForFunction(() => document.querySelector('.desktop-nav .account img.user-avatar')?.getAttribute('src')?.startsWith('/avatars/u/'));
-await check('Reset brings back the original generated avatar', async () => (await sidebarAvatar(gm)) === original);
+await check('removing the picture brings back the same planet', async () => (await sidebarAvatar(gm)) === original);
 
 // ---- User Management and the audit log ----
-await gm.goto(`${BASE}${base}/settings/users`);
+await gm.goto(`${BASE}${base}/configuration/users/audit-log`);
+await ready(gm);
+await check('the audit log shows who did it with their avatar', async () => (await gm.locator('.audit li', { hasText: 'Profile image uploaded' }).locator('img.user-avatar').count()) === 1);
+await gm.goto(`${BASE}${base}/configuration/users/accounts`);
 await ready(gm);
 await check('every account in User Management has an avatar', async () => (await gm.locator('table.users tbody tr:not(.manage-row) img.user-avatar').count()) === (await gm.locator('table.users tbody tr:not(.manage-row)').count()));
-await check('the audit log shows who did it with their avatar', async () => (await gm.locator('.audit li', { hasText: 'Profile image uploaded' }).locator('img.user-avatar').count()) === 1);
 await check('every avatar in User Management loads', () => allLoaded(gm));
 await gm.click('text=New account');
 await gm.fill('#new-username', 'pip');
@@ -157,7 +155,7 @@ await check('a new account gets its avatar straight away', async () => (await gm
 await shot(gm, '5-user-management', true);
 
 // ---- page history ----
-const entryHref = await gm.goto(`${BASE}${base}`).then(() => gm.locator('.activity a').first().getAttribute('href'));
+const entryHref = await gm.goto(`${BASE}${base}`).then(() => gm.locator(`a[href^="${base}/e/"]`).first().getAttribute('href'));
 await gm.goto(`${BASE}${entryHref}/history`);
 await ready(gm);
 await check('page history shows revision authors with avatars', async () => (await gm.locator('img.user-avatar').count()) > 1 && (await allLoaded(gm)));
@@ -173,10 +171,10 @@ await Promise.all([pip.waitForURL('**/login?done=activated'), pip.click('button.
 await signIn(pip, 'pip', 'pips own secret words');
 await pip.goto(`${BASE}${base}/profile`);
 await ready(pip);
-await pip.locator('.style', { hasText: 'Pixel Mosaic' }).click();
-await pip.getByRole('button', { name: 'Save avatar' }).click();
-await pip.locator('.flash', { hasText: 'Avatar saved' }).waitFor();
-await check('a player can change their own avatar', async () => (await pip.request.get(BASE + (await sidebarAvatar(pip)))).ok());
+await check('a player gets a planet of their own', async () => (await sidebarAvatar(pip)) !== original && (await pip.request.get(BASE + (await sidebarAvatar(pip)))).ok());
+await pip.setInputFiles('input[type="file"]', { name: 'me.jpg', mimeType: 'image/jpeg', buffer: photo });
+await pip.locator('.flash', { hasText: 'Profile image uploaded' }).waitFor();
+await check('a player can upload their own picture', async () => /^\/avatars\/img\//.test((await sidebarAvatar(pip)) ?? ''));
 
 // ---- phone ----
 const phone = await newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
