@@ -54,8 +54,9 @@ export function relationsOf(data: LedgerData, viewer: User, campaign: Campaign, 
 }
 
 /** The entries a GM can pick as either end: everything they can see in the campaign, by name. */
-export function pickableEntries(data: LedgerData, viewer: User, campaign: Campaign) {
+export function pickableEntries(data: LedgerData, viewer: User, campaign: Campaign, kind?: Entry['kind']) {
 	return visibleEntries(data, viewer, campaign)
+		.filter((e) => !kind || e.kind === kind)
 		.sort((a, b) => a.name.localeCompare(b.name))
 		.map((e) => ({ id: e.id, name: e.name, kind: e.kind, gmOnly: e.visibility === 'gm' }));
 }

@@ -7,6 +7,10 @@
 	// The World section of the sidebar: the directories set up in Directory
 	// Manager, in their hand order, sub-directories before entries, entries A
 	// to Z. Which directories are open is remembered in this browser.
+	//
+	// The layout sends folders and counts only; the entries of the folders
+	// that are open come from sidebar.json, and are fetched again whenever the
+	// layout data is (after any change), so moves and edits show at once.
 	let {
 		tree,
 		base,
@@ -38,6 +42,8 @@
 
 	const path = $derived(page.url.pathname);
 	const currentEntry = $derived(path.match(/\/e\/([^/]+)/)?.[1] ?? null);
+	/** the folders above the current entry, from the entry page's breadcrumb */
+	const entryFolders = $derived(currentEntry ? new Set(((page.data as { trail?: { id: string }[] }).trail ?? []).map((t) => t.id)) : new Set<string>());
 	const currentDir = $derived(path.startsWith(`${base}/w/`) ? decodeURIComponent(path.slice(base.length + 3).split('/')[0]) : null);
 	const isCurrentDir = (f: SidebarFolder) => currentDir === f.slug || currentDir === f.id;
 
@@ -46,11 +52,11 @@
 		const out = new Set<string>();
 		const walk = (folders: SidebarFolder[], above: string[]): boolean => {
 			for (const f of folders) {
-				if (isCurrentDir(f) || (currentEntry && f.entries.some((e) => e.id === currentEntry))) {
+				if (isCurrentDir(f)) {
 					for (const a of above) out.add(a);
-					if (!isCurrentDir(f)) out.add(f.id);
 					return true;
 				}
+				if (entryFolders.has(f.id)) out.add(f.id);
 				if (walk(f.children, [...above, f.id])) return true;
 			}
 			return false;
@@ -59,6 +65,40 @@
 		return out;
 	});
 	const isOpen = (id: string) => open[id] ?? trail.has(id);
+
+	// entries of open folders, per folder; forgotten when the layout data is new
+	let loaded = $state<Record<string, SidebarEntry[]>>({});
+	const pending = new Set<string>();
+	let seen: typeof tree | null = null;
+	$effect(() => {
+		if (tree !== seen) {
+			seen = tree;
+			loaded = {};
+			pending.clear();
+		}
+		const want: string[] = [];
+		const walk = (folders: SidebarFolder[]) => {
+			for (const f of folders) {
+				if (!isOpen(f.id)) continue;
+				if (f.count && !loaded[f.id] && !pending.has(f.id)) want.push(f.id);
+				walk(f.children);
+			}
+		};
+		walk(tree.folders);
+		if (!want.length) return;
+		for (const id of want) pending.add(id);
+		const forTree = tree;
+		fetch(`${base}/sidebar.json?dirs=${want.map(encodeURIComponent).join(',')}`)
+			.then((r) => (r.ok ? r.json() : { folders: {} }))
+			.then((j: { folders: Record<string, SidebarEntry[]> }) => {
+				if (forTree !== tree) return;
+				loaded = { ...loaded, ...j.folders };
+			})
+			.catch(() => {})
+			.finally(() => {
+				for (const id of want) pending.delete(id);
+			});
+	});
 </script>
 
 {#snippet entryRow(e: SidebarEntry)}
@@ -72,7 +112,8 @@
 
 {#snippet folderRow(f: SidebarFolder, depth: number)}
 	{@const expanded = isOpen(f.id)}
-	{@const empty = !f.children.length && !f.entries.length}
+	{@const empty = !f.children.length && !f.count}
+	{@const entries = loaded[f.id] ?? f.entries}
 	<li class="folder" style:--dir-color={f.color}>
 		<div class="row">
 			<button
@@ -93,7 +134,8 @@
 		{#if expanded && !empty}
 			<ul id="{idPrefix}-wt-{f.id}" class="tree">
 				{#each f.children as c (c.id)}{@render folderRow(c, depth + 1)}{/each}
-				{#each f.entries as e (e.id)}{@render entryRow(e)}{/each}
+				{#each entries as e (e.id)}{@render entryRow(e)}{/each}
+				{#if f.count && !entries.length}<li class="loading" aria-live="polite">Loading…</li>{/if}
 			</ul>
 		{/if}
 	</li>
@@ -189,6 +231,12 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	.loading {
+		margin-left: 1.6rem;
+		padding: 0.2rem 0.45rem;
+		color: var(--ink-3);
+		font-size: 0.85rem;
 	}
 	.gm {
 		margin-left: auto;

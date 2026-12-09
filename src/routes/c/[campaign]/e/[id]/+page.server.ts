@@ -75,9 +75,8 @@ export const load = ({ params, locals, url }) => {
 			? {
 					/** the entry's text as Markdown, for the in-page editor */
 					source: toMarkdown(entry.body),
-					entries: pickableEntries(data, viewer, campaign),
-					calendars: pickableEntries(data, viewer, campaign)
-						.filter((e) => e.kind === 'calendar')
+					// the entries to pick from load when an editor is first used (pick.json)
+					calendars: pickableEntries(data, viewer, campaign, 'calendar')
 						.map((e) => {
 							const c = data.entries.find((x) => x.id === e.id)!.calendar!;
 							return { id: e.id, name: e.name, months: c.months.map((m) => m.name), today: partsFor(c, presentDay(campaign, c)) };

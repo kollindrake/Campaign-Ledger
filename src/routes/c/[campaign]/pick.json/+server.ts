@@ -1,0 +1,13 @@
+import { error, json } from '@sveltejs/kit';
+import { campaignContext } from '#lib/server/context';
+import { isGm, pickableEntries } from '#lib/server/relations';
+
+// The entries a GM's editors offer (links in the text, relation-type
+// properties, reminders, timeline elements), fetched when an editor is first
+// used instead of being sent with every entry page. The same list, by name,
+// the page used to carry: everything this GM can see in the campaign.
+export const GET = ({ params, locals }) => {
+	const { data, campaign, viewer } = campaignContext(params.campaign, locals.viewer);
+	if (!isGm(campaign, viewer)) error(404, 'Not found');
+	return json({ entries: pickableEntries(data, viewer, campaign) }, { headers: { 'cache-control': 'private, no-store' } });
+};
