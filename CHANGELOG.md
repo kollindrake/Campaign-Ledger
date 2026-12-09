@@ -4,6 +4,15 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Changed: the sidebar's World section is a compact tree
+No data version or schema migration.
+- **Filter box** ("Find by name or #tag") above the tree searches names, tags and text through the existing search, so it finds entries in directories that are still closed. Esc or the × clears it.
+- **Two big buttons** under it: World index and Random entry.
+- **Compact rows**: small carets, each directory's icon (in its colour) repeated on its entries, no guide lines. Entries stay A to Z; folders still load their entries only when opened.
+- **Hidden from players**: GM-only directories and entries are dimmed with an eye-off mark.
+- **Row menu (GM)**: hovering a row shows a "…" menu: Open / Edit entry; Open directory, New entry here, Directory settings.
+- **Phone**: a slimmer top bar (borderless menu, name, search) and a drawer footer with Preferences, Campaign Settings and a full-width Create button for GMs.
+
 ### Changed: hosting in GitHub Codespaces and on WSL instead of Docker
 No data version or schema migration. See DEPLOYMENT.md.
 - **Docker and Portainer are retired**: the Dockerfile, the database image (`deploy/db`), every compose file, the GHCR publishing workflow (`container.yml`), the CI Docker build and the Compose-based `deploy/backup.sh` / `restore.sh` are gone. No more images are published.
