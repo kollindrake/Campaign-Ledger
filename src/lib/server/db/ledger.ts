@@ -224,7 +224,7 @@ function patchTable(spec: TableSpec, data: LedgerData, prev: Snapshot, out: Chan
 		// sparse positions, so check that the object is still in the collection
 		if (spec.stableOrder ? !list.includes(o) : list[position] !== o) return false;
 		const row = rowOf(o, position);
-		const json = JSON.stringify(row);
+		const json = fingerprint(JSON.stringify(row));
 		if (before.get(k) === json) continue;
 		changed.set(k, json);
 		upserts.push('doc' in row ? { ...row, doc: JSON.stringify(row.doc) } : row);
