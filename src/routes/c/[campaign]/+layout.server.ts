@@ -1,13 +1,12 @@
 import { error } from '@sveltejs/kit';
-import { realRoleIn, roleIn, visibleEntries } from '#lib/server/access';
+import { realRoleIn, roleIn, visibleEntries, visibleRelationCount } from '#lib/server/access';
 import { sidebarTree } from '#lib/server/directory';
 import { readMode } from '#lib/server/view-mode';
-import { db, mutate } from '#lib/server/store';
+import { changed, db, mutate } from '#lib/server/store';
 import { bookmarksFor, navFor } from '#lib/server/views';
 import { timeAgo } from '#lib/time';
 import { draftFor, publishedTheme, stylesheetFor } from '#lib/server/themes';
 import { hasMockWorld } from '#lib/server/foundry-mock';
-import { relationsFor } from '#lib/server/relations';
 import { servedCampaign } from '#lib/server/instance';
 import { ROLE_LABEL, systemRoleOf } from '#lib/server/auth/permissions';
 import { configNavFor } from '#lib/server/config';
@@ -32,7 +31,9 @@ export const load = ({ params, locals, cookies, url }) => {
 	const mode = rawMode === 'player' && realRoleIn(campaign, viewer) !== 'gm' ? 'manage' : rawMode;
 	const visible = visibleEntries(data, viewer, campaign);
 	// The World section: the directory tree from Directory Manager, only what this viewer may open.
-	const world = campaign.navGroups.includes('world') ? sidebarTree(data, viewer, campaign, visible) : null;
+	// Folders and counts only: a folder's entries load when it is opened (sidebar.json), which keeps
+	// this data, sent with every page and after every change, small on large campaigns.
+	const world = campaign.navGroups.includes('world') ? sidebarTree(data, viewer, campaign, visible, { skeleton: true }) : null;
 
 	const latest = visible.reduce((t, e) => (e.updatedAt > t ? e.updatedAt : t), '');
 
@@ -56,7 +57,7 @@ export const load = ({ params, locals, cookies, url }) => {
 		},
 		nav: navFor(data, viewer, campaign),
 		bookmarks: bookmarksFor(data, viewer, campaign),
-		relationCount: relationsFor(data, viewer, campaign).length,
+		relationCount: visibleRelationCount(data, viewer, campaign),
 		navCollapsed: cookies.get('ledger_nav') === 'collapsed',
 		theme: { css, banner: theme.banner, preview },
 		// shown once after signing in (failed attempts since the last sign-in)
@@ -71,9 +72,15 @@ function takeNotice(sessionId: string | null): string | null {
 	const s = sessionId ? (db().sessions ?? []).find((x) => x.id === sessionId) : undefined;
 	if (!s?.notice) return null;
 	const notice = s.notice;
-	mutate((d) => {
-		const x = d.sessions.find((y) => y.id === sessionId);
-		if (x) x.notice = null;
-	});
+	mutate(
+		(d) => {
+			const x = d.sessions.find((y) => y.id === sessionId);
+			if (x) {
+				x.notice = null;
+				changed('sessions', x);
+			}
+		},
+		{ tracked: 'sign-in notice shown' }
+	);
 	return notice;
 }

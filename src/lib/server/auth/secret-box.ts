@@ -15,8 +15,8 @@ import { encryptionKeyFile, encryptionKeyText, isProduction } from '../env';
 // 2. The key file ENCRYPTION_KEY_FILE / LEDGER_KEY_FILE (default: secret.key
 //    next to the ledger data file). Outside production it is created with a
 //    random key, mode 0600, the first time it's needed. In production that
-//    happens only when the file is named explicitly (the Docker image uses
-//    /app/data/encryption.key in its "data" volume, so it survives updates).
+//    happens only when the file is named explicitly (scripts/codespace.sh uses
+//    .ledger/encryption.key in the workspace, so it survives updates).
 //    It is never made again once the database has recorded a key: the store
 //    refuses to start instead (see keyAvailable).
 //

@@ -31,8 +31,8 @@ jobs:
       - run: npm run build
 
   postgres:
-    # Schema and data migrations against a real PostgreSQL server (same major
-    # version as compose.db.yml), not only the in-process PGlite used above.
+    # Schema and data migrations against a real PostgreSQL server (PostgreSQL 17,
+    # the version .devcontainer/install-postgres.sh installs), not only the in-process PGlite used above.
     name: Migrations on PostgreSQL 17
     runs-on: ubuntu-latest
     services:
@@ -57,15 +57,3 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm test -- src/lib/server/db
 
-  docker:
-    name: Docker image builds
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/build-push-action@v6
-        with:
-          context: .
-          push: false
-          cache-from: type=gha
-          cache-to: type=gha,mode=max

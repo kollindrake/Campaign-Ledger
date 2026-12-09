@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { connect, migrateSchema, pendingMigrations, redact, waitForDb, type Db } from '#lib/server/db/connect';
 import { importLedger, prepare, upgradeStoredData, type ImportReport } from '#lib/server/db/import';
-import { getMeta, loadLedger, tableCounts, DATA_VERSION_KEY } from '#lib/server/db/ledger';
+import { getMeta, loadLedger, renumberHistory, tableCounts, DATA_VERSION_KEY } from '#lib/server/db/ledger';
 import { CURRENT_VERSION } from '#lib/server/migrations';
 import { WRITER_LOCK } from '#lib/server/store';
 import { keepOneCampaign } from '#lib/server/instance';
@@ -15,13 +15,15 @@ import { databaseUrl } from '#lib/server/env';
 //   node build-cli/ledger.js status                   schema, data version and row counts
 //   node build-cli/ledger.js import-json FILE [--dry-run]
 //   node build-cli/ledger.js export-json FILE         database -> JSON data file (rollback path)
+//   node build-cli/ledger.js renumber-history         before rolling back to a build without stable history positions:
+//                                                     audit log and page history positions back to 0, 1, 2…
 //   node build-cli/ledger.js split-campaign FILE SLUG OUT
 //                                                     JSON data file -> one campaign's own JSON data file
 //                                                     (no database needed; import OUT into that campaign's stack)
 //
 // DATABASE_URL (or POSTGRES_HOST and friends) selects the database. Nothing here prints it.
 
-const USAGE = `Usage: ledger <migrate|status|import-json FILE [--dry-run]|export-json FILE|split-campaign FILE SLUG OUT>`;
+const USAGE = `Usage: ledger <migrate|status|import-json FILE [--dry-run]|export-json FILE|renumber-history|split-campaign FILE SLUG OUT>`;
 
 function database(): Db {
 	const url = databaseUrl();
@@ -33,7 +35,7 @@ function database(): Db {
 async function withWriterLock<T>(db: Db, fn: () => Promise<T>): Promise<T> {
 	return db.connection().execute(async (conn) => {
 		const r = await sql<{ ok: boolean }>`select pg_try_advisory_lock(${WRITER_LOCK}) as ok`.execute(conn);
-		if (!r.rows[0].ok) throw new Error('A Campaign Ledger web process is running against this database. Stop the app container first (Portainer: Stop; or docker stop campaign-ledger).');
+		if (!r.rows[0].ok) throw new Error('A Campaign Ledger web process is running against this database. Stop the app first (in a codespace: bash scripts/codespace.sh stop; its ledger command starts only the database).');
 		try {
 			return await fn();
 		} finally {
@@ -86,7 +88,7 @@ async function main(argv: string[]) {
 		switch (cmd) {
 			case 'migrate': {
 				// Nothing to do: succeed without the lock, so a plain restart
-				// works while the web container is still up.
+				// works while the web app is still up.
 				if (!(await pendingMigrations(db)).length) {
 					const version = await getMeta<number>(db, DATA_VERSION_KEY);
 					if (version === null || version === CURRENT_VERSION) {
@@ -143,6 +145,12 @@ async function main(argv: string[]) {
 				if (!loaded) throw new Error('The database holds no ledger.');
 				fs.writeFileSync(file, JSON.stringify(loaded.data, null, '\t'), { flag: 'wx', mode: 0o600 });
 				console.log(`Wrote data version ${loaded.data.version} to ${file}`);
+				return 0;
+			}
+			case 'renumber-history': {
+				const n = await withWriterLock(db, () => db.transaction().execute((trx) => renumberHistory(trx)));
+				for (const [t, c] of Object.entries(n)) console.log(`  ${t.padEnd(20)} ${c} rows renumbered`);
+				console.log('History positions are 0, 1, 2… again; the order is unchanged. An older build can now run on this database.');
 				return 0;
 			}
 			default:

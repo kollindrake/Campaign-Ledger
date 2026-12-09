@@ -108,9 +108,37 @@ export function canViewRelation(data: LedgerData, viewer: User, campaign: Campai
 	if (!inScope(r, campaign)) return false;
 	const role = roleIn(campaign, viewer);
 	if (!role || (role !== 'gm' && r.visibility !== 'members')) return false;
-	const from = data.entries.find((e) => e.id === r.fromId);
-	const to = data.entries.find((e) => e.id === r.toId);
+	const from = entryById(data, r.fromId);
+	const to = entryById(data, r.toId);
 	return !!from && !!to && canView(viewer, campaign, from) && canView(viewer, campaign, to);
+}
+
+/** How many relations this viewer may see: the same rule as relationsFor, without building each row. */
+export function visibleRelationCount(data: LedgerData, viewer: User, campaign: Campaign): number {
+	let n = 0;
+	for (const r of data.relations) if (canViewRelation(data, viewer, campaign, r)) n++;
+	return n;
+}
+
+// ---------- entry lookup by id ----------
+// One id -> entry map per ledger, rebuilt when the ledger changes: a new
+// generation (every mutate), or a different entries array or length (a
+// change made inside the current mutate, or test data edited in place).
+
+const indexes = new WeakMap<LedgerData, { gen: number; entries: Entry[]; length: number; byId: Map<string, Entry> }>();
+
+/** The entry with this id (deleted ones too), like data.entries.find, from a map kept per ledger generation. */
+export function entryById(data: LedgerData, id: string): Entry | undefined {
+	const gen = generation();
+	let ix = indexes.get(data);
+	if (!ix || ix.gen !== gen || ix.entries !== data.entries || ix.length !== data.entries.length) {
+		const byId = new Map<string, Entry>();
+		// first match wins, as with find()
+		for (const e of data.entries) if (!byId.has(e.id)) byId.set(e.id, e);
+		ix = { gen, entries: data.entries, length: data.entries.length, byId };
+		indexes.set(data, ix);
+	}
+	return ix.byId.get(id);
 }
 
 /**

@@ -4,6 +4,43 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Changed: hosting in GitHub Codespaces and on WSL instead of Docker
+No data version or schema migration. See DEPLOYMENT.md.
+- **Docker and Portainer are retired**: the Dockerfile, the database image (`deploy/db`), every compose file, the GHCR publishing workflow (`container.yml`), the CI Docker build and the Compose-based `deploy/backup.sh` / `restore.sh` are gone. No more images are published.
+- **GitHub Codespaces**: `.devcontainer/` installs PostgreSQL 17 and the packages when a codespace is created; every start of the codespace starts the database and the app on port 3000 by itself. `npm run host:share` (or the Ports tab) makes the port public for players.
+- **One start script for Codespaces, WSL and Linux**: `scripts/codespace.sh` (`npm run host:start`, `host:stop`, `host:restart`, `host:status`, `host:logs`, `host:share`, `host:backup`) runs its own PostgreSQL on 127.0.0.1:5433 in `.ledger/`, generates the database password and encryption key there, installs and rebuilds when the code changed, waits for `/api/ready`, restarts the app if it stops, and backs up / restores the database, uploads and key as one file. `DATABASE_URL` still points it at your own server instead.
+- **No `ORIGIN` needed in a codespace**: `scripts/start.js` recognizes requests forwarded for the codespace's own `*.app.github.dev` address and treats them as HTTPS with the visitor's address from `X-Forwarded-For`; everything else is plain `http://localhost`.
+
+### Changed: smaller pages on large campaigns (performance plan, phase 4)
+
+- The sidebar's World section arrives as folders with counts; a folder's entries load when it is opened (and again after any change, so moves and edits show at once). The folders above the page you are on open by themselves, as before.
+- Entry pages no longer carry the list of every entry for the GM's editors. The list loads on the GM's first click or keypress on the page, before any editor needs it.
+
+### Changed: less memory for large campaigns (performance plan, phase 5)
+
+- The save snapshot keeps a short digest of each row instead of its full text, so the app no longer holds a second copy of the whole ledger as strings. No setting, data or schema change.
+
+### Changed: saves write only what changed (performance plan, phase 3)
+
+- Saving a page's text, editing or creating a page, signing in and session activity no longer compare the whole ledger with the database. They declare what they edit, and only those rows (plus any added, removed or moved) are compared and written. Other changes still compare everything.
+- New settings, both off by default: `LEDGER_VERIFY_WRITES=true` double-checks every tracked save against a full comparison (slower; for troubleshooting), `LEDGER_WRITE_STATS=true` logs how each save was prepared and how long it took.
+
+### Changed: stable audit and history order (performance plan, phase 2)
+
+- The audit log and page history keep a stable position per row. A sign-in when the audit log is at its 20,000-event cap now writes one new event and deletes the oldest, instead of rewriting all 20,000 rows; a save that pushes a page past 30 versions inserts one and deletes one. Order is unchanged, including events with the same time.
+- No database migration. Rolling back to an earlier build needs `ledger renumber-history` first (see DEPLOYMENT.md, "Rolling back").
+
+### Changed: faster page loads on large campaigns (performance plan, phase 1)
+
+- The sidebar, dashboard and directory pages sort and look up pages with less repeated work: name sorting reuses one comparison (same order as before, including names that differ only by case or accents), relation checks look entries up by id, and the sidebar's relation count no longer builds every relation's details. A directory page builds the directory tree once instead of twice.
+- "Mentioned in" (backlinks) on entry pages and the dashboard's featured page reuse each page's list of references until its text changes, instead of reading every page's text on each view.
+
+### Changed: planet avatars
+No data version or schema migration.
+- **Every account's avatar is now a DiceBear "Planets" picture** (`@dicebear/core` + `@dicebear/styles`, pure JavaScript), seeded by the account's **username**, so the same username always gets the same planet. Drawn on the server at `/avatars/u/<id>.svg`; the look is set once in `src/lib/server/planet-avatar.ts` (`PLANET_OPTIONS`, bump `PLANET_STYLE_VERSION` when it changes).
+- **The twelve generated styles, palettes, colour, initials and Randomize are gone** from the profile page, along with `src/lib/avatar/generate.ts`. Accounts that had picked one of them now show their planet; the old fields stay on the user doc unused until the avatar is next saved.
+- **Uploading your own picture stays**: Profile → Avatar → Upload picture, and "Remove picture and use my planet" to go back. Download PNG/SVG still works.
+
 ### Changed: Campaign Settings, tooltips and Lucide icons
 No data version or schema migration. Routes are unchanged (`/c/:slug/configuration/...`).
 - **Configuration is now Campaign Settings** in the sidebar, page headings, tab titles, breadcrumbs and docs, still with the gear icon. Its General tab "Campaign Settings" is now **Campaign Details**, so the two names don't clash.

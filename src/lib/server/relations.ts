@@ -2,6 +2,7 @@ import type { Campaign, Entry, LedgerData, Relation, RelationFieldValue, Relatio
 import { canView, canViewRelation, roleIn, rowScope, visibleEntries } from './access';
 import { DESCRIPTION_MAX, detailsOf, kindAllowed, labelsOf, readMetadata, typesOf } from './relationship-types';
 import { toRef } from './views';
+import { DEFAULT_ORDER } from './directories';
 
 // Relations between entries: what each viewer may see, and the checks every
 // write goes through. Reads are filtered by canViewRelation (access.ts).
@@ -30,7 +31,7 @@ export function relationsFor(data: LedgerData, viewer: User, campaign: Campaign)
 			playersSee: r.visibility === 'members' && byId.get(r.fromId)!.visibility === 'members' && byId.get(r.toId)!.visibility === 'members',
 			updatedAt: r.updatedAt
 		}))
-		.sort((a, b) => a.from.name.localeCompare(b.from.name) || a.to.name.localeCompare(b.to.name));
+		.sort((a, b) => DEFAULT_ORDER.compare(a.from.name, b.from.name) || DEFAULT_ORDER.compare(a.to.name, b.to.name));
 }
 
 /** The world's relationship types for the relation form (archived ones only so a relation using one can keep it). */
@@ -53,8 +54,9 @@ export function relationsOf(data: LedgerData, viewer: User, campaign: Campaign, 
 }
 
 /** The entries a GM can pick as either end: everything they can see in the campaign, by name. */
-export function pickableEntries(data: LedgerData, viewer: User, campaign: Campaign) {
+export function pickableEntries(data: LedgerData, viewer: User, campaign: Campaign, kind?: Entry['kind']) {
 	return visibleEntries(data, viewer, campaign)
+		.filter((e) => !kind || e.kind === kind)
 		.sort((a, b) => a.name.localeCompare(b.name))
 		.map((e) => ({ id: e.id, name: e.name, kind: e.kind, gmOnly: e.visibility === 'gm' }));
 }

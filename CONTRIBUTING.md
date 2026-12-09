@@ -25,13 +25,12 @@ To release:
 1. On `develop`, move the CHANGELOG's "Unreleased" entries under a new `## X.Y.Z (date)` heading and set `version` in package.json to `X.Y.Z`.
 2. Merge `develop` into `main` with a pull request.
 3. Tag `main`: `git tag vX.Y.Z && git push origin vX.Y.Z`.
-
-The container workflow (`.github/workflows/container.yml`) then runs the checks, tests, PostgreSQL migration tests and a container smoke test again, publishes `ghcr.io/kollindrake/campaign-ledger:vX.Y.Z` (plus `X.Y.Z`, `X.Y`, `latest` and `sha-…`, for amd64 and arm64), and creates the GitHub release. Every push to `develop` publishes `:dev`.
+4. Create the GitHub release for the tag, with its CHANGELOG entry. Hosts update with `git pull` and `npm run host:restart` (see DEPLOYMENT.md).
 
 ## Data versions and migrations
 
 - A change to stored data bumps the data version and adds a migration; a change to the PostgreSQL schema adds a numbered schema migration in `src/lib/server/db/migrations.ts`. Take the next number on `develop` at the time you merge.
-- Add tests for every migration. CI runs them on PGlite and on a real PostgreSQL 17 server, and a release cannot be published unless they pass.
+- Add tests for every migration. CI runs them on PGlite and on a real PostgreSQL 17 server, and nothing merges unless they pass.
 
 ## Checks
 

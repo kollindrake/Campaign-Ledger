@@ -1,5 +1,5 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { db, mutate } from '#lib/server/store';
+import { changed, db, mutate } from '#lib/server/store';
 import { primaryCampaign } from '#lib/server/instance';
 import { findByLogin, ownerExists, normUsername } from '#lib/server/auth/accounts';
 import { gmSetupEnabled } from '#lib/server/auth/config';
@@ -54,11 +54,11 @@ export const actions = {
 		if (!user || !cred) {
 			await burnVerify(password);
 			// a pending account (no password yet) counts like a known one
-			mutate((d) => noteFailure(d, { user, login, ip, what: 'unknown account or no password' }));
+			mutate((d) => noteFailure(d, { user, login, ip, what: 'unknown account or no password' }), { tracked: 'sign-in failure' });
 			return fail(400, { values, error: MISMATCH });
 		}
 		if (!(await verifyPassword(password, cred.passwordHash))) {
-			mutate((d) => noteFailure(d, { user, ip, what: 'wrong password' }));
+			mutate((d) => noteFailure(d, { user, ip, what: 'wrong password' }), { tracked: 'sign-in failure' });
 			return fail(400, { values, error: MISMATCH });
 		}
 		// the password was right: now it's safe to say why the account can't sign in
@@ -69,10 +69,14 @@ export const actions = {
 
 		if (needsRehash(cred.passwordHash)) {
 			const h = await hashPassword(password);
-			mutate((d) => {
-				const c = d.credentials.find((x) => x.userId === fresh.id);
-				if (c) Object.assign(c, { passwordHash: h, updatedAt: new Date().toISOString() });
-			});
+			mutate(
+				(d) => {
+					const c = d.credentials.find((x) => x.userId === fresh.id);
+					if (c) Object.assign(c, { passwordHash: h, updatedAt: new Date().toISOString() });
+					if (c) changed('credentials', c);
+				},
+				{ tracked: 'rehash password' }
+			);
 		}
 		// a new session id on every sign-in (no fixation); end any old one in this browser
 		endSession(cookies.get(SESSION_COOKIE));

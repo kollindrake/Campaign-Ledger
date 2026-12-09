@@ -1,0 +1,32 @@
+// Campaign Ledger in GitHub Codespaces (or any Dev Containers host).
+// Creating the codespace installs PostgreSQL 17 and the app's packages;
+// every start of the codespace then starts the database and the app in the
+// background (scripts/codespace.sh). The app is on port 3000: open it from
+// the Ports tab. See DEPLOYMENT.md.
+{
+	"name": "Campaign Ledger",
+	"image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
+	"hostRequirements": { "cpus": 2, "memory": "4gb" },
+
+	// Runs once when the codespace is created (and in prebuilds).
+	"onCreateCommand": "bash .devcontainer/install-postgres.sh",
+	"updateContentCommand": "npm ci --no-audit --no-fund",
+	// Runs every time the codespace starts or resumes: database, build if the
+	// code changed, then the app. Returns at once; progress goes to
+	// .ledger/logs/start.log.
+	"postStartCommand": "bash scripts/codespace.sh start --background",
+	// Shown in the terminal when you open the codespace: address, setup code.
+	"postAttachCommand": "bash scripts/codespace.sh status",
+
+	"forwardPorts": [3000],
+	"portsAttributes": {
+		"3000": { "label": "Campaign Ledger", "onAutoForward": "notify" },
+		"5433": { "label": "PostgreSQL (internal)", "onAutoForward": "ignore" }
+	},
+	"otherPortsAttributes": { "onAutoForward": "ignore" },
+
+	"customizations": {
+		"codespaces": { "openFiles": ["DEPLOYMENT.md"] },
+		"vscode": { "extensions": ["svelte.svelte-vscode"] }
+	}
+}

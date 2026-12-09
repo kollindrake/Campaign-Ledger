@@ -5,7 +5,9 @@ import type { LedgerData } from '#lib/types';
 // `rows` turns the in-memory collection into table rows (projection columns
 // plus the full object in `doc`), `position` keeps array order, which the app
 // uses for display order. Loading reads `doc` back in position order, so a
-// round trip returns the same objects.
+// round trip returns the same objects. In most tables position is the array
+// index; in the history tables (stableOrder) it is a stable sort key with
+// gaps, so only the rows that changed are written.
 //
 // campaign_members is derived: it is written from campaigns[].members (so
 // accounts, sign-in and authorization can join on it) but never read back;
@@ -20,6 +22,17 @@ export interface TableSpec {
 	/** LedgerData field it stores, or null for a derived table */
 	field: keyof Omit<LedgerData, 'version'> | null;
 	rows(data: LedgerData): Row[];
+	/**
+	 * `position` is a stable sort key, not the array index: a row keeps the
+	 * position it was saved with while it stays in the same order, so removing
+	 * the oldest rows (pruning) or appending one rewrites nothing else. See
+	 * stablePositions in ./ledger. Only for append-mostly history tables.
+	 */
+	stableOrder?: boolean;
+	/** The row key (as keyOf gives it) of one object of `field`; primary tables only. */
+	docKey?: (o: never) => string;
+	/** The row of one object of `field` at `position`, as `rows` would give it; primary tables only. */
+	rowOf?: (o: never, position: number) => Row;
 }
 
 type Obj = Record<string, unknown>;
@@ -30,7 +43,12 @@ function primary(table: string, field: TableSpec['field'] & string, key: string[
 		table,
 		key,
 		field,
-		rows: (data) => list((data as unknown as Record<string, Obj[]>)[field]).map((o, i) => ({ ...cols(o), position: i, doc: o }))
+		rows: (data) => list((data as unknown as Record<string, Obj[]>)[field]).map((o, i) => ({ ...cols(o), position: i, doc: o })),
+		rowOf: (o: Obj, position: number) => ({ ...cols(o), position, doc: o }),
+		docKey: (o: Obj) => {
+			const c = cols(o);
+			return key.map((k) => String(c[k])).join('\u0000');
+		}
 	};
 }
 
@@ -58,7 +76,10 @@ export const TABLES: TableSpec[] = [
 		revoked_at: str(o.revokedAt)
 	})),
 	primary('auth_sessions', 'sessions', ['id'], (o) => ({ id: o.id, user_id: o.userId, expires_at: o.expiresAt })),
-	primary('audit_log', 'auditLog', ['id'], (o) => ({ id: o.id, at: o.at, actor_id: str(o.actorId), actor_role: str(o.actorRole), action: o.action, target_id: str(o.targetId) })),
+	{
+		...primary('audit_log', 'auditLog', ['id'], (o) => ({ id: o.id, at: o.at, actor_id: str(o.actorId), actor_role: str(o.actorRole), action: o.action, target_id: str(o.targetId) })),
+		stableOrder: true
+	},
 	// ---- account security (schema 0007, data version 14) ----
 	primary('user_mfa', 'mfa', ['user_id'], (o) => ({ user_id: o.userId, enabled_at: o.enabledAt })),
 	primary('auth_throttles', 'authThrottles', ['key'], (o) => ({ key: o.key, last_at: o.lastAt, locked_until: str(o.lockedUntil) })),
@@ -105,13 +126,18 @@ export const TABLES: TableSpec[] = [
 	primary('gm_notes', 'gmNotes', ['entry_id'], (o) => ({ entry_id: o.entryId })),
 	{
 		...primary('bookmarks', 'bookmarks', ['user_id', 'entry_id'], () => ({})),
+		rowOf: undefined, // rows need the campaign's world (below)
 		rows: (data) => {
 			const world = new Map(data.campaigns.map((c) => [c.id, c.worldId]));
 			return list(data.bookmarks).map((o, i) => ({ user_id: o.userId, campaign_id: o.campaignId, world_id: world.get(o.campaignId) ?? null, entry_id: o.entryId, position: i, doc: o }));
-		}
+		},
+		docKey: (o: { userId: string; entryId: string }) => `${o.userId}\u0000${o.entryId}`
 	},
 	primary('relationship_types', 'relationshipTypes', ['id'], (o) => ({ id: o.id, world_id: o.worldId, name: o.name ?? '', archived_at: str(o.archivedAt) })),
-	primary('revisions', 'revisions', ['id'], (o) => ({ id: o.id, world_id: o.worldId, entry_id: o.entryId, number: o.number, created_at: o.createdAt })),
+	{
+		...primary('revisions', 'revisions', ['id'], (o) => ({ id: o.id, world_id: o.worldId, entry_id: o.entryId, number: o.number, created_at: o.createdAt })),
+		stableOrder: true
+	},
 	primary('campaign_themes', 'themes', ['campaign_id'], (o) => ({ campaign_id: o.campaignId })),
 	primary('relations', 'relations', ['id'], (o) => ({
 		id: o.id,
@@ -187,3 +213,10 @@ export const TABLES: TableSpec[] = [
 ];
 
 export const keyOf = (spec: TableSpec, row: Row) => spec.key.map((k) => String(row[k])).join('\u0000');
+
+/** Ledger fields a derived table is built from: a change to any of them rewrites it. */
+export const SOURCES: Record<string, (keyof LedgerData)[]> = {
+	world_members: ['worlds'],
+	campaign_members: ['campaigns'],
+	bookmarks: ['bookmarks', 'campaigns']
+};
