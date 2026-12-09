@@ -29,6 +29,10 @@ export interface TableSpec {
 	 * stablePositions in ./ledger. Only for append-mostly history tables.
 	 */
 	stableOrder?: boolean;
+	/** The row key (as keyOf gives it) of one object of `field`; primary tables only. */
+	docKey?: (o: never) => string;
+	/** The row of one object of `field` at `position`, as `rows` would give it; primary tables only. */
+	rowOf?: (o: never, position: number) => Row;
 }
 
 type Obj = Record<string, unknown>;
@@ -39,7 +43,12 @@ function primary(table: string, field: TableSpec['field'] & string, key: string[
 		table,
 		key,
 		field,
-		rows: (data) => list((data as unknown as Record<string, Obj[]>)[field]).map((o, i) => ({ ...cols(o), position: i, doc: o }))
+		rows: (data) => list((data as unknown as Record<string, Obj[]>)[field]).map((o, i) => ({ ...cols(o), position: i, doc: o })),
+		rowOf: (o: Obj, position: number) => ({ ...cols(o), position, doc: o }),
+		docKey: (o: Obj) => {
+			const c = cols(o);
+			return key.map((k) => String(c[k])).join('\u0000');
+		}
 	};
 }
 
@@ -117,10 +126,12 @@ export const TABLES: TableSpec[] = [
 	primary('gm_notes', 'gmNotes', ['entry_id'], (o) => ({ entry_id: o.entryId })),
 	{
 		...primary('bookmarks', 'bookmarks', ['user_id', 'entry_id'], () => ({})),
+		rowOf: undefined, // rows need the campaign's world (below)
 		rows: (data) => {
 			const world = new Map(data.campaigns.map((c) => [c.id, c.worldId]));
 			return list(data.bookmarks).map((o, i) => ({ user_id: o.userId, campaign_id: o.campaignId, world_id: world.get(o.campaignId) ?? null, entry_id: o.entryId, position: i, doc: o }));
-		}
+		},
+		docKey: (o: { userId: string; entryId: string }) => `${o.userId}\u0000${o.entryId}`
 	},
 	primary('relationship_types', 'relationshipTypes', ['id'], (o) => ({ id: o.id, world_id: o.worldId, name: o.name ?? '', archived_at: str(o.archivedAt) })),
 	{
@@ -202,3 +213,10 @@ export const TABLES: TableSpec[] = [
 ];
 
 export const keyOf = (spec: TableSpec, row: Row) => spec.key.map((k) => String(row[k])).join('\u0000');
+
+/** Ledger fields a derived table is built from: a change to any of them rewrites it. */
+export const SOURCES: Record<string, (keyof LedgerData)[]> = {
+	world_members: ['worlds'],
+	campaign_members: ['campaigns'],
+	bookmarks: ['bookmarks', 'campaigns']
+};

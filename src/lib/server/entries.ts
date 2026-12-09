@@ -8,7 +8,7 @@ import { canSeeFolder, folderOptions } from './directory';
 import { placeNewPage, type PageScope } from './pages';
 import { newId, pickableEntries } from './relations';
 import { kitsFor } from './properties';
-import { db, mutate } from './store';
+import { changed, db, mutate } from './store';
 import { recordRevision } from './revisions';
 import { defaultTemplateFor, setPageTemplate, templatesOf } from './templates';
 import { emit } from './webhooks';
@@ -295,7 +295,7 @@ export function createEntry(campaign: Campaign, viewer: User, input: EntryInput,
 		updatedAt: now,
 		updatedBy: viewer.id
 	};
-	mutate((d) => d.entries.push(entry));
+	mutate((d) => d.entries.push(entry), { tracked: 'create entry' });
 	const templateId = input.templateId === 'none' ? null : (input.templateId ?? defaultTemplateFor(data, entry.worldId, entry.kind, entry.directoryId));
 	if (templateId) {
 		setPageTemplate(db(), viewer.id, entry.id, templateId);
@@ -316,9 +316,10 @@ export function updateEntry(campaign: Campaign, viewer: User, id: string, input:
 		// calendar and Foundry references all still point at it. What players may see follows
 		// the new directory at once (see restrictedForPlayers in ./access).
 		if (input.directoryId !== undefined) e.directoryId = input.directoryId;
+		changed('entries', e);
 		recordRevision(d, before, e, viewer.id);
 		return structuredClone(e);
-	});
+	}, { tracked: 'edit entry' });
 	emit({ campaignId: campaign.id, event: 'entry.updated', actorId: viewer.id, subject: entryEvent(campaign, updated) });
 	return updated;
 }
@@ -346,9 +347,10 @@ export function saveEntryText(data: LedgerData, campaign: Campaign, viewer: User
 		if (!e) return null;
 		const before = { name: e.name, summary: e.summary, body: e.body, updatedAt: e.updatedAt, updatedBy: e.updatedBy };
 		Object.assign(e, { body, updatedAt: new Date().toISOString(), updatedBy: viewer.id });
+		changed('entries', e);
 		recordRevision(d, before, e, viewer.id);
 		return structuredClone(e);
-	});
+	}, { tracked: 'save entry text' });
 	if (!updated) return 'This entry no longer exists.';
 	emit({ campaignId: campaign.id, event: 'entry.updated', actorId: viewer.id, subject: entryEvent(campaign, updated) });
 	return null;

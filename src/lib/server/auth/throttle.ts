@@ -1,4 +1,5 @@
 import type { AuthThrottle, LedgerData } from '#lib/types';
+import { changed } from '../store';
 
 // Sign-in throttling that survives restarts (stored with the ledger, so in
 // PostgreSQL in production). Failed attempts are counted per account and per
@@ -73,6 +74,7 @@ export function throttleWait(data: LedgerData, keys: string[], now = Date.now())
 /** Inside a mutate: count a failure for each key. Returns the locks that started, by key. */
 export function recordFailure(data: LedgerData, keys: string[], now = Date.now()): Record<string, number> {
 	data.authThrottles ??= [];
+	changed('authThrottles');
 	prune(data, now);
 	const started: Record<string, number> = {};
 	for (const key of keys) {
@@ -97,6 +99,7 @@ export function recordFailure(data: LedgerData, keys: string[], now = Date.now()
 /** Inside a mutate: forget the key's failures (after a successful sign-in). */
 export function clearFailures(data: LedgerData, key: string) {
 	if ((data.authThrottles ?? []).some((t) => t.key === key)) data.authThrottles = data.authThrottles.filter((t) => t.key !== key);
+	changed('authThrottles');
 }
 
 /** Drop rows that are unlocked and have been quiet for a day. */

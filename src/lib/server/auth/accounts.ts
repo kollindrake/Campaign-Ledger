@@ -6,6 +6,7 @@ import { securityPolicy } from './policy';
 /** Display name, falling back to the username. */
 export const displayName = (u: User) => u.name?.trim() || u.handle;
 import { newId } from './tokens';
+import { changed } from '../store';
 
 // Accounts: validation, campaign membership, the audit log and the rules
 // that keep an installation manageable (never zero active Game Masters).
@@ -151,6 +152,7 @@ export function audit(data: LedgerData, e: { actor: User | null; action: string;
 		ip: e.ip ?? null
 	};
 	data.auditLog.push(row);
+	changed('auditLog', row);
 	if (data.auditLog.length > AUDIT_KEEP) data.auditLog.splice(0, data.auditLog.length - AUDIT_KEEP);
 	// retention (Campaign Settings → User Management → Security): events are in time order
 	const cutoff = new Date(Date.now() - securityPolicy(data).auditRetentionDays * 86_400_000).toISOString();

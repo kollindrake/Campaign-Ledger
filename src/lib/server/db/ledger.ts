@@ -1,24 +1,43 @@
 import { sql } from 'kysely';
 import type { LedgerData } from '#lib/types';
 import type { Db } from './connect';
-import { keyOf, TABLES, type Row, type TableSpec } from './tables';
+import { keyOf, SOURCES, TABLES, type Row, type TableSpec } from './tables';
 
 // Reading and writing the whole ledger in PostgreSQL.
 //
 // The app keeps the ledger in memory (see #lib/server/store). Each change is
-// turned into a change set by comparing every table's rows with the last
-// saved state (`Snapshot`), and the change set is written in one transaction.
+// turned into a change set by comparing rows with the last saved state
+// (`Snapshot`): every table's rows (diff), or, for a change that declared
+// what it edited, only those rows plus any that were added, removed or moved
+// (incremental). The change set is written in one transaction.
 
 /**
- * What was last written: table -> row key -> serialized row, and for the
- * stable-order tables (see TableSpec.stableOrder) each row's position.
+ * What was last written: table -> row key -> serialized row, and each row's
+ * position (for the stable-order tables, see TableSpec.stableOrder, the
+ * position to keep; for every table, to notice rows that moved).
  */
 export interface Snapshot {
 	rows: Map<string, Map<string, string>>;
 	positions: Map<string, Map<string, number>>;
+	/** each collection's array and length when written: a different one means rows were added or removed */
+	arrays: Map<string, ArrayNote>;
 }
 
-export const emptySnapshot = (): Snapshot => ({ rows: new Map(), positions: new Map() });
+export const emptySnapshot = (): Snapshot => ({ rows: new Map(), positions: new Map(), arrays: new Map() });
+
+/** A collection as last written: the array, its length and its first and last objects. */
+interface ArrayNote {
+	ref: unknown;
+	length: number;
+	first: unknown;
+	last: unknown;
+}
+
+const noteOf = (a: unknown[] | undefined): ArrayNote => ({ ref: a, length: a?.length ?? 0, first: a?.[0], last: a?.at(-1) });
+
+function noteArrays(data: LedgerData, next: Snapshot) {
+	for (const spec of TABLES) if (spec.field) next.arrays.set(spec.field, noteOf(data[spec.field] as unknown[] | undefined));
+}
 
 const MAX_POSITION = 2 ** 31 - 1; // position is an integer column
 
@@ -82,31 +101,155 @@ export const DATA_VERSION_KEY = 'data_version';
 
 /** Serialize the ledger into rows and compare with `prev` (empty = write everything). */
 export function diff(data: LedgerData, prev: Snapshot = emptySnapshot()): ChangeSet {
-	const next = emptySnapshot();
-	const tables: TableChanges[] = [];
-	let count = 0;
-	for (const spec of TABLES) {
-		const before = prev.rows.get(spec.table) ?? new Map<string, string>();
-		const after = new Map<string, string>();
-		const positions = spec.stableOrder ? new Map<string, number>() : null;
-		const upserts: Row[] = [];
-		for (const row of rowsOf(spec, data, prev)) {
-			const k = keyOf(spec, row);
-			const json = JSON.stringify(row);
-			after.set(k, json);
-			positions?.set(k, row.position as number);
-			if (before.get(k) !== json) upserts.push('doc' in row ? { ...row, doc: JSON.stringify(row.doc) } : row);
-		}
-		const deletes: Row[] = [];
-		for (const k of before.keys()) if (!after.has(k)) deletes.push(Object.fromEntries(spec.key.map((c, i) => [c, k.split('\u0000')[i]])));
-		next.rows.set(spec.table, after);
-		if (positions) next.positions.set(spec.table, positions);
-		if (upserts.length || deletes.length) {
-			tables.push({ table: spec.table, key: spec.key, upserts, deletes });
-			count += upserts.length + deletes.length;
-		}
+	const out: ChangeSet = { tables: [], next: emptySnapshot(), count: 0 };
+	for (const spec of TABLES) diffTable(spec, data, prev, out, null);
+	noteArrays(data, out.next);
+	return out;
+}
+
+/**
+ * Compare one table with the snapshot and add its changes to `out`.
+ * `touched` null: serialize and compare every row (the full diff).
+ * Otherwise only rows that are new, moved (a different position) or listed
+ * in `touched` are serialized; every other row is taken as unchanged, which
+ * is only right when `touched` names every object the change edited.
+ */
+function diffTable(spec: TableSpec, data: LedgerData, prev: Snapshot, out: ChangeSet, touched: Set<string> | null) {
+	const before = prev.rows.get(spec.table) ?? new Map<string, string>();
+	const beforePos = prev.positions.get(spec.table);
+	const after = touched ? new Map(before) : new Map<string, string>();
+	const positions = new Map<string, number>();
+	const upserts: Row[] = [];
+	for (const row of rowsOf(spec, data, prev)) {
+		const k = keyOf(spec, row);
+		const position = row.position as number;
+		positions.set(k, position);
+		if (touched && before.has(k) && beforePos?.get(k) === position && !touched.has(k)) continue;
+		const json = JSON.stringify(row);
+		after.set(k, json);
+		if (before.get(k) !== json) upserts.push('doc' in row ? { ...row, doc: JSON.stringify(row.doc) } : row);
 	}
-	return { tables, next, count };
+	const deletes: Row[] = [];
+	for (const k of before.keys())
+		if (!positions.has(k)) {
+			deletes.push(Object.fromEntries(spec.key.map((c, i) => [c, k.split('\u0000')[i]])));
+			after.delete(k);
+		}
+	out.next.rows.set(spec.table, after);
+	out.next.positions.set(spec.table, positions);
+	if (upserts.length || deletes.length) {
+		out.tables.push({ table: spec.table, key: spec.key, upserts, deletes });
+		out.count += upserts.length + deletes.length;
+	}
+}
+
+/** What one change edited: per ledger field, the objects it changed, or 'all' for anything in that collection. */
+export type Touched = Map<keyof LedgerData, Set<object> | 'all'>;
+
+/**
+ * The change set for a change that declared what it edited (`touched`).
+ * Tables nothing touched keep their snapshot as is, without being read;
+ * touched tables compare only new, moved and named rows. The result equals
+ * diff(data, prev) as long as `touched` is complete (checked in tests and
+ * with LEDGER_VERIFY_WRITES; see store.ts).
+ */
+export function incremental(data: LedgerData, prev: Snapshot, touched: Touched): ChangeSet {
+	const out: ChangeSet = { tables: [], next: { rows: new Map(prev.rows), positions: new Map(prev.positions), arrays: new Map() }, count: 0 };
+	// added and removed rows need no declaration: a collection whose array or
+	// length differs from the last write is compared for them (not for edits)
+	const all = new Map(touched);
+	for (const spec of TABLES) {
+		if (!spec.field || all.has(spec.field)) continue;
+		if (!unmoved(spec, data, prev)) all.set(spec.field, new Set());
+	}
+	touched = all;
+	for (const spec of TABLES) {
+		const own = spec.field ? touched.get(spec.field) : undefined;
+		const fromSources = (SOURCES[spec.table] ?? []).some((f) => f !== spec.field && touched.has(f));
+		if (!own && !fromSources) continue;
+		if (own === 'all' || fromSources || !spec.docKey || !prev.rows.has(spec.table) || !prev.positions.has(spec.table)) {
+			diffTable(spec, data, prev, out, null);
+			continue;
+		}
+		if (own && own.size && unmoved(spec, data, prev) && patchTable(spec, data, prev, out, own)) continue;
+		const keyOfDoc = spec.docKey as (o: object) => string;
+		diffTable(spec, data, prev, out, new Set([...(own ?? [])].map((o) => keyOfDoc(o))));
+	}
+	noteArrays(data, out.next);
+	return out;
+}
+
+/**
+ * Did `spec`'s collection keep its rows where they were at the last write?
+ * The same array, length, first and last object: nothing was added or
+ * removed at either end and (as the rest of a change must be declared, and
+ * the other ways to reorder replace the array or are not tracked) nothing moved.
+ */
+function unmoved(spec: TableSpec, data: LedgerData, prev: Snapshot): boolean {
+	const was = prev.arrays.get(spec.field!);
+	const now = noteOf(data[spec.field!] as unknown[] | undefined);
+	return !!was && was.ref === now.ref && was.length === now.length && was.first === now.first && was.last === now.last;
+}
+
+/**
+ * The fast path for a table whose rows did not move: serialize only the
+ * objects the change named, at the positions they were written with, without
+ * reading the rest of the collection (at 10,000 pages, building every row of
+ * `entries` and `revisions` was most of a text save). Returns false, having
+ * changed nothing, when a named object is not where the snapshot has it.
+ */
+function patchTable(spec: TableSpec, data: LedgerData, prev: Snapshot, out: ChangeSet, objects: Set<object>): boolean {
+	if (!spec.rowOf || !spec.docKey) return false;
+	const before = prev.rows.get(spec.table)!;
+	const positions = prev.positions.get(spec.table)!;
+	const list = data[spec.field!] as unknown[];
+	const keyOfDoc = spec.docKey as (o: object) => string;
+	const rowOf = spec.rowOf as (o: object, position: number) => Row;
+	const changed = new Map<string, string>();
+	const upserts: Row[] = [];
+	for (const o of objects) {
+		const k = keyOfDoc(o);
+		const position = positions.get(k);
+		if (position === undefined || !before.has(k)) return false;
+		// index tables: the row must still be at its index; history tables keep
+		// sparse positions, so check that the object is still in the collection
+		if (spec.stableOrder ? !list.includes(o) : list[position] !== o) return false;
+		const row = rowOf(o, position);
+		const json = JSON.stringify(row);
+		if (before.get(k) === json) continue;
+		changed.set(k, json);
+		upserts.push('doc' in row ? { ...row, doc: JSON.stringify(row.doc) } : row);
+	}
+	if (!upserts.length) return true;
+	const after = new Map(before);
+	for (const [k, json] of changed) after.set(k, json);
+	out.next.rows.set(spec.table, after);
+	out.tables.push({ table: spec.table, key: spec.key, upserts, deletes: [] });
+	out.count += upserts.length;
+	return true;
+}
+
+/** The same change set? (tables, rows and serialized values; order of rows ignored) */
+export function sameChanges(a: ChangeSet, b: ChangeSet): string | null {
+	const norm = (c: ChangeSet) =>
+		new Map(
+			c.tables.map((t) => [
+				t.table,
+				{
+					upserts: t.upserts.map((r) => JSON.stringify(r)).sort(),
+					deletes: t.deletes.map((r) => JSON.stringify(r)).sort()
+				}
+			])
+		);
+	const x = norm(a);
+	const y = norm(b);
+	for (const table of new Set([...x.keys(), ...y.keys()])) {
+		const p = x.get(table);
+		const q = y.get(table);
+		if (JSON.stringify(p) !== JSON.stringify(q))
+			return `${table}: ${p?.upserts.length ?? 0} upserts/${p?.deletes.length ?? 0} deletes, expected ${q?.upserts.length ?? 0}/${q?.deletes.length ?? 0}`;
+	}
+	return null;
 }
 
 const CHUNK = 500;

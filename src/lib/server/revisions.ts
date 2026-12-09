@@ -1,5 +1,6 @@
 import { toMarkdown } from '#lib/richtext';
 import type { Entry, LedgerData, Revision } from '#lib/types';
+import { changed } from './store';
 
 // Page history. Every save of a page's name, summary or text keeps a
 // version; several saves by the same person within ten minutes count as one,
@@ -42,12 +43,16 @@ export function recordRevision(d: LedgerData, before: Content & Pick<Entry, 'upd
 			...(restoredFrom ? { restoredFrom } : {})
 		};
 		d.revisions.push(r);
+		changed('revisions', r);
 		return r;
 	};
 	if (!last || !same(last, before)) last = push(before, before.updatedBy, before.updatedAt);
 	if (same(before, after) && !opts.restoredFrom) return;
 	const recent = last.createdBy === actorId && now.getTime() - Date.parse(last.createdAt) < COALESCE_MS && !last.restoredFrom && !opts.restoredFrom && list.length > 0 && list[0] === last;
-	if (recent) Object.assign(last, { name: after.name, summary: after.summary, body: structuredClone(after.body), createdAt: now.toISOString() });
+	if (recent) {
+		Object.assign(last, { name: after.name, summary: after.summary, body: structuredClone(after.body), createdAt: now.toISOString() });
+		changed('revisions', last);
+	}
 	else push(after, actorId, now.toISOString(), opts.restoredFrom);
 	// keep the newest REVISIONS_KEPT
 	const mine = revisionsOf(d, after.id);

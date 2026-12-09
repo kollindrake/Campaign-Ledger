@@ -4,6 +4,11 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Changed: saves write only what changed (performance plan, phase 3)
+
+- Saving a page's text, editing or creating a page, signing in and session activity no longer compare the whole ledger with the database. They declare what they edit, and only those rows (plus any added, removed or moved) are compared and written. Other changes still compare everything.
+- New settings, both off by default: `LEDGER_VERIFY_WRITES=true` double-checks every tracked save against a full comparison (slower; for troubleshooting), `LEDGER_WRITE_STATS=true` logs how each save was prepared and how long it took.
+
 ### Changed: stable audit and history order (performance plan, phase 2)
 
 - The audit log and page history keep a stable position per row. A sign-in when the audit log is at its 20,000-event cap now writes one new event and deletes the oldest, instead of rewriting all 20,000 rows; a save that pushes a page past 30 versions inserts one and deletes one. Order is unchanged, including events with the same time.

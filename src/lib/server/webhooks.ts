@@ -4,7 +4,7 @@ import https from 'node:https';
 import net from 'node:net';
 import { KINDS } from '#lib/nav';
 import type { EntryKind, LedgerData, Visibility, Webhook, WebhookDelivery, WebhookEvent } from '#lib/types';
-import { db, mutate } from './store';
+import { changed, db, mutate } from './store';
 
 // Campaign webhooks: event generation, safe delivery, retries and history.
 //
@@ -229,6 +229,7 @@ function newDeliveryId(): string {
 
 function queue(d: LedgerData, hook: Webhook, delivery: WebhookDelivery) {
 	d.webhookDeliveries.push(delivery);
+	changed('webhookDeliveries', delivery);
 	// keep history bounded: drop the oldest finished deliveries of this hook
 	const mine = d.webhookDeliveries.filter((x) => x.webhookId === hook.id);
 	if (mine.length > HISTORY_PER_HOOK) {
@@ -252,7 +253,7 @@ export function emit(ev: WebhookEventInput, now = new Date()): number {
 				const id = newDeliveryId();
 				queue(d, hook, { id, webhookId: hook.id, campaignId: hook.campaignId, event: ev.event, subject: ev.subject.name, body: buildBody(d, hook, ev, id, timestamp), state: 'pending', attempts: [], nextAttemptAt: timestamp, createdAt: timestamp });
 			}
-		});
+		}, { tracked: 'queue webhook' });
 		kick();
 		return hooks.length;
 	} catch (e) {
