@@ -1,3 +1,25 @@
+<script module lang="ts">
+	import type { SidebarEntry as Row } from '#lib/server/directory';
+
+	// The sidebar is mounted twice (the side panel and the narrow-screen
+	// drawer): both ask for the same folders, so they share one request per
+	// layout data (tree) and URL.
+	const requests = new WeakMap<object, Map<string, Promise<Record<string, Row[]>>>>();
+	function folderEntries(tree: object, url: string): Promise<Record<string, Row[]>> {
+		let forTree = requests.get(tree);
+		if (!forTree) requests.set(tree, (forTree = new Map()));
+		let p = forTree.get(url);
+		if (!p) {
+			p = fetch(url)
+				.then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+				.then((j: { folders: Record<string, Row[]> }) => j.folders);
+			forTree.set(url, p);
+			p.catch(() => forTree!.delete(url));
+		}
+		return p;
+	}
+</script>
+
 <script lang="ts">
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
@@ -88,11 +110,10 @@
 		if (!want.length) return;
 		for (const id of want) pending.add(id);
 		const forTree = tree;
-		fetch(`${base}/sidebar.json?dirs=${want.map(encodeURIComponent).join(',')}`)
-			.then((r) => (r.ok ? r.json() : { folders: {} }))
-			.then((j: { folders: Record<string, SidebarEntry[]> }) => {
+		folderEntries(forTree, `${base}/sidebar.json?dirs=${want.map(encodeURIComponent).join(',')}`)
+			.then((folders) => {
 				if (forTree !== tree) return;
-				loaded = { ...loaded, ...j.folders };
+				loaded = { ...loaded, ...folders };
 			})
 			.catch(() => {})
 			.finally(() => {
