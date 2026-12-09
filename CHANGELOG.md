@@ -4,6 +4,10 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Changed: faster page loads on large campaigns (performance plan, phase 1)
+
+- The sidebar, dashboard and directory pages sort and look up pages with less repeated work: name sorting reuses one comparison (same order as before, including names that differ only by case or accents), relation checks look entries up by id, and the sidebar's relation count no longer builds every relation's details. A directory page builds the directory tree once instead of twice.
+
 ### Changed: Campaign Settings, tooltips and Lucide icons
 No data version or schema migration. Routes are unchanged (`/c/:slug/configuration/...`).
 - **Configuration is now Campaign Settings** in the sidebar, page headings, tab titles, breadcrumbs and docs, still with the gear icon. Its General tab "Campaign Settings" is now **Campaign Details**, so the two names don't clash.
