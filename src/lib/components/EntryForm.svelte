@@ -60,7 +60,7 @@
 	// Links in the text (and a timeline's elements, after a change of kind)
 	// pick from every entry; unless the form opened as a timeline, that list
 	// is fetched after the page loads instead of being sent with it.
-	let loaded = $state<{ for: unknown; entries: (Mentionable & { gmOnly: boolean })[] } | null>(null);
+	let loaded = $state.raw<{ for: unknown; entries: (Mentionable & { gmOnly: boolean })[] } | null>(null);
 	const entries = $derived(loaded?.for === options ? loaded.entries : options.entries);
 	$effect(() => {
 		const forOptions = options;
