@@ -3,8 +3,9 @@
 
 	// Shell for the pages outside every campaign (sign in, Game Master setup,
 	// invitations): plain Ledger styling, never a campaign theme. `front` is the
-	// sign-in page: it draws its own branded panel, so the shell only centres it
-	// on a quiet background and leaves out the campaign name and footer.
+	// sign-in page: LoginScene draws the whole page (background, branded card),
+	// so the shell leaves out the campaign name and footer and only keeps the
+	// shared form styles.
 	let { title, campaign, children, front = false }: { title: string; campaign: string; children: Snippet; front?: boolean } = $props();
 </script>
 
@@ -27,20 +28,9 @@
 		--accent: var(--accent-l);
 	}
 	.auth-wrap.front {
+		display: block;
 		max-width: none;
-		min-height: 100vh;
-		min-height: 100dvh;
-		justify-content: center;
-		align-items: center;
-		padding: clamp(1rem, 6vh, 4rem) 1rem;
-		background:
-			radial-gradient(60rem 30rem at 50% -10%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%),
-			var(--paper);
-	}
-	@media (max-width: 480px) {
-		.auth-wrap.front {
-			justify-content: flex-start;
-		}
+		padding: 0;
 	}
 	.brand {
 		font-family: var(--font-display);
