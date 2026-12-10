@@ -1,7 +1,7 @@
 <script lang="ts">
 	// An account's profile picture: the image from the server (its uploaded
-	// picture, or its DiceBear robot). If an upload
-	// can't load, the account's robot is shown instead; if that fails too,
+	// picture, or its DiceBear identicon). If an upload
+	// can't load, the account's identicon is shown instead; if that fails too,
 	// the plain round placeholder stays, so an avatar is never a broken image.
 	// Account avatars only; character portraits are #lib/components/Art.
 	let {
@@ -23,9 +23,9 @@
 	// an empty transparent pixel: the CSS background shows through
 	const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 	let failed = $state<string[]>([]);
-	const robot = $derived(`/avatars/u/${encodeURIComponent(user.id)}.svg`);
-	const wanted = $derived(src ?? user.src ?? robot);
-	const shown = $derived([wanted, robot].find((s) => !failed.includes(s)) ?? BLANK);
+	const identicon = $derived(`/avatars/u/${encodeURIComponent(user.id)}.svg`);
+	const wanted = $derived(src ?? user.src ?? identicon);
+	const shown = $derived([wanted, identicon].find((s) => !failed.includes(s)) ?? BLANK);
 </script>
 
 <img
