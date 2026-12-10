@@ -4,6 +4,13 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Changed: robot avatars replace the planets (data version 16)
+Data version 16, no schema migration (the seed lives on the user doc).
+- **Every account's avatar is now a DiceBear "Bottts Neutral" robot** with Kollin's options (`textureProbability` 100, the twenty earthy background colours, eight eye and seven mouth variants, solid fill), set once in `src/lib/server/robot-avatar.ts` (`ROBOT_OPTIONS`; bump `ROBOT_STYLE_VERSION` when it changes). `planet-avatar.ts` is gone.
+- **The seed is stored on the account**: three random digits, the username, three more digits (`482kollin917`). It is made with the account's first avatar; renaming the account later keeps the robot.
+- **Generate new profile picture** on Profile → Avatar makes a new seed the same way (and switches back from an uploaded picture to the new robot).
+- **Upgrade**: data version 16 gives every existing account a new robot seed; uploaded pictures are kept.
+
 ### Changed: the sidebar's World section is a compact tree
 No data version or schema migration.
 - **Filter box** ("Find by name or #tag") above the tree searches names, tags and text through the existing search, so it finds entries in directories that are still closed. Esc or the × clears it.

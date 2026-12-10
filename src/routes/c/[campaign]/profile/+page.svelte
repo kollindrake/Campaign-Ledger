@@ -5,8 +5,8 @@
 
 	let { data, form } = $props();
 
-	// The avatar is a DiceBear planet drawn from the username. The only choice
-	// here is to upload your own picture instead, or remove it again.
+	// The avatar is a DiceBear robot drawn from random digits around the
+	// username. Generate a new one, or upload your own picture instead.
 	let uploadError = $state<string | null>(null);
 	let uploading = $state(false);
 	let uploaded = $state<string | null>(null);
@@ -34,7 +34,7 @@
 		canvas.toBlob((b) => b && save(b, `${fileBase}.png`), 'image/png');
 	}
 	async function downloadSvg() {
-		const res = await fetch(data.me.planet);
+		const res = await fetch(data.me.robot);
 		if (res.ok) save(new Blob([await res.text()], { type: 'image/svg+xml' }), `${fileBase}.svg`);
 	}
 
@@ -123,8 +123,11 @@
 			</div>
 			<p class="hint" aria-live="polite">
 				{#if data.me.image}Showing your uploaded picture.
-				{:else}Your planet, drawn from your username <strong>{data.me.username}</strong>.{/if}
+				{:else}Your robot, made for <strong>{data.me.username}</strong>.{/if}
 			</p>
+			<form method="POST" action="?/regenerate" use:enhance class="regen">
+				<button class="btn">Generate new profile picture</button>
+			</form>
 			<div class="tools">
 				<button type="button" class="btn ghost" onclick={downloadPng}>Download PNG</button>
 				{#if !data.me.image}<button type="button" class="btn ghost" onclick={downloadSvg}>Download SVG</button>{/if}
@@ -133,7 +136,7 @@
 
 		<div class="controls">
 			<h3>Use your own picture</h3>
-			<p class="hint">Everyone gets a planet avatar made from their username. Upload a picture to show it instead, everywhere your avatar appears.</p>
+			<p class="hint">Everyone gets a robot avatar. Upload a picture to show it instead, everywhere your avatar appears.</p>
 			<div class="upload">
 				<label class="btn file" class:busy={uploading}>
 					<input bind:this={fileInput} type="file" name="image" accept="image/png,image/jpeg,image/webp,image/gif" onchange={upload} disabled={uploading} />
@@ -143,10 +146,10 @@
 				{#if uploadError}<p class="form-error" role="alert">{uploadError}</p>{/if}
 			</div>
 			{#if data.me.image}
-				<div class="planet-back">
-					<UserAvatar user={{ id: data.me.id, name: data.me.name }} src={data.me.planet} size={56} decorative />
+				<div class="robot-back">
+					<UserAvatar user={{ id: data.me.id, name: data.me.name }} src={data.me.robot} size={56} decorative />
 					<form method="POST" action="?/reset" use:enhance>
-						<button class="btn ghost">Remove picture and use my planet</button>
+						<button class="btn ghost">Remove picture and use my robot</button>
 					</form>
 				</div>
 			{/if}
@@ -185,7 +188,10 @@
 		flex-direction: column;
 		gap: 0.75rem;
 	}
-	.planet-back {
+	.regen .btn {
+		width: 100%;
+	}
+	.robot-back {
 		display: flex;
 		align-items: center;
 		gap: 0.75rem;
