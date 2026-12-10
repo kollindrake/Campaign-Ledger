@@ -31,9 +31,10 @@ console.log(
 		{
 			measuredAt: new Date().toISOString(),
 			commit: sh(`git rev-parse ${tag}`) ?? tag,
-			images: { app: sh(`docker image inspect -f '{{.Id}}' cl-bench:${tag}`), db: sh(`docker image inspect -f '{{.Id}}' cl-bench:db-${tag}`) },
-			postgres: sh(`docker run --rm --entrypoint postgres cl-bench:db-${tag} --version`),
-			node: sh(`docker run --rm --entrypoint node cl-bench:${tag} --version`),
+			mode: process.env.BENCH_NATIVE ? 'native (Node process + PostgreSQL container)' : 'docker compose',
+			images: process.env.BENCH_NATIVE ? { db: process.env.BENCH_PG_IMAGE || 'postgres:17.12-alpine' } : { app: sh(`docker image inspect -f '{{.Id}}' cl-bench:${tag}`), db: sh(`docker image inspect -f '{{.Id}}' cl-bench:db-${tag}`) },
+			postgres: process.env.BENCH_NATIVE ? sh(`docker run --rm --entrypoint postgres ${process.env.BENCH_PG_IMAGE || 'postgres:17.12-alpine'} --version`) : sh(`docker run --rm --entrypoint postgres cl-bench:db-${tag} --version`),
+			node: process.env.BENCH_NATIVE ? process.version : sh(`docker run --rm --entrypoint node cl-bench:${tag} --version`),
 			host: {
 				cpu: os.cpus()[0]?.model,
 				cpus: os.cpus().length,
