@@ -2,11 +2,11 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { LedgerData, StoredAvatar, User } from '#lib/types';
-import { ROBOT_STYLE_VERSION } from './robot-avatar';
+import { IDENTICON_STYLE_VERSION } from './identicon-avatar';
 import { uploadsDir } from './store';
 
-// Account avatars. Every account has one: a DiceBear robot drawn from the seed
-// stored on its avatar (see ./robot-avatar), or an image the account holder
+// Account avatars. Every account has one: a DiceBear identicon drawn from the seed
+// stored on its avatar (see ./identicon-avatar), or an image the account holder
 // uploaded on their profile page. Both live on the user doc, so the JSON file
 // and PostgreSQL (users.doc) keep them with no extra table; uploaded images go
 // in the uploads folder next to banner images, named by content hash.
@@ -14,9 +14,9 @@ import { uploadsDir } from './store';
 // The seed is three random digits, the username at the time, and three more
 // digits (482kollin917). It is made when the account's first avatar is, and
 // again whenever its owner presses "Generate new profile picture"; renaming
-// the account later keeps the robot. Data v16 gave every existing account one.
+// the account later keeps the identicon. Data v16 gave every existing account one.
 //
-// Accounts saved before the robots may still carry the old generated-art
+// Accounts saved before the seeded avatars may still carry the old generated-art
 // fields (style, palette, colour, initials, variant). Nothing reads them any
 // more; they are dropped the next time the account's avatar is saved.
 //
@@ -45,48 +45,48 @@ const avatarDir = () => path.join(uploadsDir(), 'avatars');
 
 const digits = () => String(crypto.randomInt(0, 1000)).padStart(3, '0');
 
-/** A new robot seed for a username: ###username###, each # a random digit. */
-export function newRobotSeed(handle: string): string {
+/** A new identicon seed for a username: ###username###, each # a random digit. */
+export function newAvatarSeed(handle: string): string {
 	return `${digits()}${handle}${digits()}`;
 }
 
-/** A fresh stored avatar: a new robot, no upload. */
+/** A fresh stored avatar: a new identicon, no upload. */
 export function defaultStoredAvatar(handle: string): StoredAvatar {
-	return { image: null, seed: newRobotSeed(handle) };
+	return { image: null, seed: newAvatarSeed(handle) };
 }
 
-/** Give an account a robot seed (and a stored avatar) if it has none yet. Keeps an uploaded image. */
+/** Give an account an identicon seed (and a stored avatar) if it has none yet. Keeps an uploaded image. */
 export function ensureAvatar(user: User): User {
 	if (!user.avatar) user.avatar = defaultStoredAvatar(user.handle);
-	else if (!user.avatar.seed) user.avatar = { ...user.avatar, seed: newRobotSeed(user.handle) };
+	else if (!user.avatar.seed) user.avatar = { ...user.avatar, seed: newAvatarSeed(user.handle) };
 	return user;
 }
 
 type SeedSource = Pick<User, 'id' | 'handle'> & { avatar?: Pick<StoredAvatar, 'seed'> | null };
 
-/** The robot's seed: the stored one, else the username, else the account id (a deleted account). */
-export const robotSeed = (user: SeedSource) => user.avatar?.seed || user.handle || user.id;
+/** The identicon's seed: the stored one, else the username, else the account id (a deleted account). */
+export const avatarSeed = (user: SeedSource) => user.avatar?.seed || user.handle || user.id;
 
-/** Fingerprint for the robot URL, so it can be cached for good and still change with the seed or style. */
-const robotVersion = (seed: string) => crypto.createHash('sha1').update(`${ROBOT_STYLE_VERSION}\n${seed}`).digest('hex').slice(0, 12);
+/** Fingerprint for the identicon URL, so it can be cached for good and still change with the seed or style. */
+const identiconVersion = (seed: string) => crypto.createHash('sha1').update(`${IDENTICON_STYLE_VERSION}\n${seed}`).digest('hex').slice(0, 12);
 
-/** The account's robot avatar URL, whether or not it uploaded an image. */
-export function robotSrc(user: SeedSource): string {
-	return `/avatars/u/${encodeURIComponent(user.id)}.svg?v=${robotVersion(robotSeed(user))}`;
+/** The account's identicon avatar URL, whether or not it uploaded an image. */
+export function identiconSrc(user: SeedSource): string {
+	return `/avatars/u/${encodeURIComponent(user.id)}.svg?v=${identiconVersion(avatarSeed(user))}`;
 }
 
 export function avatarSrc(user: Pick<User, 'id' | 'handle' | 'avatar'>): string {
 	const image = user.avatar?.image;
 	if (image && FILE_RE.test(image)) return `/avatars/img/${image}`;
-	return robotSrc(user);
+	return identiconSrc(user);
 }
 
-/** The avatar for an account id. A deleted account gets a robot seeded by its old id, under the given name. */
+/** The avatar for an account id. A deleted account gets an identicon seeded by its old id, under the given name. */
 export function avatarFor(data: LedgerData, id: string | null | undefined, fallbackName = 'Deleted account'): AvatarRef {
 	const user = id ? data.users.find((u) => u.id === id) : undefined;
 	if (user) return { id: user.id, name: user.name?.trim() || user.handle, src: avatarSrc(user) };
 	const seed = id || 'system';
-	return { id: seed, name: fallbackName, src: robotSrc({ id: seed, handle: '' }) };
+	return { id: seed, name: fallbackName, src: identiconSrc({ id: seed, handle: '' }) };
 }
 
 // ---------- uploaded images ----------
@@ -133,8 +133,8 @@ export function avatarsUpgrade<T extends Record<string, unknown> & { version: nu
 
 // ---------- data version 16 ----------
 
-/** v15 -> v16: robots replace planets. Every account without a seed gets a new ###username### one; uploads are kept. */
-export function robotSeedsUpgrade<T extends Record<string, unknown> & { version: number }>(d: T): T {
+/** v15 -> v16 (when the robots replaced the planets; the same seeds now draw identicons). Every account without a seed gets a new ###username### one; uploads are kept. */
+export function avatarSeedsUpgrade<T extends Record<string, unknown> & { version: number }>(d: T): T {
 	const users = ((d.users as User[] | undefined) ?? []).map((u) => (u.avatar?.seed ? u : ensureAvatar({ ...u })));
 	return { ...d, version: 16, users };
 }

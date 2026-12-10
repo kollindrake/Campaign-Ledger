@@ -4,7 +4,7 @@ import { seedWorldbuilding } from './seed-worldbuilding';
 import { knowledgeUpgrade } from './knowledge';
 import { worldify, type Pre8 } from './worldify';
 import { accountsUpgrade, gmRolesUpgrade, ownerUpgrade, securityUpgrade } from './auth/upgrade';
-import { avatarsUpgrade, robotSeedsUpgrade } from './avatars';
+import { avatarsUpgrade, avatarSeedsUpgrade } from './avatars';
 import { mapsUpgrade } from './maps/defaults';
 
 // Versioned migrations for the ledger store. Each step takes the data at
@@ -100,10 +100,10 @@ const steps: Record<number, (d: Raw) => Raw> = {
 	// v14 -> v15: the Campaign Owner (the Game Master who ran setup) and the
 	// suspended status. See ./auth/upgrade.
 	14: (d) => ownerUpgrade(d),
-	// v15 -> v16: DiceBear robots replace the planets. Every account gets a
-	// robot seed (###username###, random digits) on its avatar; uploaded
+	// v15 -> v16: every account gets a stored avatar seed (###username###,
+	// random digits; first drawn as robots, now identicons); uploaded
 	// pictures are kept. See ./avatars.
-	15: (d) => robotSeedsUpgrade(d)
+	15: (d) => avatarSeedsUpgrade(d)
 };
 
 export class MigrationError extends Error {}
