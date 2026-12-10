@@ -5,10 +5,10 @@ import { mutate } from '#lib/server/store';
 import { audit, normName } from '#lib/server/auth/accounts';
 import { ROLE_LABEL, systemRoleOf } from '#lib/server/auth/permissions';
 import { clientIp } from '#lib/server/auth/request';
-import { avatarSrc, MAX_AVATAR_BYTES, newRobotSeed, releaseAvatarImage, robotSrc, saveAvatarImage } from '#lib/server/avatars';
+import { avatarSrc, MAX_AVATAR_BYTES, newAvatarSeed, releaseAvatarImage, identiconSrc, saveAvatarImage } from '#lib/server/avatars';
 
 // Your profile: every signed-in account manages its own avatar here,
-// whatever its role. The avatar is a DiceBear robot drawn from a seed of
+// whatever its role. The avatar is a DiceBear identicon drawn from a seed of
 // random digits around the username; "Generate new profile picture" makes a
 // new seed, and you can upload your own picture instead (or remove it again).
 // Only ever the viewer's own account: there is no user id
@@ -26,7 +26,7 @@ export const load = ({ params, locals }) => {
 			username: u.handle,
 			roleLabel: ROLE_LABEL[systemRoleOf(u)],
 			src: avatarSrc(u),
-			robot: robotSrc(u),
+			identicon: identiconSrc(u),
 			image: u.avatar?.image ? `/avatars/img/${u.avatar.image}` : null
 		},
 		maxBytes: MAX_AVATAR_BYTES
@@ -70,34 +70,34 @@ export const actions = {
 			const u = data.users.find((x) => x.id === me.id);
 			if (!u) return;
 			const old = u.avatar?.image ?? null;
-			u.avatar = { image: res.file, seed: u.avatar?.seed || newRobotSeed(u.handle), updatedAt: new Date().toISOString() };
+			u.avatar = { image: res.file, seed: u.avatar?.seed || newAvatarSeed(u.handle), updatedAt: new Date().toISOString() };
 			if (old && old !== res.file) releaseAvatarImage(data, old);
 			audit(data, { actor: u, action: 'profile.image', target: u, ip });
 		});
 		return { saved: 'Profile image uploaded.' };
 	},
 
-	/** Remove the uploaded picture: back to the robot. */
+	/** Remove the uploaded picture: back to the identicon. */
 	reset: async (event) => {
 		const { me } = begin(event);
 		mutate((data) => {
 			const u = data.users.find((x) => x.id === me.id);
 			if (!u) return;
 			const old = u.avatar?.image ?? null;
-			u.avatar = { image: null, seed: u.avatar?.seed || newRobotSeed(u.handle), updatedAt: new Date().toISOString() };
+			u.avatar = { image: null, seed: u.avatar?.seed || newAvatarSeed(u.handle), updatedAt: new Date().toISOString() };
 			releaseAvatarImage(data, old);
 		});
-		return { saved: 'Uploaded picture removed. Your robot is back.' };
+		return { saved: 'Uploaded picture removed. Your generated avatar is back.' };
 	},
 
-	/** Generate new profile picture: a new robot seed (###username###) and the robot shown again. */
+	/** Generate new profile picture: a new identicon seed (###username###) and the identicon shown again. */
 	regenerate: async (event) => {
 		const { me } = begin(event);
 		mutate((data) => {
 			const u = data.users.find((x) => x.id === me.id);
 			if (!u) return;
 			const old = u.avatar?.image ?? null;
-			u.avatar = { image: null, seed: newRobotSeed(u.handle), updatedAt: new Date().toISOString() };
+			u.avatar = { image: null, seed: newAvatarSeed(u.handle), updatedAt: new Date().toISOString() };
 			releaseAvatarImage(data, old);
 		});
 		return { saved: 'New profile picture generated.' };

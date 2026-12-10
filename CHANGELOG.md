@@ -4,6 +4,11 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Changed: identicon avatars replace the robots
+No data version or schema migration: the stored ###username### seeds from data version 16 now draw identicons.
+- **Every generated avatar is now a DiceBear "Identicon"** (CC0) with Kollin's options (ten dark solid backgrounds, ten muted solid row colours), set in `src/lib/server/identicon-avatar.ts` (`IDENTICON_OPTIONS`; bump `IDENTICON_STYLE_VERSION` when it changes). `robot-avatar.ts` is gone.
+- **Generate new profile picture** and uploaded pictures work as before.
+
 ### Changed: robot avatars replace the planets (data version 16)
 Data version 16, no schema migration (the seed lives on the user doc).
 - **Every account's avatar is now a DiceBear "Bottts Neutral" robot** with Kollin's options (`textureProbability` 100, the twenty earthy background colours, eight eye and seven mouth variants, solid fill), set once in `src/lib/server/robot-avatar.ts` (`ROBOT_OPTIONS`; bump `ROBOT_STYLE_VERSION` when it changes). `planet-avatar.ts` is gone.
