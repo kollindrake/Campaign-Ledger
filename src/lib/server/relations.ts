@@ -1,8 +1,9 @@
 import type { Campaign, Entry, LedgerData, Relation, RelationFieldValue, RelationTone, RelationView, User, Visibility } from '#lib/types';
-import { canView, canViewRelation, roleIn, rowScope, visibleEntries } from './access';
+import { canView, canViewRelation, roleIn, rowScope } from './access';
 import { DESCRIPTION_MAX, detailsOf, kindAllowed, labelsOf, readMetadata, typesOf } from './relationship-types';
 import { toRef } from './views';
 import { DEFAULT_ORDER } from './directories';
+import { generation } from './store';
 
 // Relations between entries: what each viewer may see, and the checks every
 // write goes through. Reads are filtered by canViewRelation (access.ts).
@@ -58,11 +59,20 @@ export function relationsOf(data: LedgerData, viewer: User, campaign: Campaign, 
 	return viewsOf(data, viewer, campaign, data.relations.filter((r) => r.fromId === entryId || r.toId === entryId));
 }
 
+// Every entry sorted by name, kept until the ledger changes: sorting 10,000
+// names costs more than filtering them, and the sort is stable, so filtering
+// this list gives the same order as sorting the visible entries.
+let sorted: { gen: number; data: LedgerData; entries: Entry[] } | null = null;
+function byName(data: LedgerData): Entry[] {
+	const gen = generation();
+	if (sorted?.gen !== gen || sorted.data !== data) sorted = { gen, data, entries: [...data.entries].sort((a, b) => DEFAULT_ORDER.compare(a.name, b.name)) };
+	return sorted.entries;
+}
+
 /** The entries a GM can pick as either end: everything they can see in the campaign, by name. */
 export function pickableEntries(data: LedgerData, viewer: User, campaign: Campaign, kind?: Entry['kind']) {
-	return visibleEntries(data, viewer, campaign)
-		.filter((e) => !kind || e.kind === kind)
-		.sort((a, b) => DEFAULT_ORDER.compare(a.name, b.name))
+	return byName(data)
+		.filter((e) => (!kind || e.kind === kind) && canView(viewer, campaign, e))
 		.map((e) => ({ id: e.id, name: e.name, kind: e.kind, gmOnly: e.visibility === 'gm' }));
 }
 
