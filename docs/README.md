@@ -17,5 +17,6 @@ Start with the [README](../README.md) to run the app, [CONTRIBUTING](../CONTRIBU
 - [Worldbuilding](worldbuilding.md): timelines, calendars, properties and kits, webhooks.
 - [Homepage builder](homepage.md)
 - [Login Page Builder](login-page.md)
+- [404 Page Builder](not-found-page.md)
 - [Appearance and themes](appearance.md)
 - [Foundry screens (sample data)](foundry-mock.md)
