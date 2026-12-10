@@ -48,7 +48,7 @@
 	}: {
 		values: Values;
 		creating: boolean;
-		options: { entries: (Mentionable & { gmOnly: boolean })[]; calendars: CalendarOption[]; factions: { id: string; name: string }[]; players: { id: string; name: string }[]; kits: { id: string; name: string; count: number }[]; templates?: { id: string; name: string; count: number; visibility?: 'gm' | 'members' | null }[]; folders: { id: string; path: string; depth: number }[] };
+		options: { entries: (Mentionable & { gmOnly: boolean })[]; entriesLater?: boolean; calendars: CalendarOption[]; factions: { id: string; name: string }[]; players: { id: string; name: string }[]; kits: { id: string; name: string; count: number }[]; templates?: { id: string; name: string; count: number; visibility?: 'gm' | 'members' | null }[]; folders: { id: string; path: string; depth: number }[] };
 		eventDates?: Record<string, CalendarDateParts>;
 		error?: string | null;
 		kinds: EntryKind[];
@@ -56,6 +56,22 @@
 		uploadAction?: string | null;
 	} = $props();
 	let formEl = $state<HTMLFormElement>();
+
+	// Links in the text (and a timeline's elements, after a change of kind)
+	// pick from every entry; unless the form opened as a timeline, that list
+	// is fetched after the page loads instead of being sent with it.
+	let loaded = $state<{ for: unknown; entries: (Mentionable & { gmOnly: boolean })[] } | null>(null);
+	const entries = $derived(loaded?.for === options ? loaded.entries : options.entries);
+	$effect(() => {
+		const forOptions = options;
+		if (!forOptions.entriesLater) return;
+		fetch(`/c/${page.params.campaign}/pick.json`)
+			.then((r) => (r.ok ? r.json() : null))
+			.then((j: { entries: (Mentionable & { gmOnly: boolean })[] } | null) => {
+				if (j && options === forOptions) loaded = { for: forOptions, entries: j.entries };
+			})
+			.catch(() => {});
+	});
 
 	const initial = () => values;
 	let kind = $state<EntryKind>(initial().kind);
@@ -200,7 +216,7 @@
 			<div class="field">
 				<label for="ef-related">Related entries</label>
 				<select id="ef-related" name="relatedIds" multiple size="6">
-					{#each options.entries.filter((e) => e.kind !== 'timeline') as e (e.id)}<option value={e.id} selected={values.relatedIds.includes(e.id)}>{e.name}{e.gmOnly ? ' (GM only)' : ''}</option>{/each}
+					{#each entries.filter((e) => e.kind !== 'timeline') as e (e.id)}<option value={e.id} selected={values.relatedIds.includes(e.id)}>{e.name}{e.gmOnly ? ' (GM only)' : ''}</option>{/each}
 				</select>
 				<span class="hint">Hold Ctrl (⌘ on a Mac) to pick several.</span>
 			</div>
@@ -298,7 +314,7 @@
 
 	<div class="field">
 		<label for="ef-body">Text <span class="hint">Markdown: use the toolbar, or type @ to link an entry</span></label>
-		<MarkdownEditor id="ef-body" name="body" bind:value={body} entries={options.entries} slug={page.params.campaign ?? ''} {uploadAction} onsave={() => formEl?.requestSubmit()} />
+		<MarkdownEditor id="ef-body" name="body" bind:value={body} {entries} slug={page.params.campaign ?? ''} {uploadAction} onsave={() => formEl?.requestSubmit()} />
 	</div>
 	<div class="row">
 		<div class="field">
