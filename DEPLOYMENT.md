@@ -79,8 +79,8 @@ The script makes its own database in `.ledger/postgres` on port **5433**, so it 
 | Command | What it does |
 | --- | --- |
 | `npm run host:start` | Starts the database, installs packages and builds if the code changed, starts the app and waits until it's ready. |
-| `npm run host:stop` | Stops the app, then the database. |
-| `npm run host:restart` | Stop + start. Use after `git pull` or a settings change. |
+| `npm run host:stop` | Stops every running copy of the app, then the database. |
+| `npm run host:restart` | Stops every running copy of the app, leaves the database running, then starts the app like `host:start`. Use after `git pull`, a settings change, or when the app is stuck or "already running". |
 | `npm run host:status` | What's running, the address, and the setup code while no Owner exists. |
 | `npm run host:logs` | Follows the app's log (`.ledger/logs/app.log`). |
 | `npm run host:share` | Makes port 3000 public in a codespace. |
@@ -89,6 +89,8 @@ The script makes its own database in `.ledger/postgres` on port **5433**, so it 
 | `bash scripts/codespace.sh ledger ARGS` | The operations CLI: `status`, `migrate`, `export-json FILE`, `import-json FILE`, `renumber-history`, `split-campaign ...`. |
 
 If the app stops on its own (for example the database went away), the script starts it again after 5 seconds.
+
+`host:restart` and `host:stop` don't rely only on the copy the script remembers starting. They also stop leftover copies of the app from this folder (an old supervisor, a bare `node scripts/start.js` or `node build/index.js`, a background start that is still building) and any program of yours listening on port 3000, then check that the port is free. PostgreSQL is left alone by `host:restart`. If the port is held by a program the script can't stop (another user's, or on WSL a Windows program), it says so and stops without starting.
 
 ---
 
@@ -210,7 +212,8 @@ If the database goes away, a change waits and retries for about 30 seconds, then
 | `initdb: cannot be run as root` | Run the script as your normal user, not with `sudo`. |
 | `[db] not ready (...)` | `tail .ledger/logs/postgres.log`. |
 | `The encryption key is missing` / `ENCRYPTION_KEY does not match` | `.ledger/encryption.key` was lost or `ENCRYPTION_KEY` changed: restore it from a backup, or set the original key. |
-| `Another Campaign Ledger web process already owns this database` | Two apps point at one database; `npm run host:stop` the other. |
+| `Another Campaign Ledger web process already owns this database` | Two apps point at one database; `npm run host:restart` stops the copies from this folder, or `npm run host:stop` the other one. |
+| `Could not free port 3000` | Something the script can't stop holds the port: `sudo fuser -k 3000/tcp` for another user's program; on WSL check Windows with `netstat -ano \| findstr :3000` in PowerShell; or set `PORT=3001` in `.ledger/settings.env`. |
 | Forms say "Cross-site POST form submissions are forbidden" | Open the app at the address `host:status` shows. Behind your own proxy, set `ORIGIN`. |
 | Can't find the setup code | `npm run host:status`, or search `.ledger/logs/app.log` for `setup code`. Each restart prints a new one. |
 
