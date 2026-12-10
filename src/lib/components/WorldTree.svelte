@@ -99,6 +99,18 @@
 	});
 	const isOpen = (id: string) => open[id] ?? trail.has(id);
 
+	// Pages outside any directory: the first LOOSE_SHOWN, then "Show all".
+	// A campaign with hundreds of unfiled pages otherwise draws every one of
+	// them into every page of the app. The current page always stays listed.
+	const LOOSE_SHOWN = 50;
+	let allLoose = $state(false);
+	const looseShown = $derived.by(() => {
+		if (allLoose || tree.loose.length <= LOOSE_SHOWN) return tree.loose;
+		const first = tree.loose.slice(0, LOOSE_SHOWN);
+		const current = currentEntry && !first.some((e) => e.id === currentEntry) ? tree.loose.find((e) => e.id === currentEntry) : undefined;
+		return current ? [...first, current] : first;
+	});
+
 	// entries of open folders, per folder; forgotten when the layout data is new
 	let loaded = $state<Record<string, SidebarEntry[]>>({});
 	const pending = new Set<string>();
@@ -330,7 +342,10 @@
 		</ul>
 		{#if tree.loose.length}
 			<ul class="tree top loose" aria-label="Pages outside any directory">
-				{#each tree.loose as e (e.id)}{@render entryRow(e, e.icon, null)}{/each}
+				{#each looseShown as e (e.id)}{@render entryRow(e, e.icon, null)}{/each}
+				{#if looseShown.length < tree.loose.length}
+					<li class="note"><button type="button" class="linkish" onclick={() => (allLoose = true)}>Show all {tree.loose.length} pages</button></li>
+				{/if}
 			</ul>
 		{/if}
 	{/if}
@@ -557,6 +572,15 @@
 		padding: 0.2rem 0.4rem 0.2rem 1.5rem;
 		color: var(--ink-3);
 		font-size: 0.85rem;
+	}
+	.linkish {
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--link, var(--accent));
+		font: inherit;
+		text-decoration: underline;
+		cursor: pointer;
 	}
 	.results .note {
 		padding-left: 0.4rem;
