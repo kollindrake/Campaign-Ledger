@@ -13,6 +13,7 @@ import { ROLE_LABEL, systemRoleOf } from '#lib/server/auth/permissions';
 import { configNavFor } from '#lib/server/config';
 import { avatarSrc } from '#lib/server/avatars';
 import { isBundledIcon } from '#lib/icons/registry';
+import { normalizeNotFoundAppearance } from '#lib/not-found-look';
 
 export const load = ({ params, locals, cookies, url }) => {
 	const data = db();
@@ -64,6 +65,8 @@ export const load = ({ params, locals, cookies, url }) => {
 		relationCount: visibleRelationCount(data, viewer, campaign),
 		navCollapsed: cookies.get('ledger_nav') === 'collapsed',
 		theme: { css, banner: theme.banner, preview, plain },
+		// the 404 Page Builder's design for this campaign's 404s (+error.svelte); null = the default design
+		notFound: campaign.notFound ? normalizeNotFoundAppearance(campaign.notFound.appearance) : null,
 		// shown once after signing in (failed attempts since the last sign-in)
 		signInNotice: takeNotice(locals.sessionId),
 		foundry: { connected: hasMockWorld(campaign) },

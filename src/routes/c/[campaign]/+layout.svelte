@@ -64,9 +64,9 @@
 	// Initial value comes from the cookie so the server renders the right width.
 	const initialCollapsed = () => data.navCollapsed;
 	let collapsed = $state(initialCollapsed());
-	let drawer: HTMLDialogElement;
-	let menuButton: HTMLButtonElement;
-	let search: SearchDialog;
+	let drawer = $state<HTMLDialogElement>()!;
+	let menuButton = $state<HTMLButtonElement>();
+	let search = $state<SearchDialog>()!;
 	let shortcut = $state('Ctrl K');
 
 	onMount(() => {
@@ -125,6 +125,10 @@
 <svelte:window onkeydown={onKeydown} />
 
 
+<!-- An error page (the campaign 404 page or the app's default error) draws the whole page itself. -->
+{#if page.error}
+	{@render children()}
+{:else}
 <div class="shell layout-{data.campaign.layout}" class:collapsed>
 	<a class="skip-link" href="#main">Skip to content</a>
 
@@ -207,6 +211,7 @@
 
 	<SearchDialog bind:this={search} slug={data.campaign.slug} campaignName={data.campaign.name} {shortcut} />
 </div>
+{/if}
 
 <style>
 	.shell {

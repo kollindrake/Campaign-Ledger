@@ -1,4 +1,5 @@
 import type { CampaignLoginPage } from './login-look';
+import type { CampaignNotFoundPage } from './not-found-look';
 // Shared types. The shape follows the engineering brief: one `entries` table
 // holding every kind of record, with a small per-kind `detail` object, and a
 // single visibility predicate (see #lib/server/access.ts) deciding every read.
@@ -571,6 +572,8 @@ export interface Campaign {
 	maps?: CampaignMapSettings;
 	/** Login Page Builder settings (optional; missing keeps the built-in sign-in page). */
 	login?: CampaignLoginPage;
+	/** 404 Page Builder settings (optional; missing uses the default 404 design). */
+	notFound?: CampaignNotFoundPage;
 }
 
 export interface Bookmark {
