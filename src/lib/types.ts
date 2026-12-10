@@ -1,3 +1,4 @@
+import type { CampaignLoginPage } from './login-look';
 // Shared types. The shape follows the engineering brief: one `entries` table
 // holding every kind of record, with a small per-kind `detail` object, and a
 // single visibility predicate (see #lib/server/access.ts) deciding every read.
@@ -568,6 +569,8 @@ export interface Campaign {
 	directory?: WorldDirectory;
 	/** World map settings (data version 13; missing means the defaults). */
 	maps?: CampaignMapSettings;
+	/** Login Page Builder settings (optional; missing keeps the built-in sign-in page). */
+	login?: CampaignLoginPage;
 }
 
 export interface Bookmark {

@@ -9,6 +9,12 @@ No data version or schema migration.
 - **Campaign Settings, the profile page and the sidebar's account box now wear the published theme**: colours, fonts, component styles, background image and custom CSS, the same as every other campaign page. `.ledger-settings` targets only the settings area from custom CSS.
 - **Plain view escape hatch:** `?appearance=plain` on any campaign page shows it without the theme (and keeps that while you click around), so a broken theme can still be fixed. Appearance → Advanced CSS links to it.
 
+### Added: Login Page Builder
+No data version or schema migration: settings are an optional `login` field on the campaign. Sign-in, two-factor, Campaign Owner setup and `next=` redirects are unchanged.
+- **Campaign Settings → Appearance → Login Page Builder**, next to Homepage Builder and with the same access: background (theme default, campaign banner that follows banner changes, or a custom image), focal point, overlay (none, solid, linear or radial gradient with colour, opacity and direction), card position (left, centre, right; centred on phones) and surface (solid, translucent, paper), and campaign name and logo toggles.
+- **Desktop and mobile previews** draw the same `LoginScene` component as `/login` and never submit credentials. Explicit Save, Discard changes and Reset to defaults; nothing reaches `/login` before Save.
+- **Before sign-in**, `/login/art/<file>` serves only the images the saved look shows. Missing or broken images fall back to the theme background. Installations without saved settings keep the built-in sign-in page. See docs/login-page.md.
+
 ### Changed: a polished sign-in page
 No data version or schema migration. Sign-in behaviour is unchanged.
 - **One branded panel**: the Campaign Ledger mark, name and campaign name head a centred panel with "Sign in" as the heading, on a faint accent wash; full width on phones.
