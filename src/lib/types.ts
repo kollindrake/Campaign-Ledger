@@ -47,7 +47,7 @@ export interface User {
 	createdAt?: string;
 	lastLoginAt?: string | null;
 	// ---- added in data version 12 ----
-	/** the account's profile picture: an optional uploaded image (otherwise its planet) */
+	/** the account's profile picture: an optional uploaded image (otherwise its robot) */
 	avatar?: StoredAvatar | null;
 	// ---- added in data version 14 ----
 	/** the account's own settings from Your account → Preferences */
@@ -66,12 +66,14 @@ export interface UserPreferences {
 
 /**
  * Stored on the user doc (users.doc in PostgreSQL). With no uploaded image the
- * account shows its DiceBear planet, seeded by its username (#lib/server/planet-avatar).
- * Accounts saved before the planets may still carry unused style/palette fields.
+ * account shows its DiceBear robot, drawn from `seed` (#lib/server/robot-avatar).
+ * Accounts saved before the robots may still carry unused style/palette fields.
  */
 export interface StoredAvatar {
-	/** uploaded image file in the uploads folder (avatars/<sha256>.<ext>), shown instead of the planet */
+	/** uploaded image file in the uploads folder (avatars/<sha256>.<ext>), shown instead of the robot */
 	image: string | null;
+	/** ---- added in data version 16 ---- the robot's seed: ###username### (random digits), made with the first avatar and on "Generate new profile picture" */
+	seed?: string;
 	updatedAt?: string;
 }
 
