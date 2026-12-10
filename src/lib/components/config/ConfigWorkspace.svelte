@@ -46,7 +46,7 @@
 	});
 </script>
 
-<div class="config">
+<div class="config ledger-settings">
 	<header class="config-head">
 		<p class="config-title"><Icon name="settings" size="md" /> Campaign Settings</p>
 		<nav class="cats" aria-label="Campaign Settings" bind:this={cats}>

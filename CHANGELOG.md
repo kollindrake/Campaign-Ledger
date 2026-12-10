@@ -4,6 +4,11 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Changed: the campaign theme reaches Campaign Settings
+No data version or schema migration.
+- **Campaign Settings, the profile page and the sidebar's account box now wear the published theme**: colours, fonts, component styles, background image and custom CSS, the same as every other campaign page. `.ledger-settings` targets only the settings area from custom CSS.
+- **Plain view escape hatch:** `?appearance=plain` on any campaign page shows it without the theme (and keeps that while you click around), so a broken theme can still be fixed. Appearance → Advanced CSS links to it.
+
 ### Changed: identicon avatars replace the robots
 No data version or schema migration: the stored ###username### seeds from data version 16 now draw identicons.
 - **Every generated avatar is now a DiceBear "Identicon"** (CC0) with Kollin's options (ten dark solid backgrounds, ten muted solid row colours), set in `src/lib/server/identicon-avatar.ts` (`IDENTICON_OPTIONS`; bump `IDENTICON_STYLE_VERSION` when it changes). `robot-avatar.ts` is gone.
