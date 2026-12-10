@@ -4,6 +4,11 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Changed: `host:restart` stops every running copy first
+No data version or schema migration.
+- **`npm run host:restart` (and `host:stop`) find every running copy of the app** for this folder, not just the one in `.ledger/run/app.pid`: a leftover supervisor, a bare `node scripts/start.js` / `build/index.js`, a `start --background` still installing or building, and any program of yours listening on the app's port. They get TERM, then KILL after 30 seconds. `host:restart` leaves PostgreSQL running and then starts the app the same way `host:start` does.
+- **A port the script can't free** (another user's program, or a Windows program on WSL) stops the restart with a message saying how to find it, instead of a failed start.
+
 ### Changed: robot avatars replace the planets (data version 16)
 Data version 16, no schema migration (the seed lives on the user doc).
 - **Every account's avatar is now a DiceBear "Bottts Neutral" robot** with Kollin's options (`textureProbability` 100, the twenty earthy background colours, eight eye and seven mouth variants, solid fill), set once in `src/lib/server/robot-avatar.ts` (`ROBOT_OPTIONS`; bump `ROBOT_STYLE_VERSION` when it changes). `planet-avatar.ts` is gone.
