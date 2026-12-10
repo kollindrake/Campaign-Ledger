@@ -1,0 +1,2 @@
+clb-10000-full-app 488.8MiB
+clb-10000-full-db 144.4MiB / 15.71GiB
