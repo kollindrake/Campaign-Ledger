@@ -9,6 +9,13 @@ No data version or schema migration.
 - **Campaign Settings, the profile page and the sidebar's account box now wear the published theme**: colours, fonts, component styles, background image and custom CSS, the same as every other campaign page. `.ledger-settings` targets only the settings area from custom CSS.
 - **Plain view escape hatch:** `?appearance=plain` on any campaign page shows it without the theme (and keeps that while you click around), so a broken theme can still be fixed. Appearance → Advanced CSS links to it.
 
+### Changed: a polished sign-in page
+No data version or schema migration. Sign-in behaviour is unchanged.
+- **One branded panel**: the Campaign Ledger mark, name and campaign name head a centred panel with "Sign in" as the heading, on a faint accent wash; full width on phones.
+- **"Accounts are created by your Game Master…" is gone** from `/login`.
+- **Clearer form**: taller fields, a larger full-width Sign in button, a 3px focus ring on fields and the button, and the error shown as a boxed alert tied to both fields.
+- The "Create Campaign Owner Account" link (only before setup) sits at the foot of the panel.
+
 ### Changed: identicon avatars replace the robots
 No data version or schema migration: the stored ###username### seeds from data version 16 now draw identicons.
 - **Every generated avatar is now a DiceBear "Identicon"** (CC0) with Kollin's options (ten dark solid backgrounds, ten muted solid row colours), set in `src/lib/server/identicon-avatar.ts` (`IDENTICON_OPTIONS`; bump `IDENTICON_STYLE_VERSION` when it changes). `robot-avatar.ts` is gone.

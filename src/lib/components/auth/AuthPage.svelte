@@ -2,16 +2,18 @@
 	import type { Snippet } from 'svelte';
 
 	// Shell for the pages outside every campaign (sign in, Game Master setup,
-	// invitations): plain Ledger styling, never a campaign theme.
-	let { title, campaign, children }: { title: string; campaign: string; children: Snippet } = $props();
+	// invitations): plain Ledger styling, never a campaign theme. `front` is the
+	// sign-in page: it draws its own branded panel, so the shell only centres it
+	// on a quiet background and leaves out the campaign name and footer.
+	let { title, campaign, children, front = false }: { title: string; campaign: string; children: Snippet; front?: boolean } = $props();
 </script>
 
 <svelte:head><title>{title} · {campaign}</title></svelte:head>
 
-<main class="auth-wrap">
-	<p class="brand">{campaign}</p>
+<main class="auth-wrap" class:front>
+	{#if !front}<p class="brand">{campaign}</p>{/if}
 	{@render children()}
-	<p class="foot">Campaign Ledger</p>
+	{#if !front}<p class="foot">Campaign Ledger</p>{/if}
 </main>
 
 <style>
@@ -23,6 +25,22 @@
 		flex-direction: column;
 		gap: 1rem;
 		--accent: var(--accent-l);
+	}
+	.auth-wrap.front {
+		max-width: none;
+		min-height: 100vh;
+		min-height: 100dvh;
+		justify-content: center;
+		align-items: center;
+		padding: clamp(1rem, 6vh, 4rem) 1rem;
+		background:
+			radial-gradient(60rem 30rem at 50% -10%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%),
+			var(--paper);
+	}
+	@media (max-width: 480px) {
+		.auth-wrap.front {
+			justify-content: flex-start;
+		}
 	}
 	.brand {
 		font-family: var(--font-display);
