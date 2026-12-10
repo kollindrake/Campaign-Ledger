@@ -400,10 +400,11 @@ export function restoreEntry(campaign: Campaign, viewer: User, id: string): bool
 export function entryFormOptions(data: LedgerData, viewer: User, campaign: Campaign, kind: EntryKind, selfId?: string) {
 	const currentDir = selfId ? (data.entries.find((e) => e.id === selfId)?.directoryId ?? null) : null;
 	const entries = pickableEntries(data, viewer, campaign);
+	const byId = new Map(data.entries.map((e) => [e.id, e]));
 	const calendars = entries
 		.filter((e) => e.kind === 'calendar' && e.id !== selfId)
 		.map((e) => {
-			const c = data.entries.find((x) => x.id === e.id)!.calendar!;
+			const c = byId.get(e.id)!.calendar!;
 			return { id: e.id, name: e.name, months: c.months.map((m) => m.name), weekdays: c.weekdays, today: partsFor(c, c.currentDay ?? campaign.currentDay ?? 0), loops: selfId ? wouldLoop(data, selfId, e.id) : false };
 		});
 	return {

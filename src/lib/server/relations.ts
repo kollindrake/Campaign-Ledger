@@ -11,10 +11,15 @@ export const LABEL_MAX = 60;
 export const TONES: RelationTone[] = ['ally', 'neutral', 'rival'];
 
 export function relationsFor(data: LedgerData, viewer: User, campaign: Campaign): RelationView[] {
+	return viewsOf(data, viewer, campaign, data.relations);
+}
+
+function viewsOf(data: LedgerData, viewer: User, campaign: Campaign, relations: Relation[]): RelationView[] {
+	const visible = relations.filter((r) => canViewRelation(data, viewer, campaign, r));
+	if (!visible.length) return [];
 	const byId = new Map(data.entries.map((e) => [e.id, e]));
 	const types = new Map(data.relationshipTypes.map((t) => [t.id, t]));
-	return data.relations
-		.filter((r) => canViewRelation(data, viewer, campaign, r))
+	return visible
 		.map((r) => ({
 			id: r.id,
 			from: toRef(byId.get(r.fromId)!),
@@ -50,14 +55,14 @@ export function relationTypesFor(data: LedgerData, campaign: Campaign) {
 
 /** Relations that touch one entry, for the entry page. */
 export function relationsOf(data: LedgerData, viewer: User, campaign: Campaign, entryId: string): RelationView[] {
-	return relationsFor(data, viewer, campaign).filter((r) => r.from.id === entryId || r.to.id === entryId);
+	return viewsOf(data, viewer, campaign, data.relations.filter((r) => r.fromId === entryId || r.toId === entryId));
 }
 
 /** The entries a GM can pick as either end: everything they can see in the campaign, by name. */
 export function pickableEntries(data: LedgerData, viewer: User, campaign: Campaign, kind?: Entry['kind']) {
 	return visibleEntries(data, viewer, campaign)
 		.filter((e) => !kind || e.kind === kind)
-		.sort((a, b) => a.name.localeCompare(b.name))
+		.sort((a, b) => DEFAULT_ORDER.compare(a.name, b.name))
 		.map((e) => ({ id: e.id, name: e.name, kind: e.kind, gmOnly: e.visibility === 'gm' }));
 }
 
