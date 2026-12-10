@@ -77,6 +77,8 @@ export const CONFIG_CATEGORIES: ConfigCategory[] = [
 		tabs: [
 			{ id: 'theme', label: 'Theme', icon: 'palette', access: 'configure' },
 			{ id: 'homepage', label: 'Homepage Builder', icon: 'house', access: 'configure' },
+			{ id: 'login', label: 'Login Page Builder', icon: 'log-in', access: 'configure' },
+			{ id: 'not-found', label: '404 Page Builder', icon: 'circle-help', access: 'configure' },
 			{ id: 'navigation', label: 'Navigation', icon: 'menu', access: 'configure' }
 		]
 	},
