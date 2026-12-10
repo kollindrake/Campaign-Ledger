@@ -2,19 +2,23 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { LedgerData, StoredAvatar, User } from '#lib/types';
-import { PLANET_STYLE_VERSION } from './planet-avatar';
+import { ROBOT_STYLE_VERSION } from './robot-avatar';
 import { uploadsDir } from './store';
 
-// Account avatars. Every account has one: a DiceBear planet seeded by its
-// username (see ./planet-avatar), or an image the account holder uploaded on
-// their profile page. Only the upload is stored, on the user doc, so the JSON
-// file and PostgreSQL (users.doc) both keep it with no extra table; uploaded
-// images go in the uploads folder next to banner images, named by content hash.
+// Account avatars. Every account has one: a DiceBear robot drawn from the seed
+// stored on its avatar (see ./robot-avatar), or an image the account holder
+// uploaded on their profile page. Both live on the user doc, so the JSON file
+// and PostgreSQL (users.doc) keep them with no extra table; uploaded images go
+// in the uploads folder next to banner images, named by content hash.
 //
-// Accounts saved before the planets (data v12 to v15) may still carry the old
-// generated-art fields (style, palette, colour, initials, variant). Nothing
-// reads them any more, so those accounts simply show their planet; the fields
-// are dropped the next time the account's avatar is saved.
+// The seed is three random digits, the username at the time, and three more
+// digits (482kollin917). It is made when the account's first avatar is, and
+// again whenever its owner presses "Generate new profile picture"; renaming
+// the account later keeps the robot. Data v16 gave every existing account one.
+//
+// Accounts saved before the robots may still carry the old generated-art
+// fields (style, palette, colour, initials, variant). Nothing reads them any
+// more; they are dropped the next time the account's avatar is saved.
 //
 // Avatars belong to accounts. Character portraits are separate (#lib/art).
 
@@ -39,40 +43,50 @@ const FILE_RE = /^[a-f0-9]{32}\.(png|jpg|gif|webp)$/;
 
 const avatarDir = () => path.join(uploadsDir(), 'avatars');
 
-/** A fresh stored avatar: the planet, no upload. */
-export function defaultStoredAvatar(): StoredAvatar {
-	return { image: null };
+const digits = () => String(crypto.randomInt(0, 1000)).padStart(3, '0');
+
+/** A new robot seed for a username: ###username###, each # a random digit. */
+export function newRobotSeed(handle: string): string {
+	return `${digits()}${handle}${digits()}`;
 }
 
-/** Give an account its stored default avatar if it has none yet. */
+/** A fresh stored avatar: a new robot, no upload. */
+export function defaultStoredAvatar(handle: string): StoredAvatar {
+	return { image: null, seed: newRobotSeed(handle) };
+}
+
+/** Give an account a robot seed (and a stored avatar) if it has none yet. Keeps an uploaded image. */
 export function ensureAvatar(user: User): User {
-	if (!user.avatar) user.avatar = defaultStoredAvatar();
+	if (!user.avatar) user.avatar = defaultStoredAvatar(user.handle);
+	else if (!user.avatar.seed) user.avatar = { ...user.avatar, seed: newRobotSeed(user.handle) };
 	return user;
 }
 
-/** The planet's seed: the username, or the account id when there is none (a deleted account). */
-export const planetSeed = (user: Pick<User, 'id' | 'handle'>) => user.handle || user.id;
+type SeedSource = Pick<User, 'id' | 'handle'> & { avatar?: Pick<StoredAvatar, 'seed'> | null };
 
-/** Fingerprint for the planet URL, so it can be cached for good and still change with the seed or style. */
-const planetVersion = (seed: string) => crypto.createHash('sha1').update(`${PLANET_STYLE_VERSION}\n${seed}`).digest('hex').slice(0, 12);
+/** The robot's seed: the stored one, else the username, else the account id (a deleted account). */
+export const robotSeed = (user: SeedSource) => user.avatar?.seed || user.handle || user.id;
 
-/** The account's planet avatar URL, whether or not it uploaded an image. */
-export function planetSrc(user: Pick<User, 'id' | 'handle'>): string {
-	return `/avatars/u/${encodeURIComponent(user.id)}.svg?v=${planetVersion(planetSeed(user))}`;
+/** Fingerprint for the robot URL, so it can be cached for good and still change with the seed or style. */
+const robotVersion = (seed: string) => crypto.createHash('sha1').update(`${ROBOT_STYLE_VERSION}\n${seed}`).digest('hex').slice(0, 12);
+
+/** The account's robot avatar URL, whether or not it uploaded an image. */
+export function robotSrc(user: SeedSource): string {
+	return `/avatars/u/${encodeURIComponent(user.id)}.svg?v=${robotVersion(robotSeed(user))}`;
 }
 
 export function avatarSrc(user: Pick<User, 'id' | 'handle' | 'avatar'>): string {
 	const image = user.avatar?.image;
 	if (image && FILE_RE.test(image)) return `/avatars/img/${image}`;
-	return planetSrc(user);
+	return robotSrc(user);
 }
 
-/** The avatar for an account id. A deleted account gets a planet seeded by its old id, under the given name. */
+/** The avatar for an account id. A deleted account gets a robot seeded by its old id, under the given name. */
 export function avatarFor(data: LedgerData, id: string | null | undefined, fallbackName = 'Deleted account'): AvatarRef {
 	const user = id ? data.users.find((u) => u.id === id) : undefined;
 	if (user) return { id: user.id, name: user.name?.trim() || user.handle, src: avatarSrc(user) };
 	const seed = id || 'system';
-	return { id: seed, name: fallbackName, src: planetSrc({ id: seed, handle: '' }) };
+	return { id: seed, name: fallbackName, src: robotSrc({ id: seed, handle: '' }) };
 }
 
 // ---------- uploaded images ----------
@@ -111,8 +125,16 @@ export function releaseAvatarImage(data: LedgerData, file: string | null | undef
 
 // ---------- data version 12 ----------
 
-/** v11 -> v12: every existing account gets a stored avatar (now just "no upload": it shows its planet). */
+/** v11 -> v12: every existing account gets a stored avatar (no upload). */
 export function avatarsUpgrade<T extends Record<string, unknown> & { version: number }>(d: T): T {
-	const users = ((d.users as User[] | undefined) ?? []).map((u) => (u.avatar ? u : { ...u, avatar: defaultStoredAvatar() }));
+	const users = ((d.users as User[] | undefined) ?? []).map((u) => (u.avatar ? u : { ...u, avatar: { image: null } }));
 	return { ...d, version: 12, users };
+}
+
+// ---------- data version 16 ----------
+
+/** v15 -> v16: robots replace planets. Every account without a seed gets a new ###username### one; uploads are kept. */
+export function robotSeedsUpgrade<T extends Record<string, unknown> & { version: number }>(d: T): T {
+	const users = ((d.users as User[] | undefined) ?? []).map((u) => (u.avatar?.seed ? u : ensureAvatar({ ...u })));
+	return { ...d, version: 16, users };
 }

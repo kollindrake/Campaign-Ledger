@@ -4,7 +4,7 @@ import { seedWorldbuilding } from './seed-worldbuilding';
 import { knowledgeUpgrade } from './knowledge';
 import { worldify, type Pre8 } from './worldify';
 import { accountsUpgrade, gmRolesUpgrade, ownerUpgrade, securityUpgrade } from './auth/upgrade';
-import { avatarsUpgrade } from './avatars';
+import { avatarsUpgrade, robotSeedsUpgrade } from './avatars';
 import { mapsUpgrade } from './maps/defaults';
 
 // Versioned migrations for the ledger store. Each step takes the data at
@@ -15,7 +15,7 @@ import { mapsUpgrade } from './maps/defaults';
 // (themes: campaign_themes with a jsonb column), so the steps can be replayed
 // as SQL when the store moves to Postgres.
 
-export const CURRENT_VERSION = 15;
+export const CURRENT_VERSION = 16;
 
 type Raw = Record<string, unknown> & { version: number };
 
@@ -89,7 +89,7 @@ const steps: Record<number, (d: Raw) => Raw> = {
 	// Administrator and Player; audit entries keep who did it and in what role.
 	10: (d) => gmRolesUpgrade(d),
 	// v11 -> v12: account avatars. Every account gets a stored avatar on its
-	// user doc (no upload, so it shows its username's planet). See ./avatars.
+	// user doc (no upload). See ./avatars.
 	11: (d) => avatarsUpgrade(d),
 	// v12 -> v13: world maps (maps, map categories, marker categories, markers).
 	// Each world gets the starter marker categories. See ./maps/defaults.
@@ -99,7 +99,11 @@ const steps: Record<number, (d: Raw) => Raw> = {
 	13: (d) => securityUpgrade(d),
 	// v14 -> v15: the Campaign Owner (the Game Master who ran setup) and the
 	// suspended status. See ./auth/upgrade.
-	14: (d) => ownerUpgrade(d)
+	14: (d) => ownerUpgrade(d),
+	// v15 -> v16: DiceBear robots replace the planets. Every account gets a
+	// robot seed (###username###, random digits) on its avatar; uploaded
+	// pictures are kept. See ./avatars.
+	15: (d) => robotSeedsUpgrade(d)
 };
 
 export class MigrationError extends Error {}
