@@ -1,6 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { changed, db, mutate } from '#lib/server/store';
 import { primaryCampaign } from '#lib/server/instance';
+import { publicLoginLook } from '#lib/server/login-page';
 import { findByLogin, ownerExists, normUsername } from '#lib/server/auth/accounts';
 import { gmSetupEnabled } from '#lib/server/auth/config';
 import { mfaEnabled } from '#lib/server/auth/mfa';
@@ -20,8 +21,12 @@ import { statusOf } from '#lib/server/auth/permissions';
 export const load = ({ locals, url }) => {
 	if (locals.user) redirect(303, safeNext(url.searchParams.get('next')));
 	const data = db();
+	// One deployment serves one campaign, so the sign-in page always shows the
+	// primary campaign's look, whatever `next` says (redirects ignore the look).
+	const campaign = primaryCampaign(data);
 	return {
-		campaign: primaryCampaign(data)?.name ?? 'Campaign Ledger',
+		campaign: campaign?.name ?? 'Campaign Ledger',
+		look: publicLoginLook(data, campaign),
 		// only while setup is on and there is no Game Master yet
 		setupLink: gmSetupEnabled() && !ownerExists(data),
 		next: safeNext(url.searchParams.get('next'), ''),

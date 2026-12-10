@@ -58,7 +58,7 @@ export const init: ServerInit = async () => {
 };
 
 // Pages anyone may open without signing in. Everything else needs a session.
-const PUBLIC = [/^\/login\/?$/, /^\/login\/mfa\/?$/, /^\/logout\/?$/, /^\/setup\/?$/, /^\/invite\/[^/]+\/?$/, /^\/healthz\/?$/, /^\/api\/(health|ready)\/?$/, /^\/(favicon\.(ico|svg|png)|apple-touch-icon\.png)$/, /^\/robots\.txt$/];
+const PUBLIC = [/^\/login\/?$/, /^\/login\/mfa\/?$/, /^\/login\/art\/[a-f0-9]{16,64}\.(png|jpe?g|webp|gif)$/, /^\/logout\/?$/, /^\/setup\/?$/, /^\/invite\/[^/]+\/?$/, /^\/healthz\/?$/, /^\/api\/(health|ready)\/?$/, /^\/(favicon\.(ico|svg|png)|apple-touch-icon\.png)$/, /^\/robots\.txt$/];
 
 // What an account that must still set up two-factor may open.
 const ENROLL_OK = [/^\/account\/two-factor\/?$/, /^\/logout\/?$/, /^\/avatars\//, /^\/healthz\/?$/, /^\/api\/(health|ready)\/?$/, /^\/(favicon\.(ico|svg|png)|apple-touch-icon\.png)$/, /^\/robots\.txt$/];

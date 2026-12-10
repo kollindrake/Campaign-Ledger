@@ -4,6 +4,12 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Added: Login Page Builder
+No data version or schema migration: settings are an optional `login` field on the campaign. Sign-in, two-factor, Campaign Owner setup and `next=` redirects are unchanged.
+- **Campaign Settings → Appearance → Login Page Builder**, next to Homepage Builder and with the same access: background (theme default, campaign banner that follows banner changes, or a custom image), focal point, overlay (none, solid, linear or radial gradient with colour, opacity and direction), card position (left, centre, right; centred on phones) and surface (solid, translucent, paper), and campaign name and logo toggles.
+- **Desktop and mobile previews** draw the same `LoginScene` component as `/login` and never submit credentials. Explicit Save, Discard changes and Reset to defaults; nothing reaches `/login` before Save.
+- **Before sign-in**, `/login/art/<file>` serves only the images the saved look shows. Missing or broken images fall back to the theme background. Installations without saved settings keep the built-in sign-in page. See docs/login-page.md.
+
 ### Changed: a polished sign-in page
 No data version or schema migration. Sign-in behaviour is unchanged.
 - **One branded panel**: the Campaign Ledger mark, name and campaign name head a centred panel with "Sign in" as the heading, on a faint accent wash; full width on phones.
