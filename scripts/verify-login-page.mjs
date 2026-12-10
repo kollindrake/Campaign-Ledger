@@ -331,7 +331,7 @@ if (UPLOADS) {
 await gm.goto(builder);
 await ready(gm);
 await gm.click('button:has-text("Reset to defaults")');
-await gm.waitForSelector('text=Reset. The sign-in page uses the built-in look again.');
+await gm.waitForSelector('text=Reset. The sign-in page uses the default design again.');
 p = await signedOut();
 s = await sceneOf(p);
 await check('Reset to defaults brings back the built-in sign-in page', () => s.image === null && s.logo === '/apple-touch-icon.png' && Math.abs(s.door.x + s.door.w / 2 - 640) < 2);

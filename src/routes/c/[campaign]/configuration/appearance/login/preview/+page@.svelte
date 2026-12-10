@@ -15,13 +15,13 @@
 
 	onMount(() => {
 		const onMessage = (e: MessageEvent) => {
-			if (e.origin !== location.origin || e.source !== window.parent || e.data?.type !== 'ledger-login-preview') return;
+			if (e.origin !== location.origin || e.source !== window.parent || e.data?.type !== 'ledger-scene-preview') return;
 			const l = e.data.look ?? {};
 			look = { appearance: normalizeLoginAppearance(l.appearance), imageUrl: safeUrl(l.imageUrl), logoUrl: safeUrl(l.logoUrl), name: data.name };
 			ready = true;
 		};
 		window.addEventListener('message', onMessage);
-		window.parent?.postMessage({ type: 'ledger-login-preview-ready' }, location.origin);
+		window.parent?.postMessage({ type: 'ledger-scene-preview-ready' }, location.origin);
 		return () => window.removeEventListener('message', onMessage);
 	});
 </script>

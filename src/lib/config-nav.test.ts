@@ -15,7 +15,7 @@ describe('Campaign Settings registry', () => {
 		expect(ids(all)).toEqual([
 			'general:campaign,dashboard',
 			'structure:directories,templates,relationship-types',
-			'appearance:theme,homepage,login,navigation',
+			'appearance:theme,homepage,login,not-found,navigation',
 			'users:accounts,permissions,security,audit-log',
 			'integrations:foundry,players,webhooks'
 		]);

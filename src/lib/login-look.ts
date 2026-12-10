@@ -8,7 +8,11 @@ export type LoginOverlay = 'none' | 'solid' | 'linear' | 'radial';
 export type LoginCardAlign = 'left' | 'center' | 'right';
 export type LoginSurface = 'solid' | 'translucent' | 'paper';
 
-export interface LoginAppearance {
+/**
+ * A full-page scene: background artwork, its crop and overlay, and where the
+ * card sits. Shared by the sign-in page and the campaign 404 page.
+ */
+export interface SceneSettings {
 	/** theme = the plain Ledger background; banner = the campaign banner, whatever it is now; custom = an uploaded image */
 	background: LoginBackground;
 	/** uploaded image (content-hash file name), used when background = custom */
@@ -22,6 +26,9 @@ export interface LoginAppearance {
 	overlayAngle: number;
 	/** card position on wide screens; phones always centre it */
 	cardAlign: LoginCardAlign;
+}
+
+export interface LoginAppearance extends SceneSettings {
 	surface: LoginSurface;
 	showName: boolean;
 	showLogo: boolean;
@@ -60,7 +67,7 @@ export const LINEAR_DIRECTIONS: { angle: number; label: string }[] = [
  * page; once artwork is chosen, a dark top-to-bottom gradient and the solid
  * card keep the form readable over bright pictures.
  */
-export function defaultLoginAppearance(): LoginAppearance {
+export function defaultScene(): SceneSettings {
 	return {
 		background: 'theme',
 		image: null,
@@ -70,26 +77,27 @@ export function defaultLoginAppearance(): LoginAppearance {
 		overlayColor: '#0b0d12',
 		overlayOpacity: 45,
 		overlayAngle: 180,
-		cardAlign: 'center',
-		surface: 'solid',
-		showName: true,
-		showLogo: true
+		cardAlign: 'center'
 	};
+}
+
+export function defaultLoginAppearance(): LoginAppearance {
+	return { ...defaultScene(), surface: 'solid', showName: true, showLogo: true };
 }
 
 export const LOGIN_IMAGE_FILE = /^[a-f0-9]{16,64}\.(png|jpe?g|webp|gif)$/;
 
-function oneOf<T extends string>(v: unknown, allowed: readonly T[], d: T): T {
+export function oneOf<T extends string>(v: unknown, allowed: readonly T[], d: T): T {
 	return allowed.includes(v as T) ? (v as T) : d;
 }
-function num(v: unknown, min: number, max: number, d: number): number {
+export function num(v: unknown, min: number, max: number, d: number): number {
 	const n = typeof v === 'number' ? v : Number(v);
 	return Number.isFinite(n) ? Math.round(Math.min(max, Math.max(min, n))) : d;
 }
 
-/** Anything (a form post, stored data) to a complete, safe LoginAppearance. */
-export function normalizeLoginAppearance(input: unknown): LoginAppearance {
-	const d = defaultLoginAppearance();
+/** The scene fields of anything (a form post, stored data), complete and safe. */
+export function normalizeScene(input: unknown): SceneSettings {
+	const d = defaultScene();
 	const o = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
 	const image = typeof o.image === 'string' && LOGIN_IMAGE_FILE.test(o.image) ? o.image : null;
 	let background = oneOf(o.background, ['theme', 'banner', 'custom'] as const, d.background);
@@ -104,7 +112,16 @@ export function normalizeLoginAppearance(input: unknown): LoginAppearance {
 		overlayColor: typeof o.overlayColor === 'string' && /^#[0-9a-f]{6}$/i.test(o.overlayColor) ? o.overlayColor.toLowerCase() : d.overlayColor,
 		overlayOpacity: num(o.overlayOpacity, 0, 95, d.overlayOpacity),
 		overlayAngle: LINEAR_DIRECTIONS.some((x) => x.angle === angle) ? angle : d.overlayAngle,
-		cardAlign: oneOf(o.cardAlign, ['left', 'center', 'right'] as const, d.cardAlign),
+		cardAlign: oneOf(o.cardAlign, ['left', 'center', 'right'] as const, d.cardAlign)
+	};
+}
+
+/** Anything (a form post, stored data) to a complete, safe LoginAppearance. */
+export function normalizeLoginAppearance(input: unknown): LoginAppearance {
+	const d = defaultLoginAppearance();
+	const o = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+	return {
+		...normalizeScene(o),
 		surface: oneOf(o.surface, ['solid', 'translucent', 'paper'] as const, d.surface),
 		showName: typeof o.showName === 'boolean' ? o.showName : d.showName,
 		showLogo: typeof o.showLogo === 'boolean' ? o.showLogo : d.showLogo
