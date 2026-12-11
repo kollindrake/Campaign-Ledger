@@ -247,5 +247,8 @@ export function validateLedger(data: LedgerData): Issue[] {
 	for (const m of data.mfa ?? []) if (!users.has(m.userId)) add('user_mfa', m.userId, 'unknown user');
 	for (const t of data.authThrottles ?? []) if (!/^(acct|ip):/.test(t.key)) add('auth_throttles', t.key.slice(0, 40), 'key must start with acct: or ip:');
 	for (const s of data.securitySettings ?? []) if (s.id !== 'security') add('security_settings', String(s.id), 'id must be "security"');
+	const campaignIds = new Set(data.campaigns.map((c) => c.id));
+	for (const r of data.imports ?? []) if (!campaignIds.has(r.campaignId)) add('import_runs', r.id, `campaign ${r.campaignId} does not exist`);
+	for (const p of data.importPresets ?? []) if (!campaignIds.has(p.campaignId)) add('import_presets', p.id, `campaign ${p.campaignId} does not exist`);
 	return issues;
 }
