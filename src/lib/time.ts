@@ -12,6 +12,19 @@ export function timeAgo(iso: string, now = Date.now()): string {
 }
 
 export function formatDate(isoDate: string): string {
-	const [y, m, d] = isoDate.split('-').map(Number);
+	const [y, m, d] = isoDate.split('T')[0].split('-').map(Number);
 	return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+}
+
+export function formatDateTime(iso: string): string {
+	const formatted = new Date(iso).toLocaleString('en-GB', {
+		day: 'numeric',
+		month: 'short',
+		year: 'numeric',
+		hour: '2-digit',
+		minute: '2-digit',
+		hour12: false,
+		timeZone: 'UTC'
+	});
+	return `${formatted} UTC`;
 }

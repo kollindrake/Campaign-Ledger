@@ -4,16 +4,16 @@ import { db, mutate } from '#lib/server/store';
 import { entryDetail } from '#lib/server/views';
 import { timeAgo } from '#lib/time';
 
-function context(slug: string, viewerId: string) {
+function context(slug: string, viewer: App.Locals['viewer']) {
+	if (!viewer) error(401, 'Unauthorized');
 	const data = db();
 	const campaign = data.campaigns.find((c) => c.slug === slug);
-	const viewer = data.users.find((u) => u.id === viewerId)!;
 	if (!campaign || !roleIn(campaign, viewer)) error(404, 'Not found');
 	return { data, campaign, viewer };
 }
 
 export const load = ({ params, locals }) => {
-	const { data, campaign, viewer } = context(params.campaign, locals.viewer.id);
+	const { data, campaign, viewer } = context(params.campaign, locals.viewer);
 	const detail = entryDetail(data, viewer, campaign, params.id);
 	if (!detail) error(404, 'Not found');
 	return { entry: { ...detail, updatedLabel: timeAgo(detail.updatedAt) } };
@@ -21,7 +21,7 @@ export const load = ({ params, locals }) => {
 
 export const actions = {
 	bookmark: async ({ params, locals }) => {
-		const { data, campaign, viewer } = context(params.campaign, locals.viewer.id);
+		const { data, campaign, viewer } = context(params.campaign, locals.viewer);
 		const entry = data.entries.find((e) => e.id === params.id);
 		if (!entry || !canView(viewer, campaign, entry)) return fail(404);
 		let bookmarked = false;

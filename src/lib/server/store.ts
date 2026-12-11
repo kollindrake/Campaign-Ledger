@@ -16,13 +16,32 @@ let cache: LedgerData | null = null;
 function load(): LedgerData {
 	try {
 		const parsed = JSON.parse(fs.readFileSync(FILE, 'utf8')) as LedgerData;
-		if (parsed.version === SEED_VERSION) return parsed;
+		if (parsed.version === SEED_VERSION) return upgrade(parsed);
 	} catch {
 		// missing or unreadable: fall through to a fresh seed
 	}
 	const fresh = createSeed();
 	write(fresh);
 	return fresh;
+}
+
+/** Add collections introduced after a store was first written, without re-seeding it. */
+function upgrade(data: LedgerData): LedgerData {
+	let changed = false;
+	if (!Array.isArray(data.maps)) {
+		data.maps = createSeed().maps;
+		changed = true;
+	}
+	if (!Array.isArray(data.customTiles)) {
+		data.customTiles = [];
+		changed = true;
+	}
+	if (!Array.isArray(data.tileGroups)) {
+		data.tileGroups = [];
+		changed = true;
+	}
+	if (changed) write(data);
+	return data;
 }
 
 function write(data: LedgerData) {

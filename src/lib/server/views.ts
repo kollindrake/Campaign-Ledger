@@ -3,6 +3,7 @@ import { KINDS, NAV_GROUPS } from '#lib/nav';
 import { refIds } from '#lib/richtext';
 import type { Campaign, DocNode, Entry, EntryKind, EntryRef, LedgerData, Paragraph, User } from '#lib/types';
 import { canView, gmNoteFor, roleIn, visibleEntries } from './access';
+import { mapsIn, pinsForEntry } from './maps';
 
 // Builders that turn stored rows into what a page needs. Each one takes the
 // viewer and goes through canView, so nothing hidden leaves the server.
@@ -228,6 +229,8 @@ export function entryDetail(data: LedgerData, viewer: User, campaign: Campaign, 
 				: [];
 
 	const backlinks = visible.filter((e) => e.id !== entry.id && refIds(e.body).includes(entry.id)).map(toRef);
+	const mapPins = pinsForEntry(data, viewer, campaign, entry.id);
+	const hasMaps = mapsIn(data, campaign).length > 0;
 
 	return {
 		ref: toRef(entry),
@@ -237,6 +240,8 @@ export function entryDetail(data: LedgerData, viewer: User, campaign: Campaign, 
 		eventDates,
 		people,
 		backlinks,
+		mapPins,
+		hasMaps,
 		updatedAt: entry.updatedAt,
 		editor: userName(data, entry.updatedBy),
 		gmNote: gmNoteFor(data, viewer, campaign, entry),

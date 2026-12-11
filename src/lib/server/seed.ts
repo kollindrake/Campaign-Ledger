@@ -15,22 +15,27 @@ import type {
 	Visibility
 } from '#lib/types';
 import { COVER_PRESETS } from '#lib/covers';
+import { hashPassword } from './auth';
+import { seedMaps } from './seed-maps';
 
 // Demo content for three original campaigns. All names, lore and artwork are
 // invented for this project. Timestamps are relative to the moment the demo
 // data is first written, so "edited 40 minutes ago" reads true on first run.
 
-export const SEED_VERSION = 3;
+export const SEED_VERSION = 4;
+
+export const DEMO_PASSWORD = 'campaign-demo';
+const DEMO_PASSWORD_HASH = hashPassword(DEMO_PASSWORD);
 
 const users: User[] = [
-	{ id: 'u-ines', name: 'Inés Calder', handle: 'ines' },
-	{ id: 'u-mira', name: 'Mira Kovács', handle: 'mira.k' },
-	{ id: 'u-tibor', name: 'Tibor Balogh', handle: 'tbalogh' },
-	{ id: 'u-dana', name: 'Dana Reyes', handle: 'dana' },
-	{ id: 'u-sam', name: 'Sam Okafor', handle: 'samo' },
-	{ id: 'u-priya', name: 'Priya Natarajan', handle: 'priya.n' },
-	{ id: 'u-tomas', name: 'Tomás Ruiz', handle: 'truiz' },
-	{ id: 'u-lee', name: 'Lee Chen', handle: 'leec' }
+	{ id: 'u-ines', name: 'Inés Calder', handle: 'ines', email: 'ines@ledger.local', passwordHash: DEMO_PASSWORD_HASH },
+	{ id: 'u-mira', name: 'Mira Kovács', handle: 'mira.k', email: 'mira@ledger.local', passwordHash: DEMO_PASSWORD_HASH },
+	{ id: 'u-tibor', name: 'Tibor Balogh', handle: 'tbalogh', email: 'tibor@ledger.local', passwordHash: DEMO_PASSWORD_HASH },
+	{ id: 'u-dana', name: 'Dana Reyes', handle: 'dana', email: 'dana@ledger.local', passwordHash: DEMO_PASSWORD_HASH },
+	{ id: 'u-sam', name: 'Sam Okafor', handle: 'samo', email: 'sam@ledger.local', passwordHash: DEMO_PASSWORD_HASH },
+	{ id: 'u-priya', name: 'Priya Natarajan', handle: 'priya.n', email: 'priya@ledger.local', passwordHash: DEMO_PASSWORD_HASH },
+	{ id: 'u-tomas', name: 'Tomás Ruiz', handle: 'truiz', email: 'tomas@ledger.local', passwordHash: DEMO_PASSWORD_HASH },
+	{ id: 'u-lee', name: 'Lee Chen', handle: 'leec', email: 'lee@ledger.local', passwordHash: DEMO_PASSWORD_HASH }
 ];
 
 interface Draft {
@@ -546,6 +551,9 @@ export function createSeed(now = Date.now()): LedgerData {
 		entries: parts.flatMap((p) => p.entries),
 		entryPlaces: parts.flatMap((p) => p.places),
 		gmNotes: parts.flatMap((p) => p.notes),
-		bookmarks: []
+		bookmarks: [],
+		maps: seedMaps(now),
+		customTiles: [],
+		tileGroups: []
 	};
 }

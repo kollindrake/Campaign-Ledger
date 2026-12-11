@@ -29,7 +29,32 @@ export type IconName =
 	| 'dice'
 	| 'swap'
 	| 'eye-off'
-	| 'external';
+	| 'external'
+	| 'map'
+	| 'hand'
+	| 'target'
+	| 'brush'
+	| 'line'
+	| 'eraser'
+	| 'eyedropper'
+	| 'marquee'
+	| 'bucket'
+	| 'undo'
+	| 'redo'
+	| 'grid'
+	| 'hash'
+	| 'lock'
+	| 'unlock'
+	| 'pin-off'
+	| 'plus'
+	| 'download'
+	| 'trash'
+	| 'hexagon'
+	| 'castle'
+	| 'border'
+	| 'sliders'
+	| 'edit'
+	| 'check';
 
 export const KINDS: Record<EntryKind, KindInfo> = {
 	character: { kind: 'character', label: 'Characters', singular: 'Character', icon: 'user' },

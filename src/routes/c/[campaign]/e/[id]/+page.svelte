@@ -55,6 +55,15 @@
 						{e.bookmarked ? 'Bookmarked' : 'Bookmark'}
 					</button>
 				</form>
+				{#if e.isGm}
+					<a class="btn" href="/c/{data.campaign.slug}/e/{e.ref.id}/edit">Edit entry</a>
+					{#if e.hasMaps}
+						<a class="btn" href="/c/{data.campaign.slug}/maps?pinEntry={encodeURIComponent(e.ref.id)}">
+							<Icon name="pin" size={18} />
+							Pin on map
+						</a>
+					{/if}
+				{/if}
 				<span class="edited">Edited {e.updatedLabel}{e.editor ? ` by ${e.editor}` : ''}</span>
 			</div>
 			<p class="status" role="status">{status || (form?.bookmarked !== undefined && !status ? (form.bookmarked ? 'Bookmarked.' : 'Bookmark removed.') : '')}</p>
@@ -93,6 +102,26 @@
 		</div>
 
 		<div class="side">
+			{#if e.mapPins.length}
+				<section aria-labelledby="map-h">
+					<SectionHeading id="map-h" level={3} title="On the map" count={e.mapPins.length} />
+					<ul class="mini">
+						{#each e.mapPins as pin (`${pin.mapId}:${pin.pinId}`)}
+							<li>
+								<a class="map-link" href="/c/{data.campaign.slug}/maps?map={encodeURIComponent(pin.mapId)}&pin={encodeURIComponent(pin.pinId)}">
+									<Icon name="pin" size={16} />
+									<span class="map-link-text">
+										<span class="map-name">{pin.mapName}</span>
+										{#if pin.label && pin.label !== e.ref.name}
+											<span class="pin-sub">{pin.label}</span>
+										{/if}
+									</span>
+								</a>
+							</li>
+						{/each}
+					</ul>
+				</section>
+			{/if}
 			{#if e.people.length}
 				<section aria-labelledby="people-h">
 					<SectionHeading id="people-h" level={3} title={e.ref.kind === 'faction' ? 'Members' : 'People here'} count={e.people.length} />
@@ -251,6 +280,33 @@
 	.mini li {
 		padding: 0.35rem 0;
 		border-bottom: 1px solid var(--rule);
+	}
+	.map-link {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		max-width: 100%;
+	}
+	.map-link :global(svg) {
+		flex: none;
+		color: var(--accent);
+	}
+	.map-link-text {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+	}
+	.map-name {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.pin-sub {
+		font-size: 0.8125rem;
+		color: var(--ink-3);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	@media (max-width: 900px) {
 		.cols {

@@ -27,7 +27,11 @@ const check = async (msg, fn) => {
 	}
 };
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(
+	process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
+		? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH }
+		: undefined
+);
 
 const ready = (page) => page.waitForFunction(() => document.documentElement.dataset.hydrated === 'true');
 
@@ -146,6 +150,7 @@ async function session(viewport, name) {
 	await ready(page);
 	await check('hidden reference renders as Unknown', async () => page.getByText('Unknown').isVisible());
 	await check('GM-only entry is a 404 for the player', async () => (await page.goto(BASE + '/c/ninefold-tide/e/nt-vault')).status() === 404);
+	await check('settings page is a 404 for a player', async () => (await page.goto(BASE + '/c/ninefold-tide/settings')).status() === 404);
 	await check('non-member campaign is a 404', async () => (await page.goto(BASE + '/c/long-spring')).status() === 404);
 	await check('campaign switcher lists only her campaigns', async () => {
 		await page.goto(BASE + '/c/ninefold-tide');
@@ -220,9 +225,9 @@ async function session(viewport, name) {
 	await ctx.close();
 }
 
-// ---------------------------------------------------------------- desktop collapse
+// ---------------------------------------------------------------- desktop collapse + settings
 {
-	const { ctx, page, shot } = await session({ width: 1280, height: 800 }, 'collapse');
+	const { ctx, page, errors, shot } = await session({ width: 1280, height: 800 }, 'collapse');
 	await page.goto(BASE + '/c/long-spring');
 	await ready(page);
 	await page.getByRole('button', { name: 'Collapse navigation' }).click();
@@ -234,18 +239,166 @@ async function session(viewport, name) {
 	await page.getByRole('button', { name: 'Expand navigation' }).click();
 
 	console.log('\nDashboard settings stored with the campaign');
+	await page.goto(BASE + '/c/glass-prairie');
+	await ready(page);
+	const initialShellStyle = (await page.locator('.shell').getAttribute('style')) ?? '';
+
 	await page.goto(BASE + '/c/glass-prairie/settings');
 	await ready(page);
+	await shot('settings');
+
+	// Verify visible controls and initial selected states
+	await check('settings page shows all five configuration cards', async () => {
+		const legends = await page.locator('fieldset legend').allInnerTexts();
+		return ['Dashboard sections', 'Navigation', 'Dashboard arrangement', 'Campaign cover', 'Campaign accent'].every((name) =>
+			legends.some((l) => l.includes(name))
+		);
+	});
+	await check('section visibility checkboxes and heading inputs are visible with initial values', async () => {
+		const expected = [
+			['s-intro', 'The setting'],
+			['s-pcs', 'Player characters'],
+			['s-sessions', 'Sessions'],
+			['s-allies', 'Allies']
+		];
+		for (const [id, title] of expected) {
+			const cb = page.locator(`#en-${id}`);
+			const input = page.locator(`#ti-${id}`);
+			if (!(await cb.isVisible()) || !(await cb.isChecked())) return false;
+			if (!(await input.isVisible()) || (await input.inputValue()) !== title) return false;
+		}
+		return (
+			(await page.getByRole('button', { name: 'Move Introduction up' }).isDisabled()) &&
+			(await page.locator('#move-s-allies\\:down').isDisabled()) &&
+			(await page.getByRole('button', { name: 'Move Session directory up' }).isEnabled())
+		);
+	});
+	await check('navigation group checkboxes show initial selected state', async () => {
+		const world = page.getByRole('checkbox', { name: /^World\b/ });
+		const time = page.getByRole('checkbox', { name: /^Timekeeping\b/ });
+		const sessions = page.getByRole('checkbox', { name: /^Session material\b/ });
+		return (
+			(await world.isVisible()) &&
+			(await world.isChecked()) &&
+			(await time.isVisible()) &&
+			!(await time.isChecked()) &&
+			(await sessions.isVisible()) &&
+			(await sessions.isChecked())
+		);
+	});
+	await check('layout radios are visible with Directory selected', async () => {
+		const explore = page.getByRole('radio', { name: /^Exploration\b/ });
+		const sessionLayout = page.getByRole('radio', { name: /^Session\b/ });
+		const directory = page.getByRole('radio', { name: /^Directory\b/ });
+		return (
+			(await explore.isVisible()) &&
+			!(await explore.isChecked()) &&
+			(await sessionLayout.isVisible()) &&
+			!(await sessionLayout.isChecked()) &&
+			(await directory.isVisible()) &&
+			(await directory.isChecked())
+		);
+	});
+	await check('cover radios and artwork are visible with Glass plains at sunset selected', async () => {
+		const covers = page.locator('label.cover');
+		const selected = page.getByRole('radio', { name: 'Glass plains at sunset' });
+		return (await covers.count()) === 6 && (await covers.locator('svg').count()) === 6 && (await selected.isVisible()) && (await selected.isChecked());
+	});
+	await check('accent colour control shows initial hex value', async () => {
+		const accent = page.getByLabel('Accent colour');
+		return (
+			(await accent.isVisible()) &&
+			(await accent.inputValue()) === '#9a4a1f' &&
+			(await page.locator('.accent-card code').innerText()).trim() === '#9a4a1f'
+		);
+	});
+
+	// Reorder a section via Move button
 	await page.getByRole('button', { name: 'Move Session directory up' }).click();
-	await page.getByText('Saved.').waitFor();
+	await page.getByRole('status').filter({ hasText: 'Settings saved.' }).waitFor();
+
+	// Change visibility, heading, navigation groups, layout, cover art, and accent colour, then save
+	await page.locator('#en-s-allies').uncheck();
+	await page.locator('#ti-s-sessions').fill('Field logs');
+	await page.getByRole('checkbox', { name: /^Session material\b/ }).uncheck();
+	await page.getByRole('radio', { name: /^Exploration\b/ }).check();
+	await page.getByRole('radio', { name: 'Observatory under stars' }).check();
+	await page.getByLabel('Accent colour').fill('#1f6a85');
+	await page.getByRole('button', { name: 'Save configuration' }).click();
+	await page.getByRole('status').filter({ hasText: 'Settings saved.' }).waitFor();
+
+	// Reload settings page and confirm every changed state persisted
+	await page.reload();
+	await ready(page);
+	await check('saved settings persist after reloading the settings page', async () => {
+		return (
+			!(await page.locator('#en-s-allies').isChecked()) &&
+			(await page.locator('#en-s-sessions').isChecked()) &&
+			(await page.locator('#ti-s-sessions').inputValue()) === 'Field logs' &&
+			!(await page.getByRole('checkbox', { name: /^Session material\b/ }).isChecked()) &&
+			(await page.getByRole('checkbox', { name: /^World\b/ }).isChecked()) &&
+			(await page.getByRole('radio', { name: /^Exploration\b/ }).isChecked()) &&
+			(await page.getByRole('radio', { name: 'Observatory under stars' }).isChecked()) &&
+			(await page.getByLabel('Accent colour').inputValue()) === '#1f6a85' &&
+			(await page.locator('.accent-card code').innerText()).trim() === '#1f6a85'
+		);
+	});
+
+	// Confirm the saved configuration on the shared dashboard
 	await page.goto(BASE + '/c/glass-prairie');
 	await ready(page);
 	const order = await page.locator('.dir h2').allInnerTexts();
-	await check(`section order saved: ${order.map((t) => t.split('\n')[0].trim()).join(', ')}`, async () => order[0].includes('Sessions'));
+	await check(`section order, heading, and visibility saved: ${order.map((t) => t.split('\n')[0].trim()).join(', ')}`, async () => {
+		return order.length === 2 && order[0].includes('Field logs') && order[1].includes('Player characters') && !order.some((t) => t.includes('Allies'));
+	});
+	await check('navigation group change hides Session material in sidebar', async () => {
+		const sidebar = page.locator('aside');
+		return (
+			(await sidebar.getByRole('link', { name: /Characters/ }).isVisible()) &&
+			(await sidebar.getByRole('link', { name: /Session logs/ }).count()) === 0
+		);
+	});
+	await check('layout change updates dashboard and campaign switcher', async () => {
+		const hasLayoutClass = (await page.locator('.shell.layout-explore').count()) === 1 && (await page.locator('.dashboard.layout-explore').count()) === 1;
+		await page.getByRole('button', { name: 'Switch campaign' }).click();
+		const switcherText = await page.locator('#campaign-list a[href="/c/glass-prairie"]').innerText();
+		await page.keyboard.press('Escape');
+		return hasLayoutClass && switcherText.includes('Exploration layout');
+	});
+	await check('cover art change updates campaign sidebar cover', async () => {
+		const svg = await page.locator('aside .identity .cover').innerHTML();
+		return svg.includes('#0b1026') && !svg.includes('#f4b27a');
+	});
+	await check('accent colour change updates campaign theme variables', async () => {
+		const updatedStyle = (await page.locator('.shell').getAttribute('style')) ?? '';
+		return updatedStyle.includes('--accent-l:#1f6a85') && updatedStyle !== initialShellStyle;
+	});
+
+	// Restore original settings so repeated runs stay clean
 	await page.goto(BASE + '/c/glass-prairie/settings');
 	await ready(page);
+	await page.locator('#en-s-allies').check();
+	await page.locator('#ti-s-sessions').fill('Sessions');
+	await page.getByRole('checkbox', { name: /^Session material\b/ }).check();
+	await page.getByRole('radio', { name: /^Directory\b/ }).check();
+	await page.getByRole('radio', { name: 'Glass plains at sunset' }).check();
+	await page.getByLabel('Accent colour').fill('#9a4a1f');
 	await page.getByRole('button', { name: 'Move Session directory down' }).click();
-	await page.getByText('Saved.').waitFor();
+	await page.getByRole('status').filter({ hasText: 'Settings saved.' }).waitFor();
+
+	await page.goto(BASE + '/c/glass-prairie');
+	await ready(page);
+	const restoredOrder = await page.locator('.dir h2').allInnerTexts();
+	await check('restored original dashboard configuration', async () => {
+		return (
+			restoredOrder.length === 3 &&
+			restoredOrder[0].includes('Player characters') &&
+			restoredOrder[1].includes('Sessions') &&
+			restoredOrder[2].includes('Allies') &&
+			(await page.locator('.dashboard.layout-directory').count()) === 1
+		);
+	});
+	await check('no console errors in collapse and settings checks', async () => errors.length === 0 || (console.log(errors), false));
 	await ctx.close();
 }
 

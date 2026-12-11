@@ -20,11 +20,11 @@
 		bookmarks,
 		role,
 		viewer,
-		viewers,
 		collapsed = false,
 		inDrawer = false,
 		shortcut,
 		onSearch,
+		onLeave,
 		onToggle,
 		onClose
 	}: {
@@ -33,12 +33,12 @@
 		nav: NavGroup[];
 		bookmarks: EntryRef[];
 		role: 'gm' | 'player';
-		viewer: { id: string; name: string };
-		viewers: { id: string; name: string; roles: string }[];
+		viewer: { id: string; name: string; email?: string };
 		collapsed?: boolean;
 		inDrawer?: boolean;
 		shortcut: string;
 		onSearch: () => void;
+		onLeave?: () => void;
 		onToggle?: () => void;
 		onClose?: () => void;
 	} = $props();
@@ -102,6 +102,11 @@
 					</ul>
 				{/if}
 			</li>
+			<li>
+				<a href="{base}/maps" aria-current={current(`${base}/maps`)} title={rail ? 'Maps' : undefined}>
+					<Icon name="map" /><span class="label">Maps</span>
+				</a>
+			</li>
 		</ul>
 
 		{#each nav as group (group.id)}
@@ -124,30 +129,39 @@
 		{/each}
 
 		{#if role === 'gm'}
-			<ul class="nav-list">
-				<li>
-					<a href="{base}/settings" aria-current={current(`${base}/settings`)} title={rail ? 'Dashboard settings' : undefined}>
-						<Icon name="settings" /><span class="label">Dashboard settings</span>
-					</a>
-				</li>
-			</ul>
+			<div class="group gm-group" role="group" aria-labelledby="{inDrawer ? 'd' : 's'}-grp-gm">
+				<p class="group-label kicker" id="{inDrawer ? 'd' : 's'}-grp-gm">
+					<span class="label">GM tools</span>
+				</p>
+				<ul class="nav-list">
+					<li>
+						<a href="{base}/settings" aria-current={current(`${base}/settings`)} title={rail ? 'Campaign configuration' : undefined}>
+							<Icon name="settings" /><span class="label">Campaign configuration</span>
+						</a>
+					</li>
+				</ul>
+			</div>
 		{/if}
 	</nav>
 
 	{#if !rail}
-		<form class="viewer" method="POST" action="/viewer">
-			<label for="{inDrawer ? 'd' : 's'}-viewer" class="kicker">Viewing as</label>
-			<div class="viewer-row">
-				<select id="{inDrawer ? 'd' : 's'}-viewer" name="viewer" onchange={(e) => e.currentTarget.form?.requestSubmit()}>
-					{#each viewers as v (v.id)}
-						<option value={v.id} selected={v.id === viewer.id}>{v.name} ({v.roles})</option>
-					{/each}
-				</select>
-				<input type="hidden" name="from" value={page.url.pathname} />
-				<noscript><button class="btn">Switch</button></noscript>
+		<div class="account">
+			<div class="account-meta">
+				<span class="account-name">{viewer.name}</span>
+				<span class="account-role">{role === 'gm' ? 'Game master' : 'Player'}</span>
 			</div>
-			<p class="viewer-note">{role === 'gm' ? 'Game master: sees GM-only entries and notes.' : 'Player: GM-only entries are hidden.'}</p>
-		</form>
+			<p class="viewer-note">{role === 'gm' ? 'Sees GM-only entries and notes.' : 'GM-only entries are hidden.'}</p>
+			<div class="account-actions">
+				{#if onLeave}
+					<button type="button" class="btn ghost danger-text account-btn" onclick={onLeave}>
+						Leave campaign
+					</button>
+				{/if}
+				<form method="POST" action="/logout">
+					<button class="btn ghost account-btn">Sign out</button>
+				</form>
+			</div>
+		</div>
 	{/if}
 </div>
 
@@ -176,24 +190,32 @@
 		content: '';
 		position: absolute;
 		inset: 0;
-		background: linear-gradient(to top, rgb(10 8 6 / 0.85), rgb(10 8 6 / 0.05) 75%);
+		background: linear-gradient(to top, rgb(10 8 6 / 0.88), rgb(10 8 6 / 0.12) 72%);
 	}
 	.identity-text {
 		position: relative;
 		z-index: 1;
-		padding: 0.75rem 0.85rem;
+		padding: 2.5rem 0.85rem 0.75rem;
 		display: flex;
 		flex-direction: column;
+		gap: 0.15rem;
 		color: #fff;
 		min-width: 0;
+		width: 100%;
 	}
 	.campaign-name {
 		font-family: var(--font-display);
-		font-size: 1.3rem;
+		font-size: 1.25rem;
 		font-weight: 600;
 		line-height: 1.15;
 		color: #fff;
 		text-decoration: none;
+		overflow-wrap: anywhere;
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
 	}
 	.campaign-name:hover {
 		text-decoration: underline;
@@ -202,8 +224,11 @@
 		outline-color: #fff;
 	}
 	.updated {
-		font-size: 0.8rem;
-		opacity: 0.88;
+		font-size: 0.78rem;
+		opacity: 0.9;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 	.icon-btn {
 		display: grid;
@@ -220,12 +245,12 @@
 		z-index: 2;
 		top: 0.5rem;
 		right: 0.5rem;
-		background: rgb(15 12 8 / 0.55);
+		background: rgb(15 12 8 / 0.58);
 		color: #fff;
 		border-color: rgb(255 255 255 / 0.25);
 	}
 	.on-cover:hover {
-		background: rgb(15 12 8 / 0.8);
+		background: rgb(15 12 8 / 0.82);
 	}
 	.on-cover:focus-visible {
 		outline-color: #fff;
@@ -245,9 +270,11 @@
 	}
 	.search-btn:hover {
 		border-color: var(--accent);
+		color: var(--ink);
 	}
 	.search-btn span {
 		flex: 1;
+		min-width: 0;
 	}
 	nav {
 		display: flex;
@@ -260,19 +287,29 @@
 		padding: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 1px;
+		gap: 2px;
 	}
 	.nav-list a {
 		display: flex;
 		align-items: center;
 		gap: 0.65rem;
-		min-height: 2.35rem;
+		min-height: 2.4rem;
 		padding: 0.35rem 0.6rem;
 		border-radius: var(--radius-sm);
 		color: var(--ink-2);
 		text-decoration: none;
 		font-weight: 700;
 		font-size: 0.9375rem;
+		min-width: 0;
+	}
+	.nav-list a :global(svg) {
+		flex: none;
+	}
+	.nav-list .label {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.nav-list a:hover {
 		background: var(--surface-2);
@@ -283,14 +320,22 @@
 		color: var(--accent);
 		box-shadow: inset 3px 0 0 var(--accent);
 	}
+	.nav-list a[aria-current='page'] .count {
+		color: var(--accent);
+	}
 	.count {
 		margin-left: auto;
+		flex: none;
 		font-size: 0.75rem;
 		color: var(--ink-3);
 		font-weight: 700;
 	}
 	.group-label {
 		padding: 0 0.6rem 0.2rem;
+	}
+	.gm-group {
+		padding-top: 0.65rem;
+		border-top: 1px solid var(--rule);
 	}
 	.bookmarks {
 		list-style: none;
@@ -310,21 +355,48 @@
 		width: 1.4rem !important;
 		height: 1.4rem !important;
 	}
-	.viewer {
+	.account {
 		margin-top: auto;
 		padding-top: 0.75rem;
 		border-top: 1px solid var(--rule);
 		display: flex;
 		flex-direction: column;
-		gap: 0.3rem;
+		gap: 0.35rem;
 	}
-	.viewer select {
+	.account-meta {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 0.4rem;
+	}
+	.account-name {
+		font-weight: 700;
+		font-size: 0.9rem;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.account-role {
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		color: var(--ink-3);
+		flex: none;
+	}
+	.account-actions {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+		margin-top: 0.2rem;
+	}
+	.account-btn {
 		width: 100%;
-		min-height: 2.4rem;
-		padding: 0.3rem 0.5rem;
-		border-radius: var(--radius-sm);
-		border: 1px solid var(--rule-strong);
-		background: var(--surface);
+		justify-content: center;
+		min-height: 2.2rem;
+		padding: 0.25rem 0.65rem;
+		font-size: 0.84rem;
 	}
 	.viewer-note {
 		font-size: 0.78rem;
@@ -363,5 +435,8 @@
 		justify-content: center;
 		width: 2.75rem;
 		padding: 0;
+	}
+	.rail .nav-list a[aria-current='page'] {
+		box-shadow: inset 0 0 0 1.5px var(--accent-rule);
 	}
 </style>

@@ -6,8 +6,9 @@ import type { DocNode, InlineNode, ParagraphNode } from './types';
  * reference node, `**bold**` and `_italic_` make marks. Used by the seed and tests.
  */
 export function doc(src: string): DocNode {
-	const content: ParagraphNode[] = src
-		.trim()
+	const trimmed = src.trim();
+	if (!trimmed) return { type: 'doc', content: [] };
+	const content: ParagraphNode[] = trimmed
 		.split(/\n\s*\n/)
 		.map((p) => ({ type: 'paragraph', content: inline(p.replace(/\s*\n\s*/g, ' ')) }));
 	return { type: 'doc', content };
@@ -41,6 +42,27 @@ export function plainText(d: DocNode, resolve: (id: string) => string | null = (
 		.map((p) =>
 			p.content
 				.map((n) => (n.type === 'text' ? n.text : (n.attrs.label ?? (n.attrs.entryId ? resolve(n.attrs.entryId) : null) ?? 'Unknown')))
+				.join('')
+		)
+		.join('\n\n');
+}
+
+/** Serialize a DocNode back into author shorthand for editing. */
+export function toSource(d: DocNode): string {
+	return d.content
+		.map((p) =>
+			p.content
+				.map((n) => {
+					if (n.type === 'ref') {
+						if (!n.attrs.entryId) return n.attrs.label ?? '';
+						return n.attrs.label ? `[[${n.attrs.entryId}|${n.attrs.label}]]` : `[[${n.attrs.entryId}]]`;
+					}
+					let text = n.text;
+					const marks = n.marks?.map((m) => m.type) ?? [];
+					if (marks.includes('bold')) text = `**${text}**`;
+					if (marks.includes('italic')) text = `_${text}_`;
+					return text;
+				})
 				.join('')
 		)
 		.join('\n\n');

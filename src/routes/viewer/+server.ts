@@ -1,17 +1,6 @@
 import { redirect } from '@sveltejs/kit';
-import { db } from '#lib/server/store';
-import { VIEWER_COOKIE } from '#lib/server/viewer';
-import { campaignsFor } from '#lib/server/access';
 
-// Demo-only "sign in as" switch.
-export const POST = async ({ request, cookies }) => {
-	const form = await request.formData();
-	const data = db();
-	const user = data.users.find((u) => u.id === form.get('viewer'));
-	if (user) cookies.set(VIEWER_COOKIE, user.id, { path: '/', httpOnly: true, sameSite: 'lax', maxAge: 60 * 60 * 24 * 365 });
-	const from = String(form.get('from') ?? '/');
-	// Stay in the same campaign when the new viewer belongs to it; otherwise go home.
-	const slug = from.match(/^\/c\/([^/]+)/)?.[1];
-	const keep = user && slug && campaignsFor(data, user).some((c) => c.slug === slug);
-	redirect(303, keep ? `/c/${slug}` : '/');
+// Demo viewer switcher retired in favor of self-hosted email/password sign-in.
+export const POST = async () => {
+	redirect(303, '/login');
 };

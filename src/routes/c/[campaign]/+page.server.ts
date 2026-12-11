@@ -9,6 +9,7 @@ import { timeAgo } from '#lib/time';
 export const load = ({ params, locals }) => {
 	const data = db();
 	const viewer = locals.viewer;
+	if (!viewer) error(401, 'Unauthorized');
 	const campaign = data.campaigns.find((c) => c.slug === params.campaign);
 	if (!campaign || !roleIn(campaign, viewer)) error(404, 'Not found');
 

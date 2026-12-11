@@ -1,0 +1,132 @@
+/* Shared look for the map workspace dialogs and small controls.
+   Plain (unscoped) CSS, namespaced under .map-ui and .map-dialog. */
+
+.map-dialog {
+	width: min(30rem, 94vw);
+	max-height: 90vh;
+	padding: 1rem 1.15rem 1.15rem;
+	border: 1px solid var(--rule-strong);
+	border-radius: var(--radius);
+	background: var(--surface);
+	color: var(--ink);
+	box-shadow: 0 20px 50px rgb(0 0 0 / 0.4);
+	overflow-y: auto;
+}
+.map-dialog::backdrop {
+	background: rgb(10 12 18 / 0.55);
+}
+.map-dialog > header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 0.75rem;
+}
+.map-dialog h2 {
+	margin: 0;
+	font: 600 1.25rem/1.2 var(--font-display);
+}
+.map-dialog .x {
+	display: grid;
+	place-items: center;
+	width: 2.2rem;
+	height: 2.2rem;
+	border: 0;
+	border-radius: 6px;
+	background: none;
+	color: var(--ink-2);
+	cursor: pointer;
+}
+.map-dialog .x:hover {
+	background: var(--surface-2);
+}
+.map-dialog .f {
+	display: grid;
+	gap: 0.25rem;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	font-size: 0.88rem;
+	min-width: 0;
+}
+.map-dialog .f > span,
+.map-dialog .f > legend {
+	font-weight: 700;
+	color: var(--ink-2);
+	margin-bottom: 0.1rem;
+}
+.map-dialog .f.row {
+	grid-template-columns: 1fr auto;
+	align-items: center;
+}
+.map-dialog input[type='text'],
+.map-dialog input[type='number'],
+.map-dialog select {
+	width: 100%;
+	padding: 0.4rem 0.5rem;
+	border: 1px solid var(--rule-strong);
+	background: var(--paper);
+	color: var(--ink);
+	font: inherit;
+	font-size: 0.92rem;
+}
+.map-dialog .radio {
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+	font-size: 0.88rem;
+}
+.map-dialog .actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 0.5rem;
+	margin-top: 0.75rem;
+}
+.map-dialog .ok,
+.map-dialog .err {
+	margin: 0 0 0.6rem;
+	padding: 0.45rem 0.6rem;
+	border-radius: var(--radius-sm);
+	font-size: 0.88rem;
+	font-weight: 700;
+}
+.map-dialog .ok {
+	background: color-mix(in srgb, #1f8a2e 12%, var(--surface));
+	color: color-mix(in srgb, #1f8a2e 70%, var(--ink));
+}
+.map-dialog .err {
+	background: color-mix(in srgb, var(--hidden) 12%, var(--surface));
+	color: var(--hidden);
+}
+.map-dialog .hint {
+	margin: 0 0 0.5rem;
+	color: var(--ink-3);
+	font-size: 0.84rem;
+}
+.map-dialog .empty {
+	padding: 0.5rem 0;
+}
+.map-dialog .mini-btn,
+.map-ui .mini-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3rem;
+	padding: 0.3rem 0.55rem;
+	border: 1px solid var(--rule-strong);
+	border-radius: 5px;
+	background: var(--control);
+	color: var(--ink);
+	font: 700 0.8rem/1.2 var(--font-ui);
+	cursor: pointer;
+	justify-self: start;
+}
+.map-dialog .mini-btn:hover:not(:disabled) {
+	background: var(--control-hover);
+}
+.map-dialog .mini-btn:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+.map-dialog .mini-btn.danger {
+	color: var(--hidden);
+}

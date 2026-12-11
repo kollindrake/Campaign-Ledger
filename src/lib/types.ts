@@ -21,6 +21,19 @@ export interface User {
 	id: string;
 	name: string;
 	handle: string;
+	email?: string;
+	passwordHash?: string;
+}
+
+export interface Invite {
+	token: string;
+	campaignId: string;
+	createdBy: string;
+	createdAt: string;
+	expiresAt: string;
+	usedBy?: string | null;
+	usedAt?: string | null;
+	revokedAt?: string | null;
 }
 
 export interface Member {
@@ -213,6 +226,10 @@ export interface LedgerData {
 	entryPlaces: EntryPlace[];
 	gmNotes: GmNote[];
 	bookmarks: Bookmark[];
+	invites?: Invite[];
+	maps: HexMap[];
+	customTiles: CustomTile[];
+	tileGroups: TileGroup[];
 }
 
 // ---------- view models sent to the browser ----------
@@ -231,3 +248,72 @@ export type Segment =
 	| { t: 'hidden'; label: string | null };
 
 export type Paragraph = Segment[];
+
+// ---------- hex maps ----------
+
+/** Which layer a tile paints: terrain fills a hex, icons sit on top of terrain. */
+export type TileLayer = 'terrain' | 'icon';
+
+/** A GM-defined tile. Built-in tiles live in #lib/hexmap/tiles and are not stored. */
+export interface CustomTile {
+	id: string;
+	campaignId: string;
+	layer: TileLayer;
+	name: string;
+	/** fill colour behind the image (terrain tiles) */
+	color: string;
+	/** small PNG/JPEG/SVG data URL, already downscaled in the browser */
+	image?: string;
+	/** texture: image fills the hex; icon: image drawn centred over the colour */
+	mode: 'texture' | 'icon';
+	groupId: string | null;
+}
+
+export interface TileGroup {
+	id: string;
+	campaignId: string;
+	layer: TileLayer;
+	name: string;
+}
+
+/** One side of a hex. Edge e runs from corner e to corner e+1 (flat-top, clockwise from east). */
+export interface HexBorder {
+	c: number;
+	r: number;
+	e: number;
+	color: string;
+}
+
+export type PinShape = 'pin' | 'circle' | 'diamond' | 'star' | 'flag';
+
+export interface MapPin {
+	id: string;
+	/** position in hex-radius units from the map origin */
+	x: number;
+	y: number;
+	label: string;
+	shape: PinShape;
+	color: string;
+	/** 0.6 – 2 */
+	size: number;
+	/** linked campaign entry; read through the visibility predicate */
+	entryId: string | null;
+}
+
+export interface HexMap {
+	id: string;
+	campaignId: string;
+	name: string;
+	cols: number;
+	rows: number;
+	defaultTile: string;
+	/** "col,row" → terrain tile id (cells equal to the default are omitted) */
+	cells: Record<string, string>;
+	/** "col,row" → location icon tile id */
+	icons: Record<string, string>;
+	borders: HexBorder[];
+	pins: MapPin[];
+	createdAt: string;
+	updatedAt: string;
+	updatedBy: string;
+}
