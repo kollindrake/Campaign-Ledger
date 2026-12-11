@@ -13,6 +13,7 @@ import { configNavFor } from '#lib/server/config';
 import { avatarSrc } from '#lib/server/avatars';
 import { isBundledIcon } from '#lib/icons/registry';
 import { normalizeNotFoundAppearance } from '#lib/not-found-look';
+import { effectiveAccent } from '#lib/theme';
 
 export const load = ({ params, locals, cookies, url }) => {
 	const data = db();
@@ -51,7 +52,8 @@ export const load = ({ params, locals, cookies, url }) => {
 			slug: campaign.slug,
 			name: campaign.name,
 			tagline: campaign.tagline,
-			accent: campaign.accent,
+			// the theme's accent, or the stored campaign accent when the theme has none (admin pages, 404s)
+			accent: effectiveAccent(theme, campaign.accent),
 			cover: campaign.cover,
 			layout: campaign.layout,
 			updatedLabel: latest ? timeAgo(latest) : 'never'

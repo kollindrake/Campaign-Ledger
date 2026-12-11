@@ -55,7 +55,7 @@ export const COLOR_KEYS: { key: keyof ThemeColors; label: string; hint: string }
 	{ key: 'text', label: 'Body text', hint: 'Lore and lists' },
 	{ key: 'muted', label: 'Muted text', hint: 'Dates, counts, hints' },
 	{ key: 'link', label: 'Links', hint: 'Entry links' },
-	{ key: 'accent', label: 'Accent', hint: 'Highlights, current page' },
+	{ key: 'accent', label: 'Accent', hint: 'Highlights, current page, selected items' },
 	{ key: 'button', label: 'Buttons', hint: 'Primary button fill' },
 	{ key: 'buttonText', label: 'Button text', hint: 'Text on primary buttons' },
 	{ key: 'border', label: 'Borders', hint: 'Rules and outlines' },
@@ -396,13 +396,25 @@ export function themeRules(scope: string, theme: Theme, assetBase: string | null
 }
 
 /**
- * Full stylesheet for a campaign: the campaign accent (from Dashboard
- * settings), then the theme's standard settings, then the scoped custom CSS.
+ * The campaign's accent colour. Appearance → Theme → Colours → Accent is the
+ * one place to set it; when the theme leaves it unset, the accent stored on the
+ * campaign record (`campaign.accent`, chosen when the campaign was made or in
+ * older versions' Campaign Details) is used, so existing campaigns keep their
+ * colour without a data migration.
+ */
+export function effectiveAccent(theme: Pick<Theme, 'colors'> | null | undefined, campaignAccent: string): string {
+	return theme?.colors.accent ?? campaignAccent;
+}
+
+/**
+ * Full stylesheet for a campaign: the accent (see effectiveAccent), then the
+ * theme's standard settings, then the scoped custom CSS. campaignAccent is the
+ * stored campaign accent, used when the theme has none.
  * assetBase (e.g. /c/<slug>/theme-assets) lets the background image resolve.
  */
-export function themeStylesheet(campaignId: string, accent: string, theme: Theme, scopedCustomCss: string, assetBase: string | null = null): string {
+export function themeStylesheet(campaignId: string, campaignAccent: string, theme: Theme, scopedCustomCss: string, assetBase: string | null = null): string {
 	const scope = scopeSelector(campaignId);
-	return `${scope}{${accentVars(accent)}${themeVars(theme)}}\n${themeRules(scope, theme, assetBase)}\n${scopedCustomCss}`;
+	return `${scope}{${accentVars(effectiveAccent(theme, campaignAccent))}${themeVars(theme)}}\n${themeRules(scope, theme, assetBase)}\n${scopedCustomCss}`;
 }
 
 // ---------- documented selectors for custom CSS ----------
