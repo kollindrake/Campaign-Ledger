@@ -82,6 +82,7 @@ function readOptions(raw: unknown): ImportOptions {
 		visibility: o.visibility === 'members' ? 'members' : 'gm',
 		scope: o.scope === 'world' || o.scope === 'campaign' ? o.scope : null,
 		createDirectories: o.createDirectories !== false,
+		defaultDirectoryId: o.defaultDirectoryId === null ? null : typeof o.defaultDirectoryId === 'string' && o.defaultDirectoryId !== 'auto' ? o.defaultDirectoryId.slice(0, 80) : 'auto',
 		dayFirst: o.dayFirst === true,
 		directoryFixes: fixes(o.directoryFixes, (x) =>
 			x.action === 'match' && typeof x.id === 'string' ? { action: 'match', id: x.id } : x.action === 'create' || x.action === 'remove' ? { action: x.action } : null
@@ -327,7 +328,7 @@ function commitStage(campaign: Campaign, viewer: User, s: Stage, confirmOverwrit
 		destination: { key: dest.key, label: dest.label, kind: dest.kind, templateId: dest.templateId },
 		options: { visibility: s.options.visibility, duplicates: 'skip unless chosen', createDirectories: s.options.createDirectories },
 		counts,
-		status: 'completed',
+		status: failed > 0 ? 'completed-with-errors' : 'completed',
 		mapping: s.mapping,
 		columns: s.columns,
 		items: plan.items,
@@ -463,6 +464,9 @@ function planWrites(data: LedgerData, campaign: Campaign, viewer: User, dest: Im
 		const d = f.directory;
 		if (d.status === 'existing') return d.id;
 		if (d.status === 'create') return dirByKey.get(`plan:${d.key}`) ?? undefined;
+		const chosen = s.options.defaultDirectoryId;
+		if (chosen === null) return null;
+		if (chosen !== 'auto' && data.directories.some((x) => x.id === chosen && x.worldId === worldId && !x.archivedAt)) return chosen;
 		return dest.defaultDirectoryId ?? undefined;
 	};
 

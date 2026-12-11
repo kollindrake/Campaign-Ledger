@@ -107,8 +107,13 @@ const steps: Record<number, (d: Raw) => Raw> = {
 	// v16 -> v17: data import (Campaign Settings → Data Management). Two new
 	// tables, empty: import runs (history and rollback) and saved mapping
 	// presets. Nothing existing changes.
-	16: (d) => ({ ...d, version: 17, imports: (d.imports as unknown[]) ?? [], importPresets: (d.importPresets as unknown[]) ?? [] })
+	16: (d) => importsUpgrade(d)
 };
+
+/** v16 -> v17 (also used for the demo seed): empty import history and mapping presets. */
+export function importsUpgrade<T extends Record<string, unknown>>(d: T): T & { version: number } {
+	return { ...d, version: 17, imports: (d.imports as unknown[]) ?? [], importPresets: (d.importPresets as unknown[]) ?? [] };
+}
 
 export class MigrationError extends Error {}
 

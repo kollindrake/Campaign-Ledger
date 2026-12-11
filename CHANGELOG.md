@@ -4,6 +4,15 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Added: Data import
+Data version 17 and PostgreSQL schema `0009_data_import` (new `import_runs` and `import_presets` tables; nothing existing changes).
+- **Campaign Settings → Data Management** with **Import Data** and **Import History**. Campaign Owners and Game Masters can import; Assistant Game Masters only when turned on in Import History; Players never. Checked on the server for every call.
+- **Formats**: CSV and TSV (delimiter and encoding detection, quoted multi-line fields), JSON and JSON Lines, YAML, Markdown notes (front matter, tags), Excel .xlsx and ZIP archives (size, file count and compression-ratio limits). Files are read in a Web Worker in the browser.
+- **Seven-step wizard**: destination (entry kinds, items, quests, page templates, mixed; downloadable CSV/JSON templates), upload, field mapping (auto-match, combine, split, defaults, saved mappings), Refine Data (virtualized spreadsheet with undo/redo, copy/paste, filters, issue highlighting, suggested fixes and a Data Cleanup panel that previews every change), Validate and Preview (duplicates with field-level merge, directories, references, record preview), Confirm Import and results.
+- **Safe writes**: batches under an idempotent import id, server re-validation, one transaction, GM-only by default, duplicates skipped unless chosen, confirmation before updating existing records.
+- **Import History**: details, refined dataset and error report downloads, reuse mapping, and rollback that keeps records edited since the import unless chosen. Audit Log entries name the person as Name (Role).
+- New settings `IMPORT_MAX_FILE_MB`, `IMPORT_MAX_RECORDS`, `IMPORT_ZIP_MAX_MB`, `IMPORT_ZIP_MAX_FILES`, `IMPORT_ZIP_MAX_RATIO`. See docs/data-import.md.
+
 ### Added: 404 Page Builder
 No data version or schema migration: settings are an optional `notFound` field on the campaign.
 - **Campaign Settings → Appearance → 404 Page Builder**, after Login Page Builder and with the same access as Homepage Builder: heading and message ("404" always shown), primary button label and destination (Campaign Home by default, Bookmarks, Maps, Relations or Sign In), and the Login Page Builder's background, focal point, overlay and left/centre/right layout (centred on phones).

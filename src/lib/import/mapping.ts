@@ -79,7 +79,7 @@ export function mappedFields(m: Mapping): Set<string> {
 		if (r.split) for (const f of r.split.fields) f && out.add(f);
 		else if (r.field) out.add(r.field);
 	}
-	for (const [k, v] of Object.entries(m.defaults)) if (v.trim()) out.add(k);
+	for (const [k, v] of Object.entries(m.defaults)) if ((v ?? '').trim()) out.add(k);
 	return out;
 }
 
@@ -119,7 +119,7 @@ export function mapRow(columns: string[], row: string[], m: Mapping, fields: Map
 		const f = fields.get(k);
 		out[k] = list.join(m.joiners[k] ?? (f ? defaultJoiner(f) : ' '));
 	}
-	for (const [k, v] of Object.entries(m.defaults)) if (!out[k] && v.trim()) out[k] = v;
+	for (const [k, v] of Object.entries(m.defaults)) if (!out[k] && (v ?? '').trim()) out[k] = v;
 	return out;
 }
 

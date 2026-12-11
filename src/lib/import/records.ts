@@ -44,6 +44,8 @@ export interface ImportOptions {
 	scope: 'world' | 'campaign' | null;
 	/** create directories that don't exist yet (where permitted) */
 	createDirectories: boolean;
+	/** where records without a directory go: a directory id, null (the World root) or 'auto' (the destination's default) */
+	defaultDirectoryId: string | null | 'auto';
 	/** day/month order for ambiguous dates such as 03/04/2024 */
 	dayFirst: boolean;
 	/** keyed by the normalized path ("locations/cities") */
@@ -56,6 +58,7 @@ export const defaultOptions = (): ImportOptions => ({
 	visibility: 'gm',
 	scope: null,
 	createDirectories: true,
+	defaultDirectoryId: 'auto',
 	dayFirst: false,
 	directoryFixes: {},
 	referenceFixes: {}
