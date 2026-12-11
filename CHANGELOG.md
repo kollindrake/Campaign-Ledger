@@ -4,6 +4,17 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Added: image-to-ICO site icon converter
+No data version or schema migration: the icon is still `theme.banner.favicon`, now always an ICO file for new uploads. Existing PNG/JPEG/WebP/GIF icons keep working.
+- **Campaign Settings → Appearance → Theme → Branding → Site icon** accepts ICO (used as is) or PNG, JPEG, WebP, GIF, SVG, BMP, TIFF, AVIF and HEIC/HEIF up to 10 MB, detected from the file's bytes, and converts them into one ICO with 16, 24, 32, 48, 64, 128 and 256 px images (under 1 MB).
+- **Adjust site icon** dialog: Fit (default) or Fill, zoom, drag or arrow keys to reposition, transparent (default) or solid background, Reset adjustments, live previews at 16, 32, 48 and 128 px and a mock browser tab. Status shows Processing image..., Generating icon..., Icon ready or Conversion failed with the reason.
+- Conversion applies EXIF orientation, keeps transparency, centres rectangular images, uses Lanczos resampling, takes the first frame of animations and drops metadata. SVGs are cleaned (no entities, scripts, foreignObject or external references) before rasterising. Images under 256 × 256 get a quality warning; damaged, unsupported and oversized files are refused with clear messages.
+- **New dependencies**: `sharp` (prebuilt libvips; nothing to compile on Linux/WSL) and `heic-decode` (libheif as WebAssembly, since Sharp's prebuilt binaries have no HEIC codec). BMP is read by a small built-in decoder. All processing stays in the app. Reusable module: `src/lib/server/images/`.
+- **The published icon now shows on every page**: campaign pages, sign-in, setup, error and 404 pages, through the public `/site-icon/<file>` address (only the published icon is served there). Content-hash file names bust caches, and the tab icon changes as soon as a theme is published. Without an icon, the Ledger favicon stays. See docs/site-icon.md.
+
+### Changed: Theme → Banner is now Branding
+UI wording only; settings, data fields and asset references are unchanged. The Theme tab and its references elsewhere (Login Page Builder, homepage blocks, docs) say **Branding**; inside it, **Campaign banner**, **Campaign logo** and **Site icon** keep their own labels.
+
 ### Added: 404 Page Builder
 No data version or schema migration: settings are an optional `notFound` field on the campaign.
 - **Campaign Settings → Appearance → 404 Page Builder**, after Login Page Builder and with the same access as Homepage Builder: heading and message ("404" always shown), primary button label and destination (Campaign Home by default, Bookmarks, Maps, Relations or Sign In), and the Login Page Builder's background, focal point, overlay and left/centre/right layout (centred on phones).

@@ -112,13 +112,6 @@
 	});
 </script>
 
-<svelte:head>
-	<!-- The GM's uploaded site icon (Appearance → Banner). Without one, app.html's default favicon.ico stays. -->
-	{#if data.theme.banner.favicon}
-		<link rel="icon" href="/c/{data.campaign.slug}/theme-assets/{data.theme.banner.favicon}" />
-	{/if}
-</svelte:head>
-
 <svelte:window onkeydown={onKeydown} />
 
 

@@ -10,6 +10,8 @@
 	import { onMount } from 'svelte';
 	import CssEditor from '#lib/components/CssEditor.svelte';
 	import { THEME_PRESETS, applyPreset, exportTheme, importTheme } from '#lib/theme-presets';
+	import SiteIconDialog from '#lib/components/config/SiteIconDialog.svelte';
+	import { MAX_SOURCE_BYTES, SITE_ICON_ACCEPT, SITE_ICON_FORMATS, type IconLayout } from '#lib/site-icon';
 
 	let { data } = $props();
 
@@ -208,6 +210,75 @@
 		if (out?.file) apply(String(out.file));
 	}
 
+	// ---------- site icon ----------
+	type PreparedIcon = { preview: string; width: number; height: number; sourceWidth: number; sourceHeight: number; format: string; animated: boolean; small: boolean };
+	let iconState = $state<'idle' | 'processing' | 'generating' | 'ready' | 'failed'>('idle');
+	let iconError = $state('');
+	let iconDialog = $state<PreparedIcon | null>(null);
+	let dialogError = $state('');
+	async function iconAction(name: 'iconPrepare' | 'iconApply', fd: FormData) {
+		try {
+			const res = await fetch(`?/${name}`, { method: 'POST', body: fd, headers: { 'x-sveltekit-action': 'true' } });
+			const result = deserialize(await res.text());
+			if (result.type === 'success') return { ok: true as const, data: result.data ?? {} };
+			if (result.type === 'failure') return { ok: false as const, message: String(result.data?.message ?? 'That did not work.') };
+			return { ok: false as const, message: res.status === 413 ? 'The file is too large to upload.' : 'Something went wrong. Try again.' };
+		} catch {
+			return { ok: false as const, message: 'The upload did not reach the server. Check the connection and try again.' };
+		}
+	}
+	async function chooseIcon(e: Event) {
+		const input = e.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		input.value = '';
+		if (!file) return;
+		if (file.size > MAX_SOURCE_BYTES) {
+			iconState = 'failed';
+			iconError = 'Images can be up to 10 MB.';
+			return;
+		}
+		iconState = 'processing';
+		const fd = new FormData();
+		fd.set('image', file);
+		const out = await iconAction('iconPrepare', fd);
+		if (!out.ok) {
+			iconState = 'failed';
+			iconError = out.message;
+			return;
+		}
+		const icon = out.data.icon as ({ kind: 'ico'; file: string } | ({ kind: 'image' } & PreparedIcon));
+		if (icon.kind === 'ico') {
+			theme.banner.favicon = icon.file;
+			iconState = 'ready';
+			return;
+		}
+		dialogError = '';
+		iconDialog = icon;
+		iconState = 'idle';
+	}
+	async function applyIcon(layout: IconLayout) {
+		if (!iconDialog) return;
+		iconState = 'generating';
+		dialogError = '';
+		const fd = new FormData();
+		fd.set('image', await (await fetch(iconDialog.preview)).blob(), 'icon.png');
+		fd.set('layout', JSON.stringify(layout));
+		const out = await iconAction('iconApply', fd);
+		if (!out.ok) {
+			iconState = 'failed';
+			iconError = out.message;
+			dialogError = out.message;
+			return;
+		}
+		theme.banner.favicon = String(out.data.file);
+		iconDialog = null;
+		iconState = 'ready';
+	}
+	function cancelIcon() {
+		iconDialog = null;
+		iconState = 'idle';
+	}
+
 	async function upload(e: Event) {
 		const input = e.currentTarget as HTMLInputElement;
 		const file = input.files?.[0];
@@ -287,7 +358,7 @@
 	<div class="grid">
 		<div class="controls">
 			<div class="tabs" role="tablist" aria-label="Theme settings">
-				{#each [['presets', 'Presets'], ['banner', 'Banner'], ['type', 'Fonts'], ['colors', 'Colours'], ['background', 'Background'], ['shape', 'Components'], ['css', 'Advanced CSS']] as [id, label] (id)}
+				{#each [['presets', 'Presets'], ['banner', 'Branding'], ['type', 'Fonts'], ['colors', 'Colours'], ['background', 'Background'], ['shape', 'Components'], ['css', 'Advanced CSS']] as [id, label] (id)}
 					<button role="tab" id="tab-{id}" aria-selected={tab === id} aria-controls="panel-{id}" class:on={tab === id} onclick={() => (tab = id as typeof tab)}>
 						{label}{#if id === 'colors' && failing.length}<span class="dot" aria-label="{failing.length} readability warnings">{failing.length}</span>{/if}{#if id === 'css' && scoped.problems.length}<span class="dot">{scoped.problems.length}</span>{/if}
 					</button>
@@ -336,14 +407,16 @@
 				</div>
 			{:else if tab === 'banner'}
 				<div class="panel-body" role="tabpanel" id="panel-banner" aria-labelledby="tab-banner">
+					<h2 class="with-icon"><Icon name="palette" size="sm" /> Branding</h2>
+					<p class="hint">The campaign banner, logo and site icon.</p>
 					<fieldset class="seg">
-						<legend>Banner</legend>
+						<legend>Campaign banner</legend>
 						<label><input type="radio" bind:group={theme.banner.source} value="none" /> None</label>
 						<label><input type="radio" bind:group={theme.banner.source} value="cover" /> Cover art</label>
 						<label><input type="radio" bind:group={theme.banner.source} value="upload" disabled={!theme.banner.image} /> Uploaded image</label>
 					</fieldset>
 					<div class="field">
-						<label for="upload">Upload an image</label>
+						<label for="upload">Upload a banner image</label>
 						<input id="upload" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange={upload} />
 						<p class="hint">PNG, JPEG, WebP or GIF, up to 5 MB. At least 1600 px wide looks sharp on large screens.</p>
 					</div>
@@ -357,16 +430,33 @@
 						<p class="hint">A PNG or WebP with a transparent background works best. Shown on the homepage banner, header and Logo block.</p>
 					</div>
 					<div class="field">
-						<span class="label">Site icon</span>
+						<span class="label site-icon-label"
+							>Site icon <button type="button" class="info-tip" aria-label="Supported formats" data-tip="Supported: {SITE_ICON_FORMATS.map((f) => f.label).join(', ')}"><Icon name="info" size="sm" /></button></span
+						>
 						<div class="favicon-row">
 							<img class="favicon-prev" src={theme.banner.favicon ? `/c/${slug}/theme-assets/${theme.banner.favicon}` : '/favicon.ico'} alt={theme.banner.favicon ? 'Current site icon' : 'Default site icon'} />
 							<span class="hint">{theme.banner.favicon ? 'Custom icon' : 'Ledger default'}</span>
 							{#if theme.banner.favicon}
-								<button class="btn ghost tiny" onclick={() => (theme.banner.favicon = null)}>Reset to default</button>
+								<button class="btn ghost tiny" onclick={() => { theme.banner.favicon = null; iconState = 'idle'; }} disabled={iconState === 'processing' || iconState === 'generating'}>Reset to default</button>
 							{/if}
 						</div>
-						<label class="btn file-btn"><Icon name="image" size="sm" /> {theme.banner.favicon ? 'Replace icon' : 'Upload icon'}<input type="file" accept=".ico,image/x-icon,image/vnd.microsoft.icon,image/png,image/webp,image/gif,image/jpeg" onchange={(e) => uploadAsset(e, (f) => (theme.banner.favicon = f), 'favicon')} /></label>
-						<p class="hint">The icon in the browser tab and bookmarks. An ICO file, or a square PNG of at least 64 px, up to 1 MB.</p>
+						<label class="btn file-btn" class:disabled={iconState === 'processing' || iconState === 'generating'}
+							><Icon name="image" size="sm" /> {theme.banner.favicon ? 'Replace icon' : 'Upload icon'}<input
+								type="file"
+								accept={SITE_ICON_ACCEPT}
+								disabled={iconState === 'processing' || iconState === 'generating'}
+								onchange={chooseIcon}
+							/></label
+						>
+						<p class="hint">The icon displayed in browser tabs and bookmarks. Upload an ICO or a supported image up to 10 MB. Images are automatically converted to ICO.</p>
+						{#if iconState !== 'idle'}
+							<p class="icon-state {iconState}" role="status" aria-live="polite">
+								{#if iconState === 'processing'}<span class="spin"><Icon name="refresh-cw" size="sm" /></span> Processing image...
+								{:else if iconState === 'generating'}<span class="spin"><Icon name="refresh-cw" size="sm" /></span> Generating icon...
+								{:else if iconState === 'ready'}<Icon name="check" size="sm" /> Icon ready. Publish to show it in browser tabs.
+								{:else}<Icon name="triangle-alert" size="sm" /> Conversion failed: {iconError}{/if}
+							</p>
+						{/if}
 					</div>
 					{#if theme.banner.source !== 'none'}
 						<div class="field">
@@ -715,6 +805,10 @@
 	</div>
 </div>
 
+{#if iconDialog}
+	<SiteIconDialog icon={iconDialog} title={data.campaign.name} busy={iconState === 'generating'} error={dialogError} onCancel={cancelIcon} onApply={applyIcon} />
+{/if}
+
 <style>
 	.editor {
 		display: flex;
@@ -822,6 +916,62 @@
 		inset: 0;
 		opacity: 0;
 		cursor: pointer;
+	}
+	h2.with-icon {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+	}
+	.site-icon-label {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
+	}
+	.info-tip {
+		display: inline-grid;
+		place-items: center;
+		padding: 0.1rem;
+		border: 0;
+		background: none;
+		color: var(--ink-3);
+		cursor: help;
+		border-radius: 50%;
+	}
+	.info-tip:hover,
+	.info-tip:focus-visible {
+		color: var(--ink);
+	}
+	.file-btn.disabled {
+		opacity: 0.6;
+		pointer-events: none;
+	}
+	.icon-state {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+		margin-top: 0.3rem;
+		font-size: 0.875rem;
+		color: var(--ink-2);
+	}
+	.icon-state.ready {
+		color: var(--tone-ally);
+	}
+	.icon-state.failed {
+		color: var(--tone-rival);
+	}
+	.icon-state .spin {
+		display: inline-flex;
+		animation: icon-spin 1s linear infinite;
+	}
+	@keyframes icon-spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.icon-state .spin {
+			animation: none;
+		}
 	}
 	.favicon-row {
 		display: flex;

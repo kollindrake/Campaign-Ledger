@@ -39,7 +39,7 @@
 			<label class="check-line"><input type="checkbox" bind:checked={a.showName} /> Show the campaign name</label>
 			<label class="check-line"><input type="checkbox" bind:checked={a.showLogo} /> Show the logo</label>
 			<p class="hint">
-				{#if data.logoUrl}Uses the campaign logo from Appearance → Theme → Banner.{:else}No campaign logo is uploaded (Appearance → Theme → Banner), so the Campaign Ledger mark shows.{/if}
+				{#if data.logoUrl}Uses the campaign logo from Appearance → Theme → Branding.{:else}No campaign logo is uploaded (Appearance → Theme → Branding), so the Campaign Ledger mark shows.{/if}
 				The heading always reads “Sign in”.
 			</p>
 		</section>

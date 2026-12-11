@@ -52,12 +52,14 @@
     "@dicebear/core": "^11.2.0",
     "@dicebear/styles": "^11.2.0",
     "hash-wasm": "^4.12.0",
+    "heic-decode": "^2.1.0",
     "kysely": "^0.29.9",
     "leaflet": "1.9.4",
     "otpauth": "9.5.2",
     "pg": "^8.23.1",
     "postcss": "^8.5.34",
-    "qrcode": "1.5.4"
+    "qrcode": "1.5.4",
+    "sharp": "^0.35.6"
   },
   "engines": {
     "node": ">=22.17"
