@@ -2,6 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import Icon from '../Icon.svelte';
+	import SiteBranding from '../SiteBranding.svelte';
 
 	// Frame for the knowledge-base tools that are not campaign settings yet
 	// (/admin/worlds/:id: templates, relationship types, page settings).
@@ -32,6 +33,7 @@
 
 <svelte:head>{#if title}<title>{title} · Campaign Ledger</title>{/if}</svelte:head>
 
+<div class="world-frame">
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="topbar">
 	<nav class="crumbs" aria-label="Site">
@@ -52,6 +54,8 @@
 <main id="main" class="world-main">
 	{@render children()}
 </main>
+<SiteBranding />
+</div>
 
 <style>
 	.topbar {
@@ -104,7 +108,16 @@
 		background: var(--surface);
 		color: var(--ink);
 	}
+	/* a column as tall as the window, so the signature sits at its foot */
+	.world-frame {
+		min-height: 100vh;
+		min-height: 100dvh;
+		display: flex;
+		flex-direction: column;
+	}
 	.world-main {
+		flex: 1 0 auto;
+		width: 100%;
 		max-width: 72rem;
 		margin: 0 auto;
 		padding: clamp(1rem, 3vw, 2rem);

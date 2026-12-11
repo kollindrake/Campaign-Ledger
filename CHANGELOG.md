@@ -4,6 +4,13 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Added: Campaign Ledger signature on every page
+No data version or schema migration. Campaign logos, banners, covers, site icons, colours and homepages are untouched.
+- **A small Campaign Ledger signature** (the orange book and the "Campaign Ledger" wordmark, 75% opacity, no link) is centred at the foot of every page: sign-in, Campaign Owner setup, invitations, two-factor pages, every campaign page (dashboard, directories, entries, characters, timelines, maps index, relations, profile, Campaign Settings), the campaign 404 page and the app's error pages.
+- **Always at the bottom**: at the foot of the window on short pages, after the content on long ones, centred in the content area beside the sidebar (open or collapsed). 32px mark on desktop and tablets, 26px on phones.
+- **Follows any theme**: the wordmark is the supplied artwork traced to an SVG shape filled with the theme's text colour, so it reads on light, dark and custom themes and never picks up campaign fonts; the book keeps its colours.
+- **Left out** of the map viewer (it fills the window) and of the editors' preview frames. The sign-in page's old plain "Campaign Ledger" footer line is replaced. See docs/branding.md.
+
 ### Added: 404 Page Builder
 No data version or schema migration: settings are an optional `notFound` field on the campaign.
 - **Campaign Settings → Appearance → 404 Page Builder**, after Login Page Builder and with the same access as Homepage Builder: heading and message ("404" always shown), primary button label and destination (Campaign Home by default, Bookmarks, Maps, Relations or Sign In), and the Login Page Builder's background, focal point, overlay and left/centre/right layout (centred on phones).

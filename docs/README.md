@@ -20,3 +20,4 @@ Start with the [README](../README.md) to run the app, [CONTRIBUTING](../CONTRIBU
 - [404 Page Builder](not-found-page.md)
 - [Appearance and themes](appearance.md)
 - [Foundry screens (sample data)](foundry-mock.md)
+- [Campaign Ledger branding](branding.md): the application's signature at the foot of every page, its artwork and where it is left out.
