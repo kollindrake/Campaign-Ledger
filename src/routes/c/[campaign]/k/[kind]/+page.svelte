@@ -18,10 +18,13 @@
 <svelte:head><title>{info.label} · {data.campaign.name}</title></svelte:head>
 
 <div class="page">
-	<p class="kicker">{data.campaign.name}</p>
+	<p class="kicker">{data.campaign.name} <span aria-hidden="true">/</span> Collection</p>
 	<div class="head">
-		<h1>{info.label}</h1>
-		{#if data.isGm}
+		<div class="heading-title">
+			<h1>{info.label}</h1>
+			{#if data.rows.length}<span class="chip">{data.rows.length}</span>{/if}
+		</div>
+		{#if data.isGm && data.rows.length}
 			<a class="btn primary" href="/c/{data.campaign.slug}/new?kind={data.kind}"><Icon name="plus" size="md" /> New {info.singular.toLowerCase()}</a>
 		{/if}
 	</div>
@@ -65,23 +68,35 @@
 	{/if}
 
 	{#if data.rows.length}
+		<section class="list-card panel" aria-label={info.label}>
 		<ul class="rows">
 			{#each data.rows as r (r.ref.id)}
 				<li class:selectable={bulk}>
 					{#if bulk}<input type="checkbox" form="bulk" name="ids" value={r.ref.id} bind:group={selected} aria-label="Select {r.ref.name}" />{/if}
 					<div>
 						<EntryLink ref={r.ref} thumb thumbSize="md" class="t" />
-						<p class="sum">
-							{#if r.title}<strong>{r.title}.</strong>{/if}
-							{r.summary}
-							{#if r.player}<span class="player"><span class="label">Player</span> {r.player}</span>{/if}
-						</p>
+						{#if r.title || r.summary || r.player}
+							<p class="sum">
+								{#if r.title}<strong>{r.title}.</strong>{/if}
+								{r.summary}
+								{#if r.player}<span class="player"><span class="label">Player</span> {r.player}</span>{/if}
+							</p>
+						{/if}
 					</div>
 				</li>
 			{/each}
 		</ul>
+		</section>
 	{:else}
-		<p class="empty">Nothing here yet.</p>
+		<div class="empty-card panel">
+			<p class="empty">No {info.label.toLowerCase()} are visible to you in this campaign yet.</p>
+			<div class="empty-actions">
+				{#if data.isGm}
+					<a class="btn primary" href="/c/{data.campaign.slug}/new?kind={data.kind}"><Icon name="plus" size="md" /> Create first {info.singular.toLowerCase()}</a>
+				{/if}
+				<a class="btn" href="/c/{data.campaign.slug}">Back to dashboard</a>
+			</div>
+		</div>
 	{/if}
 
 	{#if data.deleted.length}
@@ -104,10 +119,21 @@
 
 <style>
 	.page {
-		max-width: 52rem;
+		max-width: 56rem;
 		display: flex;
 		flex-direction: column;
-		gap: 0.75rem;
+		gap: 0.9rem;
+	}
+	.kicker span {
+		color: var(--accent);
+		padding: 0 0.2rem;
+	}
+	.heading-title {
+		display: flex;
+		align-items: baseline;
+		flex-wrap: wrap;
+		gap: 0.6rem;
+		min-width: 0;
 	}
 	.head {
 		display: flex;
@@ -118,7 +144,8 @@
 		margin-bottom: 0.5rem;
 	}
 	h1 {
-		font-size: calc(clamp(1.9rem, 3.5vw, 2.5rem) * var(--heading-scale, 1));
+		font-size: calc(clamp(1.9rem, 3.6vw, 2.6rem) * var(--heading-scale, 1));
+		overflow-wrap: anywhere;
 	}
 	.notice,
 	.ok {
@@ -141,15 +168,39 @@
 	.bulk p {
 		flex-basis: 100%;
 	}
+	.list-card {
+		overflow: hidden;
+	}
 	.rows {
 		list-style: none;
 		margin: 0;
 		padding: 0;
-		border-top: 2px solid var(--accent-rule);
 	}
-	li {
-		padding: 0.6rem 0.25rem;
+	.rows > li {
+		padding: 0.85rem clamp(0.9rem, 2vw, 1.25rem);
 		border-bottom: var(--border-w, 1px) solid var(--rule);
+		transition: background-color 140ms ease;
+	}
+	.rows > li:last-child {
+		border-bottom: 0;
+	}
+	.rows > li:hover {
+		background: var(--accent-soft);
+	}
+	.empty-card {
+		padding: 1.25rem 1.4rem;
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.75rem;
+	}
+	.empty-card .empty {
+		padding: 0;
+	}
+	.empty-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.6rem;
 	}
 	li.selectable {
 		display: grid;
@@ -164,11 +215,14 @@
 	}
 	li :global(.t) {
 		font-weight: 700;
+		overflow-wrap: anywhere;
 	}
 	.sum {
-		margin: 0.15rem 0 0 3.1rem;
-		font-size: 0.9rem;
+		margin: 0.25rem 0 0 3.1rem;
+		font-size: 0.925rem;
 		color: var(--ink-2);
+		line-height: 1.5;
+		overflow-wrap: anywhere;
 	}
 	.player {
 		display: inline-block;
@@ -188,6 +242,8 @@
 		margin: 0.4rem 0 0;
 	}
 	.deleted li {
+		padding: 0.6rem 0.25rem;
+		border-bottom: var(--border-w, 1px) solid var(--rule);
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
@@ -196,5 +252,16 @@
 	.when {
 		color: var(--ink-3);
 		font-size: 0.875rem;
+	}
+	@media (max-width: 520px) {
+		.sum {
+			margin-left: 0;
+			margin-top: 0.4rem;
+		}
+		.player {
+			display: flex;
+			margin-left: 0;
+			margin-top: 0.25rem;
+		}
 	}
 </style>
