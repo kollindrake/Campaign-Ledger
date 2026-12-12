@@ -4,6 +4,11 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Changed: the campaign theme reaches Campaign Settings
+No data version or schema migration.
+- **Campaign Settings, the profile page and the sidebar's account box now wear the published theme**: colours, fonts, component styles, background image and custom CSS, the same as every other campaign page. `.ledger-settings` targets only the settings area from custom CSS.
+- **Plain view escape hatch:** `?appearance=plain` on any campaign page shows it without the theme (and keeps that while you click around), so a broken theme can still be fixed. Appearance → Advanced CSS links to it.
+
 ### Added: 404 Page Builder
 No data version or schema migration: settings are an optional `notFound` field on the campaign.
 - **Campaign Settings → Appearance → 404 Page Builder**, after Login Page Builder and with the same access as Homepage Builder: heading and message ("404" always shown), primary button label and destination (Campaign Home by default, Bookmarks, Maps, Relations or Sign In), and the Login Page Builder's background, focal point, overlay and left/centre/right layout (centred on phones).

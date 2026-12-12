@@ -42,14 +42,14 @@
 </div>
 
 <style>
-	/* Fixed Ledger styling: deliberately not themed. */
+	/* Sits in the campaign theme scope, under the sidebar: same background. */
 	.account {
 		display: flex;
 		flex-direction: column;
 		gap: 0.2rem;
 		padding: 0.75rem 0.9rem 0.9rem;
 		border-top: 1px solid var(--rule);
-		background: var(--paper);
+		background: var(--sidebar-bg, var(--paper));
 		color: var(--ink);
 		font-family: var(--font-ui);
 		font-size: 1rem;
