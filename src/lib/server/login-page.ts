@@ -36,7 +36,7 @@ export function bannerArtwork(data: LedgerData, campaign: Campaign): { file: str
 	return null;
 }
 
-/** The campaign logo from Theme → Banner, when its file still exists. */
+/** The campaign logo from Theme → Branding, when its file still exists. */
 export function campaignLogo(data: LedgerData, campaign: Campaign): string | null {
 	const logo = publishedTheme(data, campaign.id).banner.logo;
 	return uploadExists(campaign.id, logo) ? logo : null;

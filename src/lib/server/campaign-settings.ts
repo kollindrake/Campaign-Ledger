@@ -108,7 +108,7 @@ export const actions = {
 	}
 };
 
-/** The cover presets a GM can pick (Appearance → Theme → Banner). */
+/** The cover presets a GM can pick (Appearance → Theme → Branding). */
 export function coverOptions() {
 	return Object.entries(COVER_PRESETS).map(([key, v]) => ({ key, label: v.label, art: v.art }));
 }

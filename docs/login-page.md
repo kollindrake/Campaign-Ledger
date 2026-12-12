@@ -6,11 +6,11 @@ Game Masters style the sign-in page in **Campaign Settings → Appearance → Lo
 
 | Section | Settings |
 | --- | --- |
-| Background | **Theme default** (the plain Ledger background), **Campaign banner** (follows whatever Appearance → Theme → Banner publishes, uploaded image or generated cover art), or **Custom image** (uploaded here, PNG/JPEG/WebP/GIF up to 8 MB, resized in the browser like the Homepage Builder's images). |
+| Background | **Theme default** (the plain Ledger background), **Campaign banner** (follows whatever Appearance → Theme → Branding publishes, uploaded image or generated cover art), or **Custom image** (uploaded here, PNG/JPEG/WebP/GIF up to 8 MB, resized in the browser like the Homepage Builder's images). |
 | Image placement | A focal point (click, drag or arrow keys). The image always covers the screen; the focal point decides what phones keep when they crop a wide picture. Defaults to the centre. |
 | Overlay | None, Solid, Linear gradient or Radial gradient, with colour and opacity, plus direction for linear gradients. Only drawn over artwork. Default: a dark top-to-bottom gradient at 45%. |
 | Sign-in card | Left, centre or right on desktop (phones always centre it); Solid, Translucent or Paper surface, all from the Ledger theme tokens and light/dark mode. |
-| Branding | Show or hide the campaign name and the logo independently. The logo is the campaign logo from Theme → Banner, or the Campaign Ledger mark when none is uploaded. The heading is always "Sign in". |
+| Branding | Show or hide the campaign name and the logo independently. The logo is the campaign logo from Theme → Branding, or the Campaign Ledger mark when none is uploaded. The heading is always "Sign in". |
 
 ## Preview, Save and Reset
 

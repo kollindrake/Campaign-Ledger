@@ -105,7 +105,7 @@
 				<Icon name="palette" size="md" />
 				<p>
 					The cover image, logo, site icon and accent colour are set in
-					<a href="{appearance}/theme">Appearance → Theme</a>: the cover under <strong>Banner</strong>, the accent under <strong>Colours</strong>.
+					<a href="{appearance}/theme">Appearance → Theme</a>: the cover under <strong>Branding</strong>, the accent under <strong>Colours</strong>.
 				</p>
 			</aside>
 		{:else if part === 'dashboard'}

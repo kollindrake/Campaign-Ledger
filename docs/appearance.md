@@ -31,10 +31,10 @@ The **Presets** tab is the starting point:
 
 ## Controls
 
-- **Banner**: none, the campaign's cover art, or an uploaded image (PNG, JPEG, WebP or GIF, up to 5 MB; checked by its bytes, SVG refused). Focal point, crop (zoom 1–3×), separate desktop and mobile heights, overlay colour and opacity, title position. Uploaded files are stored in `data/uploads/<campaign id>/` and served only to campaign members.
+- **Branding** (the banner, logo and site icon; called Banner before): the **campaign banner** is none, the campaign's cover art, or an uploaded image (PNG, JPEG, WebP or GIF, up to 5 MB; checked by its bytes, SVG refused). Focal point, crop (zoom 1–3×), separate desktop and mobile heights, overlay colour and opacity, title position. Uploaded files are stored in `data/uploads/<campaign id>/` and served only to campaign members.
 - **Fonts**: heading and body font, each with size, weight and line height. Choices are self-hosted through Fontsource (no CDN): Fraunces, Literata, EB Garamond, Lora, Merriweather, Cinzel, Atkinson Hyperlegible, Inter, Source Sans 3, plus system serif and system sans. Each has a named local fallback.
 - **Colours**: page background, panels, sidebar, headings, body text, muted text, links, accent, buttons, button text, borders, keyboard focus. Unset colours follow the reader's light/dark setting. Setting any surface or text colour fixes the palette and fills the rest to match, so a half-set palette can't put light text on a light page. A readability panel shows contrast ratios.
-- **Banner** also has a logo upload, right-aligned title, a gradient (top, bottom, left, right or radial, with colour and strength) and a decorative border.
+- **Branding** also has the campaign logo, right-aligned title, a gradient (top, bottom, left, right or radial, with colour and strength) and a decorative border, and the **site icon** (browser tab and bookmark icon: any common image is converted to a multi-size ICO, see [site-icon.md](site-icon.md)).
 - **Fonts** also has heading and body letter spacing, and the interface font (buttons, navigation, labels).
 - **Colours** also has primary and secondary colours; buttons use the primary colour unless a button colour is set.
 - **Background**: an image behind every campaign page, Campaign Settings included, with position, repeat, size, fixed while scrolling, and an overlay colour and opacity.

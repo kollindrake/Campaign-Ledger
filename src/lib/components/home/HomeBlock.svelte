@@ -198,7 +198,7 @@
 	{/if}
 {:else if v.type === 'logo'}
 	<figure class="logo-block lb-{v.align} ls-{v.size}">
-		{#if logoUrl}<img src={logoUrl} alt="{page.data.campaign?.name ?? 'Campaign'} logo" />{:else}<p class="empty">Upload a logo in Theme → Banner.</p>{/if}
+		{#if logoUrl}<img src={logoUrl} alt="{page.data.campaign?.name ?? 'Campaign'} logo" />{:else}<p class="empty">Upload a logo in Theme → Branding.</p>{/if}
 		{#if v.caption}<figcaption>{v.caption}</figcaption>{/if}
 	</figure>
 {:else if v.type === 'calendar'}
