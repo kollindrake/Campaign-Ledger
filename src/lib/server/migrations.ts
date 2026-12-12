@@ -15,7 +15,7 @@ import { mapsUpgrade } from './maps/defaults';
 // (themes: campaign_themes with a jsonb column), so the steps can be replayed
 // as SQL when the store moves to Postgres.
 
-export const CURRENT_VERSION = 16;
+export const CURRENT_VERSION = 17;
 
 type Raw = Record<string, unknown> & { version: number };
 
@@ -103,8 +103,17 @@ const steps: Record<number, (d: Raw) => Raw> = {
 	// v15 -> v16: every account gets a stored avatar seed (###username###,
 	// random digits; first drawn as robots, now identicons); uploaded
 	// pictures are kept. See ./avatars.
-	15: (d) => avatarSeedsUpgrade(d)
+	15: (d) => avatarSeedsUpgrade(d),
+	// v16 -> v17: data import (Campaign Settings → Data Management). Two new
+	// tables, empty: import runs (history and rollback) and saved mapping
+	// presets. Nothing existing changes.
+	16: (d) => importsUpgrade(d)
 };
+
+/** v16 -> v17 (also used for the demo seed): empty import history and mapping presets. */
+export function importsUpgrade<T extends Record<string, unknown>>(d: T): T & { version: number } {
+	return { ...d, version: 17, imports: (d.imports as unknown[]) ?? [], importPresets: (d.importPresets as unknown[]) ?? [] };
+}
 
 export class MigrationError extends Error {}
 

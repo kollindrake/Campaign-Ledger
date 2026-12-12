@@ -116,6 +116,24 @@ import {
 	UsersRound,
 	Waves,
 	X,
+	Database,
+	FileUp,
+	FileSpreadsheet,
+	Undo2,
+	Redo2,
+	Replace,
+	WandSparkles,
+	CircleCheck,
+	CircleX,
+	GitMerge,
+	ArrowRight,
+	ArrowLeft,
+	PanelRight,
+	Minimize,
+	Eraser,
+	ListFilter,
+	SkipForward,
+	ArrowDownUp,
 	type IconNode
 } from 'lucide';
 
@@ -228,6 +246,24 @@ export const ICONS = {
 	users: Users,
 	'users-round': UsersRound,
 	'waves-horizontal': Waves,
+	database: Database,
+	'file-up': FileUp,
+	'file-spreadsheet': FileSpreadsheet,
+	'undo-2': Undo2,
+	'redo-2': Redo2,
+	replace: Replace,
+	'wand-sparkles': WandSparkles,
+	'circle-check': CircleCheck,
+	'circle-x': CircleX,
+	'git-merge': GitMerge,
+	'arrow-right': ArrowRight,
+	'arrow-left': ArrowLeft,
+	'panel-right': PanelRight,
+	minimize: Minimize,
+	eraser: Eraser,
+	'list-filter': ListFilter,
+	'skip-forward': SkipForward,
+	'arrow-down-up': ArrowDownUp,
 	x: X
 } satisfies Record<string, IconNode>;
 
@@ -323,6 +359,25 @@ export function iconNode(name: string | null | undefined): IconNode | null {
 	const found = full?.[pascalIcon(id)];
 	if (found) extra.set(id, found);
 	return found ?? null;
+}
+
+const escAttr = (v: unknown) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+const markupCache = new WeakMap<IconNode, string>();
+
+/**
+ * An icon's inner SVG as one string, cached per icon. Icon.svelte draws it
+ * with {@html}: the same paths, without Svelte's per-element hydration
+ * markers, which made an icon two to three times its own size in the page.
+ */
+export function iconMarkup(node: IconNode): string {
+	let out = markupCache.get(node);
+	if (out === undefined) {
+		out = (node as unknown as [string, Record<string, unknown>][])
+			.map(([tag, attrs]) => `<${tag}${Object.entries(attrs ?? {}).map(([k, v]) => ` ${k}="${escAttr(v)}"`).join('')}/>`)
+			.join('');
+		markupCache.set(node, out);
+	}
+	return out;
 }
 
 /** Is this name drawn without loading the full set? */

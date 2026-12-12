@@ -133,7 +133,7 @@ export const BLOCKS: BlockDef[] = [
 		label: 'Campaign banner',
 		group: 'presentation',
 		icon: 'image',
-		description: 'Panoramic artwork with the campaign title, logo and buttons. Image, crop, height and overlay are set in Theme → Banner.',
+		description: 'Panoramic artwork with the campaign title, logo and buttons. Image, crop, height and overlay are set in Theme → Branding.',
 		title: 'Banner',
 		showTitle: false,
 		fields: [
@@ -533,7 +533,7 @@ export const BLOCKS: BlockDef[] = [
 		label: 'Campaign logo',
 		group: 'media',
 		icon: 'flag',
-		description: 'The logo uploaded in Theme → Banner.',
+		description: 'The logo uploaded in Theme → Branding.',
 		title: 'Logo',
 		showTitle: false,
 		fields: [

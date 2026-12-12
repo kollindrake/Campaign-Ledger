@@ -1,10 +1,12 @@
 import { campaignContext } from '#lib/server/context';
 import { canSeeFolder, folderEntries, OWN_GROUP_KINDS, worldTree } from '#lib/server/directory';
-import { card, homeContext } from '#lib/server/homepage';
+import { card, homeContext, pageOf } from '#lib/server/homepage';
 
 // The World: the top-level directories from Directory Manager, the entries
-// that sit unfiled at the World root (A to Z), and a search across entry
-// names, summaries and tags and the directory names.
+// that sit unfiled at the World root (A to Z, paged like a directory's
+// entries), and a search across entry names, summaries and tags and the
+// directory names.
+const PAGE = 24;
 export const load = ({ params, locals, url }) => {
 	const { data, campaign, viewer, role } = campaignContext(params.campaign, locals.viewer);
 	const ctx = homeContext(data, viewer, campaign);
@@ -26,10 +28,12 @@ export const load = ({ params, locals, url }) => {
 		};
 	}
 	const unfiled = folderEntries(null, ctx.visible).filter((e) => !OWN_GROUP_KINDS.includes(e.kind));
+	const page = Math.max(0, Number(url.searchParams.get('page')) || 0);
 	return {
 		title: 'World',
 		nodes: worldTree(data, viewer, campaign, null, ctx.visible),
-		unfiled: unfiled.map((e) => card(ctx, e, null)),
+		unfiled: pageOf(ctx, unfiled, page, PAGE),
+		page,
 		gm: role === 'gm',
 		q,
 		results

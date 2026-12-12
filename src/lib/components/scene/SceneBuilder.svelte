@@ -209,7 +209,7 @@
 				</fieldset>
 				{#if a.background === 'banner'}
 					<p class="hint">
-						{#if banner.url}Follows the campaign banner (Appearance → Theme → Banner): change the banner and the {pageName} changes with it.
+						{#if banner.url}Follows the campaign banner (Appearance → Theme → Branding): change the banner and the {pageName} changes with it.
 						{:else if banner.source === 'none'}The campaign banner is switched off in Appearance → Theme, so the theme background shows until a banner is chosen.
 						{:else}The banner image is missing, so the theme background shows.{/if}
 					</p>

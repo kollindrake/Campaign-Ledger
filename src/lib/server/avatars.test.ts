@@ -103,7 +103,7 @@ describe('stored avatars', () => {
 		expect(up.users[1].avatar).toEqual({ image: 'c'.repeat(32) + '.png', seed: expect.stringMatching(/^\d{3}bob\d{3}$/) });
 		expect(up.users[2].avatar!.seed).toBe('000cy000');
 		expect(up.users[3].avatar!.seed).toMatch(/^\d{3}dee\d{3}$/);
-		expect(CURRENT_VERSION).toBe(16);
+		expect(CURRENT_VERSION).toBe(17);
 	});
 
 	it('accounts saved with the old generated styles show their identicon', () => {

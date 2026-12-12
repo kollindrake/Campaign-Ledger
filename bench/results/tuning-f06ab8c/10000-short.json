@@ -1,0 +1,118 @@
+{
+  "base": "http://127.0.0.1:3201",
+  "project": "clb-10000-short",
+  "startedAt": "2026-12-10T22:38:58.154Z",
+  "n": 30,
+  "reads": {},
+  "writes": {
+    "text_save": {
+      "entry": "gen-200",
+      "ms": {
+        "n": 10,
+        "median": 14.5,
+        "p95": 76,
+        "min": 12.5,
+        "max": 76
+      },
+      "rowOpsTotal": {
+        "revisions": {
+          "ins": 1,
+          "upd": 9,
+          "del": 0
+        },
+        "entries": {
+          "ins": 0,
+          "upd": 10,
+          "del": 0
+        }
+      },
+      "saves": 10
+    },
+    "health_idle": {
+      "n": 100,
+      "median": 0.7,
+      "p95": 1,
+      "min": 0.5,
+      "max": 3.4
+    },
+    "health_during_saves": {
+      "n": 100,
+      "median": 2,
+      "p95": 10.1,
+      "min": 0.6,
+      "max": 17,
+      "saves": 197
+    },
+    "revision_cap_save": {
+      "entry": "gen-cap-0",
+      "ms": 56,
+      "rowOps": {
+        "revisions": {
+          "ins": 1,
+          "upd": 0,
+          "del": 1
+        },
+        "entries": {
+          "ins": 0,
+          "upd": 1,
+          "del": 0
+        }
+      }
+    },
+    "create_entry": {
+      "ms": {
+        "n": 5,
+        "median": 10.1,
+        "p95": 14.5,
+        "min": 9.5,
+        "max": 14.5
+      },
+      "rowOpsTotal": {
+        "entries": {
+          "ins": 5,
+          "upd": 0,
+          "del": 0
+        }
+      },
+      "creates": 5
+    },
+    "signin": {
+      "passwordStepMs": {
+        "n": 3,
+        "median": 45.7,
+        "p95": 131.3,
+        "min": 40.9,
+        "max": 131.3
+      },
+      "totpStepMs": {
+        "n": 3,
+        "median": 10.9,
+        "p95": 18.1,
+        "min": 9.4,
+        "max": 18.1
+      },
+      "rowOpsFirst": {
+        "user_mfa": {
+          "ins": 0,
+          "upd": 1,
+          "del": 0
+        },
+        "auth_sessions": {
+          "ins": 1,
+          "upd": 0,
+          "del": 0
+        },
+        "audit_log": {
+          "ins": 1,
+          "upd": 0,
+          "del": 0
+        },
+        "users": {
+          "ins": 0,
+          "upd": 1,
+          "del": 0
+        }
+      }
+    }
+  }
+}

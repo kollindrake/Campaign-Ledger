@@ -37,7 +37,11 @@
 		'mfa.reset': 'Two-factor reset',
 		'mfa.recovery-used': 'Recovery code used',
 		'mfa.recovery-regenerated': 'Recovery codes regenerated',
-		'security.settings-changed': 'Security settings changed'
+		'security.settings-changed': 'Security settings changed',
+		'import.completed': 'Data imported',
+		'import.rolled-back': 'Import rolled back',
+		'import.partly-rolled-back': 'Import partly rolled back',
+		'import.access-changed': 'Import permission changed'
 	};
 </script>
 
