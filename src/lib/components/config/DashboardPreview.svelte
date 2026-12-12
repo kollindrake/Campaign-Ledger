@@ -35,7 +35,8 @@
 	const enabledSections = $derived(active.sections.filter((sec) => sec.enabled));
 	const firstDirectoryId = $derived(enabledSections.find((sec) => sec.type.startsWith('directory'))?.id);
 	const activeNavGroups = $derived(groups.filter((g) => active.navGroups.includes(g.id)));
-	const accentStyle = $derived(accentVars(activeAccent));
+	// '' = no accent of its own: the preview inherits the page's (theme) accent
+	const accentStyle = $derived(activeAccent ? accentVars(activeAccent) : '');
 
 	const span: Record<string, string> = {
 		intro: 'full',
@@ -72,7 +73,7 @@
 			{#if !hasChanges}
 				Change the fields on this page to compare a draft with the saved dashboard before saving.
 			{:else if effectiveView === 'draft'}
-				Showing your local draft ({LAYOUT_LABELS[active.layout]}, {activeCover?.label ?? active.coverPreset}, {activeAccent}). Nothing is saved yet.
+				Showing your local draft ({LAYOUT_LABELS[active.layout]}, {activeCover?.label ?? active.coverPreset}{activeAccent ? `, ${activeAccent}` : ''}). Nothing is saved yet.
 			{:else}
 				Comparing against the currently saved campaign dashboard.
 			{/if}
@@ -229,8 +230,10 @@
 			<span>{LAYOUT_LABELS[active.layout]} layout</span>
 			<span aria-hidden="true">·</span>
 			<span>{activeCover?.label ?? active.coverPreset}</span>
-			<span aria-hidden="true">·</span>
-			<span class="swatch-readout"><span class="swatch"></span><code>{activeAccent}</code></span>
+			{#if activeAccent}
+				<span aria-hidden="true">·</span>
+				<span class="swatch-readout"><span class="swatch"></span><code>{activeAccent}</code></span>
+			{/if}
 		</div>
 	</div>
 

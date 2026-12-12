@@ -28,34 +28,6 @@
 		navigation: { kicker: 'Appearance', title: 'Navigation', intro: 'Which groups appear in the sidebar for everyone in the campaign.', save: 'Save navigation' }
 	};
 	const t = $derived(TITLES[part]);
-
-	// A local draft of every field on the page, compared with the saved
-	// settings in the preview beside the form. Nothing changes for anyone else
-	// until Save; a successful save (new data) resets the draft. Cover and
-	// accent are not edited here (Appearance → Theme): the preview shows the
-	// campaign's current ones (data.look).
-	const fromData = (): SettingsDraft =>
-		cloneSettings({
-			name: data.settings.name,
-			tagline: data.settings.tagline,
-			layout: data.settings.layout,
-			coverPreset: data.look.coverPreset,
-			accent: data.look.accent,
-			navGroups: data.settings.navGroups.filter((g) => g !== 'config'),
-			sections: data.settings.sections
-		});
-	const saved = $derived(fromData());
-	let draft = $state<SettingsDraft>(fromData());
-	let syncedKey = JSON.stringify(fromData());
-	$effect(() => {
-		const key = JSON.stringify(fromData());
-		if (key !== syncedKey) {
-			draft = fromData();
-			syncedKey = key;
-		}
-	});
-	const changes = $derived(diffSettings(saved, draft, { layouts: LAYOUT_LABELS }));
-	const resetDraft = () => (draft = fromData());
 	const typeLabel: Record<string, string> = {
 		intro: 'Introduction',
 		feature: 'Featured entry',
@@ -70,6 +42,34 @@
 	const nameError = $derived(failed && form?.field === 'name' ? form.message : null);
 	const max = $derived(data.limits);
 	const appearance = $derived(`/c/${data.campaign.slug}/configuration/appearance`);
+
+	// A local draft of the fields on the page, compared with the saved settings
+	// in the preview beside the form. Nothing changes for anyone else until
+	// Save; a successful save (new data) resets the draft. Cover and accent come
+	// from Appearance → Theme, so they are shown but not part of the draft.
+	const fromData = (): SettingsDraft =>
+		cloneSettings({
+			name: data.settings.name,
+			tagline: data.settings.tagline,
+			layout: data.settings.layout,
+			coverPreset: data.preview.coverPreset,
+			accent: '',
+			navGroups: data.settings.navGroups.filter((g) => g !== 'config'),
+			sections: data.settings.sections
+		});
+	const saved = $derived(fromData());
+	let draft = $state<SettingsDraft>(fromData());
+	let syncedKey = JSON.stringify(fromData());
+	$effect(() => {
+		const key = JSON.stringify(fromData());
+		if (key !== syncedKey) {
+			draft = fromData();
+			syncedKey = key;
+		}
+	});
+	const previewCovers = $derived([{ key: data.preview.coverPreset, label: data.preview.coverLabel, art: data.preview.cover }]);
+	const changes = $derived(diffSettings(saved, draft, { layouts: LAYOUT_LABELS }));
+	const resetDraft = () => (draft = fromData());
 </script>
 
 <svelte:head><title>{t.title} · Campaign Settings · {data.campaign.name}</title></svelte:head>
@@ -207,7 +207,7 @@
 	</form>
 
 	<aside class="preview-rail" aria-label="Dashboard preview">
-		<DashboardPreview campaign={{ name: data.campaign.name, tagline: data.settings.tagline, slug: data.campaign.slug }} {saved} {draft} covers={data.look.covers} groups={data.groups} onReset={resetDraft} />
+		<DashboardPreview campaign={{ name: data.settings.name, tagline: data.settings.tagline, slug: data.campaign.slug }} {saved} {draft} covers={previewCovers} groups={data.groups} onReset={resetDraft} />
 	</aside>
 	</div>
 </div>
@@ -215,6 +215,9 @@
 <style>
 	.page {
 		max-width: 80rem;
+	}
+	.lede {
+		max-width: 46rem;
 	}
 	.workspace {
 		display: grid;
@@ -225,7 +228,6 @@
 	.preview-rail {
 		position: sticky;
 		top: 1rem;
-		margin-top: 1.25rem;
 		min-width: 0;
 	}
 	.save-note {
@@ -239,11 +241,9 @@
 		}
 		.preview-rail {
 			position: static;
-			margin-top: 0;
 		}
 	}
 	.lede {
-		max-width: 46rem;
 		color: var(--ink-2);
 		margin: 0.5rem 0 1.25rem;
 	}

@@ -6,7 +6,7 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ### Changed: Replit interface work (without the hex map editor)
 No data version or schema migration.
-- **Dashboard preview** beside Campaign Details, Dashboard and Navigation: a local draft with the list of unsaved changes, Draft/Saved views and Reset changes. Cover and accent show as they are (they are set in Appearance → Theme).
+- **Dashboard preview** beside Campaign Details, Dashboard and Navigation: a local draft with the list of unsaved changes, Draft/Saved views and Reset changes. The cover shows as it is (cover and accent are set in Appearance → Theme).
 - **Character portraits** are seeded DiceBear identicons; **lists, search and bookmarks** get card layouts, counts and helpful empty states; the **error page** is a card with Go back (signature kept at its foot); softer default palette and accent-coloured form controls; long campaign names wrap in the sidebar banner.
 
 ### Added: Data import
