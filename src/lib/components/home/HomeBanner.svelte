@@ -5,7 +5,7 @@
 	import type { SceneArt, ThemeBanner } from '#lib/types';
 
 	// The homepage hero. Artwork, crop, height, overlay, gradient and frame come
-	// from the campaign theme (Appearance → Theme → Banner); the words and
+	// from the campaign theme (Appearance → Theme → Branding); the words and
 	// buttons come from the block.
 	let {
 		banner,

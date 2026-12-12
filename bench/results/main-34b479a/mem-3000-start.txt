@@ -1,0 +1,2 @@
+clb-3000-full-app 459.9MiB
+clb-3000-full-db 79.43MiB / 15.71GiB

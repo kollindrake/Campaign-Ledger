@@ -111,6 +111,7 @@ All optional. Put them in `.ledger/settings.env` (made on the first start, one `
 | `IMPORT_MAX_FILE_MB`, `IMPORT_MAX_RECORDS`, `IMPORT_ZIP_MAX_MB`, `IMPORT_ZIP_MAX_FILES`, `IMPORT_ZIP_MAX_RATIO` | `50`, `50000`, `200`, `2000`, `200` | Data import limits (Campaign Settings → Data Management): largest file, most records per import, total unpacked size and file count of a ZIP archive, and the largest compression ratio of one archived file (higher looks like a zip bomb and is refused). Files are read in the browser; records reach the server in batches. See docs/data-import.md. |
 | `TZ` | system | Time zone, e.g. `America/Chicago`. |
 | `LOG_LEVEL` | `info` | `error`, `warn`, `info` or `debug`. Passwords and keys are removed from every log line. |
+| `COMPRESS_RESPONSES` | `true` | Gzip pages and JSON for browsers that accept it. `false` when your own proxy already compresses. |
 | `LEDGER_VERIFY_WRITES`, `LEDGER_WRITE_STATS` | `false` | Troubleshooting saves: check each tracked save against a full comparison (slower); log how each save was prepared, its rows and time. |
 | `ADDRESS_HEADER`, `XFF_DEPTH` | none | Behind your own reverse proxy: where the visitor's address is. Set only when the proxy overwrites the header. |
 | `INVITE_EXPIRY_HOURS`, `SESSION_DAYS`, `SESSION_IDLE_HOURS` | `72`, `14`, `168` | Invitation link lifetime, sign-in lifetime (the Owner can change these in the app). |

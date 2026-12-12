@@ -13,6 +13,32 @@ Data version 17 and PostgreSQL schema `0009_data_import` (new `import_runs` and 
 - **Import History**: details, refined dataset and error report downloads, reuse mapping, and rollback that keeps records edited since the import unless chosen. Audit Log entries name the person as Name (Role).
 - New settings `IMPORT_MAX_FILE_MB`, `IMPORT_MAX_RECORDS`, `IMPORT_ZIP_MAX_MB`, `IMPORT_ZIP_MAX_FILES`, `IMPORT_ZIP_MAX_RATIO`. See docs/data-import.md.
 
+### Added: Campaign Ledger signature on every page
+No data version or schema migration. Campaign logos, banners, covers, site icons, colours and homepages are untouched.
+- **A small Campaign Ledger signature** (the orange book and the "Campaign Ledger" wordmark, 75% opacity, no link) is centred at the foot of every page: sign-in, Campaign Owner setup, invitations, two-factor pages, every campaign page (dashboard, directories, entries, characters, timelines, maps index, relations, profile, Campaign Settings), the campaign 404 page and the app's error pages.
+- **Always at the bottom**: at the foot of the window on short pages, after the content on long ones, centred in the content area beside the sidebar (open or collapsed). 32px mark on desktop and tablets, 26px on phones.
+- **Follows any theme**: the wordmark is the supplied artwork traced to an SVG shape filled with the theme's text colour, so it reads on light, dark and custom themes and never picks up campaign fonts; the book keeps its colours.
+- **Left out** of the map viewer (it fills the window) and of the editors' preview frames. The sign-in page's old plain "Campaign Ledger" footer line is replaced. See docs/branding.md.
+
+### Added: image-to-ICO site icon converter
+No data version or schema migration: the icon is still `theme.banner.favicon`, now always an ICO file for new uploads. Existing PNG/JPEG/WebP/GIF icons keep working.
+- **Campaign Settings → Appearance → Theme → Branding → Site icon** accepts ICO (used as is) or PNG, JPEG, WebP, GIF, SVG, BMP, TIFF, AVIF and HEIC/HEIF up to 10 MB, detected from the file's bytes, and converts them into one ICO with 16, 24, 32, 48, 64, 128 and 256 px images (under 1 MB).
+- **Adjust site icon** dialog: Fit (default) or Fill, zoom, drag or arrow keys to reposition, transparent (default) or solid background, Reset adjustments, live previews at 16, 32, 48 and 128 px and a mock browser tab. Status shows Processing image..., Generating icon..., Icon ready or Conversion failed with the reason.
+- Conversion applies EXIF orientation, keeps transparency, centres rectangular images, uses Lanczos resampling, takes the first frame of animations and drops metadata. SVGs are cleaned (no entities, scripts, foreignObject or external references) before rasterising. Images under 256 × 256 get a quality warning; damaged, unsupported and oversized files are refused with clear messages.
+- **New dependencies**: `sharp` (prebuilt libvips; nothing to compile on Linux/WSL) and `heic-decode` (libheif as WebAssembly, since Sharp's prebuilt binaries have no HEIC codec). BMP is read by a small built-in decoder. All processing stays in the app. Reusable module: `src/lib/server/images/`.
+- **The published icon now shows on every page**: campaign pages, sign-in, setup, error and 404 pages, through the public `/site-icon/<file>` address (only the published icon is served there). Content-hash file names bust caches, and the tab icon changes as soon as a theme is published. Without an icon, the Ledger favicon stays. See docs/site-icon.md.
+
+### Changed: Theme → Banner is now Branding
+UI wording only; settings, data fields and asset references are unchanged. The Theme tab and its references elsewhere (Login Page Builder, homepage blocks, docs) say **Branding**; inside it, **Campaign banner**, **Campaign logo** and **Site icon** keep their own labels.
+
+### Changed: faster, smaller pages on large campaigns
+No data version or schema migration. Measured on 3,000- and 10,000-entry test campaigns against main 34b479a (bench/results/tuning-f06ab8c).
+- **Pages are gzipped** for browsers that accept it (HTML, JSON, CSS, JavaScript, SVG over 1 KB). `COMPRESS_RESPONSES=false` turns it off when a proxy in front already compresses.
+- **Lighter icons**: icon paths are drawn as one block and their stroke settings come from CSS, so each icon carries far less markup. Every page at 10,000 entries had grown by about 660 KB since the sidebar restyle; this takes it back.
+- **Sidebar**: the World tree shows the first 50 pages that are in no directory (plus the open one) and a "Show all N pages" button. **World page**: those pages are listed 24 at a time with Previous/Next.
+- **Server**: the directory tree is reused across requests until something changes, an entry page builds only its own relations, and the name-sorted entry list is kept until the next change. Entry pages at 10,000 entries went from about 60 ms to 20 ms.
+- **Directory Manager** sends each directory's entry count instead of every entry; **the entry editor** loads the list of entries for links after the page instead of with it (still sent up front when editing a timeline).
+
 ### Changed: the campaign theme reaches Campaign Settings
 No data version or schema migration.
 - **Campaign Settings, the profile page and the sidebar's account box now wear the published theme**: colours, fonts, component styles, background image and custom CSS, the same as every other campaign page. `.ledger-settings` targets only the settings area from custom CSS.
