@@ -21,8 +21,8 @@ export function readableOn(color: string, bg: string, target = 4.6): string {
 	return c;
 }
 
-export const PAPER = '#f6f1e7';
-export const SURFACE = '#fffdf8';
+export const PAPER = '#f4efe5';
+export const SURFACE = '#fcfaf5';
 export const NIGHT = '#16181c';
 export const NIGHT_SURFACE = '#1e2126';
 

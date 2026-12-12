@@ -19,8 +19,12 @@ export function artSvg(art: Art, label: string, crop: 'full' | 'face' = 'full'):
 			svg = sceneSvg(art, l);
 			break;
 	}
-	if (crop === 'face' && art.type === 'portrait') svg = svg.replace('viewBox="0 0 200 200"', 'viewBox="38 30 124 124"');
-	if (!label) svg = svg.replace(' role="img"', ' aria-hidden="true"').replace(/<title>[^<]*<\/title>/, '');
+	if (!label) {
+		svg = svg
+			.replace(' role="img"', ' aria-hidden="true"')
+			.replace(' aria-label=""', '')
+			.replace(/<title>[^<]*<\/title>/, '');
+	}
 	return svg;
 }
 

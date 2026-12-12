@@ -223,7 +223,7 @@ export const CUSTOM_CSS_MAX = 20000;
 
 // ---------- palette ----------
 
-const LIGHT = { background: '#f6f1e7', panel: '#fffdf8', text: '#1d1a16', muted: '#655d52', border: '#ddd2bf', focus: '#0b57d0' };
+const LIGHT = { background: '#f4efe5', panel: '#fcfaf5', text: '#27231e', muted: '#6e6458', border: '#dcd1bf', focus: '#285f73' };
 const DARK = { background: '#16181c', panel: '#1e2126', text: '#eee8dc', muted: '#a59d90', border: '#343941', focus: '#8ab4ff' };
 
 function luminance(hex: string): number {

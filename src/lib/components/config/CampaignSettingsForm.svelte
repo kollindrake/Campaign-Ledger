@@ -6,7 +6,9 @@
 	import { enhance } from '$app/forms';
 	import type { load } from '#lib/server/campaign-settings';
 	import Icon from '#lib/components/Icon.svelte';
+	import DashboardPreview from './DashboardPreview.svelte';
 	import { LAYOUT_LABELS } from '#lib/nav';
+	import { cloneSettings, diffSettings, type SettingsDraft } from '#lib/preview';
 	import { tick } from 'svelte';
 
 	// One form, three Campaign Settings tabs: General → Campaign Details,
@@ -40,6 +42,34 @@
 	const nameError = $derived(failed && form?.field === 'name' ? form.message : null);
 	const max = $derived(data.limits);
 	const appearance = $derived(`/c/${data.campaign.slug}/configuration/appearance`);
+
+	// A local draft of the fields on the page, compared with the saved settings
+	// in the preview beside the form. Nothing changes for anyone else until
+	// Save; a successful save (new data) resets the draft. Cover and accent come
+	// from Appearance → Theme, so they are shown but not part of the draft.
+	const fromData = (): SettingsDraft =>
+		cloneSettings({
+			name: data.settings.name,
+			tagline: data.settings.tagline,
+			layout: data.settings.layout,
+			coverPreset: data.preview.coverPreset,
+			accent: '',
+			navGroups: data.settings.navGroups.filter((g) => g !== 'config'),
+			sections: data.settings.sections
+		});
+	const saved = $derived(fromData());
+	let draft = $state<SettingsDraft>(fromData());
+	let syncedKey = JSON.stringify(fromData());
+	$effect(() => {
+		const key = JSON.stringify(fromData());
+		if (key !== syncedKey) {
+			draft = fromData();
+			syncedKey = key;
+		}
+	});
+	const previewCovers = $derived([{ key: data.preview.coverPreset, label: data.preview.coverLabel, art: data.preview.cover }]);
+	const changes = $derived(diffSettings(saved, draft, { layouts: LAYOUT_LABELS }));
+	const resetDraft = () => (draft = fromData());
 </script>
 
 <svelte:head><title>{t.title} · Campaign Settings · {data.campaign.name}</title></svelte:head>
@@ -49,7 +79,9 @@
 	<h1>{t.title}</h1>
 	<p class="lede">{t.intro}</p>
 
+	<div class="workspace">
 	<form
+		id="settings-form"
 		method="POST"
 		action="?/save"
 		class="ledger-form"
@@ -71,7 +103,8 @@
 					<input
 						id="cs-name"
 						name="name"
-						value={s.name}
+						value={draft.name}
+						oninput={(e) => (draft.name = e.currentTarget.value)}
 						required
 						maxlength={max.name}
 						autocomplete="off"
@@ -86,7 +119,7 @@
 				</div>
 				<div class="field">
 					<label for="cs-tagline">Tagline</label>
-					<input id="cs-tagline" name="tagline" value={s.tagline} maxlength={max.tagline} autocomplete="off" aria-describedby="cs-tagline-hint" />
+					<input id="cs-tagline" name="tagline" value={draft.tagline} oninput={(e) => (draft.tagline = e.currentTarget.value)} maxlength={max.tagline} autocomplete="off" aria-describedby="cs-tagline-hint" />
 					<p class="hint" id="cs-tagline-hint">One line under the name on the banner and in the sidebar. Up to {max.tagline} characters.</p>
 				</div>
 			</section>
@@ -113,9 +146,9 @@
 				<h2 id="db-layout-h">Layout</h2>
 				<div class="field">
 					<label for="db-layout">Dashboard layout</label>
-					<select id="db-layout" name="layout" aria-describedby="db-layout-hint">
+					<select id="db-layout" name="layout" aria-describedby="db-layout-hint" bind:value={draft.layout}>
 						{#each Object.entries(LAYOUT_LABELS) as [id, label]}
-							<option value={id} selected={s.layout === id}>{label}</option>
+							<option value={id}>{label}</option>
 						{/each}
 					</select>
 					<p class="hint" id="db-layout-hint">
@@ -127,15 +160,15 @@
 			<section class="panel" aria-labelledby="db-sections-h">
 				<h2 id="db-sections-h">Sections, in reading order</h2>
 				<ol class="sections">
-					{#each s.sections as sec, i (sec.id)}
+					{#each draft.sections as sec, i (sec.id)}
 						<li>
-							<input type="checkbox" id="en-{sec.id}" name="enabled:{sec.id}" checked={sec.enabled} />
+							<input type="checkbox" id="en-{sec.id}" name="enabled:{sec.id}" bind:checked={sec.enabled} />
 							<label for="en-{sec.id}" class="type">{typeLabel[sec.type]}</label>
 							<label class="visually-hidden" for="ti-{sec.id}">Heading for {typeLabel[sec.type]}</label>
-							<input class="title" id="ti-{sec.id}" name="title:{sec.id}" value={sec.title} />
+							<input class="title" id="ti-{sec.id}" name="title:{sec.id}" bind:value={sec.title} />
 							<span class="moves">
 								<button class="icon-only" id="move-{sec.id}:up" name="move" value="{sec.id}:up" disabled={i === 0} aria-label="Move {typeLabel[sec.type]} up"><Icon name="chevron-up" size="sm" /></button>
-								<button class="icon-only" id="move-{sec.id}:down" name="move" value="{sec.id}:down" disabled={i === s.sections.length - 1} aria-label="Move {typeLabel[sec.type]} down"><Icon name="chevron-down" size="sm" /></button>
+								<button class="icon-only" id="move-{sec.id}:down" name="move" value="{sec.id}:down" disabled={i === draft.sections.length - 1} aria-label="Move {typeLabel[sec.type]} down"><Icon name="chevron-down" size="sm" /></button>
 							</span>
 						</li>
 					{/each}
@@ -155,7 +188,7 @@
 				<h2 id="nav-h">Navigation groups</h2>
 				<p class="hint">Groups only appear when they have entries this viewer can open.</p>
 				{#each data.groups as g (g.id)}
-					<label class="check"><input type="checkbox" name="nav" value={g.id} checked={s.navGroups.includes(g.id)} /> {g.label}</label>
+					<label class="check"><input type="checkbox" name="nav" value={g.id} bind:group={draft.navGroups} /> {g.label}</label>
 				{/each}
 			</section>
 		{/if}
@@ -168,12 +201,47 @@
 				<p class="saved" role="status">{#if form?.saved}<Icon name="check" size="sm" /> Saved.{/if}</p>
 			{/if}
 		</div>
+		{#if changes.length}
+			<p class="save-note">{changes.length} unsaved {changes.length === 1 ? 'change' : 'changes'}. Save to update the campaign for everyone.</p>
+		{/if}
 	</form>
+
+	<aside class="preview-rail" aria-label="Dashboard preview">
+		<DashboardPreview campaign={{ name: data.settings.name, tagline: data.settings.tagline, slug: data.campaign.slug }} {saved} {draft} covers={previewCovers} groups={data.groups} onReset={resetDraft} />
+	</aside>
+	</div>
 </div>
 
 <style>
 	.page {
+		max-width: 80rem;
+	}
+	.lede {
 		max-width: 46rem;
+	}
+	.workspace {
+		display: grid;
+		grid-template-columns: minmax(0, 46rem) minmax(18rem, 30rem);
+		gap: 1.5rem;
+		align-items: start;
+	}
+	.preview-rail {
+		position: sticky;
+		top: 1rem;
+		min-width: 0;
+	}
+	.save-note {
+		color: var(--ink-3);
+		font-size: 0.875rem;
+		margin-top: -0.75rem;
+	}
+	@media (max-width: 1280px) {
+		.workspace {
+			grid-template-columns: minmax(0, 46rem);
+		}
+		.preview-rail {
+			position: static;
+		}
 	}
 	.lede {
 		color: var(--ink-2);

@@ -45,6 +45,8 @@ export const load = ({ params, locals }: { params: { campaign: string }; locals:
 			calendarIds: campaign.calendarIds ?? null
 		},
 		limits: { name: NAME_MAX, tagline: TAGLINE_MAX, intro: INTRO_MAX },
+		// for the dashboard preview beside the form (the cover itself is set in Appearance → Theme)
+		preview: { cover: campaign.cover, coverPreset: campaign.coverPreset, coverLabel: COVER_PRESETS[campaign.coverPreset]?.label ?? 'Cover' },
 		calendars: data.entries.filter((e) => inScope(e, campaign) && e.kind === 'calendar' && !e.deletedAt).map((e) => ({ id: e.id, name: e.name })),
 		groups: SIDEBAR_GROUPS.map((g) => ({ id: g.id, label: g.label }))
 	};
