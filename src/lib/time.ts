@@ -12,7 +12,7 @@ export function timeAgo(iso: string, now = Date.now()): string {
 }
 
 export function formatDate(isoDate: string): string {
-	const [y, m, d] = isoDate.split('-').map(Number);
+	const [y, m, d] = isoDate.split('T')[0].split('-').map(Number);
 	return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 }
 
