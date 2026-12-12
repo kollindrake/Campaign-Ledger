@@ -105,9 +105,10 @@ export function stats(samples) {
 	return { n: s.length, median: r(q(0.5)), p95: r(q(0.95)), min: r(s[0]), max: r(s[s.length - 1]) };
 }
 
-/** psql inside the stack's db container; returns trimmed stdout. */
+/** psql inside the stack's db container (native.sh: the PROJECT-db container); returns trimmed stdout. */
 export function psql(project, sql) {
-	return execFileSync('docker', ['compose', '-p', project, 'exec', '-T', 'db', 'psql', '-U', 'ledger', '-d', 'campaign_ledger', '-At', '-c', sql], { encoding: 'utf8' }).trim();
+	const where = process.env.BENCH_NATIVE ? ['exec', `${project}-db`] : ['compose', '-p', project, 'exec', '-T', 'db'];
+	return execFileSync('docker', [...where, 'psql', '-U', 'ledger', '-d', 'campaign_ledger', '-At', '-c', sql], { encoding: 'utf8' }).trim();
 }
 
 /** Inserted + updated + deleted rows per table since the server started (pg_stat_user_tables). */

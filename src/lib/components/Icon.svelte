@@ -5,7 +5,7 @@
 	//
 	// size: 'sm' 16 (small controls), 'md' 18 (default), 'nav' 20 (navigation),
 	// 'lg' 24 (decorative), or a number of pixels.
-	import { ICON_SIZE, ICON_STROKE, canonicalIcon, iconNode, isBundledIcon, type IconName, type IconSize } from '#lib/icons/registry';
+	import { ICON_SIZE, ICON_STROKE, canonicalIcon, iconMarkup, iconNode, isBundledIcon, type IconName, type IconSize } from '#lib/icons/registry';
 	import { iconState } from '#lib/icons/state.svelte';
 	import { loadAllIcons } from '#lib/icons/lucide-all';
 
@@ -37,26 +37,18 @@
 	});
 </script>
 
+<!-- Stroke, fill and line caps come from the .icon rule in app.css (zero
+     specificity, like the attributes they replace), so each icon in the page
+     carries only what differs: size, a non-default stroke width, filled. -->
 <svg
 	class="icon {cls}"
+	class:filled={fill}
 	data-icon={canonicalIcon(name) || undefined}
 	width={px}
 	height={px}
 	viewBox="0 0 24 24"
-	fill={fill ? 'currentColor' : 'none'}
-	stroke="currentColor"
-	stroke-width={strokeWidth}
-	stroke-linecap="round"
-	stroke-linejoin="round"
+	style={strokeWidth === ICON_STROKE ? undefined : `stroke-width: ${strokeWidth}`}
 	role={label ? 'img' : undefined}
 	aria-label={label}
-	aria-hidden={label ? undefined : 'true'}
-	focusable="false"
->
-	{#if node}
-		{#each node as [tag, attrs], i (i)}
-			<svelte:element this={tag} {...attrs} />
-		{/each}
-	{/if}
-</svg>
+	aria-hidden={label ? undefined : 'true'}>{#if node}{@html iconMarkup(node)}{/if}</svg>
 

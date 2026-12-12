@@ -6,6 +6,7 @@ import { changed, db, mutate } from '#lib/server/store';
 import { bookmarksFor, navFor } from '#lib/server/views';
 import { timeAgo } from '#lib/time';
 import { draftFor, publishedTheme, stylesheetFor } from '#lib/server/themes';
+import { defaultTheme } from '#lib/theme';
 import { hasMockWorld } from '#lib/server/foundry-mock';
 import { servedCampaign } from '#lib/server/instance';
 import { ROLE_LABEL, systemRoleOf } from '#lib/server/auth/permissions';
@@ -26,7 +27,10 @@ export const load = ({ params, locals, cookies, url }) => {
 	// A GM's unpublished draft is shown only to that GM, only when the
 	// Appearance editor asks for it (?appearance=draft, used by its previews).
 	const preview = role === 'gm' && url.searchParams.get('appearance') === 'draft';
-	const theme = (preview && draftFor(data, campaign.id, viewer.id)) || publishedTheme(data, campaign.id);
+	// ?appearance=plain drops the theme (colors, fonts and custom CSS) for this
+	// page, so a theme that hides or breaks something can always be fixed.
+	const plain = !preview && url.searchParams.get('appearance') === 'plain';
+	const theme = plain ? defaultTheme() : (preview && draftFor(data, campaign.id, viewer.id)) || publishedTheme(data, campaign.id);
 	const { css } = stylesheetFor(campaign.id, campaign.accent, theme, `/c/${campaign.slug}/theme-assets`);
 
 	const rawMode = readMode(cookies, campaign.id);
@@ -62,7 +66,7 @@ export const load = ({ params, locals, cookies, url }) => {
 		bookmarks: bookmarksFor(data, viewer, campaign),
 		relationCount: visibleRelationCount(data, viewer, campaign),
 		navCollapsed: cookies.get('ledger_nav') === 'collapsed',
-		theme: { css, banner: theme.banner, preview },
+		theme: { css, banner: theme.banner, preview, plain },
 		// the 404 Page Builder's design for this campaign's 404s (+error.svelte); null = the default design
 		notFound: campaign.notFound ? normalizeNotFoundAppearance(campaign.notFound.appearance) : null,
 		// shown once after signing in (failed attempts since the last sign-in)

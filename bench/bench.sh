@@ -16,15 +16,21 @@ W=${BENCH_WORK:-/tmp/cl-bench}
 F=$W/fixtures
 OUT=$B/results/$LABEL
 mkdir -p "$F" "$OUT"
+# Commits without the Docker image (Codespaces/WSL hosting) run natively: bench/native.sh
+if git -C "$ROOT" cat-file -e "$TAG:Dockerfile" 2>/dev/null; then STACK=$B/stack.sh; else STACK=$B/native.sh; export BENCH_NATIVE=1; fi
 N=${BENCH_N:-30}
 PORT=${BENCH_PORT:-3201}
 
 if [ ! -f "$F/seed.json" ] || [ ! -f "$F/owner.json" ]; then
-	"$B/stack.sh" seed clb-seed "$TAG" "$PORT"
+	"$STACK" seed clb-seed "$TAG" "$PORT"
 	node "$B/seed.mjs" "http://127.0.0.1:$PORT" "$F/owner.json"
-	docker compose -p clb-seed exec -T campaign-ledger node build-cli/ledger.js export-json /tmp/seed.json >/dev/null
-	docker compose -p clb-seed exec -T campaign-ledger cat /tmp/seed.json >"$F/seed.json"
-	"$B/stack.sh" down clb-seed
+	if [ -n "${BENCH_NATIVE:-}" ]; then
+		"$STACK" export clb-seed "$TAG" "$F/seed.json"
+	else
+		docker compose -p clb-seed exec -T campaign-ledger node build-cli/ledger.js export-json /tmp/seed.json >/dev/null
+		docker compose -p clb-seed exec -T campaign-ledger cat /tmp/seed.json >"$F/seed.json"
+	fi
+	"$STACK" down clb-seed
 fi
 for n in $SIZES; do
 	for a in full short; do
@@ -38,21 +44,21 @@ for n in $SIZES; do
 	for a in full short; do
 		p=clb-$n-$a
 		rm -f /tmp/cl-bench-step-$p /tmp/cl-bench-cap-$p
-		"$B/stack.sh" down "$p"
+		"$STACK" down "$p"
 		echo "[$LABEL] $n $a: importing" >&2
-		"$B/stack.sh" up "$p" "$TAG" "$PORT" "$F/e$n-$a.json" 2>/dev/null
+		"$STACK" up "$p" "$TAG" "$PORT" "$F/e$n-$a.json" 2>/dev/null
 		if [ "$a" = full ]; then
 			echo "[$LABEL] $n $a: cold restarts" >&2
-			"$B/stack.sh" cold "$p" "$PORT" 3 >"$OUT/cold-$n.txt"
-			"$B/stack.sh" mem "$p" >"$OUT/mem-$n-start.txt"
+			"$STACK" cold "$p" "$PORT" 3 >"$OUT/cold-$n.txt"
+			"$STACK" mem "$p" >"$OUT/mem-$n-start.txt"
 			echo "[$LABEL] $n $a: reads, writes, sign-in" >&2
 			node "$B/run.mjs" "http://127.0.0.1:$PORT" "$p" "$F/owner.json" --n="$N" >"$OUT/$n-$a.json"
-			"$B/stack.sh" mem "$p" >"$OUT/mem-$n-after.txt"
+			"$STACK" mem "$p" >"$OUT/mem-$n-after.txt"
 		else
 			echo "[$LABEL] $n $a: writes, sign-in" >&2
 			node "$B/run.mjs" "http://127.0.0.1:$PORT" "$p" "$F/owner.json" --writes --signin >"$OUT/$n-$a.json"
 		fi
-		"$B/stack.sh" down "$p"
+		"$STACK" down "$p"
 	done
 done
 node "$B/report.mjs" "$OUT" >"$OUT/summary.md"

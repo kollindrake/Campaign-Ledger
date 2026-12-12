@@ -9,7 +9,9 @@ import type { Theme, ThemeColors } from './types';
 // Every standard setting becomes a CSS custom property on the campaign's
 // theme scope, [data-ledger-theme="<campaign id>"]. The three dashboard
 // layouts and every section read those properties, so one theme drives all of
-// them. Account, sign-in and admin controls sit outside the scope.
+// them, and so do Campaign Settings, the profile page and the sidebar's
+// account box. Sign-in and account (/account) pages sit outside the scope.
+// ?appearance=plain shows a campaign page without its theme.
 
 // ---------- fonts ----------
 
@@ -445,5 +447,6 @@ export const THEME_SELECTORS: { selector: string; what: string }[] = [
 	{ selector: '.ledger-primer', what: 'The World Primer block' },
 	{ selector: '.ledger-directory', what: 'The world directory tree (homepage block and directory pages)' },
 	{ selector: '.ledger-widget', what: 'Calendar, timeline, map and statistics widgets' },
+	{ selector: '.ledger-settings', what: 'Campaign Settings and your profile page (the main area beside the sidebar)' },
 	{ selector: '.rich-text', what: 'Rich text; .rt-callout, .rt-spoiler, .rt-details, .rt-table, .rt-quote inside it' },
 ];

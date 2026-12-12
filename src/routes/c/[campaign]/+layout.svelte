@@ -4,7 +4,6 @@
 	import Sidebar from '#lib/components/Sidebar.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import AccountBox from '#lib/components/AccountBox.svelte';
-	import { accentVars } from '#lib/color';
 	import { setThemeContext, type PreviewMessage } from '#lib/theme-context';
 	import type { ThemeBanner } from '#lib/types';
 	import { page } from '$app/state';
@@ -37,21 +36,25 @@
 		window.parent.postMessage({ type: 'ledger-theme-preview-ready' }, location.origin);
 		return () => window.removeEventListener('message', onMessage);
 	});
-	// Keep the draft flag on links inside a preview frame, so navigating there keeps the draft.
+	// Keep the draft flag on links inside a preview frame, so navigating there
+	// keeps the draft; keep the plain flag the same way, so a GM fixing a
+	// broken theme can move around Campaign Settings without it.
 	afterNavigate(() => {
-		if (data.theme.preview) {
-			for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href^="/c/"]')) {
+		const flag = data.theme.preview ? 'draft' : data.theme.plain ? 'plain' : null;
+		if (flag) {
+			for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href^="/c/"]:not([data-appearance-exit])')) {
 				const u = new URL(a.href);
 				if (!u.searchParams.has('appearance')) {
-					u.searchParams.set('appearance', 'draft');
+					u.searchParams.set('appearance', flag);
 					a.href = u.pathname + u.search;
 				}
 			}
 		}
 	});
 
-	// The Campaign Settings workspace keeps the plain Ledger look, so a broken
-	// theme can always be fixed from it (and so does the profile page).
+	// Campaign Settings and the profile page wear the campaign theme like every
+	// other page. ?appearance=plain (linked from Appearance → Theme) shows them,
+	// and everything else, without it.
 	const adminPage = $derived(/\/(configuration|profile)(\/|$)/.test(page.route.id ?? ''));
 	let noticeClosed = $state(false);
 	const previewingAsPlayer = $derived(data.mode === 'player' && data.realRole === 'gm');
@@ -163,7 +166,11 @@
 		<div class="side-scope themed" data-ledger-theme={scope}>
 			<Sidebar {...sidebarProps} {collapsed} onToggle={toggleCollapse} />
 		</div>
-		{#if !collapsed}<AccountBox viewer={data.viewer} realRole={data.realRole} mode={data.mode} {base} />{/if}
+		{#if !collapsed}
+			<div class="account-scope themed" data-ledger-theme={scope}>
+				<AccountBox viewer={data.viewer} realRole={data.realRole} mode={data.mode} {base} />
+			</div>
+		{/if}
 	</aside>
 
 	<dialog
@@ -177,21 +184,23 @@
 			<div class="side-scope themed" data-ledger-theme={scope}>
 				<Sidebar {...sidebarProps} inDrawer onClose={() => drawer.close()} />
 			</div>
-			<AccountBox viewer={data.viewer} realRole={data.realRole} mode={data.mode} {base} />
+			<div class="account-scope themed" data-ledger-theme={scope}>
+				<AccountBox viewer={data.viewer} realRole={data.realRole} mode={data.mode} {base} />
+			</div>
 		</div>
 	</dialog>
 
 	<main
 		id="main"
 		tabindex="-1"
-		class="themed"
-		class:ledger-backdrop={!adminPage}
+		class="themed ledger-backdrop"
 		class:admin={adminPage}
-		data-ledger-theme={adminPage ? undefined : scope}
-		style={adminPage ? accentVars(data.campaign.accent) : undefined}
+		data-ledger-theme={scope}
 	>
 		{#if data.theme.preview}
 			<p class="preview-flag">Draft preview, visible only to you</p>
+		{:else if data.theme.plain}
+			<p class="preview-flag">Showing without the campaign theme · <a href={page.url.pathname} data-appearance-exit data-sveltekit-reload>Turn the theme back on</a></p>
 		{/if}
 		{@render children()}
 	</main>
@@ -295,6 +304,9 @@
 	}
 	main.admin {
 		font-family: var(--font-ui);
+	}
+	.preview-flag a {
+		color: inherit;
 	}
 	.preview-flag {
 		position: sticky;
