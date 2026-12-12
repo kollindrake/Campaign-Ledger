@@ -3,6 +3,7 @@ import type { Campaign, LedgerData, User } from '#lib/types';
 import { CONFIG_COOKIE, readConfigMemory, visibleConfig, type ConfigGrants } from '#lib/config-nav';
 import { can } from './auth/permissions';
 import { kitsFor } from './properties';
+import { canImport } from './imports/access';
 
 /**
  * Which parts of the Campaign Settings workspace this viewer sees. `role` is the
@@ -17,7 +18,8 @@ export function configGrants(data: LedgerData, viewer: User, campaign: Campaign,
 		users: gm && can(viewer, 'users.manage'),
 		audit: gm && can(viewer, 'audit.read'),
 		security: gm && can(viewer, 'security.manage'),
-		kits: gm || (role === 'player' && kitsFor(data, viewer, campaign).length > 0)
+		kits: gm || (role === 'player' && kitsFor(data, viewer, campaign).length > 0),
+		import: canImport(viewer, campaign, role)
 	};
 }
 

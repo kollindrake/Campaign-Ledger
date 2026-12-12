@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { activeConfig, categoryLanding, CONFIG_CATEGORIES, legacyConfigPath, readConfigMemory, visibleConfig, writeConfigMemory, type ConfigGrants } from './config-nav';
 
-const all: ConfigGrants = { configure: true, content: true, users: true, audit: true, kits: true, security: true };
-const agm: ConfigGrants = { configure: false, content: true, users: false, audit: false, kits: true, security: false };
-const player: ConfigGrants = { configure: false, content: false, users: false, audit: false, kits: false, security: false };
+const all: ConfigGrants = { configure: true, content: true, users: true, audit: true, kits: true, security: true, import: true };
+const agm: ConfigGrants = { configure: false, content: true, users: false, audit: false, kits: true, security: false, import: false };
+const player: ConfigGrants = { configure: false, content: false, users: false, audit: false, kits: false, security: false, import: false };
 const ids = (g: ConfigGrants) => visibleConfig(g).map((c) => `${c.id}:${c.tabs.map((t) => t.id).join(',')}`);
 
 describe('Campaign Settings registry', () => {
-	it('has the five categories in order', () => {
-		expect(CONFIG_CATEGORIES.map((c) => c.label)).toEqual(['General', 'Structure', 'Appearance', 'User Management', 'Integrations']);
+	it('has the six categories in order', () => {
+		expect(CONFIG_CATEGORIES.map((c) => c.label)).toEqual(['General', 'Structure', 'Appearance', 'User Management', 'Data Management', 'Integrations']);
 	});
 
 	it('shows a Game Master everything', () => {
@@ -17,12 +17,14 @@ describe('Campaign Settings registry', () => {
 			'structure:directories,templates,relationship-types',
 			'appearance:theme,homepage,login,not-found,navigation',
 			'users:accounts,permissions,security,audit-log',
+			'data:import,history',
 			'integrations:foundry,players,webhooks'
 		]);
 	});
 
-	it('shows an Assistant Game Master only Structure', () => {
+	it('shows an Assistant Game Master only Structure, and Data Management when importing is allowed', () => {
 		expect(ids(agm)).toEqual(['structure:directories,templates,relationship-types']);
+		expect(ids({ ...agm, import: true })).toEqual(['structure:directories,templates,relationship-types', 'data:import,history']);
 	});
 
 	it('shows a player nothing, unless a kit is shared with them', () => {

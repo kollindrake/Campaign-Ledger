@@ -124,7 +124,7 @@
 				autocomplete="off"
 				spellcheck="false"
 			/>
-			<button class="btn ghost close" onclick={close} aria-label="Close search"><kbd>Esc</kbd></button>
+			<button type="button" class="btn ghost close" onclick={close} aria-label="Close search"><kbd>Esc</kbd></button>
 		</div>
 		<p id="search-scope" class="scope">
 			Searching only <strong>{campaignName}</strong>. Shortcut: <kbd>{shortcut}</kbd> or <kbd>/</kbd>
@@ -144,9 +144,9 @@
 					<span class="text">
 						<span class="name">{h.ref.name}</span>
 						<span class="meta">
-							{KINDS[h.ref.kind].singular}
-							{#if h.player}· <span class:hl={h.matched === 'player'}>Player: {h.player}</span>{/if}
-							{#if h.ref.visibility === 'gm'}· <span class="gm">GM only</span>{/if}
+							<span>{KINDS[h.ref.kind].singular}</span>
+							{#if h.player}<span class="sep" aria-hidden="true">·</span><span class:hl={h.matched === 'player'}>Player: {h.player}</span>{/if}
+							{#if h.ref.visibility === 'gm'}<span class="chip gm">GM only</span>{/if}
 						</span>
 					</span>
 				</li>
@@ -159,6 +159,8 @@
 				No entries in {campaignName} match “{searched}”.
 			{:else if searched}
 				{hits.length} result{hits.length === 1 ? '' : 's'}. Use arrow keys, then Enter.
+			{:else}
+				Type a name, place, or player to search this campaign.
 			{/if}
 		</div>
 	</div>
@@ -167,14 +169,14 @@
 <style>
 	.search {
 		width: min(40rem, calc(100vw - 2rem));
-		max-height: min(34rem, calc(100vh - 4rem));
+		max-height: min(34rem, calc(100dvh - 4rem));
 		margin: 8vh auto auto;
 		padding: 0;
 		color: var(--ink);
 		overflow: hidden;
 	}
 	.search::backdrop {
-		background: rgb(20 16 10 / 0.45);
+		background: rgb(20 16 10 / 0.48);
 	}
 	.inner {
 		display: flex;
@@ -194,7 +196,7 @@
 		min-width: 0;
 		border: 0;
 		background: transparent;
-		font-size: 1.125rem;
+		font-size: 1.0625rem;
 		padding: 0.6rem 0;
 		color: var(--ink);
 	}
@@ -208,20 +210,26 @@
 		font-size: 0.8125rem;
 		color: var(--ink-3);
 		padding: 0.5rem 1rem;
+		border-bottom: var(--border-w, 1px) solid var(--rule);
+		background: color-mix(in srgb, var(--paper) 65%, var(--surface));
 	}
 	ul {
 		list-style: none;
 		margin: 0;
-		padding: 0 0.4rem;
+		padding: 0.35rem 0.45rem;
 		overflow-y: auto;
+	}
+	ul:empty {
+		padding: 0;
 	}
 	li {
 		display: flex;
 		align-items: center;
 		gap: 0.7rem;
-		padding: 0.45rem 0.6rem;
+		padding: 0.5rem 0.6rem;
 		border-radius: var(--radius-sm);
 		cursor: pointer;
+		min-width: 0;
 	}
 	li.active {
 		background: var(--accent-soft);
@@ -236,27 +244,42 @@
 	.text {
 		display: flex;
 		flex-direction: column;
+		gap: 0.12rem;
 		min-width: 0;
+		flex: 1;
 	}
 	.name {
 		font-weight: 700;
+		line-height: 1.25;
+		overflow-wrap: anywhere;
 	}
 	.meta {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.2rem 0.35rem;
 		font-size: 0.8125rem;
 		color: var(--ink-3);
+	}
+	.sep {
+		opacity: 0.6;
 	}
 	.hl {
 		color: var(--ink);
 		font-weight: 700;
 	}
-	.gm {
-		color: var(--hidden);
-		font-weight: 700;
-	}
 	.status {
-		padding: 0.6rem 1rem 0.8rem;
+		padding: 0.65rem 1rem 0.8rem;
 		font-size: 0.8125rem;
 		color: var(--ink-3);
 		min-height: 2.4rem;
+		border-top: var(--border-w, 1px) solid var(--rule);
+	}
+	@media (max-width: 480px) {
+		.search {
+			width: calc(100vw - 1.25rem);
+			max-height: calc(100dvh - 2rem);
+			margin: 1rem auto auto;
+		}
 	}
 </style>

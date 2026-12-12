@@ -246,24 +246,32 @@
 		content: '';
 		position: absolute;
 		inset: 0;
-		background: linear-gradient(to top, rgb(10 8 6 / 0.85), rgb(10 8 6 / 0.05) 75%);
+		background: linear-gradient(to top, rgb(10 8 6 / 0.88), rgb(10 8 6 / 0.12) 72%);
 	}
 	.identity-text {
 		position: relative;
 		z-index: 1;
-		padding: 0.75rem 0.85rem;
+		padding: 2.5rem 0.85rem 0.75rem;
 		display: flex;
 		flex-direction: column;
+		gap: 0.15rem;
+		width: 100%;
 		color: #fff;
 		min-width: 0;
 	}
 	.campaign-name {
 		font-family: var(--font-display);
-		font-size: 1.3rem;
+		font-size: 1.25rem;
 		font-weight: 600;
 		line-height: 1.15;
 		color: #fff;
 		text-decoration: none;
+		overflow-wrap: anywhere;
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
 	}
 	.campaign-name:hover {
 		text-decoration: underline;
@@ -272,8 +280,11 @@
 		outline-color: #fff;
 	}
 	.updated {
-		font-size: 0.8rem;
-		opacity: 0.88;
+		font-size: 0.78rem;
+		opacity: 0.9;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 	.icon-btn {
 		display: grid;

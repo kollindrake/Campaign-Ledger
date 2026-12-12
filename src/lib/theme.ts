@@ -9,7 +9,9 @@ import type { Theme, ThemeColors } from './types';
 // Every standard setting becomes a CSS custom property on the campaign's
 // theme scope, [data-ledger-theme="<campaign id>"]. The three dashboard
 // layouts and every section read those properties, so one theme drives all of
-// them. Account, sign-in and admin controls sit outside the scope.
+// them, and so do Campaign Settings, the profile page and the sidebar's
+// account box. Sign-in and account (/account) pages sit outside the scope.
+// ?appearance=plain shows a campaign page without its theme.
 
 // ---------- fonts ----------
 
@@ -55,7 +57,7 @@ export const COLOR_KEYS: { key: keyof ThemeColors; label: string; hint: string }
 	{ key: 'text', label: 'Body text', hint: 'Lore and lists' },
 	{ key: 'muted', label: 'Muted text', hint: 'Dates, counts, hints' },
 	{ key: 'link', label: 'Links', hint: 'Entry links' },
-	{ key: 'accent', label: 'Accent', hint: 'Highlights, current page' },
+	{ key: 'accent', label: 'Accent', hint: 'Highlights, current page, selected items' },
 	{ key: 'button', label: 'Buttons', hint: 'Primary button fill' },
 	{ key: 'buttonText', label: 'Button text', hint: 'Text on primary buttons' },
 	{ key: 'border', label: 'Borders', hint: 'Rules and outlines' },
@@ -221,7 +223,7 @@ export const CUSTOM_CSS_MAX = 20000;
 
 // ---------- palette ----------
 
-const LIGHT = { background: '#f6f1e7', panel: '#fffdf8', text: '#1d1a16', muted: '#655d52', border: '#ddd2bf', focus: '#0b57d0' };
+const LIGHT = { background: '#f4efe5', panel: '#fcfaf5', text: '#27231e', muted: '#6e6458', border: '#dcd1bf', focus: '#285f73' };
 const DARK = { background: '#16181c', panel: '#1e2126', text: '#eee8dc', muted: '#a59d90', border: '#343941', focus: '#8ab4ff' };
 
 function luminance(hex: string): number {
@@ -396,13 +398,25 @@ export function themeRules(scope: string, theme: Theme, assetBase: string | null
 }
 
 /**
- * Full stylesheet for a campaign: the campaign accent (from Dashboard
- * settings), then the theme's standard settings, then the scoped custom CSS.
+ * The campaign's accent colour. Appearance → Theme → Colours → Accent is the
+ * one place to set it; when the theme leaves it unset, the accent stored on the
+ * campaign record (`campaign.accent`, chosen when the campaign was made or in
+ * older versions' Campaign Details) is used, so existing campaigns keep their
+ * colour without a data migration.
+ */
+export function effectiveAccent(theme: Pick<Theme, 'colors'> | null | undefined, campaignAccent: string): string {
+	return theme?.colors.accent ?? campaignAccent;
+}
+
+/**
+ * Full stylesheet for a campaign: the accent (see effectiveAccent), then the
+ * theme's standard settings, then the scoped custom CSS. campaignAccent is the
+ * stored campaign accent, used when the theme has none.
  * assetBase (e.g. /c/<slug>/theme-assets) lets the background image resolve.
  */
-export function themeStylesheet(campaignId: string, accent: string, theme: Theme, scopedCustomCss: string, assetBase: string | null = null): string {
+export function themeStylesheet(campaignId: string, campaignAccent: string, theme: Theme, scopedCustomCss: string, assetBase: string | null = null): string {
 	const scope = scopeSelector(campaignId);
-	return `${scope}{${accentVars(accent)}${themeVars(theme)}}\n${themeRules(scope, theme, assetBase)}\n${scopedCustomCss}`;
+	return `${scope}{${accentVars(effectiveAccent(theme, campaignAccent))}${themeVars(theme)}}\n${themeRules(scope, theme, assetBase)}\n${scopedCustomCss}`;
 }
 
 // ---------- documented selectors for custom CSS ----------
@@ -433,5 +447,6 @@ export const THEME_SELECTORS: { selector: string; what: string }[] = [
 	{ selector: '.ledger-primer', what: 'The World Primer block' },
 	{ selector: '.ledger-directory', what: 'The world directory tree (homepage block and directory pages)' },
 	{ selector: '.ledger-widget', what: 'Calendar, timeline, map and statistics widgets' },
+	{ selector: '.ledger-settings', what: 'Campaign Settings and your profile page (the main area beside the sidebar)' },
 	{ selector: '.rich-text', what: 'Rich text; .rt-callout, .rt-spoiler, .rt-details, .rt-table, .rt-quote inside it' },
 ];

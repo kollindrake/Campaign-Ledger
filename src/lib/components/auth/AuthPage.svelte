@@ -1,27 +1,41 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import SiteBranding from '../SiteBranding.svelte';
 
 	// Shell for the pages outside every campaign (sign in, Game Master setup,
 	// invitations): plain Ledger styling, never a campaign theme. `front` is the
 	// sign-in page: LoginScene draws the whole page (background, branded card),
-	// so the shell leaves out the campaign name and footer and only keeps the
-	// shared form styles.
+	// so the shell leaves out the campaign name and the Campaign Ledger
+	// signature (the scene draws its own) and only keeps the shared form styles.
 	let { title, campaign, children, front = false }: { title: string; campaign: string; children: Snippet; front?: boolean } = $props();
 </script>
 
 <svelte:head><title>{title} · {campaign}</title></svelte:head>
 
+<div class="auth-page" class:front>
 <main class="auth-wrap" class:front>
 	{#if !front}<p class="brand">{campaign}</p>{/if}
 	{@render children()}
-	{#if !front}<p class="foot">Campaign Ledger</p>{/if}
 </main>
+{#if !front}<SiteBranding />{/if}
+</div>
 
 <style>
+	/* a column as tall as the window, so the signature sits at its foot */
+	.auth-page:not(.front) {
+		min-height: 100vh;
+		min-height: 100dvh;
+		display: flex;
+		flex-direction: column;
+	}
+	.auth-page:not(.front) > .auth-wrap {
+		flex: 1 0 auto;
+		width: 100%;
+	}
 	.auth-wrap {
 		max-width: 28rem;
 		margin: 0 auto;
-		padding: clamp(2rem, 10vh, 6rem) 1rem 4rem;
+		padding: clamp(2rem, 10vh, 6rem) 1rem 2.5rem;
 		display: flex;
 		flex-direction: column;
 		gap: 1rem;
@@ -46,11 +60,6 @@
 		.brand {
 			color: var(--accent-d);
 		}
-	}
-	.foot {
-		margin-top: 1rem;
-		font-size: 0.8125rem;
-		color: var(--ink-3);
 	}
 	.auth-wrap :global(h1) {
 		font-family: var(--font-display);

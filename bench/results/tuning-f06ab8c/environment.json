@@ -1,0 +1,71 @@
+{
+  "measuredAt": "2026-12-10T22:30:20.675Z",
+  "commit": "f06ab8cb981b2180f8fb079d69f5973ba04cd91b",
+  "mode": "native (Node process + PostgreSQL container)",
+  "images": {
+    "db": "postgres:17.12-alpine"
+  },
+  "postgres": "postgres (PostgreSQL) 17.12",
+  "node": "v22.23.5",
+  "host": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "ramGiB": 15.7,
+    "kernel": "6.18.44-fc-v1478",
+    "docker": "29.9.3",
+    "cgroup": "1",
+    "storageDriver": "overlayfs",
+    "dockerRootFs": "ext4"
+  },
+  "limits": {
+    "appCpus": "none",
+    "appMem": "none",
+    "dbCpus": "none",
+    "dbMem": "none"
+  },
+  "samples": {
+    "warmReads": 30,
+    "saves": 10,
+    "healthProbes": 100,
+    "creates": 5,
+    "signIns": 3
+  },
+  "fixtures": {
+    "e10000-full": {
+      "sha256": "4d4b0ab694cf9767d68cc20fa099eb8c541a56f35d1dbabdf652b2bbe112b0b8",
+      "bytes": 193582057,
+      "entries": 10023,
+      "directories": 114,
+      "relations": 13005,
+      "revisions": 39431,
+      "auditLog": 20000
+    },
+    "e10000-short": {
+      "sha256": "b7c09e11e737f421489fe058229037c774855f5fa0cb2468e1f4e3049e76a035",
+      "bytes": 188782777,
+      "entries": 10023,
+      "directories": 114,
+      "relations": 13005,
+      "revisions": 39431,
+      "auditLog": 3
+    },
+    "e3000-full": {
+      "sha256": "e8f847b1adf95ea9fe94c19bed2849344c0d54f216421a2ba0ccf72196808e64",
+      "bytes": 62286125,
+      "entries": 3023,
+      "directories": 114,
+      "relations": 3905,
+      "revisions": 12053,
+      "auditLog": 20000
+    },
+    "e3000-short": {
+      "sha256": "db1afc86605e62526f8b23254a83a67eaaa2ab32ea8815d81d816a07ce13a610",
+      "bytes": 57486845,
+      "entries": 3023,
+      "directories": 114,
+      "relations": 3905,
+      "revisions": 12053,
+      "auditLog": 3
+    }
+  }
+}

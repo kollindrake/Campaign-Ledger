@@ -5,6 +5,7 @@ import { defaultTheme, normalizeTheme, themeStylesheet } from '#lib/theme';
 import { scopeCustomCss } from '#lib/theme-css';
 import type { CampaignTheme, LedgerData, SavedTheme, Theme, User } from '#lib/types';
 import { mutate, uploadsDir } from './store';
+import { readIcoDirectory } from './images/ico';
 
 // Per-campaign themes: one published version, earlier published versions for
 // recovery, and one private draft per editor. A campaign with no stored theme
@@ -159,8 +160,20 @@ export const MAX_FAVICON = 1024 * 1024;
 
 export const CONTENT_TYPES: Record<string, string> = { ico: 'image/x-icon', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
 
-/** Store an uploaded site icon: an ICO file or any banner image type, up to 1 MB. */
-export function saveFaviconUpload(campaignId: string, bytes: Buffer) {
+/**
+ * Store a site icon: a sound ICO file up to 1 MB (one uploaded as is, or one
+ * made by #lib/server/site-icon from another image). Earlier versions also
+ * stored PNG/JPEG/WebP/GIF icons; those are still served.
+ */
+export function saveFaviconUpload(campaignId: string, bytes: Buffer): { file: string } | { error: string } {
+	if (!bytes.length) return { error: 'Choose an image file.' };
+	if (bytes.length > MAX_FAVICON) return { error: 'ICO files can be up to 1 MB.' };
+	if (!ICO.test(bytes)) return { error: 'This is not an ICO file.' };
+	try {
+		readIcoDirectory(bytes);
+	} catch (e) {
+		return { error: e instanceof Error ? e.message : 'This ICO file is damaged.' };
+	}
 	return saveBannerUpload(campaignId, bytes, MAX_FAVICON, true);
 }
 

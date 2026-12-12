@@ -517,6 +517,8 @@ export interface Entry {
 	event?: EventDetail;
 	session?: SessionDetail;
 	timeline?: TimelineDetail;
+	/** the import that created this entry and its ID in the source file (data version 17, optional) */
+	source?: { importId: string; externalId: string | null } | null;
 	createdAt: string;
 	updatedAt: string;
 	updatedBy: string;
@@ -574,6 +576,14 @@ export interface Campaign {
 	login?: CampaignLoginPage;
 	/** 404 Page Builder settings (optional; missing uses the default 404 design). */
 	notFound?: CampaignNotFoundPage;
+	/** Data Management settings (optional; missing = the defaults in #lib/server/imports/access) */
+	imports?: CampaignImportSettings;
+}
+
+/** Campaign Settings → Data Management. */
+export interface CampaignImportSettings {
+	/** Assistant Game Masters may import data (off by default) */
+	assistantGameMasters: boolean;
 }
 
 export interface Bookmark {
@@ -625,6 +635,9 @@ export interface LedgerData {
 	mfa: UserMfa[];
 	authThrottles: AuthThrottle[];
 	securitySettings: SecuritySettings[];
+	// ---- added in data version 17 (data import) ----
+	imports: ImportRun[];
+	importPresets: ImportPreset[];
 }
 
 export interface TemplateField extends PropertyConfig {
@@ -1387,4 +1400,73 @@ export interface CampaignMapSettings {
 	defaultMapId: string | null;
 	/** Assistant Game Masters may create, edit and delete maps and markers */
 	assistantsManage: boolean;
+}
+
+// ---------- data import (data version 17) ----------
+// Campaign Settings → Data Management. Each committed import is an ImportRun:
+// what was asked for, what happened to every record, and enough of the
+// previous state to roll it back. See #lib/server/imports.
+
+export type ImportRunStatus = 'completed' | 'completed-with-errors' | 'failed' | 'rolled-back' | 'partly-rolled-back';
+
+export interface ImportRunItem {
+	/** row in the file (1 = first record; 0 = added in the wizard) */
+	row: number;
+	entryId: string;
+	name: string;
+	action: 'created' | 'updated' | 'merged' | 'stub';
+	/** the entry's updatedAt right after the import: a later value means someone edited it since */
+	stamp: string;
+	/**
+	 * Fingerprint of the entry's fields and GM note right after the import. Editing a field
+	 * value or a GM note does not move the entry's updatedAt, so rollback compares this too.
+	 * Missing on imports made before it existed.
+	 */
+	extras?: string;
+	/** updated and merged records: the entry, its fields and GM notes as they were before */
+	before?: { entry: Entry; properties: EntryProperty[]; gmNote: GmNote | null };
+	/** set when a rollback restored or removed it */
+	rolledBack?: boolean;
+}
+
+export interface ImportRun {
+	id: string;
+	campaignId: string;
+	worldId: string;
+	startedAt: string;
+	finishedAt: string;
+	durationMs: number;
+	actorId: string;
+	actorName: string;
+	actorRole: SystemRole;
+	fileName: string;
+	format: string;
+	destination: { key: string; label: string; kind: EntryKind | null; templateId: string | null };
+	options: { visibility: Visibility; duplicates: string; createDirectories: boolean };
+	counts: { total: number; created: number; updated: number; merged: number; skipped: number; failed: number; excluded: number; directories: number; relations: number };
+	status: ImportRunStatus;
+	/** the field mapping, for "reuse mapping" */
+	mapping: unknown;
+	columns: string[];
+	items: ImportRunItem[];
+	createdDirectoryIds: string[];
+	createdRelationIds: string[];
+	/** references left for later: record name, field, text */
+	unresolved: { row: number; name: string; field: string; text: string }[];
+	/** refined.csv and errors.csv are kept in the uploads folder */
+	files: boolean;
+	rolledBackAt?: string | null;
+	rolledBackBy?: string | null;
+}
+
+/** A saved field mapping, reusable on files with the same columns. */
+export interface ImportPreset {
+	id: string;
+	campaignId: string;
+	name: string;
+	destinationKey: string;
+	mapping: unknown;
+	createdAt: string;
+	createdBy: string;
+	updatedAt: string;
 }

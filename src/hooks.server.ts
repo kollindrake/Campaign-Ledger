@@ -8,7 +8,8 @@ import { startWebhookWorker } from '#lib/server/webhooks';
 import { ANONYMOUS, ownerExists } from '#lib/server/auth/accounts';
 import { gmSetupEnabled } from '#lib/server/auth/config';
 import { setupCode } from '#lib/server/auth/setup-code';
-import { databaseSource, isProduction, setupVarName, validateEnv } from '#lib/server/env';
+import { compressSetting, databaseSource, isProduction, setupVarName, validateEnv } from '#lib/server/env';
+import { compressResponse } from '#lib/server/compress';
 import { clearSessionCookie, resolveSession, SESSION_COOKIE } from '#lib/server/auth/sessions';
 import { mfaEnabled } from '#lib/server/auth/mfa';
 import { mfaRequiredFor } from '#lib/server/auth/policy';
@@ -58,10 +59,10 @@ export const init: ServerInit = async () => {
 };
 
 // Pages anyone may open without signing in. Everything else needs a session.
-const PUBLIC = [/^\/login\/?$/, /^\/login\/mfa\/?$/, /^\/login\/art\/[a-f0-9]{16,64}\.(png|jpe?g|webp|gif)$/, /^\/logout\/?$/, /^\/setup\/?$/, /^\/invite\/[^/]+\/?$/, /^\/healthz\/?$/, /^\/api\/(health|ready)\/?$/, /^\/(favicon\.(ico|svg|png)|apple-touch-icon\.png)$/, /^\/robots\.txt$/];
+const PUBLIC = [/^\/login\/?$/, /^\/login\/mfa\/?$/, /^\/login\/art\/[a-f0-9]{16,64}\.(png|jpe?g|webp|gif)$/, /^\/logout\/?$/, /^\/setup\/?$/, /^\/invite\/[^/]+\/?$/, /^\/healthz\/?$/, /^\/api\/(health|ready)\/?$/, /^\/(favicon\.(ico|svg|png)|apple-touch-icon\.png)$/, /^\/site-icon\/[a-f0-9]{16,64}\.(ico|png|jpe?g|webp|gif)$/, /^\/robots\.txt$/];
 
 // What an account that must still set up two-factor may open.
-const ENROLL_OK = [/^\/account\/two-factor\/?$/, /^\/logout\/?$/, /^\/avatars\//, /^\/healthz\/?$/, /^\/api\/(health|ready)\/?$/, /^\/(favicon\.(ico|svg|png)|apple-touch-icon\.png)$/, /^\/robots\.txt$/];
+const ENROLL_OK = [/^\/account\/two-factor\/?$/, /^\/logout\/?$/, /^\/avatars\//, /^\/healthz\/?$/, /^\/api\/(health|ready)\/?$/, /^\/(favicon\.(ico|svg|png)|apple-touch-icon\.png)$/, /^\/site-icon\/[a-f0-9]{16,64}\.(ico|png|jpe?g|webp|gif)$/, /^\/robots\.txt$/];
 
 // Authentication: a server-side session from the ledger_session cookie (see
 // #lib/server/auth/sessions). Everything downstream reads locals.viewer (an
@@ -70,7 +71,15 @@ const ENROLL_OK = [/^\/account\/two-factor\/?$/, /^\/logout\/?$/, /^\/avatars\//
 // 401 from non-page requests.
 const PROBES = /^\/(api\/(health|ready)|healthz)\/?$/;
 
-export const handle: Handle = async ({ event, resolve }) => {
+const COMPRESS = compressSetting();
+
+// Every response the app renders goes out gzipped when the browser accepts it (see #lib/server/compress).
+export const handle: Handle = async (input) => {
+	const response = await handleRequest(input);
+	return COMPRESS ? compressResponse(input.event.request, response) : response;
+};
+
+const handleRequest: Handle = async ({ event, resolve }) => {
 	// Health probes touch no session, ledger data or background work.
 	if (PROBES.test(event.url.pathname)) return resolve(event);
 	autoAdvanceTick();
