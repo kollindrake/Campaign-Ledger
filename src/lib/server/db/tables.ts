@@ -209,7 +209,10 @@ export const TABLES: TableSpec[] = [
 		entry_id: str(o.entryId),
 		category_id: str(o.categoryId),
 		visibility: o.visibility
-	}))
+	})),
+	// ---- data import (schema 0009, data version 17) ----
+	primary('import_runs', 'imports', ['id'], (o) => ({ id: o.id, campaign_id: o.campaignId, started_at: o.startedAt, status: o.status })),
+	primary('import_presets', 'importPresets', ['id'], (o) => ({ id: o.id, campaign_id: o.campaignId, name: o.name ?? '' }))
 ];
 
 export const keyOf = (spec: TableSpec, row: Row) => spec.key.map((k) => String(row[k])).join('\u0000');

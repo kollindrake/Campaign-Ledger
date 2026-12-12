@@ -21,8 +21,10 @@ import type { IconName } from './icons/registry';
  * - security:  Campaign Owner (security.manage)
  * - kits:      anyone who could already open the Property Kits list: GMs,
  *              and players when a kit is shared with members
+ * - import:    Campaign Owner and Game Masters; Assistant Game Masters when a
+ *              Game Master allows it (see #lib/server/imports/access)
  */
-export type ConfigAccess = 'configure' | 'content' | 'users' | 'audit' | 'kits' | 'security';
+export type ConfigAccess = 'configure' | 'content' | 'users' | 'audit' | 'kits' | 'security' | 'import';
 export type ConfigGrants = Record<ConfigAccess, boolean>;
 
 export interface ConfigTab {
@@ -91,6 +93,15 @@ export const CONFIG_CATEGORIES: ConfigCategory[] = [
 			{ id: 'permissions', label: 'Permissions', icon: 'shield-check', access: 'users' },
 			{ id: 'security', label: 'Security', icon: 'lock', access: 'security' },
 			{ id: 'audit-log', label: 'Audit Log', icon: 'history', access: 'audit' }
+		]
+	},
+	{
+		id: 'data',
+		label: 'Data Management',
+		icon: 'database',
+		tabs: [
+			{ id: 'import', label: 'Import Data', icon: 'file-up', access: 'import' },
+			{ id: 'history', label: 'Import History', icon: 'rotate-ccw-clock', access: 'import' }
 		]
 	},
 	{

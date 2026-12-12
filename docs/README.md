@@ -18,6 +18,7 @@ Start with the [README](../README.md) to run the app, [CONTRIBUTING](../CONTRIBU
 - [Homepage builder](homepage.md)
 - [Login Page Builder](login-page.md)
 - [404 Page Builder](not-found-page.md)
+- [Data import](data-import.md): the Import Data wizard, Import History, rollback, limits.
 - [Site icon](site-icon.md): image-to-ICO conversion, the adjustment dialog, where the icon shows.
 - [Appearance and themes](appearance.md)
 - [Foundry screens (sample data)](foundry-mock.md)

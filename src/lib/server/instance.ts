@@ -98,7 +98,9 @@ export function createBlank(opts: BlankOptions = {}): LedgerData {
 		mapMarkers: [],
 		mfa: [],
 		authThrottles: [],
-		securitySettings: []
+		securitySettings: [],
+		imports: [],
+		importPresets: []
 	};
 }
 

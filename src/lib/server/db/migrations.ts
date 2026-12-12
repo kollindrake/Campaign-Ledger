@@ -631,6 +631,41 @@ alter table audit_log add constraint audit_log_actor_role_check check (actor_rol
 	}
 };
 
+// Data import (data version 17): one row per committed import (what it
+// created and changed, with the previous values a rollback restores) and
+// saved field-mapping presets. Both belong to a campaign. Entries an import
+// created are not referenced by foreign key: a rollback or a later delete
+// must never be blocked by the history row.
+const m0009: Migration = {
+	async up(db) {
+		await exec(
+			db,
+			`
+create table import_runs (
+	id text primary key,
+	campaign_id text not null references campaigns(id) on delete cascade ${deferred},
+	started_at timestamptz not null,
+	status text not null check (status in ('completed', 'completed-with-errors', 'failed', 'rolled-back', 'partly-rolled-back')),
+	position integer not null,
+	doc jsonb not null
+);
+create index import_runs_campaign on import_runs (campaign_id, started_at);
+
+create table import_presets (
+	id text primary key,
+	campaign_id text not null references campaigns(id) on delete cascade ${deferred},
+	name text not null,
+	position integer not null,
+	doc jsonb not null
+);
+`
+		);
+	},
+	async down(db) {
+		await exec(db, `drop table import_presets; drop table import_runs;`);
+	}
+};
+
 /** In code rather than files, so the bundled server and CLI carry them. Names sort in order. */
 export const schemaMigrations: Record<string, Migration> = {
 	'0001_ledger_tables': m0001,
@@ -640,5 +675,6 @@ export const schemaMigrations: Record<string, Migration> = {
 	'0005_gm_roles': m0005,
 	'0006_maps': m0006,
 	'0007_account_security': m0007,
-	'0008_campaign_owner': m0008
+	'0008_campaign_owner': m0008,
+	'0009_data_import': m0009
 };

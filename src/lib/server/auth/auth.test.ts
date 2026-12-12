@@ -392,7 +392,7 @@ describe('PostgreSQL upgrade to Game Master roles', () => {
 				}
 				await setDataVersion(trx, 10);
 			});
-			expect(await migrateSchema(db)).toEqual(['0005_gm_roles', '0006_maps', '0007_account_security', '0008_campaign_owner']);
+			expect(await migrateSchema(db)).toEqual(['0005_gm_roles', '0006_maps', '0007_account_security', '0008_campaign_owner', '0009_data_import']);
 			expect(await upgradeStoredData(db)).toBe(10);
 			const back = (await loadLedger(db))!.data;
 			// Game Master at version 11, then the Campaign Owner at version 15 (it ran setup)

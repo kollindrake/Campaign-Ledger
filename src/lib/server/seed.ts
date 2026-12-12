@@ -30,7 +30,7 @@ import { cinderAtlas } from './seed-world';
 // data is first written, so "edited 40 minutes ago" reads true on first run.
 
 export { CURRENT_VERSION as SEED_VERSION } from './migrations';
-import { CURRENT_VERSION } from './migrations';
+import { CURRENT_VERSION, importsUpgrade } from './migrations';
 import { accountsUpgrade, gmRolesUpgrade, ownerUpgrade, securityUpgrade } from './auth/upgrade';
 import { avatarsUpgrade, avatarSeedsUpgrade } from './avatars';
 import { mapsUpgrade } from './maps/defaults';
@@ -569,7 +569,7 @@ export function createSeed(now = Date.now()): LedgerData {
 	const wb = seedWorldbuilding(base, now);
 	const entries = [...base.map((e) => (e.calendar && wb.calendarPatches[e.id] ? { ...e, calendar: { ...e.calendar, ...wb.calendarPatches[e.id] } } : e)), ...wb.entries];
 	// Built in the version 7 shape, then given worlds the same way stored data is upgraded.
-	return avatarSeedsUpgrade(ownerUpgrade(securityUpgrade(mapsUpgrade(avatarsUpgrade(gmRolesUpgrade(accountsUpgrade(knowledgeUpgrade(worldify({
+	const seeded = avatarSeedsUpgrade(ownerUpgrade(securityUpgrade(mapsUpgrade(avatarsUpgrade(gmRolesUpgrade(accountsUpgrade(knowledgeUpgrade(worldify({
 		version: 7,
 		users,
 		campaigns,
@@ -587,4 +587,5 @@ export function createSeed(now = Date.now()): LedgerData {
 		webhooks: [],
 		webhookDeliveries: []
 	}, new Date(now).toISOString()), new Date(now).toISOString()) as never, new Date(now).toISOString()))), new Date(now).toISOString())))) as unknown as LedgerData;
+	return importsUpgrade(seeded as unknown as Record<string, unknown>) as unknown as LedgerData;
 }

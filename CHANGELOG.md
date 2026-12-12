@@ -4,6 +4,15 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Added: Data import
+Data version 17 and PostgreSQL schema `0009_data_import` (new `import_runs` and `import_presets` tables; nothing existing changes).
+- **Campaign Settings → Data Management** with **Import Data** and **Import History**. Campaign Owners and Game Masters can import; Assistant Game Masters only when turned on in Import History; Players never. Checked on the server for every call.
+- **Formats**: CSV and TSV (delimiter and encoding detection, quoted multi-line fields), JSON and JSON Lines, YAML, Markdown notes (front matter, tags), Excel .xlsx and ZIP archives (size, file count and compression-ratio limits). Files are read in a Web Worker in the browser.
+- **Seven-step wizard**: destination (entry kinds, items, quests, page templates, mixed; downloadable CSV/JSON templates), upload, field mapping (auto-match, combine, split, defaults, saved mappings), Refine Data (virtualized spreadsheet with undo/redo, copy/paste, filters, issue highlighting, suggested fixes and a Data Cleanup panel that previews every change), Validate and Preview (duplicates with field-level merge, directories, references, record preview), Confirm Import and results.
+- **Safe writes**: batches under an idempotent import id, server re-validation, one transaction, GM-only by default, duplicates skipped unless chosen, confirmation before updating existing records.
+- **Import History**: details, refined dataset and error report downloads, reuse mapping, and rollback that keeps records edited since the import unless chosen. Audit Log entries name the person as Name (Role).
+- New settings `IMPORT_MAX_FILE_MB`, `IMPORT_MAX_RECORDS`, `IMPORT_ZIP_MAX_MB`, `IMPORT_ZIP_MAX_FILES`, `IMPORT_ZIP_MAX_RATIO`. See docs/data-import.md.
+
 ### Added: Campaign Ledger signature on every page
 No data version or schema migration. Campaign logos, banners, covers, site icons, colours and homepages are untouched.
 - **A small Campaign Ledger signature** (the orange book and the "Campaign Ledger" wordmark, 75% opacity, no link) is centred at the foot of every page: sign-in, Campaign Owner setup, invitations, two-factor pages, every campaign page (dashboard, directories, entries, characters, timelines, maps index, relations, profile, Campaign Settings), the campaign 404 page and the app's error pages.
