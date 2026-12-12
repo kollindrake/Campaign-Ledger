@@ -2,13 +2,14 @@
 	import { deserialize } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import Icon from '#lib/components/Icon.svelte';
-	import { BODY_DEFAULT, COLOR_KEYS, contrastChecks, defaultTheme, normalizeTheme, themeStylesheet } from '#lib/theme';
+	import { BODY_DEFAULT, COLOR_KEYS, contrastChecks, defaultTheme, effectiveAccent, normalizeTheme, themeStylesheet } from '#lib/theme';
 	import { scopeCustomCss } from '#lib/theme-css';
 	import type { PreviewMessage } from '#lib/theme-context';
 	import type { Theme, ThemeColors } from '#lib/types';
 	import { timeAgo } from '#lib/time';
 	import { onMount } from 'svelte';
 	import CssEditor from '#lib/components/CssEditor.svelte';
+	import CoverPicker from '#lib/components/config/CoverPicker.svelte';
 	import { THEME_PRESETS, applyPreset, exportTheme, importTheme } from '#lib/theme-presets';
 
 	let { data } = $props();
@@ -240,6 +241,8 @@
 		primary: '#1f6a85',
 		secondary: '#8a6d3b'
 	};
+	// Unset Accent uses the stored campaign accent; unset Links and Buttons follow the accent.
+	const swatch = (key: keyof ThemeColors) => (key === 'accent' || key === 'link' || key === 'button' ? effectiveAccent(theme, data.accent) : DEFAULT_SWATCH[key]);
 	const fontLabel = (id: string) => data.fonts.find((f) => f.id === id);
 	const allProblems = $derived(scoped.problems.length ? scoped.problems : serverProblems);
 	function onBannerPointer(e: PointerEvent) {
@@ -368,6 +371,7 @@
 						<label class="btn file-btn"><Icon name="image" size="sm" /> {theme.banner.favicon ? 'Replace icon' : 'Upload icon'}<input type="file" accept=".ico,image/x-icon,image/vnd.microsoft.icon,image/png,image/webp,image/gif,image/jpeg" onchange={(e) => uploadAsset(e, (f) => (theme.banner.favicon = f), 'favicon')} /></label>
 						<p class="hint">The icon in the browser tab and bookmarks. An ICO file, or a square PNG of at least 64 px, up to 1 MB.</p>
 					</div>
+					<CoverPicker preset={data.cover.preset} options={data.cover.options} onsaved={reloadFrames} />
 					{#if theme.banner.source !== 'none'}
 						<div class="field">
 							<span class="label" id="focus-l">Focal point</span>
@@ -563,13 +567,13 @@
 						{#each COLOR_KEYS as c (c.key)}
 							<li>
 								<label for="c-{c.key}">
-									<span class="name">{c.label}</span>
+									<span class="name">{c.label}{#if c.key === 'accent'}<span class="tip" data-tip="The campaign's one accent colour: links, buttons, highlights and the current page, on campaign pages and in Campaign Settings. Default keeps the campaign's original accent ({data.accent})."><Icon name="info" size="sm" label="About the accent colour" /></span>{/if}</span>
 									<span class="hint">{c.hint}</span>
 								</label>
 								<input
 									id="c-{c.key}"
 									type="color"
-									value={theme.colors[c.key] ?? DEFAULT_SWATCH[c.key]}
+									value={theme.colors[c.key] ?? swatch(c.key)}
 									oninput={(e) => (theme.colors[c.key] = e.currentTarget.value)}
 									class:unset={!theme.colors[c.key]}
 								/>
@@ -655,7 +659,11 @@
 					<p class="hint">
 						Rules apply only inside this campaign's dashboard. Every selector is scoped automatically; <code>:root</code> and <code>body</code> mean the
 						dashboard itself. Not allowed: <code>@import</code>, <code>@font-face</code>, <code>url()</code>, <code>position: fixed</code> and z-index above
-						40. Account, sign-in and admin pages never use this CSS.
+						40. Campaign Settings use this CSS too (<code>.ledger-settings</code> targets only them); sign-in and account pages never do.
+					</p>
+					<p class="hint">
+						If a published theme makes these pages hard to use, <a href="?appearance=plain">open them without the theme</a> and fix it from
+						there.
 					</p>
 					<label for="css" class="label">Custom CSS</label>
 					<CssEditor id="css" bind:value={theme.customCss} rows={14} placeholder={`.ledger-banner-title {\n  letter-spacing: 0.04em;\n}`} />
@@ -1086,6 +1094,13 @@
 	}
 	.colors .hint {
 		font-size: 0.75rem;
+	}
+	.colors .tip {
+		display: inline-flex;
+		margin-left: 0.3rem;
+		vertical-align: -0.15em;
+		color: var(--ink-3);
+		cursor: help;
 	}
 	.tiny {
 		min-height: 2rem;

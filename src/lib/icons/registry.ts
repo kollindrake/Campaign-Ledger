@@ -325,6 +325,25 @@ export function iconNode(name: string | null | undefined): IconNode | null {
 	return found ?? null;
 }
 
+const escAttr = (v: unknown) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+const markupCache = new WeakMap<IconNode, string>();
+
+/**
+ * An icon's inner SVG as one string, cached per icon. Icon.svelte draws it
+ * with {@html}: the same paths, without Svelte's per-element hydration
+ * markers, which made an icon two to three times its own size in the page.
+ */
+export function iconMarkup(node: IconNode): string {
+	let out = markupCache.get(node);
+	if (out === undefined) {
+		out = (node as unknown as [string, Record<string, unknown>][])
+			.map(([tag, attrs]) => `<${tag}${Object.entries(attrs ?? {}).map(([k, v]) => ` ${k}="${escAttr(v)}"`).join('')}/>`)
+			.join('');
+		markupCache.set(node, out);
+	}
+	return out;
+}
+
 /** Is this name drawn without loading the full set? */
 export const isBundledIcon = (name: string | null | undefined) => canonicalIcon(name) in ICONS;
 

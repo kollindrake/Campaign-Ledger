@@ -59,20 +59,33 @@ const toNode = (n: DirNode): DirectoryNode => ({
 });
 
 // The tree for one list of visible entries, shared by the calls a request
-// makes with that same list (a directory page asks for its own branch and
-// for the whole tree). Keyed by the list itself, so a new request (with its
-// own list) or another viewer never sees it; the generation check covers a
-// change to the ledger in between. Callers copy the nodes, never edit them.
-const trees = new WeakMap<Entry[], { gen: number; data: LedgerData; key: string; result: ReturnType<typeof directoryTreeOf> }>();
+// makes with that list (a directory page asks for its own branch and for the
+// whole tree) and by later requests that see exactly the same entries. A hit
+// needs the same ledger generation, world and GM flag, and a list holding the
+// same entry objects in the same order, so another viewer with other entries
+// never sees it. A few lists are kept per world and role (players can differ).
+// Callers copy the nodes, never edit them.
+type TreeHit = { gen: number; data: LedgerData; visible: Entry[]; result: ReturnType<typeof directoryTreeOf> };
+const trees = new Map<string, TreeHit[]>();
+const TREES_PER_KEY = 4;
+
+const sameList = (a: Entry[], b: Entry[]) => {
+	if (a === b) return true;
+	if (a.length !== b.length) return false;
+	for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+	return true;
+};
 
 function sharedTree(data: LedgerData, viewer: User, campaign: Campaign, visible: Entry[]) {
 	const gm = isGmIn(campaign, viewer);
 	const key = `${campaign.worldId}\u0000${gm}`;
 	const gen = generation();
-	const hit = trees.get(visible);
-	if (hit && hit.gen === gen && hit.data === data && hit.key === key) return hit.result;
+	let list = trees.get(key);
+	if (list && list.some((h) => h.gen !== gen || h.data !== data)) list = list.filter((h) => h.gen === gen && h.data === data);
+	const hit = list?.find((h) => sameList(h.visible, visible));
+	if (hit) return hit.result;
 	const result = directoryTreeOf(data, campaign.worldId, visible, { gm });
-	trees.set(visible, { gen, data, key, result });
+	trees.set(key, [{ gen, data, visible, result }, ...(list ?? [])].slice(0, TREES_PER_KEY));
 	return result;
 }
 

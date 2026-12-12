@@ -4,6 +4,19 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Changed: faster, smaller pages on large campaigns
+No data version or schema migration. Measured on 3,000- and 10,000-entry test campaigns against main 34b479a (bench/results/tuning-f06ab8c).
+- **Pages are gzipped** for browsers that accept it (HTML, JSON, CSS, JavaScript, SVG over 1 KB). `COMPRESS_RESPONSES=false` turns it off when a proxy in front already compresses.
+- **Lighter icons**: icon paths are drawn as one block and their stroke settings come from CSS, so each icon carries far less markup. Every page at 10,000 entries had grown by about 660 KB since the sidebar restyle; this takes it back.
+- **Sidebar**: the World tree shows the first 50 pages that are in no directory (plus the open one) and a "Show all N pages" button. **World page**: those pages are listed 24 at a time with Previous/Next.
+- **Server**: the directory tree is reused across requests until something changes, an entry page builds only its own relations, and the name-sorted entry list is kept until the next change. Entry pages at 10,000 entries went from about 60 ms to 20 ms.
+- **Directory Manager** sends each directory's entry count instead of every entry; **the entry editor** loads the list of entries for links after the page instead of with it (still sent up front when editing a timeline).
+
+### Changed: the campaign theme reaches Campaign Settings
+No data version or schema migration.
+- **Campaign Settings, the profile page and the sidebar's account box now wear the published theme**: colours, fonts, component styles, background image and custom CSS, the same as every other campaign page. `.ledger-settings` targets only the settings area from custom CSS.
+- **Plain view escape hatch:** `?appearance=plain` on any campaign page shows it without the theme (and keeps that while you click around), so a broken theme can still be fixed. Appearance → Advanced CSS links to it.
+
 ### Added: 404 Page Builder
 No data version or schema migration: settings are an optional `notFound` field on the campaign.
 - **Campaign Settings → Appearance → 404 Page Builder**, after Login Page Builder and with the same access as Homepage Builder: heading and message ("404" always shown), primary button label and destination (Campaign Home by default, Bookmarks, Maps, Relations or Sign In), and the Login Page Builder's background, focal point, overlay and left/centre/right layout (centred on phones).
