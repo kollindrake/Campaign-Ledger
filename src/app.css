@@ -365,6 +365,12 @@ kbd {
 	color: var(--ink);
 	font: inherit;
 }
+.ledger-form input[aria-invalid='true'],
+.ledger-form select[aria-invalid='true'],
+.ledger-form textarea[aria-invalid='true'] {
+	border-color: var(--hidden);
+	box-shadow: 0 0 0 1px var(--hidden);
+}
 .ledger-form textarea {
 	min-height: 6rem;
 	resize: vertical;
