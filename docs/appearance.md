@@ -7,7 +7,8 @@ GMs open **Appearance** in a campaign's sidebar (`/c/:slug/appearance`). Players
 - Each campaign stores one **published** theme, up to 10 earlier published versions, and one private **draft** per GM (`themes` in the data file, added by the v3 → v4 migration).
 - A campaign without a stored theme uses the **Ledger default**, which renders exactly like the dashboard did before themes existed. Existing campaigns need no action.
 - Every standard setting becomes a CSS custom property on `[data-ledger-theme="<campaign id>"]` (see `src/lib/theme.ts`). The topbar, sidebar and main content of all three layouts (Exploration, Session, Directory) carry that attribute and read the same properties.
-- The account box, the sign-in, setup and invitation pages and the admin pages (Dashboard settings, Appearance, Foundry and players) are outside the themed scope, so a broken theme can always be fixed from there.
+- Campaign Settings (every tab, Appearance included), the profile page and the sidebar's account box use the theme too: colours, fonts, component styles, background and custom CSS. `.ledger-settings` targets only the settings and profile area. The sign-in, setup, invitation and `/account` pages stay outside the themed scope.
+- **Plain view.** Add `?appearance=plain` to any campaign address (Appearance → Advanced CSS links to it) to see that page and the pages you open from it without the published theme, so a theme that hides or breaks something can always be fixed. A banner at the top turns the theme back on.
 
 ## Editor actions
 
@@ -36,7 +37,7 @@ The **Presets** tab is the starting point:
 - **Branding** also has the campaign logo, right-aligned title, a gradient (top, bottom, left, right or radial, with colour and strength) and a decorative border, and the **site icon** (browser tab and bookmark icon: any common image is converted to a multi-size ICO, see [site-icon.md](site-icon.md)).
 - **Fonts** also has heading and body letter spacing, and the interface font (buttons, navigation, labels).
 - **Colours** also has primary and secondary colours; buttons use the primary colour unless a button colour is set.
-- **Background**: an image behind every campaign page (not admin pages), with position, repeat, size, fixed while scrolling, and an overlay colour and opacity.
+- **Background**: an image behind every campaign page, Campaign Settings included, with position, repeat, size, fixed while scrolling, and an overlay colour and opacity.
 - **Components**: card radius, border width, shadow, card opacity (so a background shows through), navigation style (plain, pill, underline, solid), button style (solid, outline, soft) and shape (rounded, square, pill), content width, spacing and list density.
 
 ## Advanced CSS
