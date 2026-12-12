@@ -172,6 +172,19 @@ svg {
 	display: block;
 }
 
+/* Lucide icons (components/Icon.svelte). Zero specificity, as the SVG
+   attributes these replace had: any other rule still wins. */
+:where(svg.icon) {
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.75;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+:where(svg.icon.filled) {
+	fill: currentColor;
+}
+
 .visually-hidden {
 	position: absolute !important;
 	width: 1px;
@@ -351,6 +364,12 @@ kbd {
 	background: var(--paper);
 	color: var(--ink);
 	font: inherit;
+}
+.ledger-form input[aria-invalid='true'],
+.ledger-form select[aria-invalid='true'],
+.ledger-form textarea[aria-invalid='true'] {
+	border-color: var(--hidden);
+	box-shadow: 0 0 0 1px var(--hidden);
 }
 .ledger-form textarea {
 	min-height: 6rem;

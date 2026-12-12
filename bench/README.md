@@ -9,7 +9,7 @@ sign-in, health under load, startup and memory. Results go to
 
 Nothing here is part of the app.
 
-**Docker was retired as the deployment in December 2026** (Codespaces/WSL, `scripts/codespace.sh`). This harness still builds Docker images from a worktree of the commit it measures, so it only works for commits that still have the `Dockerfile` and `compose.yml` (develop before the Codespaces change). Measuring later commits needs it ported to `scripts/codespace.sh`.
+**Docker was retired as the deployment in December 2026** (Codespaces/WSL, `scripts/codespace.sh`). `bench.sh` picks the runner by commit: commits that still have the `Dockerfile` use `build-images.sh` and `stack.sh` as below; later ones use `native.sh`, which builds the commit in a worktree (`npm ci && npm run build`), runs `node scripts/start.js` directly and keeps only PostgreSQL in a throwaway `postgres:17` container. Native runs report the app's RSS, so their memory figures don't compare with the Docker-era `docker stats` numbers.
 
 ## Run it
 
@@ -116,6 +116,7 @@ and runs nothing else meanwhile.
 | `build-images.sh` | images for one commit |
 | `compose.bench.yml` | override for `compose.yml`: setup token, demo switch, optional limits |
 | `stack.sh` | create, import, restart, measure memory, remove a stack |
+| `native.sh` | the same for commits without a `Dockerfile`: app as a plain Node process, PostgreSQL in a container |
 | `seed.mjs` | Owner with TOTP on a demo stack |
 | `gen.mjs` | deterministic fixtures |
 | `run.mjs` | the measurements for one stack |

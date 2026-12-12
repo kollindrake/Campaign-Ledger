@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { defaultTheme } from '#lib/theme';
 import type { LedgerData } from '#lib/types';
 import { createSeed } from './seed';
+import { encodeIco } from './images/ico';
 import { __setData } from './store';
 import { discardDraft, draftFor, editorState, publish, publishedTheme, readBannerUpload, restorePrevious, saveBannerUpload, saveDraft, saveFaviconUpload, stylesheetFor } from './themes';
 
@@ -65,13 +66,15 @@ describe('campaign themes', () => {
 		expect(saveBannerUpload(GP, Buffer.alloc(6 * 1024 * 1024, 0xff))).toEqual({ error: 'Images can be up to 5 MB.' });
 	});
 	it('the site icon accepts ICO files, which banners refuse, and keeps the choice through publish', () => {
-		const ico = Buffer.concat([Buffer.from([0, 0, 1, 0, 1, 0]), Buffer.alloc(40, 7)]);
+		const ico = encodeIco([{ size: 16, rgba: Buffer.alloc(16 * 16 * 4, 200) }]);
 		expect(saveBannerUpload(GP, ico)).toEqual({ error: 'Use a PNG, JPEG, WebP or GIF image.' });
+		// a header with nothing sound behind it is refused
+		expect(saveFaviconUpload(GP, Buffer.concat([Buffer.from([0, 0, 1, 0, 1, 0]), Buffer.alloc(40, 7)]))).toEqual({ error: 'This ICO file is damaged or incomplete.' });
 		const saved = saveFaviconUpload(GP, ico);
 		if (!('file' in saved)) throw new Error(saved.error);
 		expect(saved.file).toMatch(/\.ico$/);
 		expect(readBannerUpload(GP, saved.file)?.type).toBe('image/x-icon');
-		expect(saveFaviconUpload(GP, Buffer.alloc(2 * 1024 * 1024, 0xff))).toEqual({ error: 'Images can be up to 1 MB.' });
+		expect(saveFaviconUpload(GP, Buffer.alloc(2 * 1024 * 1024, 0xff))).toEqual({ error: 'ICO files can be up to 1 MB.' });
 		publish(GP, ines, { ...defaultTheme(), banner: { ...defaultTheme().banner, favicon: saved.file } });
 		expect(publishedTheme(data, GP).banner.favicon).toBe(saved.file);
 		publish(GP, ines, { ...defaultTheme(), banner: { ...defaultTheme().banner, favicon: '../x.ico' } });

@@ -18,6 +18,7 @@ Start with the [README](../README.md) to run the app, [CONTRIBUTING](../CONTRIBU
 - [Homepage builder](homepage.md)
 - [Login Page Builder](login-page.md)
 - [404 Page Builder](not-found-page.md)
+- [Site icon](site-icon.md): image-to-ICO conversion, the adjustment dialog, where the icon shows.
 - [Appearance and themes](appearance.md)
 - [Foundry screens (sample data)](foundry-mock.md)
 - [Campaign Ledger branding](branding.md): the application's signature at the foot of every page, its artwork and where it is left out.
