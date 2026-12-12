@@ -105,6 +105,9 @@ export const verifyWritesSetting = (env: Env = process.env) => truthy(pick(env, 
 /** LEDGER_WRITE_STATS: log how each save was prepared, its rows and time. */
 export const writeStatsSetting = (env: Env = process.env) => truthy(pick(env, 'LEDGER_WRITE_STATS'));
 
+/** COMPRESS_RESPONSES: gzip pages and data the app renders (default on; see ./compress). */
+export const compressSetting = (env: Env = process.env) => !FALSE.includes((pick(env, 'COMPRESS_RESPONSES') ?? '').trim().toLowerCase());
+
 /** DEMO_MODE (or LEDGER_DEMO): false, true, or the slug of one demo campaign. */
 export const demoSetting = (env: Env = process.env) => pick(env, 'DEMO_MODE', 'LEDGER_DEMO');
 

@@ -5,6 +5,7 @@
 
 	let { data } = $props();
 	const base = $derived(`/c/${data.campaign.slug}/w`);
+	const pages = $derived(Math.ceil(data.unfiled.total / data.unfiled.pageSize));
 </script>
 
 <svelte:head><title>{data.title} · {data.campaign.name}</title></svelte:head>
@@ -46,22 +47,40 @@
 			<h2 id="tree-h">Everything, as a tree</h2>
 			<DirectoryTree nodes={data.nodes} style="tree" showDescriptions={false} />
 		</section>
-	{:else if !data.unfiled.length}
+	{:else if !data.unfiled.total}
 		<p class="empty">
 			{#if data.gm}The World is empty. Set up its directories in <a href="/c/{data.campaign.slug}/configuration/structure/directories">Directory Manager</a>, or <a href="/c/{data.campaign.slug}/new">write the first entry</a>.{:else}Nothing has been shared yet.{/if}
 		</p>
 	{/if}
-	{#if data.unfiled.length}
+	{#if data.unfiled.total}
 		<section aria-labelledby="unfiled-h">
-			<h2 id="unfiled-h" class="ledger-section-title">Not in a directory</h2>
+			<h2 id="unfiled-h" class="ledger-section-title">Not in a directory <span class="n">{data.unfiled.total}</span></h2>
 			<ul class="cards">
-				{#each data.unfiled as c (c.ref.id)}<li><EntryCard card={c} variant="horizontal" /></li>{/each}
+				{#each data.unfiled.cards as c (c.ref.id)}<li><EntryCard card={c} variant="horizontal" /></li>{/each}
 			</ul>
+			{#if pages > 1}
+				<nav class="pager" aria-label="Pages">
+					{#if data.page > 0}<a class="btn" href="?page={data.page - 1}">← Previous</a>{/if}
+					<span>Page {data.page + 1} of {pages}</span>
+					{#if data.page < pages - 1}<a class="btn" href="?page={data.page + 1}">Next →</a>{/if}
+				</nav>
+			{/if}
 		</section>
 	{/if}
 </div>
 
 <style>
+	.n {
+		font-family: var(--font-ui);
+		font-size: 0.8rem;
+		color: var(--ink-3);
+	}
+	.pager {
+		display: flex;
+		gap: 0.75rem;
+		align-items: center;
+		margin-top: 1rem;
+	}
 	.dir-page {
 		max-width: var(--content-w, 72rem);
 		margin: 0 auto;

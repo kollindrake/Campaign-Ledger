@@ -1,4 +1,5 @@
 import { error, fail } from '@sveltejs/kit';
+import { coverOptions, saveCover } from '#lib/server/campaign-settings';
 import { configContext } from '#lib/server/context';
 import { deleteFromLibrary, discardDraft, editorState, libraryFor, publish, restorePrevious, saveBannerUpload, saveDraft, saveToLibrary, stylesheetFor } from '#lib/server/themes';
 import { normalizeTheme, FONTS, THEME_SELECTORS } from '#lib/theme';
@@ -20,7 +21,9 @@ export const load = ({ params, locals }) => {
 	return {
 		editor: editorState(data, campaign.id, viewer.id),
 		library: libraryFor(data, campaign.id).map((t) => ({ id: t.id, name: t.name, theme: t.theme, savedAt: t.savedAt, savedBy: t.savedBy })),
+		// the stored campaign accent: what Colours → Accent falls back to when unset
 		accent: campaign.accent,
+		cover: { preset: campaign.coverPreset, options: coverOptions() },
 		fonts: FONTS,
 		selectors: THEME_SELECTORS,
 		otherCampaigns: data.campaigns.filter((c) => c.id !== campaign.id && c.members.some((m) => m.userId === viewer.id)).map((c) => c.name)
@@ -83,6 +86,13 @@ export const actions = {
 		const { campaign } = gmOnly(params.campaign, locals.viewer);
 		deleteFromLibrary(campaign.id, String((await request.formData()).get('id') ?? ''));
 		return { done: 'libraryDelete' };
+	},
+	cover: async ({ params, locals, request }) => {
+		// Campaign artwork (sidebar, "Cover art" banner, sign-in page): saved straight away, not part of the theme draft.
+		const { campaign } = gmOnly(params.campaign, locals.viewer);
+		const problem = saveCover(campaign.id, String((await request.formData()).get('cover') ?? ''));
+		if (problem) return fail(400, { message: problem.error });
+		return { done: 'cover' };
 	},
 	upload: async ({ params, locals, request }) => {
 		const { campaign } = gmOnly(params.campaign, locals.viewer);

@@ -8,7 +8,8 @@ import { startWebhookWorker } from '#lib/server/webhooks';
 import { ANONYMOUS, ownerExists } from '#lib/server/auth/accounts';
 import { gmSetupEnabled } from '#lib/server/auth/config';
 import { setupCode } from '#lib/server/auth/setup-code';
-import { databaseSource, isProduction, setupVarName, validateEnv } from '#lib/server/env';
+import { compressSetting, databaseSource, isProduction, setupVarName, validateEnv } from '#lib/server/env';
+import { compressResponse } from '#lib/server/compress';
 import { clearSessionCookie, resolveSession, SESSION_COOKIE } from '#lib/server/auth/sessions';
 import { mfaEnabled } from '#lib/server/auth/mfa';
 import { mfaRequiredFor } from '#lib/server/auth/policy';
@@ -70,7 +71,15 @@ const ENROLL_OK = [/^\/account\/two-factor\/?$/, /^\/logout\/?$/, /^\/avatars\//
 // 401 from non-page requests.
 const PROBES = /^\/(api\/(health|ready)|healthz)\/?$/;
 
-export const handle: Handle = async ({ event, resolve }) => {
+const COMPRESS = compressSetting();
+
+// Every response the app renders goes out gzipped when the browser accepts it (see #lib/server/compress).
+export const handle: Handle = async (input) => {
+	const response = await handleRequest(input);
+	return COMPRESS ? compressResponse(input.event.request, response) : response;
+};
+
+const handleRequest: Handle = async ({ event, resolve }) => {
 	// Health probes touch no session, ledger data or background work.
 	if (PROBES.test(event.url.pathname)) return resolve(event);
 	autoAdvanceTick();

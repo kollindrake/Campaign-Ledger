@@ -14,6 +14,13 @@ No data version or schema migration: the icon is still `theme.banner.favicon`, n
 
 ### Changed: Theme → Banner is now Branding
 UI wording only; settings, data fields and asset references are unchanged. The Theme tab and its references elsewhere (Login Page Builder, homepage blocks, docs) say **Branding**; inside it, **Campaign banner**, **Campaign logo** and **Site icon** keep their own labels.
+### Changed: faster, smaller pages on large campaigns
+No data version or schema migration. Measured on 3,000- and 10,000-entry test campaigns against main 34b479a (bench/results/tuning-f06ab8c).
+- **Pages are gzipped** for browsers that accept it (HTML, JSON, CSS, JavaScript, SVG over 1 KB). `COMPRESS_RESPONSES=false` turns it off when a proxy in front already compresses.
+- **Lighter icons**: icon paths are drawn as one block and their stroke settings come from CSS, so each icon carries far less markup. Every page at 10,000 entries had grown by about 660 KB since the sidebar restyle; this takes it back.
+- **Sidebar**: the World tree shows the first 50 pages that are in no directory (plus the open one) and a "Show all N pages" button. **World page**: those pages are listed 24 at a time with Previous/Next.
+- **Server**: the directory tree is reused across requests until something changes, an entry page builds only its own relations, and the name-sorted entry list is kept until the next change. Entry pages at 10,000 entries went from about 60 ms to 20 ms.
+- **Directory Manager** sends each directory's entry count instead of every entry; **the entry editor** loads the list of entries for links after the page instead of with it (still sent up front when editing a timeline).
 
 ### Changed: the campaign theme reaches Campaign Settings
 No data version or schema migration.

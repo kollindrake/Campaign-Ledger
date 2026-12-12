@@ -2,13 +2,14 @@
 	import { deserialize } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import Icon from '#lib/components/Icon.svelte';
-	import { BODY_DEFAULT, COLOR_KEYS, contrastChecks, defaultTheme, normalizeTheme, themeStylesheet } from '#lib/theme';
+	import { BODY_DEFAULT, COLOR_KEYS, contrastChecks, defaultTheme, effectiveAccent, normalizeTheme, themeStylesheet } from '#lib/theme';
 	import { scopeCustomCss } from '#lib/theme-css';
 	import type { PreviewMessage } from '#lib/theme-context';
 	import type { Theme, ThemeColors } from '#lib/types';
 	import { timeAgo } from '#lib/time';
 	import { onMount } from 'svelte';
 	import CssEditor from '#lib/components/CssEditor.svelte';
+	import CoverPicker from '#lib/components/config/CoverPicker.svelte';
 	import { THEME_PRESETS, applyPreset, exportTheme, importTheme } from '#lib/theme-presets';
 	import SiteIconDialog from '#lib/components/config/SiteIconDialog.svelte';
 	import { MAX_SOURCE_BYTES, SITE_ICON_ACCEPT, SITE_ICON_FORMATS, type IconLayout } from '#lib/site-icon';
@@ -311,6 +312,8 @@
 		primary: '#1f6a85',
 		secondary: '#8a6d3b'
 	};
+	// Unset Accent uses the stored campaign accent; unset Links and Buttons follow the accent.
+	const swatch = (key: keyof ThemeColors) => (key === 'accent' || key === 'link' || key === 'button' ? effectiveAccent(theme, data.accent) : DEFAULT_SWATCH[key]);
 	const fontLabel = (id: string) => data.fonts.find((f) => f.id === id);
 	const allProblems = $derived(scoped.problems.length ? scoped.problems : serverProblems);
 	function onBannerPointer(e: PointerEvent) {
@@ -458,6 +461,7 @@
 							</p>
 						{/if}
 					</div>
+					<CoverPicker preset={data.cover.preset} options={data.cover.options} onsaved={reloadFrames} />
 					{#if theme.banner.source !== 'none'}
 						<div class="field">
 							<span class="label" id="focus-l">Focal point</span>
@@ -653,13 +657,13 @@
 						{#each COLOR_KEYS as c (c.key)}
 							<li>
 								<label for="c-{c.key}">
-									<span class="name">{c.label}</span>
+									<span class="name">{c.label}{#if c.key === 'accent'}<span class="tip" data-tip="The campaign's one accent colour: links, buttons, highlights and the current page, on campaign pages and in Campaign Settings. Default keeps the campaign's original accent ({data.accent})."><Icon name="info" size="sm" label="About the accent colour" /></span>{/if}</span>
 									<span class="hint">{c.hint}</span>
 								</label>
 								<input
 									id="c-{c.key}"
 									type="color"
-									value={theme.colors[c.key] ?? DEFAULT_SWATCH[c.key]}
+									value={theme.colors[c.key] ?? swatch(c.key)}
 									oninput={(e) => (theme.colors[c.key] = e.currentTarget.value)}
 									class:unset={!theme.colors[c.key]}
 								/>
@@ -1240,6 +1244,13 @@
 	}
 	.colors .hint {
 		font-size: 0.75rem;
+	}
+	.colors .tip {
+		display: inline-flex;
+		margin-left: 0.3rem;
+		vertical-align: -0.15em;
+		color: var(--ink-3);
+		cursor: help;
 	}
 	.tiny {
 		min-height: 2rem;
