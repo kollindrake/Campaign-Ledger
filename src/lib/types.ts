@@ -1417,6 +1417,12 @@ export interface ImportRunItem {
 	action: 'created' | 'updated' | 'merged' | 'stub';
 	/** the entry's updatedAt right after the import: a later value means someone edited it since */
 	stamp: string;
+	/**
+	 * Fingerprint of the entry's fields and GM note right after the import. Editing a field
+	 * value or a GM note does not move the entry's updatedAt, so rollback compares this too.
+	 * Missing on imports made before it existed.
+	 */
+	extras?: string;
 	/** updated and merged records: the entry, its fields and GM notes as they were before */
 	before?: { entry: Entry; properties: EntryProperty[]; gmNote: GmNote | null };
 	/** set when a rollback restored or removed it */

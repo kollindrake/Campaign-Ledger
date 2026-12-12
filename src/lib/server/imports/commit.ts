@@ -2,7 +2,7 @@ import { applyKit } from '#lib/properties';
 import { docFromShorthand } from '#lib/richtext';
 import { uniqueSlug } from '#lib/slug';
 import { toCampaignDay } from '#lib/calendar';
-import { resolveTitleLinks } from '#lib/wikilinks';
+import { resolveTitleLinks, titleIndex } from '#lib/wikilinks';
 import type { Campaign, Directory, Entry, EntryKind, EntryProperty, GmNote, ImportRun, ImportRunItem, LedgerData, PageTemplate, Relation, User } from '#lib/types';
 import { finalize, type FinalRecord } from '#lib/import/finalize';
 import { Checker, type Issue, type RefResolution } from '#lib/import/validate';
@@ -24,6 +24,7 @@ import { emit } from '../webhooks';
 import { emptyDoc } from '../worldify';
 import { importContext } from './context';
 import { writeRunFiles } from './files';
+import { ledgerIndex } from './rollback';
 
 // Committing an import. The wizard sends its records to a staging area in
 // batches (begin, chunk…, commit); nothing touches the ledger until commit.
@@ -358,8 +359,11 @@ function commitStage(campaign: Campaign, viewer: User, s: Stage, confirmOverwrit
 			}
 			d.relations.push(...plan.relations);
 			// the stamp tells a later rollback whether someone edited the record since
-			const byId = new Map(d.entries.map((e) => [e.id, e]));
-			for (const it of run.items) it.stamp = byId.get(it.entryId)?.updatedAt ?? now;
+			const ix = ledgerIndex(d);
+			for (const it of run.items) {
+				it.stamp = ix.entries.get(it.entryId)?.updatedAt ?? now;
+				it.extras = ix.extras(it.entryId);
+			}
 			d.imports.push(run);
 			audit(d, {
 				actor: viewer,
@@ -620,6 +624,7 @@ function planWrites(data: LedgerData, campaign: Campaign, viewer: User, dest: Im
 				};
 				stubs.set(k, stub);
 				plan.created.push(stub);
+				newById.set(stub.id, stub);
 				plan.createdIds.add(stub.id);
 				plan.items.push({ row: 0, entryId: stub.id, name: stub.name, action: 'stub', stamp: now });
 			}
@@ -628,9 +633,19 @@ function planWrites(data: LedgerData, campaign: Campaign, viewer: User, dest: Im
 		if (res.status === 'later' || res.status === 'missing') plan.unresolved.push({ row: f.row, name: f.name, field, text });
 		return null;
 	};
-	const entryOf = (f: FinalRecord): Entry | Partial<Entry> => created.get(f.rid) ?? plan.updates.find((u) => u.target.id === ridToId.get(f.rid))!.patch;
+	const patchById = new Map(plan.updates.map((u) => [u.target.id, u.patch]));
+	const entryOf = (f: FinalRecord): Entry | Partial<Entry> => created.get(f.rid) ?? patchById.get(ridToId.get(f.rid)!)!;
 	const relKeys = new Set(data.relations.map((r) => `${r.fromId}>${r.toId}>${r.label}`));
-	const visOf = (id: string) => (plan.created.find((e) => e.id === id) ?? data.entries.find((e) => e.id === id))?.visibility ?? 'gm';
+	const liveById = new Map(data.entries.map((e) => [e.id, e]));
+	// plan.created grows while references are resolved (stubs), so it is looked up through this map
+	const newById = new Map(plan.created.map((e) => [e.id, e]));
+	const entryById = (id: string) => newById.get(id) ?? liveById.get(id);
+	const visOf = (id: string) => entryById(id)?.visibility ?? 'gm';
+	const propKey = (p: EntryProperty) => `${p.entryId}\u0000${p.fieldKey ?? ''}`;
+	const plannedProp = new Map<string, EntryProperty>();
+	for (const p of plan.properties) if (p.fieldKey && !plannedProp.has(propKey(p))) plannedProp.set(propKey(p), p);
+	const liveProp = new Map<string, EntryProperty>();
+	for (const p of data.properties) if (p.fieldKey && !liveProp.has(propKey(p))) liveProp.set(propKey(p), p);
 	for (const f of finals) {
 		const id = ridToId.get(f.rid)!;
 		const e = entryOf(f);
@@ -649,13 +664,14 @@ function planWrites(data: LedgerData, campaign: Campaign, viewer: User, dest: Im
 			const field = dest.fields.find((x) => x.key === `prop:${key}`);
 			if (field?.type !== 'reference' || !(isCreate || has.has(`prop:${key}`))) continue;
 			const target = resolve(checker.resolveRef(text, field.refKinds ?? []), 'article', f, field.label, text);
-			let p = plan.properties.find((x) => x.entryId === id && x.fieldKey === key);
+			let p = plannedProp.get(`${id}\u0000${key}`);
 			if (!p) {
-				const existing = data.properties.find((x) => x.entryId === id && x.fieldKey === key);
+				const existing = liveProp.get(`${id}\u0000${key}`);
 				if (existing) {
 					p = { ...structuredClone(existing), updatedAt: now, updatedBy: viewer.id };
 					plan.replacedPropertyIds.push(existing.id);
 					plan.properties.push(p);
+					plannedProp.set(`${id}\u0000${key}`, p);
 				}
 			}
 			if (p && target) p.value = target;
@@ -668,8 +684,8 @@ function planWrites(data: LedgerData, campaign: Campaign, viewer: User, dest: Im
 			const key = `${id}>${to}>${rel.label}`;
 			if (relKeys.has(key)) continue;
 			relKeys.add(key);
-			const fromE = plan.created.find((x) => x.id === id) ?? data.entries.find((x) => x.id === id)!;
-			const toE = plan.created.find((x) => x.id === to) ?? data.entries.find((x) => x.id === to)!;
+			const fromE = entryById(id)!;
+			const toE = entryById(to)!;
 			const fullType = type ? data.relationshipTypes.find((t) => t.id === type.id) : undefined;
 			plan.relations.push({
 				id: newId('rel'),
@@ -697,14 +713,18 @@ function planWrites(data: LedgerData, campaign: Campaign, viewer: User, dest: Im
 		...allNew()
 	].map((e) => ({ id: e.id, name: e.name, slug: e.slug }));
 	const known = new Set(targets.map((t) => t.id));
+	// one title index for every body: rebuilding it per record made large imports quadratic
+	const find = titleIndex(targets);
+	const createdById = new Map(plan.created.map((e) => [e.id, e]));
+	const updateById = new Map(plan.updates.map((u) => [u.target.id, u]));
 	for (const [id, text] of bodies) {
 		if (!text.trim()) continue;
-		const linked = text.includes('[[') ? resolveTitleLinks(md(text), targets).text : text;
+		const linked = text.includes('[[') ? resolveTitleLinks(md(text), find).text : text;
 		const docBody = docFromShorthand(linked, (x) => known.has(x));
-		const e = plan.created.find((x) => x.id === id);
+		const e = createdById.get(id);
 		if (e) e.body = docBody;
 		else {
-			const u = plan.updates.find((x) => x.target.id === id);
+			const u = updateById.get(id);
 			if (u) u.patch.body = docBody;
 		}
 	}

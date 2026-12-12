@@ -1,12 +1,13 @@
-import type { Campaign, ImportRun, ImportRunItem, LedgerData, User } from '#lib/types';
+import type { Campaign, EntryProperty, GmNote, ImportRun, ImportRunItem, LedgerData, User } from '#lib/types';
 import { audit } from '../auth/accounts';
 import { recordRevision } from '../revisions';
 import { mutate } from '../store';
 
 // Rolling back an import. Every record an import created or changed is
 // listed on its ImportRun with the entry's updatedAt right after the import
-// (the stamp) and, for changed records, the previous entry, fields and GM
-// notes. A record whose updatedAt moved on has been edited since: it is a
+// (the stamp) plus a fingerprint of its field values and GM note (extras,
+// since editing those does not move updatedAt) and, for changed records, the previous entry, fields and GM
+// notes. A record whose updatedAt moved on, or whose fields or GM note changed, has been edited since: it is a
 // conflict, kept as it is unless the user explicitly includes it. Created
 // records go to the trash (soft delete, restorable like any deleted entry);
 // changed records get their previous values back (with a revision, so the
@@ -32,22 +33,54 @@ export interface RollbackPreview {
 	done: number;
 }
 
-function stateOf(data: LedgerData, it: ImportRunItem) {
-	const e = data.entries.find((x) => x.id === it.entryId);
+/** A short fingerprint of an entry's field values and GM note (FNV-1a over their JSON). */
+export function extrasFingerprint(properties: EntryProperty[], note: GmNote | null | undefined): string {
+	const parts = properties
+		.map((p) => `${p.id}\u0000${p.fieldKey ?? ''}\u0000${JSON.stringify(p.value ?? null)}`)
+		.sort()
+		.join('\u0001');
+	const text = `${parts}\u0002${note?.text ?? ''}`;
+	let h = 0x811c9dc5;
+	for (let i = 0; i < text.length; i++) {
+		h ^= text.charCodeAt(i);
+		h = Math.imul(h, 0x01000193) >>> 0;
+	}
+	return `${properties.length}:${text.length}:${h.toString(36)}`;
+}
+
+/** Lookups for one pass over an import's items (entries, their fields and GM notes by entry id). */
+export function ledgerIndex(data: LedgerData) {
+	const entries = new Map(data.entries.map((e) => [e.id, e]));
+	const props = new Map<string, EntryProperty[]>();
+	for (const p of data.properties) {
+		const list = props.get(p.entryId);
+		if (list) list.push(p);
+		else props.set(p.entryId, [p]);
+	}
+	const notes = new Map(data.gmNotes.map((n) => [n.entryId, n]));
+	return { entries, extras: (id: string) => extrasFingerprint(props.get(id) ?? [], notes.get(id)) };
+}
+
+type LedgerIndex = ReturnType<typeof ledgerIndex>;
+
+function stateOf(ix: LedgerIndex, it: ImportRunItem) {
+	const e = ix.entries.get(it.entryId);
 	if (!e) return { e: null, edited: false, gone: true };
 	const gone = !!e.deletedAt && it.action !== 'updated' && it.action !== 'merged';
-	return { e, edited: e.updatedAt !== it.stamp, gone };
+	const edited = e.updatedAt !== it.stamp || (it.extras !== undefined && ix.extras(e.id) !== it.extras);
+	return { e, edited, gone };
 }
 
 export function rollbackPreview(data: LedgerData, run: ImportRun): RollbackPreview {
 	const users = new Map(data.users.map((u) => [u.id, u.name || u.handle]));
 	const out: RollbackPreview = { remove: 0, restore: 0, conflicts: [], relations: 0, directories: 0, done: 0 };
+	const ix = ledgerIndex(data);
 	for (const it of run.items) {
 		if (it.rolledBack) {
 			out.done++;
 			continue;
 		}
-		const st = stateOf(data, it);
+		const st = stateOf(ix, it);
 		if (st.gone) {
 			out.done++;
 			continue;
@@ -59,7 +92,8 @@ export function rollbackPreview(data: LedgerData, run: ImportRun): RollbackPrevi
 	}
 	const relIds = new Set(run.createdRelationIds);
 	out.relations = data.relations.filter((r) => relIds.has(r.id)).length;
-	out.directories = data.directories.filter((d) => run.createdDirectoryIds.includes(d.id)).length;
+	const dirIds = new Set(run.createdDirectoryIds);
+	out.directories = data.directories.filter((d) => dirIds.has(d.id)).length;
 	return out;
 }
 
@@ -78,9 +112,14 @@ export function rollbackImport(campaign: Campaign, viewer: User, runId: string, 
 		let restored = 0;
 		const keptIds = new Set<string>();
 		const removedIds = new Set<string>();
+		// built before anything changes: every item is judged against the ledger as it was
+		const ix = ledgerIndex(d);
+		const restoredIds = new Set<string>();
+		const restoredProps: EntryProperty[] = [];
+		const restoredNotes: GmNote[] = [];
 		for (const it of run.items) {
 			if (it.rolledBack) continue;
-			const st = stateOf(d, it);
+			const st = stateOf(ix, it);
 			if (st.gone || !st.e) {
 				it.rolledBack = true;
 				continue;
@@ -95,7 +134,6 @@ export function rollbackImport(campaign: Campaign, viewer: User, runId: string, 
 			if (it.action === 'created' || it.action === 'stub') {
 				e.deletedAt = now;
 				e.updatedBy = viewer.id;
-				d.bookmarks = d.bookmarks.filter((b) => b.entryId !== e.id);
 				removedIds.add(e.id);
 				removed++;
 			} else if (it.before) {
@@ -104,12 +142,18 @@ export function rollbackImport(campaign: Campaign, viewer: User, runId: string, 
 				for (const k of Object.keys(e)) if (!(k in prev)) delete (e as unknown as Record<string, unknown>)[k];
 				Object.assign(e, prev, { updatedAt: now, updatedBy: viewer.id });
 				recordRevision(d, before, e, viewer.id);
-				d.properties = [...d.properties.filter((p) => p.entryId !== e.id), ...structuredClone(it.before.properties)];
-				d.gmNotes = d.gmNotes.filter((g) => g.entryId !== e.id);
-				if (it.before.gmNote) d.gmNotes.push({ ...it.before.gmNote });
+				restoredIds.add(e.id);
+				restoredProps.push(...structuredClone(it.before.properties));
+				if (it.before.gmNote) restoredNotes.push({ ...it.before.gmNote });
 				restored++;
 			}
 			it.rolledBack = true;
+		}
+		if (removedIds.size) d.bookmarks = d.bookmarks.filter((b) => !removedIds.has(b.entryId));
+		// restored records get their previous fields and GM note back (one pass over each table)
+		if (restoredIds.size) {
+			d.properties = [...d.properties.filter((p) => !restoredIds.has(p.entryId)), ...restoredProps];
+			d.gmNotes = [...d.gmNotes.filter((g) => !restoredIds.has(g.entryId)), ...restoredNotes];
 		}
 		// relations this import made, unless they hang on a record that was kept
 		const relIds = new Set(run.createdRelationIds);

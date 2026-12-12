@@ -287,6 +287,42 @@ describe('rollback', () => {
 		expect(store.db().relations.some((x) => r.run.createdRelationIds.includes(x.id))).toBe(false);
 		expect(rollbackImport(tide(), user(GM), id, new Set())).toMatchObject({ error: expect.stringMatching(/already/) });
 	});
+
+	it('treats a field value or GM note changed since the import as an edit, though updatedAt did not move', () => {
+		const targets = store.db().entries.filter((e) => e.worldId === tide().worldId && e.kind === 'location' && !e.deletedAt).slice(0, 2).map((e) => structuredClone(e));
+		const r = run(
+			user(GM),
+			'kind:location',
+			targets.map((t) => ({ values: { name: t.name, summary: 'Imported summary' } })),
+			{ decisions: { r1: { action: 'update', targetId: targets[0].id }, r2: { action: 'update', targetId: targets[1].id } }, confirm: true }
+		).result as { run: import('#lib/types').ImportRun };
+		expect(r.run.items.every((i) => typeof i.extras === 'string')).toBe(true);
+		// after the import: a GM note on the first and a field on the second, without touching updatedAt
+		store.mutate((d) => {
+			const n = d.gmNotes.find((g) => g.entryId === targets[0].id);
+			if (n) n.text = 'Written after the import';
+			else d.gmNotes.push({ entryId: targets[0].id, text: 'Written after the import' });
+			d.properties.push({ ...structuredClone(d.properties[0]), id: 'prop-after-import', entryId: targets[1].id, fieldKey: null, value: 'later' });
+		});
+		const preview = rollbackPreview(store.db(), store.db().imports.find((x) => x.id === r.run.id)!);
+		expect(preview.conflicts.map((c) => c.entryId).sort()).toEqual(targets.map((t) => t.id).sort());
+		const res = rollbackImport(tide(), user(GM), r.run.id, new Set());
+		expect(res).toMatchObject({ kept: 2, restored: 0 });
+		expect(store.db().gmNotes.find((g) => g.entryId === targets[0].id)!.text).toBe('Written after the import');
+		expect(store.db().properties.some((p) => p.id === 'prop-after-import')).toBe(true);
+	});
+
+	it('still rolls back imports recorded before field fingerprints existed', () => {
+		const target = structuredClone(store.db().entries.find((e) => e.worldId === tide().worldId && e.kind === 'location' && !e.deletedAt)!);
+		const r = run(user(GM), 'kind:location', [{ values: { name: target.name, summary: 'Imported summary' } }], { decisions: { r1: { action: 'update', targetId: target.id } }, confirm: true }).result as {
+			run: import('#lib/types').ImportRun;
+		};
+		store.mutate((d) => {
+			for (const it of d.imports.find((x) => x.id === r.run.id)!.items) delete it.extras;
+		});
+		expect(rollbackImport(tide(), user(GM), r.run.id, new Set())).toMatchObject({ restored: 1, kept: 0 });
+		expect(store.db().entries.find((e) => e.id === target.id)!.summary).toBe(target.summary);
+	});
 });
 
 describe('presets', () => {
@@ -325,5 +361,20 @@ describe('large imports', () => {
 		expect(r.run.counts.created).toBe(5000);
 		expect(new Set(store.db().entries.filter((e) => e.name.startsWith('Bulk ')).map((e) => e.slug)).size).toBe(5000);
 		expect(ms).toBeLessThan(30_000);
+	});
+
+	it('resolves [[links]] in 10,000 bodies without slowing down per record', () => {
+		const n = 10_000;
+		const records = Array.from({ length: n }, (_, i) => ({ values: { name: `Linked ${i}`, body: `See [[Linked ${(i + 7) % n}]] and [[Nobody ${i}]].` } }));
+		const t0 = performance.now();
+		const r = run(user(GM), 'kind:article', records).result as { run: import('#lib/types').ImportRun };
+		const ms = performance.now() - t0;
+		expect(r.run.counts.created).toBe(n);
+		const byName = new Map(store.db().entries.filter((e) => e.name.startsWith('Linked ')).map((e) => [e.name, e]));
+		const body = JSON.stringify(byName.get('Linked 3')!.body);
+		expect(body).toContain(byName.get('Linked 10')!.id);
+		expect(body).toContain('[[Nobody 3]]');
+		// was about 60 s when every body rebuilt the title index
+		expect(ms).toBeLessThan(15_000);
 	});
 });

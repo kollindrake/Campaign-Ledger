@@ -34,9 +34,12 @@ export function titleIndex(targets: LinkTarget[]) {
 	};
 }
 
-/** Replace title links with id links. `unresolved` lists the titles that matched nothing. */
-export function resolveTitleLinks(markdown: string, targets: LinkTarget[]): { text: string; unresolved: string[] } {
-	const find = titleIndex(targets);
+/**
+ * Replace title links with id links. `unresolved` lists the titles that matched nothing.
+ * Many documents against the same targets (an import): pass titleIndex(targets) once instead of the list.
+ */
+export function resolveTitleLinks(markdown: string, targets: LinkTarget[] | ReturnType<typeof titleIndex>): { text: string; unresolved: string[] } {
+	const find = typeof targets === 'function' ? targets : titleIndex(targets);
 	const unresolved: string[] = [];
 	const lines = markdown.split('\n');
 	let fence: string | null = null;
