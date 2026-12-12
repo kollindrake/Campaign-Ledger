@@ -655,7 +655,11 @@
 					<p class="hint">
 						Rules apply only inside this campaign's dashboard. Every selector is scoped automatically; <code>:root</code> and <code>body</code> mean the
 						dashboard itself. Not allowed: <code>@import</code>, <code>@font-face</code>, <code>url()</code>, <code>position: fixed</code> and z-index above
-						40. Account, sign-in and admin pages never use this CSS.
+						40. Campaign Settings use this CSS too (<code>.ledger-settings</code> targets only them); sign-in and account pages never do.
+					</p>
+					<p class="hint">
+						If a published theme makes these pages hard to use, <a href="?appearance=plain">open them without the theme</a> and fix it from
+						there.
 					</p>
 					<label for="css" class="label">Custom CSS</label>
 					<CssEditor id="css" bind:value={theme.customCss} rows={14} placeholder={`.ledger-banner-title {\n  letter-spacing: 0.04em;\n}`} />

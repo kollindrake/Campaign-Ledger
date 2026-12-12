@@ -11,7 +11,7 @@
 	]);
 </script>
 
-<div class="account-page">
+<div class="account-page ledger-settings">
 	<header class="head">
 		<p class="kicker">Your account</p>
 		<h1>{data.account.name}</h1>
