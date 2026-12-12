@@ -12,7 +12,12 @@ import {
 	setArchived,
 	updateDirectory
 } from '#lib/server/directories';
+import type { DirNode } from '#lib/server/directories';
 import type { Directory } from '#lib/types';
+
+/** A directory as the manager draws it: its entries only as a count (a 10,000-entry ledger would otherwise send every page). */
+export type ManagerNode = Omit<DirNode, 'pages' | 'children'> & { pageCount: number; children: ManagerNode[] };
+const toManager = ({ pages, children, ...n }: DirNode): ManagerNode => ({ ...n, pageCount: pages.length, children: children.map(toManager) });
 
 // Campaign Settings → Directory Manager (GMs only): the knowledge base's
 // directory hierarchy. Up to six directories at the top and six inside each
@@ -31,7 +36,7 @@ export const load = ({ params, locals }) => {
 	const pages = data.entries.filter((e) => e.worldId === campaign.worldId && !e.deletedAt);
 	const { tree, loose } = directoryTreeOf(data, campaign.worldId, pages, { gm: true, includeArchived: true });
 	return {
-		tree,
+		tree: tree.map(toManager),
 		unfiled: loose.length,
 		limit: DIR_CHILD_MAX,
 		nameMax: DIR_NAME_MAX,

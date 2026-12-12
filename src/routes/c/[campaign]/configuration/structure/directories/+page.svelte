@@ -3,7 +3,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import Icon from '#lib/components/Icon.svelte';
 	import IconPicker from '#lib/components/IconPicker.svelte';
-	import type { DirNode } from '#lib/server/directories';
+	import type { ManagerNode as DirNode } from './+page.server';
 	import { tick } from 'svelte';
 
 	let { data, form } = $props();
@@ -137,7 +137,7 @@
 	};
 	const countLabel = (n: DirNode) => {
 		const kids = live(n.children).length;
-		const parts = [`${n.pages.length} ${n.pages.length === 1 ? 'entry' : 'entries'}`];
+		const parts = [`${n.pageCount} ${n.pageCount === 1 ? 'entry' : 'entries'}`];
 		if (kids) parts.push(`${kids} ${kids === 1 ? 'directory' : 'directories'}`);
 		return parts.join(' · ');
 	};
@@ -180,7 +180,7 @@
 		{@const i = sibs.findIndex((s) => s.id === n.id)}
 		{@const kidsLive = live(n.children).length}
 		{@const full = kidsLive >= limit}
-		{@const empty = !n.pages.length && !n.children.length}
+		{@const empty = !n.pageCount && !n.children.length}
 		<li class="node" class:archived={n.archived} style:--dir-color={n.color}>
 			<div
 				class="card"
