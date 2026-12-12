@@ -40,23 +40,23 @@
 	--font-lore: 'Literata', 'Iowan Old Style', Georgia, serif;
 	--font-ui: 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-	--paper: #f6f1e7;
-	--surface: #fffdf8;
-	--surface-2: #efe8da;
-	--surface-3: #e6dccb;
-	--ink: #1d1a16;
-	--ink-2: #4a433a;
-	--ink-3: #655d52;
-	--rule: #ddd2bf;
-	--rule-strong: #c4b79f;
-	--shadow: 0 1px 0 rgb(0 0 0 / 0.04), 0 6px 20px -12px rgb(60 40 10 / 0.35);
-	--focus: #0b57d0;
+	--paper: #f4efe5;
+	--surface: #fcfaf5;
+	--surface-2: #ece5d8;
+	--surface-3: #e2d8c7;
+	--ink: #27231e;
+	--ink-2: #51483e;
+	--ink-3: #6e6458;
+	--rule: #dcd1bf;
+	--rule-strong: #bcae97;
+	--shadow: 0 1px 0 rgb(44 32 17 / 0.04), 0 10px 24px -18px rgb(60 40 10 / 0.38);
+	--focus: #285f73;
 	--hidden: #8a3a2a;
-	--accent-l: #1f6a85;
+	--accent-l: #286578;
 	--tone-ally: #2e7a4c;
 	--tone-neutral: #7d7466;
 	--tone-rival: #b0382a;
-	--accent-d: #6fb7d3;
+	--accent-d: #91c2d1;
 
 	--radius: 10px;
 	--radius-sm: 6px;
@@ -128,6 +128,7 @@ body {
 	font-family: var(--font-ui);
 	font-size: 1rem;
 	line-height: 1.5;
+	min-width: 320px;
 }
 
 h1,
@@ -423,4 +424,34 @@ kbd {
 .icon-only:disabled {
 	opacity: 0.4;
 	cursor: default;
+}
+
+/* Shared control finish (from the Replit release-candidate pass). */
+a {
+	transition: color 140ms ease, text-decoration-thickness 140ms ease;
+}
+button {
+	-webkit-tap-highlight-color: transparent;
+}
+input:not([type='checkbox']):not([type='radio']):not([type='color']),
+select,
+textarea {
+	accent-color: var(--accent);
+	border-radius: var(--radius-sm);
+}
+.panel,
+.btn,
+input,
+select,
+textarea {
+	transition-property: background-color, border-color, color, box-shadow, transform;
+	transition-duration: 140ms;
+	transition-timing-function: ease;
+}
+.btn.primary:hover {
+	transform: translateY(-1px);
+}
+::selection {
+	background: var(--accent-soft);
+	color: var(--ink);
 }
