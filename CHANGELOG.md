@@ -11,6 +11,10 @@ No data version or schema migration. Measured on 3,000- and 10,000-entry test ca
 - **Sidebar**: the World tree shows the first 50 pages that are in no directory (plus the open one) and a "Show all N pages" button. **World page**: those pages are listed 24 at a time with Previous/Next.
 - **Server**: the directory tree is reused across requests until something changes, an entry page builds only its own relations, and the name-sorted entry list is kept until the next change. Entry pages at 10,000 entries went from about 60 ms to 20 ms.
 - **Directory Manager** sends each directory's entry count instead of every entry; **the entry editor** loads the list of entries for links after the page instead of with it (still sent up front when editing a timeline).
+### Changed: the campaign theme reaches Campaign Settings
+No data version or schema migration.
+- **Campaign Settings, the profile page and the sidebar's account box now wear the published theme**: colours, fonts, component styles, background image and custom CSS, the same as every other campaign page. `.ledger-settings` targets only the settings area from custom CSS.
+- **Plain view escape hatch:** `?appearance=plain` on any campaign page shows it without the theme (and keeps that while you click around), so a broken theme can still be fixed. Appearance → Advanced CSS links to it.
 
 ### Added: 404 Page Builder
 No data version or schema migration: settings are an optional `notFound` field on the campaign.
