@@ -14,6 +14,7 @@ No data version or schema migration: the icon is still `theme.banner.favicon`, n
 
 ### Changed: Theme → Banner is now Branding
 UI wording only; settings, data fields and asset references are unchanged. The Theme tab and its references elsewhere (Login Page Builder, homepage blocks, docs) say **Branding**; inside it, **Campaign banner**, **Campaign logo** and **Site icon** keep their own labels.
+
 ### Changed: faster, smaller pages on large campaigns
 No data version or schema migration. Measured on 3,000- and 10,000-entry test campaigns against main 34b479a (bench/results/tuning-f06ab8c).
 - **Pages are gzipped** for browsers that accept it (HTML, JSON, CSS, JavaScript, SVG over 1 KB). `COMPRESS_RESPONSES=false` turns it off when a proxy in front already compresses.

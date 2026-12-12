@@ -56,7 +56,7 @@ describe('Campaign Details', () => {
 	});
 });
 
-describe('cover image (Appearance → Theme → Banner)', () => {
+describe('cover image (Appearance → Theme → Branding)', () => {
 	it('saves a preset and rejects unknown ones', () => {
 		const key = Object.keys(COVER_PRESETS).find((k) => k !== camp().coverPreset)!;
 		expect(saveCover(camp().id, key)).toBeNull();

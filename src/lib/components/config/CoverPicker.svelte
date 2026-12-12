@@ -4,7 +4,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import type { SceneArt } from '#lib/types';
 
-	// The campaign's cover image, picked in Appearance → Theme → Banner (it used
+	// The campaign's cover image, picked in Appearance → Theme → Branding (it used
 	// to live in Campaign Details). The cover is campaign artwork rather than a
 	// theme setting, so it saves straight away through the theme page's ?/cover
 	// action instead of waiting for Preview or Publish.
