@@ -1,0 +1,2 @@
+clb-500-full-app 166.5MiB
+clb-500-full-db 47.64MiB / 15.71GiB

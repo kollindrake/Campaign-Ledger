@@ -1,0 +1,89 @@
+{
+  "measuredAt": "2026-12-13T05:58:43.043Z",
+  "commit": "32a62214f02abba597989fbb7802b456c7487f47",
+  "mode": "native (Node process + PostgreSQL container)",
+  "images": {
+    "db": "postgres:17.12-alpine"
+  },
+  "postgres": "postgres (PostgreSQL) 17.12",
+  "node": "v22.23.5",
+  "host": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpus": 4,
+    "ramGiB": 15.7,
+    "kernel": "6.18.44-fc-v1607",
+    "docker": "29.9.3",
+    "cgroup": "1",
+    "storageDriver": "overlayfs",
+    "dockerRootFs": "ext4"
+  },
+  "limits": {
+    "appCpus": "none",
+    "appMem": "none",
+    "dbCpus": "none",
+    "dbMem": "none"
+  },
+  "samples": {
+    "warmReads": 30,
+    "saves": 10,
+    "healthProbes": 100,
+    "creates": 5,
+    "signIns": 3
+  },
+  "fixtures": {
+    "e10000-full": {
+      "sha256": "5050577c5e62c31a1f40e577aa7241940ed2052d8d6bdb2fc454e3eabb9af91c",
+      "bytes": 193582089,
+      "entries": 10023,
+      "directories": 114,
+      "relations": 13005,
+      "revisions": 39431,
+      "auditLog": 20000
+    },
+    "e10000-short": {
+      "sha256": "ae9547e499e8260940551792fb9be166a3f93cfedc017c645d2fe79b69907bf7",
+      "bytes": 188782809,
+      "entries": 10023,
+      "directories": 114,
+      "relations": 13005,
+      "revisions": 39431,
+      "auditLog": 3
+    },
+    "e3000-full": {
+      "sha256": "82cff37ae0718ef8aa50c445ed2eac0436045e92dfb12196a2da42a7aa41f88b",
+      "bytes": 62286157,
+      "entries": 3023,
+      "directories": 114,
+      "relations": 3905,
+      "revisions": 12053,
+      "auditLog": 20000
+    },
+    "e3000-short": {
+      "sha256": "37d0b44a75304ee06a24b69dad528b9f9ab7b6c62b1aac92e57a41fb4d679aa3",
+      "bytes": 57486877,
+      "entries": 3023,
+      "directories": 114,
+      "relations": 3905,
+      "revisions": 12053,
+      "auditLog": 3
+    },
+    "e500-full": {
+      "sha256": "0b005537003a0e91cb6f9f33cbe9411d889e4a43b1333f80cfb238bff319bf1c",
+      "bytes": 15154979,
+      "entries": 523,
+      "directories": 114,
+      "relations": 655,
+      "revisions": 2202,
+      "auditLog": 20000
+    },
+    "e500-short": {
+      "sha256": "0621ddb7468a9c02621b6d9f2304b0c46f0ac2be9210d7a15333a72ec1f8c70c",
+      "bytes": 10355699,
+      "entries": 523,
+      "directories": 114,
+      "relations": 655,
+      "revisions": 2202,
+      "auditLog": 3
+    }
+  }
+}
