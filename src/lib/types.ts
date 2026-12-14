@@ -511,6 +511,8 @@ export interface Entry {
 	visibility: Visibility;
 	deletedAt?: string | null;
 	image?: Art;
+	/** an uploaded picture (file name in the campaign's uploads), shown instead of the generated art */
+	picture?: string | null;
 	tags?: string[];
 	character?: CharacterDetail;
 	calendar?: CalendarDetail;
@@ -902,6 +904,8 @@ export interface EntryRef {
 	name: string;
 	kind: EntryKind;
 	image?: Art;
+	/** uploaded picture file name (served by /c/:slug/theme-assets/:file), shown instead of image */
+	picture?: string;
 	visibility: Visibility;
 }
 

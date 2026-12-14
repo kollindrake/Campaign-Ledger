@@ -16,7 +16,8 @@
 	import MarkdownEditor from '#lib/components/markdown/MarkdownEditor.svelte';
 	import { KINDS } from '#lib/nav';
 	import { formatDate } from '#lib/time';
-	import { beforeNavigate, replaceState } from '$app/navigation';
+	import { beforeNavigate, invalidateAll, replaceState } from '$app/navigation';
+	import { uploadImage } from '#lib/components/builder/upload';
 	import { tick } from 'svelte';
 	import type { PickEntry } from '#lib/components/properties/types';
 
@@ -24,7 +25,31 @@
 	const e = $derived(data.entry);
 	const kind = $derived(KINDS[e.ref.kind]);
 	const big = $derived(e.ref.kind === 'character' || e.ref.kind === 'location');
-	const isPortrait = $derived(e.ref.image?.type === 'portrait');
+	// An uploaded picture replaces the generated art: a wide banner for places, a portrait for everything else.
+	const hasPicture = $derived(!!e.ref.picture);
+	const isPortrait = $derived(hasPicture ? e.ref.kind !== 'location' : e.ref.image?.type === 'portrait');
+	const heroClass = $derived(isPortrait ? 'hero-portrait' : hasPicture || big ? 'hero-scene' : 'hero-emblem');
+
+	// ----- the entry's picture (GMs) -----
+	let pictureInput = $state<HTMLInputElement>();
+	let picturePending = $state(false);
+	let pictureStatus = $state('');
+	async function pickPicture(ev: Event) {
+		const input = ev.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		input.value = '';
+		if (!file) return;
+		picturePending = true;
+		pictureStatus = 'Uploading picture…';
+		const r = await uploadImage(file, '?/picture');
+		picturePending = false;
+		if ('error' in r) {
+			pictureStatus = r.error;
+			return;
+		}
+		await invalidateAll();
+		pictureStatus = 'Picture saved.';
+	}
 	let status = $state('');
 	let pending = $state(false);
 
@@ -137,8 +162,8 @@
 
 <article class="entry" class:big class:portrait={isPortrait} onpointerdown={e.isGm ? needPicks : undefined} onfocusin={e.isGm ? needPicks : undefined}>
 	<header class="head">
-		{#if e.ref.image}
-			<Art art={e.ref.image} label={isPortrait ? `Portrait of ${e.ref.name}` : ''} class="hero {isPortrait ? 'hero-portrait' : big ? 'hero-scene' : 'hero-emblem'}" />
+		{#if e.ref.image || e.ref.picture}
+			<Art art={e.ref.image} picture={e.ref.picture} label={hasPicture ? `Picture of ${e.ref.name}` : isPortrait ? `Portrait of ${e.ref.name}` : ''} class="hero {heroClass}" />
 		{/if}
 		<div class="head-text">
 			<p class="kicker">
@@ -171,12 +196,36 @@
 						<button type="button" aria-pressed={!writing} onclick={() => stopWriting()}>Read</button>
 						<button type="button" aria-pressed={writing} onclick={startWriting}><Icon name="pencil" size="sm" /> Edit</button>
 					</div>
+					<span class="picture-tools">
+						<button type="button" class="details-link linkish" disabled={picturePending} onclick={() => pictureInput?.click()}>
+							<Icon name="image" size="sm" />
+							{e.ref.picture ? 'Change picture' : 'Add picture'}
+						</button>
+						<input bind:this={pictureInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onchange={pickPicture} aria-label="Picture for {e.ref.name}" />
+						{#if e.ref.picture}
+							<form
+								method="POST"
+								action="?/picture"
+								use:enhance={() => {
+									picturePending = true;
+									return async ({ result, update }) => {
+										await update({ reset: false });
+										picturePending = false;
+										pictureStatus = result.type === 'success' ? 'Picture removed.' : 'Could not remove the picture. Try again.';
+									};
+								}}
+							>
+								<button class="details-link linkish" name="remove" value="1" disabled={picturePending}>Remove picture</button>
+							</form>
+						{/if}
+					</span>
 					<a class="details-link" href="/c/{data.campaign.slug}/e/{e.ref.id}/edit">Name, summary and settings</a>
 					<a class="details-link" href="/c/{data.campaign.slug}/e/{e.ref.id}/history">History</a>
 				{/if}
 				<span class="edited">Edited {e.updatedLabel}{e.editor ? ` by ${e.editor}` : ''}</span>
 			</div>
 			{#if notice && !status}<p class="status" role="status">{notice}</p>{/if}
+			{#if pictureStatus}<p class="status" role="status">{pictureStatus}</p>{/if}
 			<p class="status" role="status">{status || (form?.bookmarked !== undefined && !status ? (form.bookmarked ? 'Bookmarked.' : 'Bookmark removed.') : '')}</p>
 		</div>
 	</header>
@@ -578,6 +627,25 @@
 	}
 	.details-link {
 		font-size: 0.875rem;
+	}
+	.picture-tools {
+		display: inline-flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.75rem;
+	}
+	.picture-tools form {
+		display: contents;
+	}
+	.picture-tools .linkish {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
+		font-size: 0.875rem;
+	}
+	.picture-tools .linkish:disabled {
+		opacity: 0.6;
+		cursor: progress;
 	}
 	.text-editor {
 		display: flex;

@@ -4,6 +4,7 @@ import { campaignContext } from '#lib/server/context';
 import { folderOptions } from '#lib/server/directory';
 import { createEntry, entryFormOptions, isGm, readEntryForm } from '#lib/server/entries';
 import { applyKitToEntries } from '#lib/server/properties';
+import { saveBannerUpload } from '#lib/server/themes';
 import type { EntryKind } from '#lib/types';
 
 export const load = ({ params, locals, url }) => {
@@ -24,7 +25,7 @@ export const load = ({ params, locals, url }) => {
 };
 
 export const actions = {
-	default: async ({ params, locals, request }) => {
+	create: async ({ params, locals, request }) => {
 		const { data, campaign, viewer } = campaignContext(params.campaign, locals.viewer);
 		if (!isGm(campaign, viewer)) return fail(404);
 		const form = await request.formData();
@@ -34,5 +35,15 @@ export const actions = {
 		const kitId = String(form.get('kitId') ?? '');
 		if (kitId) applyKitToEntries(data, campaign, viewer, kitId, [entry.id], false);
 		redirect(303, `/c/${campaign.slug}/e/${entry.id}?created=1`);
+	},
+	/** An image for the new entry's text, stored with the campaign's other uploads. */
+	upload: async ({ params, locals, request }) => {
+		const { campaign, viewer } = campaignContext(params.campaign, locals.viewer);
+		if (!isGm(campaign, viewer)) return fail(404, { message: 'Not found.' });
+		const file = (await request.formData()).get('file');
+		if (!(file instanceof File)) return fail(400, { message: 'Choose an image file.' });
+		const saved = saveBannerUpload(campaign.id, Buffer.from(await file.arrayBuffer()), 8 * 1024 * 1024);
+		if ('error' in saved) return fail(400, { message: saved.error });
+		return { file: saved.file };
 	}
 };

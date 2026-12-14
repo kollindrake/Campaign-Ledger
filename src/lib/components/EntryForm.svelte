@@ -89,7 +89,7 @@
 
 <form
 	method="POST"
-	action={creating ? undefined : '?/save'}
+	action={creating ? '?/create' : '?/save'}
 	class="ledger-form entry-form"
 	bind:this={formEl}
 	use:enhance={() => {
