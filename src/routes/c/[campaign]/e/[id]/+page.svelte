@@ -215,7 +215,7 @@
 									};
 								}}
 							>
-								<button class="details-link linkish" name="remove" value="1" disabled={picturePending}>Remove picture</button>
+								<button class="details-link linkish" name="clear" value="1" disabled={picturePending}>Remove picture</button>
 							</form>
 						{/if}
 					</span>

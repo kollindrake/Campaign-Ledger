@@ -4,6 +4,12 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Added: pictures and images on character, place and every other entry
+No data version or schema migration (`Entry.picture` is optional).
+- **Entry pictures:** GMs upload a picture for any entry from its page (Add picture, Change picture, Remove picture). It replaces the generated portrait or scene in the header (wide banner for places) and shows in link thumbnails, cards, search and the relations web.
+- **Images in the text:** besides the Image button, GMs can paste or drop image files (several at once) into the Markdown editor; the New entry form can upload images too.
+- **Private images:** players only load images of entries they can read; images in GM-only entries or inside GM secrets are a 404 for them. Settings images (theme, banner, homepage, login, 404) are unchanged.
+
 ### Changed: `host:restart` stops every running copy first
 No data version or schema migration.
 - **`npm run host:restart` (and `host:stop`) find every running copy of the app** for this folder, not just the one in `.ledger/run/app.pid`: a leftover supervisor, a bare `node scripts/start.js` / `build/index.js`, a `start --background` still installing or building, and any program of yours listening on the app's port. They get TERM, then KILL after 30 seconds. `host:restart` leaves PostgreSQL running and then starts the app the same way `host:start` does.
