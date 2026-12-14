@@ -348,6 +348,15 @@ export function registerAllIcons(all: Record<string, unknown>) {
 }
 export const hasAllIcons = () => full !== null;
 
+/**
+ * Make a few more icons drawable without the full set, by Lucide id. A module
+ * whose icons only its own pages need (the map pin icons) registers them here
+ * instead of adding them to ICONS, which every page carries.
+ */
+export function registerIcons(icons: Record<string, IconNode>) {
+	for (const [id, node] of Object.entries(icons)) extra.set(id, node);
+}
+
 /** The icon data for a name, or null when it is not bundled and the full set has not loaded yet. */
 export function iconNode(name: string | null | undefined): IconNode | null {
 	const id = canonicalIcon(name);
