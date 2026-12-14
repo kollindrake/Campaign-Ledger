@@ -4,6 +4,11 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Changed: `host:restart` stops every running copy first
+No data version or schema migration.
+- **`npm run host:restart` (and `host:stop`) find every running copy of the app** for this folder, not just the one in `.ledger/run/app.pid`: a leftover supervisor, a bare `node scripts/start.js` / `build/index.js`, a `start --background` still installing or building, and any program of yours listening on the app's port. They get TERM, then KILL after 30 seconds. `host:restart` leaves PostgreSQL running and then starts the app the same way `host:start` does.
+- **A port the script can't free** (another user's program, or a Windows program on WSL) stops the restart with a message saying how to find it, instead of a failed start.
+
 ### Changed: Replit interface work (without the hex map editor)
 No data version or schema migration.
 - **Dashboard preview** beside Campaign Details, Dashboard and Navigation: a local draft with the list of unsaved changes, Draft/Saved views and Reset changes. The cover shows as it is (cover and accent are set in Appearance → Theme).
