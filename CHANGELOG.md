@@ -72,6 +72,10 @@ No data version or schema migration. Sign-in behaviour is unchanged.
 No data version or schema migration: the stored ###username### seeds from data version 16 now draw identicons.
 - **Every generated avatar is now a DiceBear "Identicon"** (CC0) with Kollin's options (ten dark solid backgrounds, ten muted solid row colours), set in `src/lib/server/identicon-avatar.ts` (`IDENTICON_OPTIONS`; bump `IDENTICON_STYLE_VERSION` when it changes). `robot-avatar.ts` is gone.
 - **Generate new profile picture** and uploaded pictures work as before.
+### Changed: `host:restart` stops every running copy first
+No data version or schema migration.
+- **`npm run host:restart` (and `host:stop`) find every running copy of the app** for this folder, not just the one in `.ledger/run/app.pid`: a leftover supervisor, a bare `node scripts/start.js` / `build/index.js`, a `start --background` still installing or building, and any program of yours listening on the app's port. They get TERM, then KILL after 30 seconds. `host:restart` leaves PostgreSQL running and then starts the app the same way `host:start` does.
+- **A port the script can't free** (another user's program, or a Windows program on WSL) stops the restart with a message saying how to find it, instead of a failed start.
 
 ### Changed: robot avatars replace the planets (data version 16)
 Data version 16, no schema migration (the seed lives on the user doc).

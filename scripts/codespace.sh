@@ -7,8 +7,10 @@
 # See DEPLOYMENT.md.
 #
 #   bash scripts/codespace.sh start      database, install/build if needed, app
-#   bash scripts/codespace.sh stop       app, then database
-#   bash scripts/codespace.sh restart    stop + start (rebuilds after a git pull)
+#   bash scripts/codespace.sh stop       every copy of the app, then database
+#   bash scripts/codespace.sh restart    stops every running copy of the app
+#                                        (and anything on its port), keeps the
+#                                        database running, then start
 #   bash scripts/codespace.sh status     what runs, the address, the setup code
 #   bash scripts/codespace.sh logs       follow the app's log
 #   bash scripts/codespace.sh share      make port 3000 public (players need no GitHub sign-in)
@@ -239,6 +241,99 @@ app_stop() {
 	rm -f "$APP_PID"
 }
 
+# ---- stopping every running copy (restart, stop) ----
+# The pid file only knows the copy this script started last. After a crash,
+# a closed WSL window or a second `start`, other copies can be left over: a
+# supervisor, a bare `node scripts/start.js`, a `start --background` still
+# building, or something else holding the app's port. app_stop_all finds and
+# stops all of them. PostgreSQL is never touched here (db_stop does that).
+
+# Pids listening on TCP port $1 (only processes this user may see).
+port_pids() {
+	{
+		if command -v ss >/dev/null 2>&1; then
+			ss -Hltnp "sport = :$1" 2>/dev/null | grep -o 'pid=[0-9]*' | cut -d= -f2
+		elif command -v lsof >/dev/null 2>&1; then
+			lsof -t -nP -iTCP:"$1" -sTCP:LISTEN 2>/dev/null
+		elif command -v fuser >/dev/null 2>&1; then
+			fuser -n tcp "$1" 2>/dev/null | tr -s ' \t' '\n'
+		fi
+	} | grep -E '^[0-9]+$' | sort -un || true
+}
+
+# True while something accepts connections on the app's port.
+port_busy() { timeout 2 bash -c "exec 3<>/dev/tcp/127.0.0.1/$APP_PORT" 2>/dev/null; }
+
+# $1 and every process below it.
+descendants() {
+	local child
+	echo "$1"
+	for child in $(ps -o pid= --ppid "$1" 2>/dev/null); do descendants "$child"; done
+}
+
+# This script and the processes that started it (npm, the shell): never stopped.
+self_chain() {
+	local p=$$
+	while [ -n "$p" ] && [ "$p" -gt 1 ]; do
+		echo "$p"
+		p="$(ps -o ppid= -p "$p" 2>/dev/null | tr -d ' ')"
+	done
+}
+
+# Every running copy of the app for this folder, plus whatever holds its port.
+ledger_pids() {
+	local pid cwd args
+	app_pid || true
+	for pid in $(pgrep -u "$(id -u)" -f 'codespace\.sh (start|_supervise)|node (scripts/start\.js|build/index\.js)' 2>/dev/null); do
+		cwd="$(readlink "/proc/$pid/cwd" 2>/dev/null || true)"
+		args="$(tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null || true)"
+		if [ "$cwd" = "$ROOT" ] || [[ "$args" == *"$ROOT/"* ]]; then echo "$pid"; fi
+	done
+	port_pids "$APP_PORT"
+}
+
+app_stop_all() {
+	local self root pid targets="" i alive=""
+	self=" $(self_chain | tr '\n' ' ') "
+	for root in $(ledger_pids | sort -un); do
+		# A match among the processes that started this script (a shell whose
+		# command line mentions the app) is never stopped, nor anything under it.
+		[[ "$self" == *" $root "* ]] && continue
+		for pid in $(descendants "$root"); do
+			[[ "$self" == *" $pid "* ]] && continue
+			[ "$(cat "/proc/$pid/comm" 2>/dev/null)" = postgres ] && continue
+			[[ " $targets " == *" $pid "* ]] || targets="$targets $pid"
+		done
+	done
+	if [ -n "${targets// /}" ]; then
+		say "Stopping every running copy of the app (pids:$targets)"
+		# shellcheck disable=SC2086
+		kill -TERM $targets 2>/dev/null || true
+		for i in $(seq 1 30); do
+			alive=""
+			for pid in $targets; do kill -0 "$pid" 2>/dev/null && alive="$alive $pid"; done
+			[ -z "$alive" ] && break
+			sleep 1
+		done
+		if [ -n "$alive" ]; then
+			say "Forcing the rest to stop (pids:$alive)"
+			# shellcheck disable=SC2086
+			kill -KILL $alive 2>/dev/null || true
+		fi
+	fi
+	rm -f "$APP_PID"
+	for i in $(seq 1 10); do port_busy || return 0; sleep 1; done
+	{
+		say "Port $APP_PORT is still in use by a program this script can't stop:"
+		if command -v ss >/dev/null 2>&1; then ss -ltnp "sport = :$APP_PORT" 2>/dev/null || true
+		elif command -v lsof >/dev/null 2>&1; then lsof -nP -iTCP:"$APP_PORT" -sTCP:LISTEN 2>/dev/null || true; fi
+		say "If it belongs to another user, stop it with sudo (sudo fuser -k $APP_PORT/tcp)."
+		say "On WSL it can be a Windows program: in PowerShell, netstat -ano | findstr :$APP_PORT shows its PID."
+		say "Or start the app on another port: PORT=3001 in .ledger/settings.env."
+	} >&2
+	die "Could not free port $APP_PORT."
+}
+
 setup_code() { grep -o 'setup code: *[^ ]*' "$LOGS/app.log" 2>/dev/null | tail -n 1 | awk '{print $NF}'; }
 
 status() {
@@ -349,9 +444,9 @@ start)
 		start
 	fi
 	;;
-stop) app_stop; db_stop ;;
+stop) app_stop_all; db_stop ;;
 _supervise) cd "$ROOT" && supervise ;;
-restart) app_stop; start ;;
+restart) app_stop_all; start ;;
 status) status ;;
 logs) exec tail -n 100 -F "$LOGS/app.log" ;;
 share) share ;;
