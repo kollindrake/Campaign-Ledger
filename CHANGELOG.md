@@ -4,6 +4,11 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Added: more Lucide icons for map pins
+No data version or schema migration.
+- **Map markers and marker categories can use 83 icons** (was 26), including **Building complex** and **Bridge**, plus church, shop, warehouse, lighthouse, grave, wall, signpost, route, trail, ship, sailboat, forest, palm, farmland, spring, fishery, tavern, inn, market, mine, smithy, battle, haunting, magic and more. The pickers group them under Settlements & buildings, Roads & travel, Nature, Inns & trade and Danger & mystery, with a name on hover.
+- Existing markers and categories keep their icons. The new icons ship only with map pages (`src/lib/map/icons.ts`), not every page.
+
 ### Removed: Campaign Ledger signature at the foot of every page
 No data version or schema migration.
 - **The book and "Campaign Ledger" wordmark footer is gone** from every page (sign-in, setup, invitations, campaign pages, 404 and error pages). Pages get back their usual bottom padding. Its artwork, component, docs/branding.md and `scripts/verify-site-branding.mjs` are removed. The small "Campaign Ledger" label above the campaign name on the sign-in card is removed too. The app's name in page titles, campaign logos and site icons are unchanged.
