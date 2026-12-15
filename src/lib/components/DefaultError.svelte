@@ -1,14 +1,13 @@
 <script lang="ts">
 	// The app's own error page (unknown addresses outside a campaign, unknown
 	// campaigns, and errors other than 404).
-	import SiteBranding from './SiteBranding.svelte';
 	import { APP_NAME } from '#lib/branding';
 	let { status, message }: { status: number; message: string | undefined } = $props();
 </script>
 
 <svelte:head><title>{status} · {APP_NAME}</title></svelte:head>
 
-<!-- a column as tall as the window: the card centred, the signature at its foot -->
+<!-- a column as tall as the window, the card centred -->
 <div class="err-page">
 	<main class="err-shell">
 		<div class="err panel">
@@ -27,7 +26,6 @@
 			</div>
 		</div>
 	</main>
-	<SiteBranding />
 </div>
 
 <style>
