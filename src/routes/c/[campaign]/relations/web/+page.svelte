@@ -169,7 +169,7 @@
 				<button class="close" onclick={() => (selected = null)} aria-label="Close preview"><Icon name="x" size="md" /></button>
 				{#if selNode}
 					<header class="p-head">
-						<Art art={selNode.image} crop="face" class="p-art" fallback={selNode.name} />
+						<Art art={selNode.image} picture={selNode.picture} crop="face" class="p-art" fallback={selNode.name} />
 						<div>
 							<p class="kicker">{KINDS[selNode.kind].singular} {#if selNode.gmOnly}<span class="chip gm">GM only</span>{/if}</p>
 							<h2>{selNode.name}</h2>

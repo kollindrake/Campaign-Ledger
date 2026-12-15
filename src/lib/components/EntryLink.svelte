@@ -20,7 +20,7 @@
 	);
 </script>
 
-<span class="entry-link {cls}" class:with-thumb={thumb}><a {href} class="el-a">{#if thumb}<Art art={ref.image} crop="face" class="thumb thumb-{thumbSize}" fallback={ref.name} />{/if}<span class="name">{label ?? ref.name}</span></a>{#if showGm && ref.visibility === 'gm'}<span class="chip gm" title="Only the GM can see this entry">GM only</span>{/if}</span>
+<span class="entry-link {cls}" class:with-thumb={thumb}><a {href} class="el-a">{#if thumb}<Art art={ref.image} picture={ref.picture} crop="face" class="thumb thumb-{thumbSize}" fallback={ref.name} />{/if}<span class="name">{label ?? ref.name}</span></a>{#if showGm && ref.visibility === 'gm'}<span class="chip gm" title="Only the GM can see this entry">GM only</span>{/if}</span>
 
 <style>
 	.entry-link.with-thumb {

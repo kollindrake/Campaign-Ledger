@@ -4,6 +4,20 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Added: featured entry images (Entry image section, infobox layouts)
+No data version or schema migration (`Entry.figure` is optional; entries without it use the defaults).
+- **Entry image section** on every entry's edit page (all kinds): upload an image or pick one already uploaded to the campaign, preview it before saving, replace or remove it, and add alt text, a caption, the artist and a source link.
+- **Placement:** Left or Right (the picture beside the summary, the entry's details and its pinned properties, like a wiki infobox), Center, Full width, or Hidden (kept for cards, search and links but not shown on the page). Characters and other kinds default to Left, places to Full width. Phones stack the picture above the details.
+- **Display settings:** size, shape (original, square, portrait, landscape), contain or cover, which part stays in view, border and shadow, corners (theme, square, extra round), caption and artist visibility. Everything uses the campaign theme's colours, fonts, borders and radius. Clicking the picture opens a larger view.
+- **Sized copies:** `/c/:slug/theme-assets/:file?w=<width>` serves a WebP copy (made once, kept in `uploads/<campaign>/thumbs/`, so backups include it); thumbnails in links, lists, cards, search and the relations web load small copies with a 2x copy for sharp screens. Originals and transparency are kept. Entry pictures are uploaded as is (up to 15 MB) and checked on the server to really decode.
+- `scripts/verify-entry-figures.mjs`: 34 end-to-end checks with desktop, tablet and phone screenshots.
+
+### Added: pictures and images on character, place and every other entry
+No data version or schema migration (`Entry.picture` is optional).
+- **Entry pictures:** GMs upload a picture for any entry from its page (Add picture, Change picture, Remove picture). It replaces the generated portrait or scene in the header (wide banner for places) and shows in link thumbnails, cards, search and the relations web.
+- **Images in the text:** besides the Image button, GMs can paste or drop image files (several at once) into the Markdown editor; the New entry form can upload images too.
+- **Private images:** players only load images of entries they can read; images in GM-only entries or inside GM secrets are a 404 for them. Settings images (theme, banner, homepage, login, 404) are unchanged.
+
 ### Removed: Campaign Ledger signature at the foot of every page
 No data version or schema migration.
 - **The book and "Campaign Ledger" wordmark footer is gone** from every page (sign-in, setup, invitations, campaign pages, 404 and error pages). Pages get back their usual bottom padding. Its artwork, component, docs/branding.md and `scripts/verify-site-branding.mjs` are removed. The small "Campaign Ledger" label above the campaign name on the sign-in card is removed too. The app's name in page titles, campaign logos and site icons are unchanged.

@@ -1,3 +1,4 @@
+import { normalizeFigure } from '#lib/entry-figure';
 import { avatarFor, type AvatarRef } from './avatars';
 import { bodyText } from './world-search';
 import { dateFor, relativeDays } from '#lib/calendar';
@@ -14,7 +15,9 @@ import { timelineBacklinkIds } from './timelines';
 // viewer and goes through canView, so nothing hidden leaves the server.
 
 export function toRef(e: Entry): EntryRef {
-	return { id: e.id, slug: e.slug, name: e.name, kind: e.kind, image: e.image, visibility: e.visibility };
+	const ref: EntryRef = { id: e.id, slug: e.slug, name: e.name, kind: e.kind, image: e.image, visibility: e.visibility };
+	if (e.picture) ref.picture = e.picture;
+	return ref;
 }
 
 /**
@@ -283,6 +286,8 @@ export function entryDetail(data: LedgerData, viewer: User, campaign: Campaign, 
 
 	return {
 		ref: toRef(entry),
+		/** the picture's description and display settings (null without a picture) */
+		figure: entry.picture ? normalizeFigure(entry.figure, entry.kind) : null,
 		summary: entry.summary,
 		body: renderDoc(data, viewer, campaign, entry.body),
 		facts,
