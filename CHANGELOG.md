@@ -6,7 +6,7 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ### Removed: Campaign Ledger signature at the foot of every page
 No data version or schema migration.
-- **The book and "Campaign Ledger" wordmark footer is gone** from every page (sign-in, setup, invitations, campaign pages, 404 and error pages). Pages get back their usual bottom padding. Its artwork, component, docs/branding.md and `scripts/verify-site-branding.mjs` are removed. The app's name in page titles and on the sign-in card, campaign logos and site icons are unchanged.
+- **The book and "Campaign Ledger" wordmark footer is gone** from every page (sign-in, setup, invitations, campaign pages, 404 and error pages). Pages get back their usual bottom padding. Its artwork, component, docs/branding.md and `scripts/verify-site-branding.mjs` are removed. The small "Campaign Ledger" label above the campaign name on the sign-in card is removed too. The app's name in page titles, campaign logos and site icons are unchanged.
 
 ### Changed: `host:restart` stops every running copy first
 No data version or schema migration.
