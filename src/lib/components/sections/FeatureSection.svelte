@@ -14,7 +14,7 @@
 <section class="feature panel ledger-card" aria-labelledby="{id}-h">
 	{#if feature}
 		<a class="image-link" {href} tabindex="-1" aria-hidden="true">
-			<Art art={feature.ref.image} picture={feature.ref.picture} class="feature-art" />
+			<Art art={feature.ref.image} picture={feature.ref.picture} width={720} class="feature-art" />
 		</a>
 		<div class="content">
 			<p class="kicker">{title}</p>

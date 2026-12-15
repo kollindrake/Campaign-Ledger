@@ -2,26 +2,36 @@ import { error } from '@sveltejs/kit';
 import { campaignContext } from '#lib/server/context';
 import { canLoadUpload } from '#lib/server/entry-images';
 import { readBannerUpload } from '#lib/server/themes';
+import { allowedWidth, thumbnail } from '#lib/server/thumbnails';
 
 // Uploaded images, served only to members of the campaign. World-level pages
 // are shared by every campaign of the world, so an image uploaded to one of
 // them in another campaign is looked up there too (file names are content
 // hashes, so they never clash). An image only entries use goes only to
 // members who can read one of those entries (see #lib/server/entry-images).
-export const GET = ({ params, locals }) => {
+// ?w=<width> asks for a smaller WebP copy (see #lib/server/thumbnails); the
+// original is served when no smaller copy is worth making.
+export const GET = async ({ params, locals, url }) => {
 	const { data, campaign, viewer } = campaignContext(params.campaign, locals.viewer);
 	if (!canLoadUpload(data, viewer, campaign, params.file)) error(404, 'Not found');
-	const file =
-		readBannerUpload(campaign.id, params.file) ??
-		data.campaigns
-			.filter((c) => c.worldId === campaign.worldId && c.id !== campaign.id)
-			.map((c) => readBannerUpload(c.id, params.file))
-			.find((f) => f !== null) ??
-		null;
+	let owner = campaign.id;
+	let file = readBannerUpload(campaign.id, params.file);
+	if (!file) {
+		for (const c of data.campaigns) {
+			if (c.worldId !== campaign.worldId || c.id === campaign.id) continue;
+			file = readBannerUpload(c.id, params.file);
+			if (file) {
+				owner = c.id;
+				break;
+			}
+		}
+	}
 	if (!file) error(404, 'Not found');
-	return new Response(new Uint8Array(file.bytes), {
+	const width = allowedWidth(url.searchParams.get('w'));
+	const small = width && file.type !== 'image/x-icon' ? await thumbnail(owner, params.file, file.bytes, width) : null;
+	return new Response(new Uint8Array(small ?? file.bytes), {
 		headers: {
-			'content-type': file.type,
+			'content-type': small ? 'image/webp' : file.type,
 			'x-content-type-options': 'nosniff',
 			'content-security-policy': "default-src 'none'",
 			// file names are content hashes, so they never change

@@ -4,6 +4,14 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Added: featured entry images (Entry image section, infobox layouts)
+No data version or schema migration (`Entry.figure` is optional; entries without it use the defaults).
+- **Entry image section** on every entry's edit page (all kinds): upload an image or pick one already uploaded to the campaign, preview it before saving, replace or remove it, and add alt text, a caption, the artist and a source link.
+- **Placement:** Left or Right (the picture beside the summary, the entry's details and its pinned properties, like a wiki infobox), Center, Full width, or Hidden (kept for cards, search and links but not shown on the page). Characters and other kinds default to Left, places to Full width. Phones stack the picture above the details.
+- **Display settings:** size, shape (original, square, portrait, landscape), contain or cover, which part stays in view, border and shadow, corners (theme, square, extra round), caption and artist visibility. Everything uses the campaign theme's colours, fonts, borders and radius. Clicking the picture opens a larger view.
+- **Sized copies:** `/c/:slug/theme-assets/:file?w=<width>` serves a WebP copy (made once, kept in `uploads/<campaign>/thumbs/`, so backups include it); thumbnails in links, lists, cards, search and the relations web load small copies with a 2x copy for sharp screens. Originals and transparency are kept. Entry pictures are uploaded as is (up to 15 MB) and checked on the server to really decode.
+- `scripts/verify-entry-figures.mjs`: 34 end-to-end checks with desktop, tablet and phone screenshots.
+
 ### Added: pictures and images on character, place and every other entry
 No data version or schema migration (`Entry.picture` is optional).
 - **Entry pictures:** GMs upload a picture for any entry from its page (Add picture, Change picture, Remove picture). It replaces the generated portrait or scene in the header (wide banner for places) and shows in link thumbnails, cards, search and the relations web.

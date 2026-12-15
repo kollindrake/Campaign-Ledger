@@ -15,6 +15,7 @@ import { timeAgo } from '#lib/time';
 import { toMarkdown } from '#lib/richtext';
 import { saveEntryText, setEntryPicture } from '#lib/server/entries';
 import { saveBannerUpload } from '#lib/server/themes';
+import { savePicture } from '#lib/server/thumbnails';
 import { servedCampaign } from '#lib/server/instance';
 import { canSeeFolder, folderTrail, OWN_GROUP_KINDS } from '#lib/server/directory';
 
@@ -172,7 +173,8 @@ export const actions = {
 		if (form.get('clear') === null) {
 			const file = form.get('file');
 			if (!(file instanceof File)) return fail(400, { message: 'Choose an image file.' });
-			const saved = saveBannerUpload(campaign.id, Buffer.from(await file.arrayBuffer()), 8 * 1024 * 1024);
+			const bytes = Buffer.from(await file.arrayBuffer());
+			const saved = await savePicture(campaign.id, bytes);
 			if ('error' in saved) return fail(400, { message: saved.error });
 			picture = saved.file;
 		}

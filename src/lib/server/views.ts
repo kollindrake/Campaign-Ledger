@@ -1,3 +1,4 @@
+import { normalizeFigure } from '#lib/entry-figure';
 import { avatarFor, type AvatarRef } from './avatars';
 import { bodyText } from './world-search';
 import { dateFor, relativeDays } from '#lib/calendar';
@@ -285,6 +286,8 @@ export function entryDetail(data: LedgerData, viewer: User, campaign: Campaign, 
 
 	return {
 		ref: toRef(entry),
+		/** the picture's description and display settings (null without a picture) */
+		figure: entry.picture ? normalizeFigure(entry.figure, entry.kind) : null,
 		summary: entry.summary,
 		body: renderDoc(data, viewer, campaign, entry.body),
 		facts,

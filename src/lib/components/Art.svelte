@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { artSvg } from '#lib/art';
+	import { sizedSources } from '#lib/entry-figure';
 	import type { Art } from '#lib/types';
 
 	let {
@@ -9,7 +10,8 @@
 		crop = 'full',
 		class: cls = '',
 		fallback = '',
-		picture = undefined
+		picture = undefined,
+		width = undefined
 	}: {
 		art?: Art;
 		label?: string;
@@ -18,10 +20,13 @@
 		fallback?: string;
 		/** an uploaded picture (file name in the campaign's uploads); shown instead of the art */
 		picture?: string | null;
+		/** about how wide the picture is shown, in CSS pixels: a WebP copy that size (and one twice it for sharp screens) loads instead of the original */
+		width?: number;
 	} = $props();
 
 	// Uploads are served per campaign; outside a campaign page the art is shown.
-	const src = $derived(picture && page.params.campaign ? `/c/${page.params.campaign}/theme-assets/${picture}` : '');
+	const sources = $derived(picture && page.params.campaign ? sizedSources(page.params.campaign, picture, width ?? (crop === 'face' ? 64 : 400)) : null);
+	const src = $derived(sources?.src ?? '');
 	let broken = $state<string | null>(null);
 	const svg = $derived(art ? artSvg(art, label, crop) : '');
 	const initials = $derived(
@@ -35,7 +40,7 @@
 </script>
 
 {#if src && broken !== src}
-	<span class="art art-picture crop-{crop} {cls}"><img {src} alt={label} loading="lazy" decoding="async" onerror={() => (broken = src)} /></span>
+	<span class="art art-picture crop-{crop} {cls}"><img {src} srcset={sources?.srcset || undefined} alt={label} loading="lazy" decoding="async" onerror={() => (broken = src)} /></span>
 {:else if art}
 	<span class="art {cls}">{@html svg}</span>
 {:else}

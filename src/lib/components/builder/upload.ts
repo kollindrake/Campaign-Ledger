@@ -29,9 +29,10 @@ async function shrink(file: File): Promise<Blob> {
 }
 
 /** Upload one image through a page's ?/upload action. Returns the stored file name or an error message. */
-export async function uploadImage(file: File, action = '?/upload', field = 'file'): Promise<{ file: string } | { error: string }> {
+export async function uploadImage(file: File, action = '?/upload', field = 'file', opts: { keepOriginal?: boolean } = {}): Promise<{ file: string } | { error: string }> {
 	const body = new FormData();
-	const blob = await shrink(file);
+	// keepOriginal: send the file as it is (entry pictures keep their original; the server makes smaller copies)
+	const blob = opts.keepOriginal ? file : await shrink(file);
 	body.set(field, blob instanceof File ? blob : new File([blob], file.name.replace(/\.\w+$/, '.webp'), { type: blob.type }));
 	const res = await fetch(action, { method: 'POST', body, headers: { 'x-sveltekit-action': 'true' } });
 	const result = deserialize(await res.text());

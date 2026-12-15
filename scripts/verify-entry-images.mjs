@@ -73,8 +73,8 @@ await open(gm, `${c}/e/nt-wren`);
 await check('a character offers “Add picture” to the GM', async () => (await gm.locator('button:has-text("Add picture")').count()) === 1);
 await gm.setInputFiles('input[aria-label="Picture for Wren Achterberg"]', img('portrait.jpg'));
 await gm.waitForSelector('text=Picture saved.');
-await check('the picture replaces the generated portrait', async () => (await srcOf(gm, '.head .hero img')).includes('/theme-assets/'));
-const wrenPicture = await srcOf(gm, '.head .hero img');
+await check('the picture replaces the generated portrait', async () => (await srcOf(gm, '.ef img')).includes('/theme-assets/'));
+const wrenPicture = await srcOf(gm, '.ef img');
 await check('the button now reads “Change picture”, with “Remove picture”', async () => (await gm.locator('button:has-text("Change picture")').count()) === 1 && (await gm.locator('button:has-text("Remove picture")').count()) === 1);
 
 // ---------- GM: images in the text ----------
@@ -116,18 +116,18 @@ await shot(gm, '1-desktop-character-picture', true);
 await open(gm, `${c}/e/nt-quay`);
 await gm.setInputFiles('input[aria-label="Picture for The Lamplit Quay"]', img('harbor.jpg'));
 await gm.waitForSelector('text=Picture saved.');
-await check('a place shows its picture as a wide banner', async () => (await gm.locator('.head .hero-scene img').count()) === 1);
+await check('a place shows its picture as a wide banner', async () => (await gm.locator('.wide-figure.layout-full img').count()) === 1);
 await shot(gm, '3-desktop-place-picture');
 
 // a GM-only place gets a picture players must never load
 await open(gm, `${c}/e/nt-vault`);
 await gm.setInputFiles('input[aria-label="Picture for The Drowned Vault"]', img('secret.png'));
 await gm.waitForSelector('text=Picture saved.');
-const vaultPicture = await srcOf(gm, '.head .hero img');
+const vaultPicture = await srcOf(gm, '.ef img');
 
 // links to Wren show the picture as a thumbnail
 await open(gm, `${c}/k/character`);
-await check('lists and links use the picture as a thumbnail', async () => (await gm.locator(`img[src="${new URL(wrenPicture, BASE).pathname}"]`).count()) >= 1 || (await gm.locator(`img[src="${wrenPicture}"]`).count()) >= 1);
+await check('lists and links use the picture as a thumbnail', async () => (await gm.locator(`img[src^="${wrenPicture.split('?')[0]}"]`).count()) >= 1);
 await shot(gm, '4-desktop-character-list');
 
 // New entry form has the Image button too
@@ -144,7 +144,7 @@ await check('… and the new entry is created with its image', async () => (awai
 await open(gm, `${c}/e/nt-quay`);
 await gm.click('button:has-text("Remove picture")');
 await gm.waitForSelector('text=Picture removed.');
-await check('removing the picture brings back the generated art', async () => (await gm.locator('.head .hero img').count()) === 0);
+await check('removing the picture brings back the generated art', async () => (await gm.locator('.ef img').count()) === 0);
 await gm.setInputFiles('input[aria-label="Picture for The Lamplit Quay"]', img('harbor.jpg'));
 await gm.waitForSelector('text=Picture saved.');
 
@@ -152,7 +152,7 @@ await gm.waitForSelector('text=Picture saved.');
 const player = await newPage();
 await signIn(player, 'dana');
 await open(player, `${c}/e/nt-wren`);
-await check('players see the picture', async () => (await srcOf(player, '.head .hero img')) === wrenPicture);
+await check('players see the picture', async () => (await srcOf(player, '.ef img')) === wrenPicture);
 await check('players get no picture controls', async () => (await player.locator('button:has-text("Change picture")').count()) === 0);
 await check('players see shared images in the text, not secret ones', async () => (await player.locator('.lore.body .rt-img img').count()) === 1);
 const status = async (u) => (await player.request.get(new URL(u, BASE).href)).status();

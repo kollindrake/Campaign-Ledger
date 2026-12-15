@@ -2,7 +2,8 @@ import { blankTemplate, epochFor, gregorianTemplate, partsFor, toCampaignDay, va
 import { KINDS } from '#lib/nav';
 import { docFromShorthand, toShorthand } from '#lib/richtext';
 import { resolveTitleLinks } from '#lib/wikilinks';
-import type { CalendarDetail, Campaign, Entry, EntryKind, LedgerData, User, Visibility } from '#lib/types';
+import type { CalendarDetail, Campaign, Entry, EntryFigure, EntryKind, LedgerData, User, Visibility } from '#lib/types';
+import { compactFigure, normalizeFigure } from '#lib/entry-figure';
 import { canView, inScope, roleIn, visibleEntries } from './access';
 import { canSeeFolder, folderOptions } from './directory';
 import { placeNewPage, type PageScope } from './pages';
@@ -358,11 +359,27 @@ export function saveEntryText(data: LedgerData, campaign: Campaign, viewer: User
 
 /** Set or clear an entry's uploaded picture. Returns an error message, or null. */
 export function setEntryPicture(campaign: Campaign, viewer: User, id: string, picture: string | null): string | null {
+	return setEntryFigure(campaign, viewer, id, { picture });
+}
+
+/**
+ * Change an entry's featured picture and/or how it is described and shown.
+ * `picture: null` removes the picture and its description; leave a field out
+ * to keep it. Returns an error message, or null.
+ */
+export function setEntryFigure(campaign: Campaign, viewer: User, id: string, change: { picture?: string | null; figure?: EntryFigure }): string | null {
 	const updated = mutate((d) => {
 		const e = d.entries.find((x) => x.id === id && inScope(x, campaign) && !x.deletedAt);
 		if (!e) return null;
-		if (picture) e.picture = picture;
-		else delete e.picture;
+		if (change.picture === null) {
+			delete e.picture;
+			delete e.figure;
+		} else if (change.picture) e.picture = change.picture;
+		if (change.figure && e.picture) {
+			const stored = compactFigure(normalizeFigure(change.figure, e.kind), e.kind);
+			if (stored) e.figure = stored as EntryFigure;
+			else delete e.figure;
+		}
 		e.updatedAt = new Date().toISOString();
 		e.updatedBy = viewer.id;
 		changed('entries', e);
