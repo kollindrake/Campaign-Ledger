@@ -8,8 +8,6 @@
 	import type { ThemeBanner } from '#lib/types';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
-	import SiteBranding from '#lib/components/SiteBranding.svelte';
-	import { brandingHidden } from '#lib/branding';
 
 	let { data, children } = $props();
 
@@ -59,8 +57,6 @@
 	// and everything else, without it.
 	const adminPage = $derived(/\/(configuration|profile)(\/|$)/.test(page.route.id ?? ''));
 	let noticeClosed = $state(false);
-	// Campaign Ledger's signature at the foot of <main> (not on the map viewer or in preview frames)
-	const branded = $derived(!brandingHidden(page.route.id, page.url.searchParams));
 	const previewingAsPlayer = $derived(data.mode === 'player' && data.realRole === 'gm');
 	const base = $derived(`/c/${data.campaign.slug}`);
 	const scope = $derived(data.campaign.id);
@@ -188,7 +184,6 @@
 	</dialog>
 
 	<main
-		class:branded
 		id="main"
 		tabindex="-1"
 		class="themed ledger-backdrop"
@@ -201,7 +196,6 @@
 			<p class="preview-flag">Showing without the campaign theme · <a href={page.url.pathname} data-appearance-exit data-sveltekit-reload>Turn the theme back on</a></p>
 		{/if}
 		<div class="page-body">{@render children()}</div>
-		{#if branded}<SiteBranding />{/if}
 	</main>
 
 	<!-- Campaign theme. Placed after the content so, at equal specificity, custom
@@ -254,20 +248,13 @@
 		color: var(--ink);
 		padding: var(--main-pad-top) var(--main-pad-x) 4rem;
 		container: main / inline-size;
-		/* a column, so the signature sits at the bottom of short pages */
+		/* a column, so the page body fills the height of short pages */
 		display: flex;
 		flex-direction: column;
 	}
 	.page-body {
 		flex: 1 0 auto;
 		min-width: 0;
-	}
-	/* the signature's own padding takes the place of the bottom padding */
-	main.branded {
-		padding-bottom: 0;
-	}
-	main.branded > .page-body {
-		padding-bottom: 2.5rem;
 	}
 	.signin-notice {
 		grid-column: 1 / -1;
@@ -405,12 +392,6 @@
 			--main-pad-x: 1rem;
 			--main-pad-top: 1rem;
 			padding: 1rem 1rem 3rem;
-		}
-		main.branded {
-			padding-bottom: 0;
-		}
-		main.branded > .page-body {
-			padding-bottom: 2rem;
 		}
 	}
 </style>
