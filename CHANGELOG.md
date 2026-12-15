@@ -4,6 +4,12 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Added: Rules library (PDF rulebooks)
+No data version or schema migration (rulebooks are stored on the campaign; files in the upload folder under `rulebooks/`).
+- **Rules** in the sidebar opens a library of the PDF rulebooks for the campaign's game system, grouped by shelf, with a cover drawn from each PDF's first page.
+- **Reader** built on Mozilla PDF.js (`pdfjs-dist`): table of contents and page thumbnails, page box and `?page=` links, zoom presets, buttons, keyboard, Ctrl/⌘ + wheel and pinch, full-text search with highlights, match case and whole words, working links, download and full screen. It remembers the last page per rulebook and works on phones.
+- **Game Masters and Assistant Game Masters** upload (up to 250 MB, sent in small pieces so `BODY_SIZE_LIMIT` needn't change), edit, set **Players and Game Masters** or **Game Masters only**, and delete. Players see only shared rulebooks; everything else is a 404, files included. See docs/rules-library.md.
+
 ### Removed: Campaign Ledger signature at the foot of every page
 No data version or schema migration.
 - **The book and "Campaign Ledger" wordmark footer is gone** from every page (sign-in, setup, invitations, campaign pages, 404 and error pages). Pages get back their usual bottom padding. Its artwork, component, docs/branding.md and `scripts/verify-site-branding.mjs` are removed. The small "Campaign Ledger" label above the campaign name on the sign-in card is removed too. The app's name in page titles, campaign logos and site icons are unchanged.

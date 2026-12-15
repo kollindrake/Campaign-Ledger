@@ -578,6 +578,34 @@ export interface Campaign {
 	notFound?: CampaignNotFoundPage;
 	/** Data Management settings (optional; missing = the defaults in #lib/server/imports/access) */
 	imports?: CampaignImportSettings;
+	/** Rules library: PDF rulebooks players read in the app (optional; missing = none). See #lib/server/rulebooks. */
+	rulebooks?: Rulebook[];
+}
+
+/**
+ * A PDF in the campaign's rules library. The file itself lives in the upload
+ * store (uploads/rulebooks/<campaign id>/<content hash>.pdf) and is served
+ * only to viewers who may see a rulebook that uses it.
+ */
+export interface Rulebook {
+	id: string;
+	title: string;
+	/** a line or two shown on the library card */
+	description: string;
+	/** free-text shelf, such as "Core rules" or "Supplements"; '' = no shelf */
+	shelf: string;
+	/** content-hash file name of the PDF */
+	file: string;
+	bytes: number;
+	/** page count, read in the browser at upload; null when unknown */
+	pages: number | null;
+	/** content-hash file name of a JPEG of the first page, or null */
+	cover: string | null;
+	/** members = players can read it; gm = Game Masters only */
+	visibility: Visibility;
+	createdAt: string;
+	updatedAt: string;
+	updatedBy: string;
 }
 
 /** Campaign Settings → Data Management. */
