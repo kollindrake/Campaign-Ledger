@@ -4,6 +4,7 @@ import type { MapFolderView, MapSummaryView, MapView, MarkerCategoryView, Marker
 import { categoriesFor, linkedEntry, mapSettings, visibleMaps, visibleMarkers } from './access';
 import { foldersOf } from './maps';
 import { MAP_KIND_LABEL } from './defaults';
+import { entryKey } from '#lib/entry-url';
 
 // Server → browser shapes for the map pages. Everything here is already
 // filtered for the viewer (see ./access); the browser never receives a map,
@@ -98,7 +99,7 @@ function markerView(data: LedgerData, viewer: User, campaign: Campaign, mk: MapM
 		properties: mk.properties,
 		gmOnly: mk.visibility === 'gm',
 		entry: e
-			? { id: e.id, name: e.name, kind: e.kind, kindLabel: KINDS[e.kind].singular, summary: e.summary, href: `/c/${campaign.slug}/e/${e.id}`, gmOnly: e.visibility === 'gm' }
+			? { id: e.id, name: e.name, kind: e.kind, kindLabel: KINDS[e.kind].singular, summary: e.summary, href: `/c/${campaign.slug}/e/${entryKey(e)}`, gmOnly: e.visibility === 'gm' }
 			: null
 	};
 }

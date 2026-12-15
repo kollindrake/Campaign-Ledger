@@ -6,6 +6,7 @@
 	import type { Mentionable } from './MentionInput.svelte';
 	import MarkdownEditor from './markdown/MarkdownEditor.svelte';
 	import DirectoryPicker from './DirectoryPicker.svelte';
+	import IdentifierField from './IdentifierField.svelte';
 
 	// One editor for every entry kind: shared fields first, then the few
 	// settings that belong to the kind. Used by "New entry" and "Edit".
@@ -20,6 +21,8 @@
 	interface Values {
 		kind: EntryKind;
 		name: string;
+		/** the unique identifier ('' or unset for a new entry) */
+		identifier?: string;
 		summary: string;
 		body: string;
 		visibility: 'gm' | 'members';
@@ -44,7 +47,8 @@
 		eventDates = {},
 		error = null,
 		kinds,
-		uploadAction = null
+		uploadAction = null,
+		selfId = null
 	}: {
 		values: Values;
 		creating: boolean;
@@ -54,6 +58,8 @@
 		kinds: EntryKind[];
 		/** where images in the text are uploaded, when the page supports it */
 		uploadAction?: string | null;
+		/** the entry being edited, for the identifier check */
+		selfId?: string | null;
 	} = $props();
 	let formEl = $state<HTMLFormElement>();
 
@@ -75,6 +81,7 @@
 
 	const initial = () => values;
 	let kind = $state<EntryKind>(initial().kind);
+	let entryName = $state(initial().name);
 	let body = $state(initial().body);
 	let pending = $state(false);
 	const initialTemplate = () => (creating ? 'gregorian' : 'custom');
@@ -111,8 +118,9 @@
 
 	<div class="field">
 		<label for="ef-name">Name</label>
-		<input id="ef-name" name="name" value={values.name} required maxlength="120" autocomplete="off" />
+		<input id="ef-name" name="name" bind:value={entryName} required maxlength="120" autocomplete="off" />
 	</div>
+	<IdentifierField name={entryName} value={values.identifier ?? ''} {creating} {selfId} />
 	<DirectoryPicker folders={options.folders} value={values.directoryId} {creating} />
 	<div class="field">
 		<label for="ef-summary">Summary <span class="hint">one line, shown in lists and search</span></label>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { entryKey } from '#lib/entry-url';
 	import { enhance } from '$app/forms';
 	import Icon from '#lib/components/Icon.svelte';
 	let { data, form } = $props();
@@ -21,9 +22,9 @@
 		<h2 id="place-h">Where it lives</h2>
 		<form method="POST" action="?/save" class="ledger-form" use:enhance={() => async ({ update }) => update({ reset: false })}>
 			<div class="field">
-				<label for="p-slug">Address</label>
-				<input id="p-slug" name="slug" required maxlength="80" pattern="[a-z0-9][a-z0-9\-]*" value={p.slug} aria-describedby="p-slug-hint" />
-				<p class="hint" id="p-slug-hint">Used by old world-page links and <code>[[address]]</code> links. Old addresses keep redirecting here.</p>
+				<label for="p-slug">Unique identifier</label>
+				<input id="p-slug" name="slug" required maxlength="80" pattern="[a-z0-9][a-z0-9_]*" value={p.slug} aria-describedby="p-slug-hint" />
+				<p class="hint" id="p-slug-hint">The entry’s address (<code>/e/{p.slug}</code>), and how a <code>((identifier|Name))</code> link names it when two entries share a name. Lowercase letters, numbers and underscores. Old identifiers keep redirecting here.</p>
 			</div>
 			<div class="field">
 				<label for="p-dir">Directory</label>
@@ -76,12 +77,12 @@
 	<section class="panel" aria-labelledby="open-h">
 		<h2 id="open-h">Open</h2>
 		<ul class="plain">
-			<li><a href="{data.home}/e/{p.id}"><Icon name="book-open" size="sm" /> Read the entry</a></li>
+			<li><a href="{data.home}/e/{entryKey(p)}"><Icon name="book-open" size="sm" /> Read the entry</a></li>
 			{#each data.editIn as c (c.href)}<li><a href={c.href}><Icon name="pencil" size="sm" /> Edit text in {c.name}</a></li>{/each}
 		</ul>
 		{#if !data.editIn.length}<p class="hint">You are not a GM of a campaign that can see this page, so its text can’t be edited yet.</p>{/if}
 		{#if data.oldAddresses.length}
-			<h3>Old addresses</h3>
+			<h3>Old identifiers</h3>
 			<ul class="plain">{#each data.oldAddresses as a (a)}<li><code>{a}</code></li>{/each}</ul>
 		{/if}
 	</section>

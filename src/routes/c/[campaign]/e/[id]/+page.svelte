@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { entryKey } from '#lib/entry-url';
 	import { enhance } from '$app/forms';
 	import Art from '#lib/components/Art.svelte';
 	import EntryLink from '#lib/components/EntryLink.svelte';
@@ -171,8 +172,8 @@
 						<button type="button" aria-pressed={!writing} onclick={() => stopWriting()}>Read</button>
 						<button type="button" aria-pressed={writing} onclick={startWriting}><Icon name="pencil" size="sm" /> Edit</button>
 					</div>
-					<a class="details-link" href="/c/{data.campaign.slug}/e/{e.ref.id}/edit">Name, summary and settings</a>
-					<a class="details-link" href="/c/{data.campaign.slug}/e/{e.ref.id}/history">History</a>
+					<a class="details-link" href="/c/{data.campaign.slug}/e/{entryKey(e.ref)}/edit">Name, summary and settings</a>
+					<a class="details-link" href="/c/{data.campaign.slug}/e/{entryKey(e.ref)}/history">History</a>
 				{/if}
 				<span class="edited">Edited {e.updatedLabel}{e.editor ? ` by ${e.editor}` : ''}</span>
 			</div>

@@ -227,7 +227,7 @@ function reminderEvent(data: LedgerData, campaign: Campaign, r: Reminder) {
 	const cal = data.entries.find((e) => e.id === r.calendarId)!;
 	const subject = target ?? cal;
 	const visibility: Visibility = r.visibility === 'gm' || subject.visibility === 'gm' || cal.visibility === 'gm' ? 'gm' : 'members';
-	return { type: 'reminder', id: r.id, name: `${r.title} (${subject.name})`, kind: subject.kind, path: entryPath(campaign, cal.id), visibility, tags: subject.tags ?? [] };
+	return { type: 'reminder', id: r.id, name: `${r.title} (${subject.name})`, kind: subject.kind, path: entryPath(campaign, cal), visibility, tags: subject.tags ?? [] };
 }
 
 export function createReminder(data: LedgerData, campaign: Campaign, viewer: User, input: ReminderInput): Reminder {
@@ -278,7 +278,7 @@ function emitAdvanced(campaign: Campaign, actorId: string, cal: Entry, days: num
 		campaignId: campaign.id,
 		event: 'calendar.advanced',
 		actorId,
-		subject: { type: 'calendar', id: cal.id, name: cal.name, kind: 'calendar', path: entryPath(campaign, cal.id), visibility: cal.visibility, tags: cal.tags ?? [] },
+		subject: { type: 'calendar', id: cal.id, name: cal.name, kind: 'calendar', path: entryPath(campaign, cal), visibility: cal.visibility, tags: cal.tags ?? [] },
 		details: { days, date: dateFor(c, presentDay(campaign, c)).label }
 	});
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { entryKey } from '#lib/entry-url';
 	import { enhance } from '$app/forms';
 	import { onMount } from 'svelte';
 	import Art from '#lib/components/Art.svelte';
@@ -177,7 +178,7 @@
 					</header>
 					{#if selNode.summary}<p class="p-sum">{selNode.summary}</p>{/if}
 					<div class="p-actions">
-						<a class="btn" href="{base}/e/{selNode.id}">Open entry <Icon name="chevron-right" size="sm" /></a>
+						<a class="btn" href="{base}/e/{entryKey(selNode)}">Open entry <Icon name="chevron-right" size="sm" /></a>
 						{#if data.isGm}<button class="btn ghost" onclick={() => newRelation(selNode!.id)}><Icon name="link" size="sm" /> Connect…</button>{/if}
 					</div>
 					<h3 class="kicker">{selNodeRelations.length ? `Relations (${selNodeRelations.length})` : 'No relations yet'}</h3>

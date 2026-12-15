@@ -18,6 +18,7 @@ import {
 } from '#lib/server/directories';
 import { folderOptions } from '#lib/server/directory';
 import { templatesOf } from '#lib/server/templates';
+import { nameLookup, toNameLinks } from '#lib/wikilinks';
 
 // Directory Manager → one directory: name, address, icon, colour,
 // description, landing page, permissions (inherited by everything inside),
@@ -51,7 +52,7 @@ export const load = ({ params, locals }) => {
 			showIndex: dir.showIndex,
 			archived: !!dir.archivedAt,
 			parentId: dir.parentId,
-			landing: toMarkdown(dir.landing)
+			landing: toNameLinks(toMarkdown(dir.landing), nameLookup(data.entries.filter((e) => e.worldId === world && !e.deletedAt).map((e) => ({ id: e.id, name: e.name, slug: e.slug }))))
 		},
 		path: above.map((d) => ({ id: d.id, name: d.name })),
 		/** a GM-only or archived directory above makes this one GM only too */
@@ -63,7 +64,7 @@ export const load = ({ params, locals }) => {
 				.map((o) => ({ id: o.id, path: o.path, full: o.id !== dir.parentId && !dir.archivedAt && !!levelFull(data, world, o.id, dir.id) }))
 		],
 		subdirectories: childDirectories(data, world, dir.id, true).map((d) => ({ id: d.id, name: d.name, archived: !!d.archivedAt })),
-		entries: entries.map((e) => ({ id: e.id, name: e.name, kind: KINDS[e.kind].singular, gmOnly: e.visibility === 'gm' })),
+		entries: entries.map((e) => ({ id: e.id, slug: e.slug, name: e.name, kind: KINDS[e.kind].singular, gmOnly: e.visibility === 'gm' })),
 		empty: !entries.length && !data.directories.some((d) => d.parentId === dir.id),
 		mentionable: data.entries.filter((e) => e.worldId === world && !e.deletedAt).map((e) => ({ id: e.id, name: e.name, kind: e.kind, gmOnly: e.visibility === 'gm' })),
 		kinds: Object.values(KINDS).map((k) => ({ value: k.kind, label: k.singular })),

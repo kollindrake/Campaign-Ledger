@@ -1,4 +1,4 @@
-import { error, fail } from '@sveltejs/kit';
+import { error, fail, redirect } from '@sveltejs/kit';
 import { canView, roleIn, visibleEntries } from '#lib/server/access';
 import type { Campaign, Entry, LedgerData, User } from '#lib/types';
 import { db, mutate } from '#lib/server/store';
@@ -17,6 +17,8 @@ import { saveEntryText } from '#lib/server/entries';
 import { saveBannerUpload } from '#lib/server/themes';
 import { servedCampaign } from '#lib/server/instance';
 import { canSeeFolder, folderTrail, OWN_GROUP_KINDS } from '#lib/server/directory';
+import { canonicalEntryUrl, entryByKey } from '#lib/server/identifiers';
+import { withNameLinks } from '#lib/server/entries';
 
 function context(slug: string, viewerId: string) {
 	const data = db();
@@ -28,9 +30,13 @@ function context(slug: string, viewerId: string) {
 
 export const load = ({ params, locals, url }) => {
 	const { data, campaign, viewer } = context(params.campaign, locals.viewer.id);
-	const detail = entryDetail(data, viewer, campaign, params.id);
+	// the address is the entry's unique identifier; its id and old identifiers move there
+	const id = entryByKey(data, campaign, params.id)?.id ?? '';
+	const detail = entryDetail(data, viewer, campaign, id);
 	if (!detail) error(404, 'Not found');
-	const entry = data.entries.find((e) => e.id === params.id)!;
+	const entry = data.entries.find((e) => e.id === id)!;
+	const moved = canonicalEntryUrl(url, params.id, entry);
+	if (moved) redirect(308, moved);
 	const gm = roleIn(campaign, viewer) === 'gm';
 	const int = (k: string) => {
 		const v = url.searchParams.get(k);
@@ -63,8 +69,8 @@ export const load = ({ params, locals, url }) => {
 		entry: { ...detail, updatedLabel: timeAgo(detail.updatedAt) },
 		trail,
 		kindList: !trail.length && OWN_GROUP_KINDS.includes(entry.kind),
-		relations: relationsOf(data, viewer, campaign, params.id),
-		leftOpenForm: leftOpenForm(data, campaign, viewer, params.id),
+		relations: relationsOf(data, viewer, campaign, id),
+		leftOpenForm: leftOpenForm(data, campaign, viewer, id),
 		properties: propertyViews(data, viewer, campaign, entry),
 		reminders: remindersAbout(data, viewer, campaign, entry.id),
 		onTimelines: timelineMentions(data, viewer, campaign, entry.id),
@@ -74,7 +80,7 @@ export const load = ({ params, locals, url }) => {
 		editing: gm
 			? {
 					/** the entry's text as Markdown, for the in-page editor */
-					source: toMarkdown(entry.body),
+					source: withNameLinks(data, viewer, campaign, toMarkdown(entry.body)),
 					// the entries to pick from load when an editor is first used (pick.json)
 					calendars: pickableEntries(data, viewer, campaign, 'calendar')
 						.map((e) => {
@@ -116,7 +122,7 @@ export const actions = {
 	...timelineActions,
 	leftOpen: async ({ params, locals, request }) => {
 		const { data, campaign, viewer } = context(params.campaign, locals.viewer.id);
-		const entry = data.entries.find((e) => e.id === params.id);
+		const entry = entryByKey(data, campaign, params.id);
 		if (!entry || entry.kind !== 'session' || !canView(viewer, campaign, entry) || roleIn(campaign, viewer) !== 'gm') return fail(404);
 		const form = await request.formData();
 		const clear = form.get('clear') !== null;
@@ -144,7 +150,7 @@ export const actions = {
 	/** Save the entry's text from the in-page Markdown editor (GMs only). */
 	text: async ({ params, locals, request }) => {
 		const { data, campaign, viewer } = context(params.campaign, locals.viewer.id);
-		const entry = data.entries.find((e) => e.id === params.id);
+		const entry = entryByKey(data, campaign, params.id);
 		if (!entry || !canView(viewer, campaign, entry) || roleIn(campaign, viewer) !== 'gm') return fail(404);
 		const markdown = String((await request.formData()).get('body') ?? '');
 		const err = saveEntryText(data, campaign, viewer, entry.id, markdown);
@@ -154,7 +160,7 @@ export const actions = {
 	/** An image for the entry's text; stored with the campaign's other uploads (GMs only). */
 	upload: async ({ params, locals, request }) => {
 		const { data, campaign, viewer } = context(params.campaign, locals.viewer.id);
-		const entry = data.entries.find((e) => e.id === params.id);
+		const entry = entryByKey(data, campaign, params.id);
 		if (!entry || !canView(viewer, campaign, entry) || roleIn(campaign, viewer) !== 'gm') return fail(404, { message: 'Not found.' });
 		const file = (await request.formData()).get('file');
 		if (!(file instanceof File)) return fail(400, { message: 'Choose an image file.' });
@@ -164,7 +170,7 @@ export const actions = {
 	},
 	bookmark: async ({ params, locals }) => {
 		const { data, campaign, viewer } = context(params.campaign, locals.viewer.id);
-		const entry = data.entries.find((e) => e.id === params.id);
+		const entry = entryByKey(data, campaign, params.id);
 		if (!entry || !canView(viewer, campaign, entry)) return fail(404);
 		let bookmarked = false;
 		mutate((d) => {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { entryKey } from '#lib/entry-url';
 	import { page } from '$app/state';
 	import Icon from '#lib/components/Icon.svelte';
 	import type { EntryRef } from '#lib/types';
@@ -27,7 +28,7 @@
 	let dialog = $state<HTMLDialogElement>();
 	let zoom = $state(1);
 	let active = $state<string | null>(null);
-	const markerHref = (m: (typeof markers)[number]) => (m.ref ? `${base}/e/${m.ref.id}` : undefined);
+	const markerHref = (m: (typeof markers)[number]) => (m.ref ? `${base}/e/${entryKey(m.ref)}` : undefined);
 </script>
 
 {#snippet pins(big: boolean)}

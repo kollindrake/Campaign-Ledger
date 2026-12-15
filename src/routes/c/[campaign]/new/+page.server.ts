@@ -5,6 +5,7 @@ import { folderOptions } from '#lib/server/directory';
 import { createEntry, entryFormOptions, isGm, readEntryForm } from '#lib/server/entries';
 import { applyKitToEntries } from '#lib/server/properties';
 import type { EntryKind } from '#lib/types';
+import { entryKey } from '#lib/entry-url';
 
 export const load = ({ params, locals, url }) => {
 	const { data, campaign, viewer } = campaignContext(params.campaign, locals.viewer);
@@ -33,6 +34,6 @@ export const actions = {
 		const entry = createEntry(campaign, viewer, input);
 		const kitId = String(form.get('kitId') ?? '');
 		if (kitId) applyKitToEntries(data, campaign, viewer, kitId, [entry.id], false);
-		redirect(303, `/c/${campaign.slug}/e/${entry.id}?created=1`);
+		redirect(303, `/c/${campaign.slug}/e/${entryKey(entry)}?created=1`);
 	}
 };

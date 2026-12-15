@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { entryKey } from '#lib/entry-url';
 	import { enhance } from '$app/forms';
 	import Icon from '#lib/components/Icon.svelte';
 	import IconPicker from '#lib/components/IconPicker.svelte';
@@ -134,7 +135,7 @@
 				{/if}
 				{#if data.entries.length}
 					<ul class="list">
-						{#each data.entries as e (e.id)}<li><a href="/c/{slug}/e/{e.id}">{e.name}</a> <span class="hint">{e.kind}</span>{#if e.gmOnly}<span class="chip gm">GM only</span>{/if}</li>{/each}
+						{#each data.entries as e (e.id)}<li><a href="/c/{slug}/e/{entryKey(e)}">{e.name}</a> <span class="hint">{e.kind}</span>{#if e.gmOnly}<span class="chip gm">GM only</span>{/if}</li>{/each}
 					</ul>
 				{:else}<p class="hint">No entries here yet.</p>{/if}
 			</section>
