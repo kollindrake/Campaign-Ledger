@@ -140,7 +140,7 @@
 					onmousemove={() => (active = i)}
 					onkeydown={() => {}}
 				>
-					<Art art={h.ref.image} crop="face" class="thumb" fallback={h.ref.name} />
+					<Art art={h.ref.image} picture={h.ref.picture} crop="face" class="thumb" fallback={h.ref.name} />
 					<span class="text">
 						<span class="name">{h.ref.name}</span>
 						<span class="meta">

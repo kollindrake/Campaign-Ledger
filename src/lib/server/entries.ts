@@ -356,6 +356,23 @@ export function saveEntryText(data: LedgerData, campaign: Campaign, viewer: User
 	return null;
 }
 
+/** Set or clear an entry's uploaded picture. Returns an error message, or null. */
+export function setEntryPicture(campaign: Campaign, viewer: User, id: string, picture: string | null): string | null {
+	const updated = mutate((d) => {
+		const e = d.entries.find((x) => x.id === id && inScope(x, campaign) && !x.deletedAt);
+		if (!e) return null;
+		if (picture) e.picture = picture;
+		else delete e.picture;
+		e.updatedAt = new Date().toISOString();
+		e.updatedBy = viewer.id;
+		changed('entries', e);
+		return structuredClone(e);
+	}, { tracked: 'entry picture' });
+	if (!updated) return 'This entry no longer exists.';
+	emit({ campaignId: campaign.id, event: 'entry.updated', actorId: viewer.id, subject: entryEvent(campaign, updated) });
+	return null;
+}
+
 /**
  * Soft delete: the row stays (deletedAt is set) so references to it keep
  * their label and simply stop resolving for everyone, the same as a hidden

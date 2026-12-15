@@ -124,20 +124,61 @@
 		// opening the list is MentionInput's job: it listens for input
 	}
 
+	const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+	const imagesIn = (list: FileList | null | undefined) => [...(list ?? [])].filter((f) => IMAGE_TYPES.includes(f.type));
+
+	/** Upload images one by one and put each in the text as its own block, where the cursor is. */
+	async function addImages(files: File[]) {
+		if (!files.length || !uploadAction) return;
+		let added = 0;
+		for (const [i, file] of files.entries()) {
+			uploadStatus = files.length > 1 ? `Uploading image ${i + 1} of ${files.length}…` : 'Uploading image…';
+			const r = await uploadImage(file, uploadAction);
+			if ('error' in r) {
+				uploadStatus = files.length > 1 ? `${file.name}: ${r.error}` : r.error;
+				return;
+			}
+			const named = file.name.replace(/\.\w+$/, '').replace(/[-_]+/g, ' ').replace(/[\]\n"]/g, '').trim();
+			const alt = !named || /^image$/i.test(named) ? 'Image' : named;
+			run((s) => md.insertBlock(s, `![${alt}](${r.file} "")`, 0));
+			added++;
+		}
+		uploadStatus = added > 1 ? `${added} images added.` : 'Image added.';
+	}
+
 	async function pickImage(ev: Event) {
 		const input = ev.currentTarget as HTMLInputElement;
-		const file = input.files?.[0];
+		const files = imagesIn(input.files);
 		input.value = '';
-		if (!file || !uploadAction) return;
-		uploadStatus = 'Uploading…';
-		const r = await uploadImage(file, uploadAction);
-		if ('error' in r) {
-			uploadStatus = r.error;
+		if (!files.length && input.files?.length) uploadStatus = 'Use a PNG, JPEG, WebP or GIF image.';
+		await addImages(files);
+	}
+
+	// Pasting or dropping an image into the text uploads it.
+	function onpaste(ev: ClipboardEvent) {
+		const files = imagesIn(ev.clipboardData?.files);
+		if (!files.length || !uploadAction) return;
+		ev.preventDefault();
+		addImages(files);
+	}
+	let dropping = $state(false);
+	function ondragover(ev: DragEvent) {
+		if (!uploadAction || !ev.dataTransfer?.types.includes('Files')) return;
+		ev.preventDefault();
+		ev.dataTransfer.dropEffect = 'copy';
+		dropping = true;
+	}
+	function ondrop(ev: DragEvent) {
+		dropping = false;
+		const files = imagesIn(ev.dataTransfer?.files);
+		if (!uploadAction || !ev.dataTransfer?.types.includes('Files')) return;
+		ev.preventDefault();
+		if (!files.length) {
+			uploadStatus = 'Use a PNG, JPEG, WebP or GIF image.';
 			return;
 		}
-		uploadStatus = 'Image added.';
-		const alt = file.name.replace(/\.\w+$/, '').replace(/[-_]+/g, ' ').replace(/[\]\n]/g, '').trim() || 'Image';
-		run((s) => md.insertBlock(s, `![${alt}](${r.file} "")`, 0));
+		ta?.focus();
+		addImages(files);
 	}
 
 	function onkeys(ev: KeyboardEvent) {
@@ -229,8 +270,8 @@
 				<button type="button" title="Code block" onclick={() => run((s) => md.container(s, '```', '', 'code', '```'))}>Code</button>
 				<button type="button" title="Divider" onclick={() => run((s) => md.insertBlock(s, '---', 3))}>―</button>
 				{#if uploadAction}
-					<button type="button" title="Upload an image" onclick={() => fileInput?.click()}>Image</button>
-					<input bind:this={fileInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onchange={pickImage} />
+					<button type="button" title="Upload an image (or paste or drop one into the text)" onclick={() => fileInput?.click()}>Image</button>
+					<input bind:this={fileInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden onchange={pickImage} />
 				{/if}
 			</div>
 			<div class="grp" role="group" aria-label="Alignment">
@@ -249,7 +290,8 @@
 	</div>
 
 	<div class="md-panes">
-		<div class="md-src" hidden={view === 'preview'}>
+		<!-- svelte-ignore a11y_no_static_element_interactions -->
+		<div class="md-src" class:dropping hidden={view === 'preview'} {onpaste} {ondragover} ondragleave={() => (dropping = false)} {ondrop}>
 			<MentionInput {id} {name} bind:value bind:textarea={ta} {entries} {label} {describedby} rows={16} class="md-ta" {onkeys} />
 		</div>
 		{#if view !== 'write'}
@@ -260,7 +302,7 @@
 	</div>
 
 	<div class="md-foot">
-		<span>{words} {words === 1 ? 'word' : 'words'} · Markdown</span>
+		<span>{words} {words === 1 ? 'word' : 'words'} · Markdown{uploadAction ? ' · paste or drop images into the text' : ''}</span>
 		{#if uploadStatus}<span role="status">{uploadStatus}</span>{/if}
 		<button type="button" class="linkish" aria-expanded={guide} onclick={() => (guide = !guide)}>{guide ? 'Hide' : 'Show'} formatting guide</button>
 	</div>
@@ -402,6 +444,11 @@
 	}
 	.md-src[hidden] {
 		display: none;
+	}
+	.md-src.dropping {
+		outline: 2px dashed var(--accent);
+		outline-offset: -4px;
+		background: color-mix(in srgb, var(--accent) 6%, transparent);
 	}
 	.md-src :global(.mention) {
 		flex: 1;

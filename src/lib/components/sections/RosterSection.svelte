@@ -16,7 +16,7 @@
 				<li>
 					<a class="card ledger-card ledger-roster-card" href="/c/{page.params.campaign}/e/{r.ref.id}">
 						<span class="portrait">
-							<Art art={r.ref.image} crop="face" class="face" fallback={r.ref.name} />
+							<Art art={r.ref.image} picture={r.ref.picture} crop="face" class="face" fallback={r.ref.name} />
 							<!-- the player's account avatar, kept apart from the character's portrait -->
 							{#if r.player}<span class="player" title="Played by {r.player.name}"><UserAvatar user={r.player} size={30} decorative /><span class="visually-hidden">Played by {r.player.name}</span></span>{/if}
 						</span>

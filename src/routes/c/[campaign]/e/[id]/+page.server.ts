@@ -13,7 +13,7 @@ import { calendarActions } from '#lib/server/actions/calendar-actions';
 import { timelineActions } from '#lib/server/actions/timeline-actions';
 import { timeAgo } from '#lib/time';
 import { toMarkdown } from '#lib/richtext';
-import { saveEntryText } from '#lib/server/entries';
+import { saveEntryText, setEntryPicture } from '#lib/server/entries';
 import { saveBannerUpload } from '#lib/server/themes';
 import { servedCampaign } from '#lib/server/instance';
 import { canSeeFolder, folderTrail, OWN_GROUP_KINDS } from '#lib/server/directory';
@@ -161,6 +161,24 @@ export const actions = {
 		const saved = saveBannerUpload(campaign.id, Buffer.from(await file.arrayBuffer()), 8 * 1024 * 1024);
 		if ('error' in saved) return fail(400, { message: saved.error });
 		return { file: saved.file };
+	},
+	/** Upload the entry's picture (shown instead of its generated art), or remove it with `clear` (GMs only). */
+	picture: async ({ params, locals, request }) => {
+		const { data, campaign, viewer } = context(params.campaign, locals.viewer.id);
+		const entry = data.entries.find((e) => e.id === params.id);
+		if (!entry || !canView(viewer, campaign, entry) || roleIn(campaign, viewer) !== 'gm') return fail(404, { message: 'Not found.' });
+		const form = await request.formData();
+		let picture: string | null = null;
+		if (form.get('clear') === null) {
+			const file = form.get('file');
+			if (!(file instanceof File)) return fail(400, { message: 'Choose an image file.' });
+			const saved = saveBannerUpload(campaign.id, Buffer.from(await file.arrayBuffer()), 8 * 1024 * 1024);
+			if ('error' in saved) return fail(400, { message: saved.error });
+			picture = saved.file;
+		}
+		const err = setEntryPicture(campaign, viewer, entry.id, picture);
+		if (err) return fail(400, { message: err });
+		return picture ? { file: picture } : { pictureRemoved: true };
 	},
 	bookmark: async ({ params, locals }) => {
 		const { data, campaign, viewer } = context(params.campaign, locals.viewer.id);
