@@ -9,6 +9,10 @@ No data version or schema migration.
 - **Map markers and marker categories can use 83 icons** (was 26), including **Building complex** and **Bridge**, plus church, shop, warehouse, lighthouse, grave, wall, signpost, route, trail, ship, sailboat, forest, palm, farmland, spring, fishery, tavern, inn, market, mine, smithy, battle, haunting, magic and more. The pickers group them under Settlements & buildings, Roads & travel, Nature, Inns & trade and Danger & mystery, with a name on hover.
 - Existing markers and categories keep their icons. The new icons ship only with map pages (`src/lib/map/icons.ts`), not every page.
 
+### Removed: Campaign Ledger signature at the foot of every page
+No data version or schema migration.
+- **The book and "Campaign Ledger" wordmark footer is gone** from every page (sign-in, setup, invitations, campaign pages, 404 and error pages). Pages get back their usual bottom padding. Its artwork, component, docs/branding.md and `scripts/verify-site-branding.mjs` are removed. The small "Campaign Ledger" label above the campaign name on the sign-in card is removed too. The app's name in page titles, campaign logos and site icons are unchanged.
+
 ### Changed: `host:restart` stops every running copy first
 No data version or schema migration.
 - **`npm run host:restart` (and `host:stop`) find every running copy of the app** for this folder, not just the one in `.ledger/run/app.pid`: a leftover supervisor, a bare `node scripts/start.js` / `build/index.js`, a `start --background` still installing or building, and any program of yours listening on the app's port. They get TERM, then KILL after 30 seconds. `host:restart` leaves PostgreSQL running and then starts the app the same way `host:start` does.

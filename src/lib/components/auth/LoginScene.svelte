@@ -2,7 +2,6 @@
 	import type { Snippet } from 'svelte';
 	import PageScene from '#lib/components/scene/PageScene.svelte';
 	import type { LoginLook } from '#lib/login-look';
-	import { APP_NAME } from '#lib/branding';
 
 	// The sign-in page: the shared page scene (background artwork cropped
 	// around the focal point, the overlay, the card) with the campaign branding
@@ -23,7 +22,6 @@
 			{/if}
 			{#if a.showName}
 				<div class="names">
-					<p class="product">{APP_NAME}</p>
 					<p class="campaign">{look.name}</p>
 				</div>
 			{/if}
@@ -55,14 +53,6 @@
 	}
 	.names {
 		min-width: 0;
-	}
-	.product {
-		margin: 0;
-		font-size: 0.75rem;
-		font-weight: 700;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		color: var(--ink-3);
 	}
 	.campaign {
 		margin: 0;
