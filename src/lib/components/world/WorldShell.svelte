@@ -2,7 +2,6 @@
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import Icon from '../Icon.svelte';
-	import SiteBranding from '../SiteBranding.svelte';
 
 	// Frame for the knowledge-base tools that are not campaign settings yet
 	// (/admin/worlds/:id: templates, relationship types, page settings).
@@ -54,7 +53,6 @@
 <main id="main" class="world-main">
 	{@render children()}
 </main>
-<SiteBranding />
 </div>
 
 <style>
@@ -108,7 +106,6 @@
 		background: var(--surface);
 		color: var(--ink);
 	}
-	/* a column as tall as the window, so the signature sits at its foot */
 	.world-frame {
 		min-height: 100vh;
 		min-height: 100dvh;

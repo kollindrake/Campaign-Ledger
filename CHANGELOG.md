@@ -9,6 +9,9 @@ No data version or schema migration (`Entry.picture` is optional).
 - **Entry pictures:** GMs upload a picture for any entry from its page (Add picture, Change picture, Remove picture). It replaces the generated portrait or scene in the header (wide banner for places) and shows in link thumbnails, cards, search and the relations web.
 - **Images in the text:** besides the Image button, GMs can paste or drop image files (several at once) into the Markdown editor; the New entry form can upload images too.
 - **Private images:** players only load images of entries they can read; images in GM-only entries or inside GM secrets are a 404 for them. Settings images (theme, banner, homepage, login, 404) are unchanged.
+### Removed: Campaign Ledger signature at the foot of every page
+No data version or schema migration.
+- **The book and "Campaign Ledger" wordmark footer is gone** from every page (sign-in, setup, invitations, campaign pages, 404 and error pages). Pages get back their usual bottom padding. Its artwork, component, docs/branding.md and `scripts/verify-site-branding.mjs` are removed. The small "Campaign Ledger" label above the campaign name on the sign-in card is removed too. The app's name in page titles, campaign logos and site icons are unchanged.
 
 ### Changed: `host:restart` stops every running copy first
 No data version or schema migration.

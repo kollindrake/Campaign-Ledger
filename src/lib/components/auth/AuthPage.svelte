@@ -1,12 +1,10 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import SiteBranding from '../SiteBranding.svelte';
 
 	// Shell for the pages outside every campaign (sign in, Game Master setup,
 	// invitations): plain Ledger styling, never a campaign theme. `front` is the
 	// sign-in page: LoginScene draws the whole page (background, branded card),
-	// so the shell leaves out the campaign name and the Campaign Ledger
-	// signature (the scene draws its own) and only keeps the shared form styles.
+	// so the shell leaves out the campaign name and only keeps the shared form styles.
 	let { title, campaign, children, front = false }: { title: string; campaign: string; children: Snippet; front?: boolean } = $props();
 </script>
 
@@ -17,11 +15,9 @@
 	{#if !front}<p class="brand">{campaign}</p>{/if}
 	{@render children()}
 </main>
-{#if !front}<SiteBranding />{/if}
 </div>
 
 <style>
-	/* a column as tall as the window, so the signature sits at its foot */
 	.auth-page:not(.front) {
 		min-height: 100vh;
 		min-height: 100dvh;

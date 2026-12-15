@@ -1,14 +1,11 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { overlayCss, type LoginSurface, type SceneSettings } from '#lib/login-look';
-	import SiteBranding from '../SiteBranding.svelte';
 
 	// A full-page scene: background artwork cropped around the focal point, the
 	// overlay, and one card placed left, centre or right (always centred on
 	// phones). The sign-in page and the campaign 404 page both draw it, and so do
-	// their builders' previews, so a preview is exactly the live page. The
-	// Campaign Ledger signature at the foot keeps its space in a preview but is
-	// not drawn (the builder page around the preview already carries it).
+	// their builders' previews, so a preview is exactly the live page.
 	let {
 		settings,
 		imageUrl,
@@ -38,7 +35,6 @@
 			{@render children()}
 		</section>
 	</div>
-	<SiteBranding onImage={showImage} class={preview ? 'placeholder' : ''} />
 </div>
 
 <style>
@@ -54,13 +50,6 @@
 		background:
 			radial-gradient(60rem 30rem at 50% -10%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%),
 			var(--paper);
-	}
-	/* the signature's own padding takes the place of the bottom padding */
-	.page-scene {
-		padding-bottom: 0;
-	}
-	.page-scene > :global(.site-branding.placeholder) {
-		visibility: hidden;
 	}
 	.stage {
 		flex: 1 0 auto;
