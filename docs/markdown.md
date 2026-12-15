@@ -17,9 +17,11 @@ Players never see the switch, the editor, or the Markdown source. The save actio
 | `**bold**`, `*italic*` or `_italic_`, `++underline++`, `~~strike~~` | Text styles, which can be nested: `**bold *and italic***` |
 | `==highlight==`, `x^2^`, `H~2~O`, `` `code` `` | Highlight, superscript, subscript, inline code |
 | `[text](https://example.com)` | Web link (http, https, mailto, in-app `/…` paths and `#anchors` only) |
-| `@name` or `[[name` then pick, stored as `[[entry-id\|Label]]` | Entry link; "Unknown" to readers who can't see the entry |
-| `[[Page title]]`, `[[Page title\|other words]]` | Link by title or page address. Saved as an id link, so renaming the page never breaks it. A title that matches no page you can see stays as typed |
-| `![[Page title]]` on its own line | Embeds the page as a card with its summary; left out for readers who can't see it |
+| `((` then pick (or `@`) | Opens the entry menu: name, icon, directory path, and the unique identifier where two entries share a name. ↑ ↓ to move, Enter to pick, Esc to close. Inserts `((Entry name))` |
+| `((The Red Olive Grove))`, `((The Red Olive Grove\|other words))` | Entry link by display name. Saved as a link to the entry's id, so renaming the entry never breaks it, and the editor shows the current name. Readers see the name (or your words) as a link, never the parentheses; "Unknown" to readers who can't see the entry |
+| `((red_olive_grove\|The Red Olive Grove))` | Entry link by unique identifier, for a name several entries share. The editor lists such links under the text and lets you pick the entry by directory path and identifier |
+| `!((The Red Olive Grove))` on its own line | Embeds the entry as a card with its summary; left out for readers who can't see it |
+| `[[Page title]]`, `[[entry-id\|Label]]`, `![[Page title]]` | The older link syntax, still read everywhere (old text, imports). The editor shows these as `((…))` once saved |
 | `[TOC]` on its own line | Table of contents from the headings the reader can see |
 | `- item`, `1. item`, `- [ ] task`, `- [x] done` | Bulleted, numbered and check lists; indent two spaces to nest |
 | `> quote` then `> — Author` | Quotation with attribution |

@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { doc } from '#lib/richtext';
 	import { renderRich } from '#lib/render-doc';
-	import { resolveTitleLinks } from '#lib/wikilinks';
+	import { nameLink, resolveTitleLinks, titleIndex, type Ambiguous } from '#lib/wikilinks';
 	import type { EntryRef } from '#lib/types';
 	import { uploadImage } from '../builder/upload';
 	import MentionInput, { type Mentionable } from '../MentionInput.svelte';
@@ -75,17 +75,49 @@
 		return () => clearTimeout(t);
 	});
 	const byId = $derived(new Map(entries.map((e) => [e.id, e])));
+	const linkIndex = $derived(titleIndex(entries));
 	const preview = $derived(
-		renderRich(doc(resolveTitleLinks(previewSrc, entries).text), {
+		renderRich(doc(resolveTitleLinks(previewSrc, linkIndex).text), {
 			resolve: (eid): EntryRef | null => {
 				const e = byId.get(eid);
-				return e ? { id: e.id, name: e.name, kind: e.kind, visibility: e.gmOnly ? 'gm' : 'members' } : null;
+				return e ? { id: e.id, slug: e.slug, name: e.name, kind: e.kind, visibility: e.gmOnly ? 'gm' : 'members' } : null;
 			},
 			asset: (f) => `/c/${slug}/theme-assets/${f}`,
 			gm: true,
 			summary: (eid) => byId.get(eid)?.summary ?? ''
 		})
 	);
+	// ----- links that need a choice: a name several entries share, or one that matches nothing -----
+	let checkSrc = $state('');
+	$effect(() => {
+		const v = value;
+		const t = setTimeout(() => (checkSrc = v), 300);
+		return () => clearTimeout(t);
+	});
+	const linkCheck = $derived.by(() => {
+		if (!entries.length || (!checkSrc.includes('((') && !checkSrc.includes('[['))) return { ambiguous: [] as Ambiguous[], unresolved: [] as string[] };
+		const r = resolveTitleLinks(checkSrc, linkIndex);
+		const seen = new Set<string>();
+		return {
+			ambiguous: r.ambiguous.filter((a) => !seen.has(a.name.toLocaleLowerCase()) && seen.add(a.name.toLocaleLowerCase())),
+			unresolved: [...new Set(r.unresolved)].slice(0, 6)
+		};
+	});
+
+	/** Point the first link that names `name` at one entry, by its unique identifier. */
+	function choose(a: Ambiguous, slug: string) {
+		const target = a.candidates.find((c) => c.slug === slug);
+		if (!ta || !target) return;
+		const esc = a.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+		const re = new RegExp(`(!?)\\(\\(\\s*${esc}\\s*(?:\\|([^\\n]*?))?\\)\\)(?!\\))|(!?)\\[\\[\\s*${esc}\\s*(?:\\|([^\\]\\n]*))?\\]\\]`, 'i');
+		const m = re.exec(ta.value);
+		if (!m) return;
+		const embed = !!(m[1] || m[3]);
+		const label = m[2] ?? m[4] ?? null;
+		const token = nameLink(target, true, label?.trim() || null, embed);
+		run(() => ({ from: m.index, to: m.index + m[0].length, insert: token, selStart: m.index + token.length, selEnd: m.index + token.length }));
+	}
+
 	const words = $derived((value.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? []).length);
 
 	// ----- editing -----
@@ -120,7 +152,7 @@
 	];
 
 	function mention() {
-		run((s) => md.insertInline(s, s.start > 0 && !/\s/.test(s.text[s.start - 1]) ? ' @' : '@'));
+		run((s) => md.insertInline(s, s.start > 0 && !/[\s(]/.test(s.text[s.start - 1]) ? ' ((' : '(('));
 		// opening the list is MentionInput's job: it listens for input
 	}
 
@@ -201,7 +233,7 @@
 			</div>
 			<div class="grp" role="group" aria-label="Links">
 				<button type="button" title="Link to a web page (Ctrl+K)" onclick={() => run(md.link)}>Link</button>
-				<button type="button" title="Mention an entry (or type @)" onclick={mention}>@ Entry</button>
+				<button type="button" title="Link to an entry (or type (( )" onclick={mention}>(( Entry</button>
 				<button type="button" title="Footnote" onclick={() => run(md.footnote)}>Note¹</button>
 			</div>
 			<div class="grp" role="group" aria-label="Lists">
@@ -259,6 +291,30 @@
 		{/if}
 	</div>
 
+	{#if linkCheck.ambiguous.length || linkCheck.unresolved.length}
+		<div class="md-links" role="status">
+			{#each linkCheck.ambiguous as a (a.name)}
+				<div class="ambiguous">
+					<p><strong>“{a.name}”</strong> is the name of {a.candidates.length} entries. Pick the one this link means:</p>
+					<ul>
+						{#each a.candidates as c (c.id)}
+							<li>
+								<button type="button" class="pick" onclick={() => choose(a, c.slug!)}>
+									<span class="n">{c.name}</span>
+									<span class="p">{c.path || 'World'}</span>
+									<code>{c.slug}</code>
+								</button>
+							</li>
+						{/each}
+					</ul>
+				</div>
+			{/each}
+			{#if linkCheck.unresolved.length}
+				<p class="unresolved">No entry matches {#each linkCheck.unresolved as u, i (u)}{i ? ', ' : ''}<code>(({u}))</code>{/each}. It stays as plain text until an entry has that name.</p>
+			{/if}
+		</div>
+	{/if}
+
 	<div class="md-foot">
 		<span>{words} {words === 1 ? 'word' : 'words'} · Markdown</span>
 		{#if uploadStatus}<span role="status">{uploadStatus}</span>{/if}
@@ -268,6 +324,51 @@
 </div>
 
 <style>
+	.md-links {
+		padding: 0.5rem 0.75rem;
+		border-top: var(--border-w, 1px) solid var(--rule);
+		background: var(--surface-2);
+		font-size: 0.9rem;
+	}
+	.md-links p {
+		margin: 0 0 0.35rem;
+	}
+	.md-links ul {
+		list-style: none;
+		margin: 0 0 0.5rem;
+		padding: 0;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.35rem;
+	}
+	.md-links .pick {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0.2rem 0.5rem;
+		padding: 0.3rem 0.6rem;
+		border: 1px solid var(--rule-strong);
+		border-radius: var(--radius-sm);
+		background: var(--surface);
+		color: var(--ink);
+		cursor: pointer;
+		text-align: left;
+	}
+	.md-links .pick:hover,
+	.md-links .pick:focus-visible {
+		border-color: var(--accent);
+	}
+	.md-links .n {
+		font-weight: 700;
+	}
+	.md-links .p {
+		color: var(--ink-3);
+		font-size: 0.85rem;
+	}
+	.md-links .unresolved {
+		color: var(--ink-2, var(--ink-3));
+		margin: 0;
+	}
 	.md-editor {
 		display: flex;
 		flex-direction: column;

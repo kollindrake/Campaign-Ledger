@@ -1,10 +1,11 @@
 <script lang="ts">
+	import { entryKey } from '#lib/entry-url';
 	import UserAvatar from '#lib/components/avatar/UserAvatar.svelte';
 	import RichText from '#lib/components/RichText.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 
 	let { data } = $props();
-	const base = $derived(`/c/${data.campaign.slug}/e/${data.entry.id}`);
+	const base = $derived(`/c/${data.campaign.slug}/e/${entryKey(data.entry)}`);
 	let showDiff = $state(true);
 </script>
 

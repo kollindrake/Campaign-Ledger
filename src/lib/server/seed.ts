@@ -31,6 +31,7 @@ import { cinderAtlas } from './seed-world';
 
 export { CURRENT_VERSION as SEED_VERSION } from './migrations';
 import { CURRENT_VERSION, importsUpgrade } from './migrations';
+import { identifiersUpgrade } from './identifiers-upgrade';
 import { accountsUpgrade, gmRolesUpgrade, ownerUpgrade, securityUpgrade } from './auth/upgrade';
 import { avatarsUpgrade, avatarSeedsUpgrade } from './avatars';
 import { mapsUpgrade } from './maps/defaults';
@@ -587,5 +588,5 @@ export function createSeed(now = Date.now()): LedgerData {
 		webhooks: [],
 		webhookDeliveries: []
 	}, new Date(now).toISOString()), new Date(now).toISOString()) as never, new Date(now).toISOString()))), new Date(now).toISOString())))) as unknown as LedgerData;
-	return importsUpgrade(seeded as unknown as Record<string, unknown>) as unknown as LedgerData;
+	return identifiersUpgrade(importsUpgrade(seeded as unknown as Record<string, unknown>), new Date(now).toISOString(), { redirects: false }) as unknown as LedgerData;
 }

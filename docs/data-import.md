@@ -43,11 +43,15 @@ Files are read in a Web Worker in the browser, so large files never freeze the p
 
 ### Duplicates
 
-A record is a potential duplicate when it has the same Campaign Ledger ID, the same Source ID as an earlier import, the same name (also in the same directory, or ignoring case and punctuation), a similar name, or matches an earlier record in the file. Duplicates are **skipped by default**; an existing record is changed only after a choice in step 5 and the confirmation in step 6, and **Apply to all** never updates on a similar name alone.
+A record is a potential duplicate when it has the same Campaign Ledger ID, the same Source ID as an earlier import, the same unique identifier as an existing entry, the same name (also in the same directory, or ignoring case and punctuation), a similar name, or matches an earlier record in the file. Duplicates are **skipped by default**; an existing record is changed only after a choice in step 5 and the confirmation in step 6, and **Apply to all** never updates on a similar name alone.
 
 ### Directories and references
 
-`Directory` paths ("Locations / Cities / Port Varn") are matched to Directory Manager directories and created where missing, if the importer may create directories and the Directory Manager limits (live subdirectories per level, depth) allow. Archived directories are never used. Parent, affiliation and relationship columns (`Ally: Name; Rival: Name`) and `[[Name]]` links in the text point at existing entries or at other records in the same file; links between new records are made after they are created.
+`Directory` paths ("Locations / Cities / Port Varn") are matched to Directory Manager directories and created where missing, if the importer may create directories and the Directory Manager limits (live subdirectories per level, depth) allow. Archived directories are never used. Parent, affiliation and relationship columns (`Ally: Name; Rival: Name`) and `((Name))` links in the text (the older `[[Name]]` too) point at existing entries or at other records in the same file; links between new records are made after they are created.
+
+### Unique identifiers and links
+
+A **Unique Identifier** column (also read from `identifier`, `slug`, `permalink` …) gives a new entry its address, e.g. `red_olive_grove`; it is tidied to lowercase letters, numbers and underscores, with a suggested fix. Without one, the identifier is made from the name, leaving out a leading "The", "A" or "An". Step 5 reports an identifier used twice in the file (an error on the later row) and one an existing entry already has (a duplicate to decide on; a new entry would get `…_2`). It also warns about `((Name))` links in the text that match no entry, and names several entries share, listing their directory paths and identifiers so the text can say `((identifier|Name))`. Updating an existing entry keeps its identifier.
 
 ## How an import is written
 

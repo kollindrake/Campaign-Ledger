@@ -1,5 +1,6 @@
 import { applyKit } from '#lib/properties';
 import { docFromShorthand } from '#lib/richtext';
+import { suggestIdentifier, uniqueIdentifier } from '#lib/identifier';
 import { uniqueSlug } from '#lib/slug';
 import { toCampaignDay } from '#lib/calendar';
 import { resolveTitleLinks, titleIndex } from '#lib/wikilinks';
@@ -477,9 +478,10 @@ function planWrites(data: LedgerData, campaign: Campaign, viewer: User, dest: Im
 	// slugs: unique across the world and this import
 	const slugs = new Set(data.entries.filter((e) => e.worldId === worldId).map((e) => e.slug));
 	const view = { ...data, entries: [] as Entry[] } as LedgerData;
-	const place = (kind: EntryKind, name: string, character: Entry['character'], scope: FinalRecord['scope'], directoryId: string | null | undefined) => {
+	const place = (kind: EntryKind, name: string, character: Entry['character'], scope: FinalRecord['scope'], directoryId: string | null | undefined, identifier?: string | null) => {
 		const p = placeNewPage({ ...view, directories: [...data.directories, ...plan.directories] } as LedgerData, campaign, { kind, name, character }, { scope, directoryId });
-		const slug = uniqueSlug(name, (x) => slugs.has(x));
+		// the record's own identifier when free, else one made unique (the check step warned about it)
+		const slug = uniqueIdentifier(identifier || suggestIdentifier(name), (x) => slugs.has(x));
 		slugs.add(slug);
 		return { ...p, slug };
 	};
@@ -506,7 +508,7 @@ function planWrites(data: LedgerData, campaign: Campaign, viewer: User, dest: Im
 		const detail = detailOf(f);
 		const e: Entry = {
 			id: newId(campaign.slug.slice(0, 2)),
-			...place(f.kind, f.name, detail.character, f.scope, directoryFor(f)),
+			...place(f.kind, f.name, detail.character, f.scope, directoryFor(f), f.identifier),
 			kind: f.kind,
 			name: f.name,
 			summary: f.summary,
@@ -707,7 +709,7 @@ function planWrites(data: LedgerData, campaign: Campaign, viewer: User, dest: Im
 		}
 	}
 
-	// bodies last, so [[Name]] links reach records created by this import
+	// bodies last, so ((Name)) links reach records created by this import
 	const targets = [
 		...data.entries.filter((e) => e.worldId === worldId && !e.deletedAt && (e.campaignId === null || e.campaignId === campaign.id)),
 		...allNew()
@@ -719,7 +721,7 @@ function planWrites(data: LedgerData, campaign: Campaign, viewer: User, dest: Im
 	const updateById = new Map(plan.updates.map((u) => [u.target.id, u]));
 	for (const [id, text] of bodies) {
 		if (!text.trim()) continue;
-		const linked = text.includes('[[') ? resolveTitleLinks(md(text), find).text : text;
+		const linked = text.includes('[[') || text.includes('((') ? resolveTitleLinks(md(text), find).text : text;
 		const docBody = docFromShorthand(linked, (x) => known.has(x));
 		const e = createdById.get(id);
 		if (e) e.body = docBody;

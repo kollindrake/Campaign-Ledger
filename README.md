@@ -124,7 +124,7 @@ Full details, the data model and limits are in [docs/worldbuilding.md](docs/worl
 
 Campaigns are played in worlds. A world's lore (places, factions, NPCs) is shared by every campaign in it, sorted into nested directories, and readable at `/worlds/{world}`; GMs organize it at `/admin`. Sessions and player characters stay with their campaign. See [docs/worlds.md](docs/worlds.md).
 
-Within a world, relationship types name relations both ways and record their details. Page templates give a kind of page its fields and starting text, and editing a template updates its pages without losing values. Markdown supports `[[Page title]]` links, `![[embeds]]` and `[TOC]`. Every page keeps a history with a diff and restore, and world search covers names, text and fields. See [docs/knowledge.md](docs/knowledge.md).
+Within a world, relationship types name relations both ways and record their details. Page templates give a kind of page its fields and starting text, and editing a template updates its pages without losing values. Markdown supports `((Entry name))` links, `!((embeds))` and `[TOC]`; every entry has a readable unique identifier for its address (`/e/red_olive_grove`). Every page keeps a history with a diff and restore, and world search covers names, text and fields. See [docs/knowledge.md](docs/knowledge.md).
 
 ### World presentation
 

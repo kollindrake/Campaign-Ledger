@@ -1,4 +1,5 @@
-import { SLUG_RE, slugify, uniqueSlug } from '#lib/slug';
+import { slugify } from '#lib/slug';
+import { duplicateIdentifierMessage, readIdentifier, suggestIdentifier, uniqueIdentifier } from '#lib/identifier';
 import { CREATABLE } from '#lib/relations';
 import type { Campaign, Entry, EntryKind, LedgerData, SlugRedirect, Visibility, World } from '#lib/types';
 import { entryEvent } from './entries';
@@ -36,7 +37,7 @@ export function placeNewPage(
 	data: LedgerData,
 	campaign: Campaign,
 	page: Pick<Entry, 'kind' | 'name' | 'character'>,
-	opts: { scope?: PageScope | null; directoryId?: string | null; parentId?: string | null } = {}
+	opts: { scope?: PageScope | null; directoryId?: string | null; parentId?: string | null; identifier?: string | null } = {}
 ): PagePlacement {
 	const worldId = campaign.worldId;
 	const scope = opts.scope ?? (campaignScopedByDefault(page) ? 'campaign' : 'world');
@@ -45,7 +46,8 @@ export function placeNewPage(
 	return {
 		worldId,
 		campaignId: scope === 'campaign' ? campaign.id : null,
-		slug: uniqueSlug(page.name, (s) => slugTaken(data, worldId, s)),
+		// a chosen identifier was checked by the form; otherwise one is suggested from the name
+		slug: opts.identifier || uniqueIdentifier(suggestIdentifier(page.name), (s) => slugTaken(data, worldId, s)),
 		// null is a choice (the World root); only a missing choice falls back to the kind's default directory
 		directoryId: opts.directoryId === null ? null : (dir ?? defaultDirectoryFor(data, worldId, page.kind)),
 		parentId: parent
@@ -62,11 +64,9 @@ export function parentLoop(data: LedgerData, id: string, parentId: string | null
 	return false;
 }
 
+/** An entry's unique identifier from a form (see #lib/identifier). */
 export function readSlug(raw: string): string | { error: string } {
-	const s = raw.trim().toLowerCase();
-	if (!s) return { error: 'Give the page an address.' };
-	if (!SLUG_RE.test(s) || s.length > 80) return { error: 'Use lowercase letters, digits and dashes for the address (up to 80), starting with a letter or digit.' };
-	return s;
+	return readIdentifier(raw);
 }
 
 /** Remember an old slug so its address keeps working, and drop redirects the new slug now owns. */
@@ -94,7 +94,7 @@ export function updatePagePlacement(data: LedgerData, actorId: string, id: strin
 	if (change.slug !== undefined) {
 		const s = readSlug(change.slug);
 		if (typeof s !== 'string') return s;
-		if (slugTaken(data, page.worldId, s, id)) return { error: `Another page in this world already uses “${s}”.` };
+		if (slugTaken(data, page.worldId, s, id)) return { error: duplicateIdentifierMessage(s) };
 		change.slug = s;
 	}
 	if (change.directoryId) {
@@ -200,7 +200,7 @@ export function createWorldPage(data: LedgerData, world: World, actorId: string,
 		id: newId(world.slug.slice(0, 2)),
 		worldId: world.id,
 		campaignId: input.campaignId,
-		slug: uniqueSlug(input.name, (x) => slugTaken(data, world.id, x)),
+		slug: uniqueIdentifier(suggestIdentifier(input.name), (x) => slugTaken(data, world.id, x)),
 		directoryId: input.directoryId ?? defaultDirectoryFor(data, world.id, input.kind),
 		parentId: input.parentId,
 		kind: input.kind,

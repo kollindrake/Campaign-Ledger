@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { entryKey } from '#lib/entry-url';
 	import { goto } from '$app/navigation';
 	import { KINDS } from '#lib/nav';
 	import type { EntryRef } from '#lib/types';
@@ -71,7 +72,7 @@
 
 	function choose(h: Hit) {
 		close();
-		goto(`/c/${slug}/e/${h.ref.id}`);
+		goto(`/c/${slug}/e/${entryKey(h.ref)}`);
 	}
 
 	function onKeydown(e: KeyboardEvent) {

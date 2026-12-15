@@ -12,6 +12,7 @@ import { relationsFor } from './relations';
 import { mutate } from './store';
 import { lastSession, renderDoc, segmentsOf, sessionRows, toRef, userName } from './views';
 import { timelineView } from './timelines';
+import { entryKey } from '#lib/entry-url';
 
 // The World Presentation homepage: storage (published layout plus one private
 // draft per GM) and the resolver that turns a layout into what one viewer may
@@ -212,7 +213,7 @@ function link(ctx: Ctx, l: LinkItem): ResolvedLink | null {
 	switch (t.type) {
 		case 'entry': {
 			const e = ctx.byId.get(t.id);
-			return e ? { label: l.label || e.name, href: `${ctx.base}/e/${e.id}`, icon: KINDS[e.kind].icon, style: l.style, external: false } : null;
+			return e ? { label: l.label || e.name, href: `${ctx.base}/e/${entryKey(e)}`, icon: KINDS[e.kind].icon, style: l.style, external: false } : null;
 		}
 		case 'kind':
 			return { label: l.label || KINDS[t.kind].label, href: `${ctx.base}/k/${t.kind}`, icon: KINDS[t.kind].icon, style: l.style, external: false };
@@ -396,7 +397,7 @@ function resolveBlock(ctx: Ctx, b: HomeBlock): BlockView {
 				caption: asStr(s.caption),
 				height: asNum(s.height, 0),
 				focus: `${asNum(s.focusX, 50)}% ${asNum(s.focusY, 50)}%`,
-				href: target ? `${ctx.base}/e/${target.id}` : null
+				href: target ? `${ctx.base}/e/${entryKey(target)}` : null
 			};
 		}
 		case 'imageGallery':
@@ -423,7 +424,7 @@ function resolveBlock(ctx: Ctx, b: HomeBlock): BlockView {
 				alt: asStr(s.alt),
 				mode: asStr(s.mode),
 				height: asNum(s.height, 420),
-				href: target ? `${ctx.base}/e/${target.id}` : null,
+				href: target ? `${ctx.base}/e/${entryKey(target)}` : null,
 				markers: s.mode === 'static' ? [] : markers
 			};
 		}
@@ -486,7 +487,7 @@ function resolveBlock(ctx: Ctx, b: HomeBlock): BlockView {
 					era: '',
 					calendarName: null,
 					orientation: asStr(s.orientation),
-					href: tv ? `${ctx.base}/e/${tv.ref.id}` : `${ctx.base}/k/timeline`,
+					href: tv ? `${ctx.base}/e/${entryKey(tv.ref)}` : `${ctx.base}/k/timeline`,
 					items: items.slice(0, asNum(s.limit, 8))
 				};
 			}
