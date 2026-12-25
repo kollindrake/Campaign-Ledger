@@ -225,7 +225,7 @@
 		letter-spacing: 0.01em;
 		text-align: center;
 		overflow-wrap: anywhere;
-		box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
+		box-shadow: var(--shadow);
 		pointer-events: none;
 		opacity: 0;
 		visibility: hidden;

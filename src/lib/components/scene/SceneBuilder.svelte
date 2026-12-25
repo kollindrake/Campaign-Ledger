@@ -533,7 +533,7 @@
 		touch-action: none;
 	}
 	.focus-pad:focus-visible {
-		outline: 3px solid var(--focus);
+		outline: 2px solid var(--focus);
 		outline-offset: 2px;
 	}
 	/* the whole picture, so the pin sits exactly on the chosen point */

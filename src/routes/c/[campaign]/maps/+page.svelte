@@ -157,7 +157,7 @@
 		{/if}
 
 		{#if data.canConfigure}
-			<p class="hint">Who may create and edit maps is set in <a href="{base}/configuration/users/permissions">Campaign Settings → User Management → Permissions</a>.</p>
+			<p class="hint">Who may create and edit maps is set in <a href="{base}/configuration/users/roles">Campaign Settings → Accounts &amp; Roles → Roles</a>.</p>
 		{/if}
 	{/if}
 </div>

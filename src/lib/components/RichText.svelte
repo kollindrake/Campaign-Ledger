@@ -287,10 +287,10 @@
 		background: color-mix(in srgb, var(--tone, var(--accent)) 9%, var(--surface));
 	}
 	.tone-lore {
-		--tone: var(--secondary, #8a6d3b);
+		--tone: var(--secondary, var(--info));
 	}
 	.tone-warning {
-		--tone: #b7791f;
+		--tone: var(--warn);
 	}
 	.tone-danger {
 		--tone: var(--tone-rival);
@@ -390,8 +390,8 @@
 		font-family: var(--font-ui);
 	}
 	.rt-tasks > li.done > .rt-check {
-		background: var(--accent);
-		border-color: var(--accent);
+		background: var(--accent-fill);
+		border-color: var(--accent-fill);
 		color: var(--on-accent, #fff);
 	}
 	.rt-tasks > li.done > .rt-task-body {

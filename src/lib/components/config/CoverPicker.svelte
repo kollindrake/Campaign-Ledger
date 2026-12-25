@@ -126,7 +126,7 @@
 		box-shadow: 0 0 0 3px var(--accent);
 	}
 	.cover:has(input:focus-visible) :global(.cover-art) {
-		outline: 3px solid var(--focus);
+		outline: 2px solid var(--focus);
 		outline-offset: 2px;
 	}
 	.cover:has(input:checked) .name {

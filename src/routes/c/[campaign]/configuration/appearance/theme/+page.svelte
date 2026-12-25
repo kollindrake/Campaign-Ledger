@@ -297,20 +297,20 @@
 
 	// ---------- helpers ----------
 	const DEFAULT_SWATCH: Record<keyof ThemeColors, string> = {
-		background: '#f6f1e7',
-		panel: '#fffdf8',
-		sidebar: '#f3ede1',
-		heading: '#1d1a16',
-		text: '#1d1a16',
-		muted: '#655d52',
-		link: '#1f6a85',
-		accent: '#1f6a85',
-		button: '#1f6a85',
+		background: '#f7eae8',
+		panel: '#efd5d1',
+		sidebar: '#e7c0ba',
+		heading: '#110402',
+		text: '#110402',
+		muted: '#5f4440',
+		link: '#af2e1a',
+		accent: '#af2e1a',
+		button: '#af2e1a',
 		buttonText: '#ffffff',
-		border: '#ddd2bf',
-		focus: '#0b57d0',
-		primary: '#1f6a85',
-		secondary: '#8a6d3b'
+		border: '#d7968c',
+		focus: '#af2e1a',
+		primary: '#af2e1a',
+		secondary: '#6c4d06'
 	};
 	// Unset Accent uses the stored campaign accent; unset Links and Buttons follow the accent.
 	const swatch = (key: keyof ThemeColors) => (key === 'accent' || key === 'link' || key === 'button' ? effectiveAccent(theme, data.accent) : DEFAULT_SWATCH[key]);
@@ -701,6 +701,7 @@
 					</div>
 					<fieldset class="seg">
 						<legend>Shadow</legend>
+						<label><input type="radio" bind:group={theme.shape.shadow} value="hard" /> Solid edge</label>
 						<label><input type="radio" bind:group={theme.shape.shadow} value="none" /> None</label>
 						<label><input type="radio" bind:group={theme.shape.shadow} value="subtle" /> Subtle</label>
 						<label><input type="radio" bind:group={theme.shape.shadow} value="raised" /> Raised</label>
@@ -1262,7 +1263,7 @@
 		gap: 0.35rem;
 		align-items: center;
 		font-size: 0.875rem;
-		color: color-mix(in srgb, #1f7a4a 80%, var(--ink));
+		color: color-mix(in srgb, var(--tone-ally) 80%, var(--ink));
 	}
 	.checks li.bad {
 		color: var(--hidden);
@@ -1279,7 +1280,7 @@
 		gap: 0.3rem;
 		align-items: center;
 		font-size: 0.85rem;
-		color: color-mix(in srgb, #1f7a4a 80%, var(--ink));
+		color: color-mix(in srgb, var(--tone-ally) 80%, var(--ink));
 	}
 	.sel dl {
 		margin: 0.5rem 0;

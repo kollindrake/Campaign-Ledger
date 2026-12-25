@@ -17,7 +17,7 @@
 		<p class="alt"><a href="/login">Go to sign in</a></p>
 	{:else}
 		<p class="lead">
-			{#if reset}Your Game Master started a password reset for this account. Your old password works until you choose a new one here.{:else}Your Game Master made this account for you. Choose a password to finish.{/if}
+			{#if reset}A campaign administrator started a password reset for this account. Your old password works until you choose a new one here.{:else}A campaign administrator made this account for you. Choose a password to finish.{/if}
 		</p>
 		<form
 			method="POST"

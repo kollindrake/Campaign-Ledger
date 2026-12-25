@@ -230,10 +230,26 @@
 						{/if}
 					</span>
 					<a class="details-link" href="/c/{data.campaign.slug}/e/{entryKey(e.ref)}/edit">Name, summary and settings</a>
-					<a class="details-link" href="/c/{data.campaign.slug}/e/{entryKey(e.ref)}/history">History</a>
+					{#if data.can.history}<a class="details-link" href="/c/{data.campaign.slug}/e/{entryKey(e.ref)}/history">History</a>{/if}
 				{/if}
 				<span class="edited">Edited {e.updatedLabel}{e.editor ? ` by ${e.editor}` : ''}</span>
 			</div>
+			{#if data.publishing}
+				{@const pub = data.publishing}
+				<form method="POST" action="?/publish" class="publish" class:live={pub.live} use:enhance>
+					<Icon name={pub.on ? 'globe' : 'lock'} size="sm" />
+					<span>
+						{#if pub.live}<strong>On the public site.</strong> Anyone can read it without signing in. <a href={pub.url}>See what they see</a>
+						{:else if pub.on}<strong>Published, but not showing.</strong> {pub.problem ?? 'The public site is switched off.'}
+						{:else}<strong>Members only.</strong> {pub.problem ?? 'Publishing shows its text, summary, pictures and shared fields to anyone, signed in or not. GM notes and secrets stay private.'}{/if}
+					</span>
+					{#if pub.can && (pub.on || !pub.problem)}
+						<input type="hidden" name="on" value={pub.on ? 'false' : 'true'} />
+						<button class="btn small">{pub.on ? 'Take off the public site' : 'Publish to public site'}</button>
+					{/if}
+				</form>
+				{#if fm?.publishError}<p class="form-error" role="alert">{fm.publishError}</p>{/if}
+			{/if}
 			{#if notice && !status}<p class="status" role="status">{notice}</p>{/if}
 			{#if pictureStatus}<p class="status" role="status">{pictureStatus}</p>{/if}
 			<p class="status" role="status">{status || (form?.bookmarked !== undefined && !status ? (form.bookmarked ? 'Bookmarked.' : 'Bookmark removed.') : '')}</p>
@@ -638,6 +654,23 @@
 		gap: 0.75rem;
 		margin-top: 0.35rem;
 	}
+	.publish {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem 0.75rem;
+		max-width: 46rem;
+		padding: 0.5rem 0.75rem;
+		border-left: 3px solid var(--rule-strong);
+		background: var(--surface-2);
+		font-size: 0.875rem;
+	}
+	.publish span {
+		flex: 1 1 18rem;
+	}
+	.publish.live {
+		border-left-color: var(--tone-ally);
+	}
 	.edited {
 		font-size: 0.8125rem;
 		color: var(--ink-3);
@@ -664,7 +697,7 @@
 		border-left: var(--border-w, 1px) solid var(--rule-strong);
 	}
 	.mode button[aria-pressed='true'] {
-		background: var(--accent);
+		background: var(--accent-fill);
 		color: var(--on-accent, #fff);
 	}
 	.mode button:focus-visible {

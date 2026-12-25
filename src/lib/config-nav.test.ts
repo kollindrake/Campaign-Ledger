@@ -1,28 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import { activeConfig, categoryLanding, CONFIG_CATEGORIES, legacyConfigPath, readConfigMemory, visibleConfig, writeConfigMemory, type ConfigGrants } from './config-nav';
 
-const all: ConfigGrants = { configure: true, content: true, users: true, audit: true, kits: true, security: true, import: true };
-const agm: ConfigGrants = { configure: false, content: true, users: false, audit: false, kits: true, security: false, import: false };
-const player: ConfigGrants = { configure: false, content: false, users: false, audit: false, kits: false, security: false, import: false };
+const none: ConfigGrants = { configure: false, directories: false, structure: false, users: false, roles: false, audit: false, kits: false, security: false, import: false };
+const all = Object.fromEntries(Object.keys(none).map((k) => [k, true])) as ConfigGrants;
+/** what the Assistant Game Master role starts with */
+const agm: ConfigGrants = { ...none, directories: true, structure: true, kits: true };
+const player = none;
 const ids = (g: ConfigGrants) => visibleConfig(g).map((c) => `${c.id}:${c.tabs.map((t) => t.id).join(',')}`);
 
 describe('Campaign Settings registry', () => {
 	it('has the six categories in order', () => {
-		expect(CONFIG_CATEGORIES.map((c) => c.label)).toEqual(['General', 'Structure', 'Appearance', 'User Management', 'Data Management', 'Integrations']);
+		expect(CONFIG_CATEGORIES.map((c) => c.label)).toEqual(['General', 'Structure', 'Appearance', 'Accounts & Roles', 'Data Management', 'Integrations']);
 	});
 
-	it('shows a Game Master everything', () => {
+	it('shows the Master User everything', () => {
 		expect(ids(all)).toEqual([
-			'general:campaign,dashboard',
+			'general:campaign,dashboard,public-site',
 			'structure:directories,templates,relationship-types',
 			'appearance:theme,homepage,login,not-found,navigation',
-			'users:accounts,permissions,security,audit-log',
+			'users:accounts,roles,security,audit-log',
 			'data:import,history',
 			'integrations:foundry,players,webhooks'
 		]);
 	});
 
-	it('shows an Assistant Game Master only Structure, and Data Management when importing is allowed', () => {
+	it('shows only Structure to those who manage directories and templates, and Data Management when importing is allowed', () => {
 		expect(ids(agm)).toEqual(['structure:directories,templates,relationship-types']);
 		expect(ids({ ...agm, import: true })).toEqual(['structure:directories,templates,relationship-types', 'data:import,history']);
 	});
@@ -34,6 +36,11 @@ describe('Campaign Settings registry', () => {
 		const t = visibleConfig({ ...player, kits: true })[0].tabs[0];
 		expect(t.children?.map((c) => c.id)).toEqual(['kits']);
 		expect(visibleConfig(all)[1].tabs[1].children?.map((c) => c.label)).toEqual(['Page Templates', 'Property Kits']);
+	});
+
+	it('opens Members to account and role managers, and Security to the Master User only', () => {
+		expect(ids({ ...none, users: true })).toEqual(['users:accounts']);
+		expect(ids({ ...none, users: true, roles: true, directories: true })).toEqual(['structure:directories', 'users:accounts,roles']);
 	});
 
 	it('finds the active category and tab, nested pages included', () => {
@@ -65,6 +72,7 @@ describe('old settings URLs', () => {
 		['/c/x/settings/', '/c/x/configuration/general/campaign'],
 		['/c/x/settings/users', '/c/x/configuration/users/accounts'],
 		['/c/x/settings/integrations', '/c/x/configuration/integrations/webhooks'],
+		['/c/x/configuration/users/permissions', '/c/x/configuration/users/roles'],
 		['/c/x/appearance', '/c/x/configuration/appearance/theme'],
 		['/c/x/appearance/homepage', '/c/x/configuration/appearance/homepage'],
 		['/c/x/appearance/directory', '/c/x/configuration/structure/directories'],

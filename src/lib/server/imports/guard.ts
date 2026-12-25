@@ -6,6 +6,6 @@ import { canImport } from './access';
 /** The campaign for a Data Management page or endpoint, or the same 404 as a missing page. */
 export function importGuard(slug: string, viewer: User) {
 	const ctx = campaignContext(slug, viewer);
-	if (!canImport(ctx.viewer, ctx.campaign, ctx.role)) error(404, 'Not found');
+	if (!canImport(ctx.viewer, ctx.campaign)) error(404, 'Not found');
 	return ctx;
 }

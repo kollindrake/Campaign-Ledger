@@ -4,10 +4,10 @@ import { doc, refIds } from '#lib/richtext';
 import { renderRich } from '#lib/render-doc';
 import type { DocNode, Entry, EntryRef, LedgerData, RichBlock, User, World, WorldRole } from '#lib/types';
 import { directoryPath, directoryTreeOf, sortPages } from './directories';
-import { directoryRestricted } from './access';
+import { canViewDirectory, everyoneSeesDirectory } from './access';
 import { propertiesOf } from './properties';
 import { toRef } from './views';
-import { campaignFor, canViewInWorld, isWorldGm, visibleInWorld } from './worlds';
+import { campaignFor, campaignsOfWorld, canViewInWorld, isWorldGm, seesHiddenInWorld, visibleInWorld } from './worlds';
 import { entryKey } from '#lib/entry-url';
 
 // View models for the world pages (/worlds/...), built for one viewer.
@@ -29,21 +29,24 @@ export function worldCtx(data: LedgerData, viewer: User, world: World, role: Wor
 	return { data, viewer, world, role, gm: isWorldGm(role), visible, byId: new Map(visible.map((e) => [e.id, e])) };
 }
 
-export function renderWorldDoc(ctx: WorldCtx, d: DocNode): RichBlock[] {
+const opens = (ctx: WorldCtx, dirId: string) => campaignsOfWorld(ctx.data, ctx.world.id).some((c) => canViewDirectory(ctx.viewer, c, dirId));
+const openDirs = (ctx: WorldCtx) => new Set(ctx.data.directories.filter((d) => opens(ctx, d.id)).map((d) => d.id));
+
+export function renderWorldDoc(ctx: WorldCtx, d: DocNode, gm = ctx.gm): RichBlock[] {
 	return renderRich(d, {
 		resolve: (id) => {
 			const t = ctx.byId.get(id);
 			return t ? toRef(t) : null;
 		},
 		asset: (file) => `/worlds/${ctx.world.slug}/assets/${file}`,
-		gm: ctx.gm,
+		gm,
 		summary: (id) => ctx.byId.get(id)?.summary ?? ''
 	});
 }
 
 export function worldHome(ctx: WorldCtx) {
 	const { data, world, viewer } = ctx;
-	const { tree, loose } = directoryTreeOf(data, world.id, ctx.visible, { gm: ctx.gm });
+	const { tree, loose } = directoryTreeOf(data, world.id, ctx.visible, { open: openDirs(ctx) });
 	const campaigns = data.campaigns
 		.filter((c) => c.worldId === world.id)
 		.map((c) => ({ slug: c.slug, name: c.name, tagline: c.tagline, member: c.members.some((m) => m.userId === viewer.id), cover: c.cover }));
@@ -56,13 +59,13 @@ export function worldHome(ctx: WorldCtx) {
 
 function crumbs(ctx: WorldCtx, directoryId: string | null) {
 	return directoryPath(ctx.data, directoryId)
-		.filter((d) => ctx.gm || !directoryRestricted(d.id))
+		.filter((d) => opens(ctx, d.id))
 		.map((d) => ({ name: d.name, slug: d.slug, icon: d.icon }));
 }
 
 export function directoryView(ctx: WorldCtx, dirId: string) {
 	const dir = ctx.data.directories.find((d) => d.id === dirId)!;
-	const { tree } = directoryTreeOf(ctx.data, ctx.world.id, ctx.visible, { gm: ctx.gm, includeArchived: ctx.gm });
+	const { tree } = directoryTreeOf(ctx.data, ctx.world.id, ctx.visible, { open: openDirs(ctx), includeArchived: true });
 	const find = (nodes: typeof tree): (typeof tree)[number] | undefined => {
 		for (const n of nodes) {
 			if (n.id === dirId) return n;
@@ -79,7 +82,7 @@ export function directoryView(ctx: WorldCtx, dirId: string) {
 		icon: dir.icon,
 		color: dir.color,
 		description: dir.description,
-		gmOnly: dir.visibility === 'gm',
+		gmOnly: !everyoneSeesDirectory(dir.id),
 		archived: !!dir.archivedAt,
 		landing: renderWorldDoc(ctx, dir.landing),
 		showIndex: dir.showIndex,
@@ -107,14 +110,15 @@ function pageRelations(ctx: WorldCtx, id: string) {
 
 export function pageView(ctx: WorldCtx, page: Entry) {
 	const { data, viewer } = ctx;
+	const gm = seesHiddenInWorld(data, viewer, ctx.world, page);
 	// parent pages, root first
 	const parents: EntryRef[] = [];
 	for (let p = page.parentId ? ctx.byId.get(page.parentId) : undefined, n = 0; p && n < 64; n++, p = p.parentId ? ctx.byId.get(p.parentId) : undefined) parents.unshift(toRef(p));
 	const children = sortPages(null, ctx.visible.filter((e) => e.parentId === page.id)).map((e) => ({ ref: toRef(e), summary: e.summary }));
-	const mentions = ctx.visible.filter((e) => e.id !== page.id && refIds(e.body, ctx.gm).includes(page.id)).map(toRef);
+	const mentions = ctx.visible.filter((e) => e.id !== page.id && refIds(e.body, seesHiddenInWorld(data, viewer, ctx.world, e)).includes(page.id)).map(toRef);
 
 	const all = propertiesOf(data, page.id);
-	const see = (p: { visibility: string }) => ctx.gm || p.visibility === 'members';
+	const see = (p: { visibility: string }) => gm || p.visibility === 'members';
 	const evaluated = evaluateProperties(all, { entryName: page.name, canSee: see });
 	const properties = all
 		.filter((p) => see(p) && p.type !== 'section')
@@ -125,7 +129,7 @@ export function pageView(ctx: WorldCtx, page: Entry) {
 				id: p.id,
 				name: p.name,
 				display: p.type === 'entry' ? null : p.type === 'paragraph' ? null : displayValue(ev?.value ?? p.value),
-				paragraph: p.type === 'paragraph' && typeof p.value === 'string' && p.value ? renderWorldDoc(ctx, doc(p.value)) : null,
+				paragraph: p.type === 'paragraph' && typeof p.value === 'string' && p.value ? renderWorldDoc(ctx, doc(p.value), gm) : null,
 				ref: target ? toRef(target) : null,
 				gmOnly: p.visibility === 'gm'
 			};
@@ -139,9 +143,9 @@ export function pageView(ctx: WorldCtx, page: Entry) {
 		ref: toRef(page),
 		slug: page.slug,
 		summary: page.summary,
-		body: renderWorldDoc(ctx, page.body),
-		directory: dir && (ctx.gm || !directoryRestricted(dir.id)) ? { name: dir.name, slug: dir.slug, icon: dir.icon } : null,
-		crumbs: dir && (ctx.gm || !directoryRestricted(dir.id)) ? crumbs(ctx, dir.id) : [],
+		body: renderWorldDoc(ctx, page.body, gm),
+		directory: dir && opens(ctx, dir.id) ? { name: dir.name, slug: dir.slug, icon: dir.icon } : null,
+		crumbs: dir && opens(ctx, dir.id) ? crumbs(ctx, dir.id) : [],
 		parents,
 		children,
 		mentions,

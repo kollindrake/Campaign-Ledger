@@ -57,7 +57,7 @@
 	// and everything else, without it.
 	const adminPage = $derived(/\/(configuration|profile)(\/|$)/.test(page.route.id ?? ''));
 	let noticeClosed = $state(false);
-	const previewingAsPlayer = $derived(data.mode === 'player' && data.realRole === 'gm');
+	const previewingAsPlayer = $derived(data.mode === 'player' && data.staff);
 	const base = $derived(`/c/${data.campaign.slug}`);
 	const scope = $derived(data.campaign.id);
 
@@ -105,12 +105,11 @@
 		bookmarks: data.bookmarks,
 		relationCount: data.relationCount,
 		rulebookCount: data.rulebookCount,
-		role: data.role,
+		can: data.can,
 		worldTree: data.worldTree,
 		mode: data.mode,
-		isGm: data.realRole === 'gm',
 		hasConfig: data.hasConfig,
-		hasCharacter: data.role === 'player',
+		hasCharacter: !data.can.hidden,
 		shortcut,
 		onSearch: openSearch
 	});
@@ -162,7 +161,7 @@
 		</div>
 		{#if !collapsed}
 			<div class="account-scope themed" data-ledger-theme={scope}>
-				<AccountBox viewer={data.viewer} realRole={data.realRole} mode={data.mode} {base} />
+				<AccountBox viewer={data.viewer} staff={data.staff} mode={data.mode} {base} />
 			</div>
 		{/if}
 	</aside>
@@ -179,7 +178,7 @@
 				<Sidebar {...sidebarProps} inDrawer onClose={() => drawer.close()} />
 			</div>
 			<div class="account-scope themed" data-ledger-theme={scope}>
-				<AccountBox viewer={data.viewer} realRole={data.realRole} mode={data.mode} {base} />
+				<AccountBox viewer={data.viewer} staff={data.staff} mode={data.mode} {base} />
 			</div>
 		</div>
 	</dialog>
@@ -224,7 +223,7 @@
 		overflow-y: auto;
 		display: flex;
 		flex-direction: column;
-		border-right: 1px solid var(--rule);
+		border-right: calc(var(--wall-w) * 2) solid var(--wall);
 	}
 	.side-scope > :global(.sidebar) {
 		flex: 1;
@@ -233,7 +232,7 @@
 		flex: 1;
 		display: flex;
 		flex-direction: column;
-		background: var(--sidebar-bg, color-mix(in srgb, var(--surface-2) 55%, var(--paper)));
+		background: var(--sidebar-bg, var(--surface-3));
 		color: var(--ink);
 	}
 	.drawer-inner {
@@ -265,8 +264,8 @@
 		flex-wrap: wrap;
 		gap: 0.4rem 1rem;
 		padding: 0.5rem 1rem;
-		background: #7a2e0e;
-		color: #fff;
+		background: #7a2012;
+		color: #f7eae8;
 	}
 	.signin-notice a {
 		color: #fff;
@@ -283,16 +282,17 @@
 		flex-wrap: wrap;
 		gap: 0.4rem 1rem;
 		padding: 0.45rem 1rem;
-		background: #3b2a5a;
-		color: #fff;
+		background: #110402;
+		color: #f7eae8;
+		border-bottom: 4px solid #d4a759;
 		font-size: 0.875rem;
 	}
 	.player-preview .exit,
 	.signin-notice .exit {
-		border: 1px solid rgb(255 255 255 / 0.7);
+		border: 1px solid currentColor;
 		background: transparent;
 		color: #fff;
-		border-radius: 999px;
+		border-radius: 2px;
 		padding: 0.2rem 0.75rem;
 		font-weight: 700;
 		cursor: pointer;
@@ -317,8 +317,8 @@
 		padding: 0.35rem 0.75rem;
 		width: fit-content;
 		border-radius: 999px;
-		background: #1d1a16;
-		color: #fff;
+		background: #110402;
+		color: #f7eae8;
 		font: 700 0.75rem/1.4 'Atkinson Hyperlegible', system-ui, sans-serif;
 	}
 	.topbar {
@@ -332,12 +332,12 @@
 		height: 100%;
 		max-height: none;
 		border: 0;
+		border-right: 4px solid var(--wall);
 		background: var(--paper);
 		color: var(--ink);
-		box-shadow: 0 0 40px rgb(0 0 0 / 0.35);
 	}
 	.drawer::backdrop {
-		background: rgb(20 16 10 / 0.5);
+		background: rgb(17 4 2 / 0.7);
 	}
 
 	@media (max-width: 860px) {
@@ -357,9 +357,8 @@
 			gap: 0.25rem;
 			min-height: 3.25rem;
 			padding: 0.25rem 0.4rem;
-			background: color-mix(in srgb, var(--sidebar-bg, var(--surface-2)) 94%, transparent);
-			backdrop-filter: blur(8px);
-			border-bottom: var(--border-w, 1px) solid var(--rule);
+			background: var(--sidebar-bg, var(--surface-3));
+			border-bottom: calc(var(--wall-w) * 2) solid var(--wall);
 		}
 		.top-name {
 			flex: 1;

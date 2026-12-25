@@ -82,7 +82,7 @@
 		padding: 2px;
 		border-radius: 50%;
 		background: var(--surface);
-		box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+		box-shadow: var(--shadow);
 	}
 	.card :global(.face) {
 		aspect-ratio: 1;

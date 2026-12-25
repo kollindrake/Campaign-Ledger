@@ -115,7 +115,7 @@
 		background: none;
 		border: 0;
 		padding: 0;
-		color: var(--accent-l, #2a6f97);
+		color: var(--accent);
 		text-decoration: underline;
 		font: inherit;
 		cursor: pointer;

@@ -182,7 +182,7 @@
 				const name = (e as { name?: string })?.name;
 				loadError =
 					name === 'PasswordException'
-						? 'This PDF is protected with a password, which the reader can’t open. Ask your Game Master for an unlocked copy.'
+						? 'This PDF is protected with a password, which the reader can’t open. Ask whoever uploaded it for an unlocked copy.'
 						: name === 'InvalidPDFException'
 							? 'This file isn’t a readable PDF.'
 							: 'The rulebook could not be opened. Check your connection and try again.';
@@ -712,7 +712,7 @@
 		font-variant-numeric: tabular-nums;
 	}
 	.find-count.none {
-		color: var(--danger, #b3261e);
+		color: var(--hidden);
 	}
 	.find-opt {
 		display: inline-flex;

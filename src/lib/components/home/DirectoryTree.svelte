@@ -88,7 +88,7 @@
 		border-color: var(--accent-rule);
 	}
 	.tile:focus-within {
-		outline: 3px solid var(--focus);
+		outline: 2px solid var(--focus);
 		outline-offset: 2px;
 	}
 	.icon {

@@ -785,8 +785,8 @@
 		color: var(--accent);
 	}
 	.tool.accent:not(.on) {
-		background: var(--accent);
-		border-color: var(--accent);
+		background: var(--accent-fill);
+		border-color: var(--accent-fill);
 		color: var(--on-accent, #fff);
 	}
 	.sep {
@@ -1167,7 +1167,7 @@
 		transform: scale(calc(var(--marker-scale, 1) * 1.2));
 	}
 	:global(.ledger-pin:focus-visible) {
-		outline: 3px solid var(--focus);
+		outline: 2px solid var(--focus);
 		outline-offset: 2px;
 		border-radius: 50%;
 	}

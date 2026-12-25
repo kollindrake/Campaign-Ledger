@@ -100,7 +100,7 @@
 	<div class="summary-slot" class:narrow={c.layout === 'directory'}>
 		<CharacterSummary slug={c.slug} character={data.character} />
 	</div>
-{:else if data.role === 'player' && data.foundry.connected}
+{:else if !data.can.hidden && data.foundry.connected}
 	<div class="summary-slot" class:narrow={c.layout === 'directory'}>
 		<CharacterSummary slug={c.slug} character={null} />
 	</div>
@@ -229,7 +229,7 @@
 		color: var(--ink-3);
 	}
 	.filter-field:focus-within {
-		outline: 3px solid var(--focus);
+		outline: 2px solid var(--focus);
 		outline-offset: 1px;
 	}
 	.filter input {

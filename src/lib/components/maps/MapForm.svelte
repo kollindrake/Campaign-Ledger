@@ -145,7 +145,7 @@
 			<label for="map-vis">Who can see it</label>
 			<select id="map-vis" name="visibility" value={v.gmOnly ? 'gm' : 'members'} onchange={(e) => (v.gmOnly = e.currentTarget.value === 'gm')}>
 				<option value="members">Everyone in the campaign</option>
-				<option value="gm">Game Masters only</option>
+				<option value="gm">GM only</option>
 			</select>
 		</div>
 	</div>

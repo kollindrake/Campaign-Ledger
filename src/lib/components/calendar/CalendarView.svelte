@@ -524,7 +524,7 @@
 		font-weight: 700;
 	}
 	.mini td.today {
-		background: var(--accent);
+		background: var(--accent-fill);
 		color: var(--on-accent, #fff);
 		border-radius: 3px;
 	}

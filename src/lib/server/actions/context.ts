@@ -1,5 +1,5 @@
 import type { RequestEvent } from '@sveltejs/kit';
-import { canView, roleIn } from '../access';
+import { canView, mayEdit } from '../access';
 import { campaignContext } from '../context';
 import { entryByKey } from '../identifiers';
 
@@ -10,5 +10,5 @@ export function entryContext(ev: EntryEvent) {
 	const ctx = campaignContext(ev.params.campaign, ev.locals.viewer);
 	const entry = entryByKey(ctx.data, ctx.campaign, ev.params.id);
 	if (!entry || !canView(ctx.viewer, ctx.campaign, entry)) return null;
-	return { ...ctx, entry, gm: roleIn(ctx.campaign, ctx.viewer) === 'gm' };
+	return { ...ctx, entry, mayEdit: mayEdit(ctx.viewer, ctx.campaign, entry) };
 }

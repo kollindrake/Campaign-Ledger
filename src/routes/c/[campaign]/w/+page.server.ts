@@ -1,3 +1,4 @@
+import { mayAnywhere } from '#lib/server/access';
 import { campaignContext } from '#lib/server/context';
 import { canSeeFolder, folderEntries, OWN_GROUP_KINDS, worldTree } from '#lib/server/directory';
 import { card, homeContext, pageOf } from '#lib/server/homepage';
@@ -8,7 +9,7 @@ import { card, homeContext, pageOf } from '#lib/server/homepage';
 // directory names.
 const PAGE = 24;
 export const load = ({ params, locals, url }) => {
-	const { data, campaign, viewer, role } = campaignContext(params.campaign, locals.viewer);
+	const { data, campaign, viewer } = campaignContext(params.campaign, locals.viewer);
 	const ctx = homeContext(data, viewer, campaign);
 	const q = (url.searchParams.get('q') ?? '').trim().slice(0, 100);
 	let results: { cards: ReturnType<typeof card>[]; categories: { id: string; name: string; description: string }[] } | null = null;
@@ -34,7 +35,7 @@ export const load = ({ params, locals, url }) => {
 		nodes: worldTree(data, viewer, campaign, null, ctx.visible),
 		unfiled: pageOf(ctx, unfiled, page, PAGE),
 		page,
-		gm: role === 'gm',
+		canSetUp: mayAnywhere(viewer, campaign, 'manage_directories') && mayAnywhere(viewer, campaign, 'create_entries'),
 		q,
 		results
 	};

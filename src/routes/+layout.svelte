@@ -21,7 +21,8 @@
 <svelte:head>
 	{#key siteIcon}
 		<!-- recreated, not just re-pointed, when the icon changes: some browsers only notice a new element -->
-		<link rel="icon" href={siteIcon ?? '/favicon.ico'} sizes={siteIcon ? undefined : 'any'} />
+		<link rel="icon" href={siteIcon ?? '/favicon.ico'} sizes={siteIcon ? undefined : '48x48'} />
+		{#if !siteIcon}<link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any" />{/if}
 	{/key}
 </svelte:head>
 

@@ -21,7 +21,7 @@
 				{/if}
 			</p>
 			<div class="actions">
-				<a class="btn primary" href="/">Back to your campaigns</a>
+				<a class="btn primary" href="/">Back to the front page</a>
 				<button type="button" class="btn" onclick={() => history.back()}>Go back</button>
 			</div>
 		</div>

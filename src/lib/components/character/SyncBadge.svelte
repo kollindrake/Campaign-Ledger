@@ -34,11 +34,11 @@
 		font-family: var(--font-ui);
 	}
 	.good {
-		background: color-mix(in srgb, #1f7a4a 14%, var(--surface));
-		color: color-mix(in srgb, #1f7a4a 80%, var(--ink));
+		background: color-mix(in srgb, var(--tone-ally) 14%, var(--surface));
+		color: color-mix(in srgb, var(--tone-ally) 80%, var(--ink));
 	}
 	.warn {
-		background: color-mix(in srgb, #b7791f 18%, var(--surface));
+		background: color-mix(in srgb, var(--warn) 18%, var(--surface));
 		color: color-mix(in srgb, #8a5a10 85%, var(--ink));
 	}
 	.bad {

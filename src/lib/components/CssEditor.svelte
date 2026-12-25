@@ -80,7 +80,7 @@
 		color: transparent;
 	}
 	textarea:focus-visible {
-		outline: 3px solid var(--focus);
+		outline: 2px solid var(--focus);
 		outline-offset: -3px;
 	}
 	.tk-comment {

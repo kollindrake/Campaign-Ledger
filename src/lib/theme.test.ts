@@ -48,13 +48,13 @@ describe('theme values', () => {
 			banner: { source: 'upload', image: '../../etc/passwd' }
 		});
 		expect(t.colors.background).toBeNull();
-		expect(t.type.headingFont).toBe('fraunces');
+		expect(t.type.headingFont).toBe('chakra-petch');
 		expect(t.banner.source).toBe('none');
 	});
 	it('fills a partial palette from matching defaults', () => {
 		const p = resolvePalette({ ...defaultTheme().colors, background: '#101820' });
 		expect(p.dark).toBe(true);
-		expect(p.colors.text).toBe('#eee8dc');
+		expect(p.colors.text).toBe('#f7eae8');
 	});
 	it('flags unreadable colours', () => {
 		const t = defaultTheme();

@@ -44,7 +44,7 @@
 		base,
 		storageKey,
 		idPrefix,
-		gm = false,
+		can = { create: false, edit: false, directories: false },
 		tools
 	}: {
 		tree: { folders: SidebarFolder[]; loose: SidebarEntry[] };
@@ -52,7 +52,8 @@
 		storageKey: string;
 		idPrefix: string;
 		/** show the GM row menu (edit, new entry here, directory settings) */
-		gm?: boolean;
+		/** what the row menus offer; pages check again per directory */
+		can?: { create: boolean; edit: boolean; directories: boolean };
 		/** shown under the filter box (the sidebar's big World buttons) */
 		tools?: Snippet;
 	} = $props();
@@ -228,8 +229,8 @@
 	}
 	const dirMenu = (f: SidebarFolder): MenuItem[] => [
 		{ label: 'Open directory', icon: 'folder-open', href: `${base}/w/${f.slug}` },
-		{ label: 'New entry here', icon: 'file-plus', href: `${base}/new?directory=${encodeURIComponent(f.id)}` },
-		{ label: 'Directory settings', icon: 'settings', href: `${base}/configuration/structure/directories/${encodeURIComponent(f.id)}` }
+		...(can.create ? [{ label: 'New entry here', icon: 'file-plus', href: `${base}/new?directory=${encodeURIComponent(f.id)}` }] : []),
+		...(can.directories ? [{ label: 'Directory settings', icon: 'settings', href: `${base}/configuration/structure/directories/${encodeURIComponent(f.id)}` }] : [])
 	];
 	const entryMenu = (e: { id: string }): MenuItem[] => [
 		{ label: 'Open entry', icon: 'book-open', href: `${base}/e/${entryKey(e)}` },
@@ -265,7 +266,6 @@
 	{/snippet}
 
 	{#snippet more(id: string, label: string, items: MenuItem[])}
-		{#if gm}
 			<button
 				type="button"
 				class="more"
@@ -277,7 +277,6 @@
 			>
 				<Icon name="ellipsis" size="sm" />
 			</button>
-		{/if}
 	{/snippet}
 
 	{#snippet entryRow(e: SidebarEntry, icon: string, color: string | null)}
@@ -285,7 +284,7 @@
 			<a class="entry" href="{base}/e/{entryKey(e)}" aria-current={currentEntry === entryKey(e) || currentEntry === e.id ? 'page' : undefined}>
 				<span class="ico"><Icon name={icon} size="sm" /></span><span class="name">{e.name}</span>
 			</a>
-			{@render more(`e:${e.id}`, e.name, entryMenu(e))}
+			{#if can.edit}{@render more(`e:${e.id}`, e.name, entryMenu(e))}{/if}
 			{#if e.gmOnly}{@render hidden()}{/if}
 		</li>
 	{/snippet}
@@ -309,7 +308,7 @@
 				<a class="dir" href="{base}/w/{f.slug}" aria-current={isCurrentDir(f) ? 'page' : undefined}>
 					<span class="ico dir-icon"><Icon name={f.icon} size="sm" /></span><span class="name">{f.name}</span>
 				</a>
-				{@render more(`d:${f.id}`, f.name, dirMenu(f))}
+				{#if can.create || can.directories}{@render more(`d:${f.id}`, f.name, dirMenu(f))}{/if}
 				{#if f.gmOnly}{@render hidden()}{/if}
 			</div>
 			{#if expanded && !empty}

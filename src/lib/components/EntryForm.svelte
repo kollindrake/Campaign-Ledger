@@ -48,7 +48,8 @@
 		error = null,
 		kinds,
 		uploadAction = null,
-		selfId = null
+		selfId = null,
+		canHide = true
 	}: {
 		values: Values;
 		creating: boolean;
@@ -60,6 +61,8 @@
 		uploadAction?: string | null;
 		/** the entry being edited, for the identifier check */
 		selfId?: string | null;
+		/** may set an entry GM only (View GM-only Content) */
+		canHide?: boolean;
 	} = $props();
 	let formEl = $state<HTMLFormElement>();
 
@@ -329,13 +332,15 @@
 			<label for="ef-tags">Tags <span class="hint">comma separated</span></label>
 			<input id="ef-tags" name="tags" value={values.tags} />
 		</div>
+		{#if canHide}
 		<div class="field">
 			<label for="ef-vis">Who can see it</label>
 			<select id="ef-vis" name="visibility" value={values.visibility}>
-				<option value="members">Everyone in the campaign</option>
+				<option value="members">Members who can open its directory</option>
 				<option value="gm">GM only</option>
 			</select>
 		</div>
+		{/if}
 		{#if creating && options.templates?.length}
 			<div class="field">
 				<label for="ef-tpl">Template</label>

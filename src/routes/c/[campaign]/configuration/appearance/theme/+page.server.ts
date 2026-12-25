@@ -11,7 +11,7 @@ import { defaultIconLayout } from '#lib/site-icon';
 // published. Custom CSS that doesn't parse can't be published.
 
 function gmOnly(slug: string, viewer: App.Locals['viewer']) {
-	// Game Masters only (not Assistant Game Masters): see configContext
+	// needs Manage Campaign: see configContext
 	const ctx = configContext(slug, viewer);
 	return ctx;
 }

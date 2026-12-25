@@ -10,8 +10,8 @@ import { deletePreset, presetsOf, savePreset, summary } from '#lib/server/import
 //   commit  {importId, confirmOverwrite}             (checks again, writes in one transaction)
 //   cancel  {importId}
 //   preset.save {name, destination, mapping} / preset.delete {id}
-// Every call checks the viewer may import (importGuard): Players, Assistant
-// Game Masters without the permission and GMs previewing as players get 404.
+// Every call checks the viewer may import (importGuard); anyone
+// without Import Data, and staff previewing as players, gets 404.
 export const POST = async ({ params, locals, request }) => {
 	const { data, campaign, viewer } = importGuard(params.campaign, locals.viewer);
 	let body: Record<string, unknown>;

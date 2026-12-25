@@ -24,7 +24,7 @@
 			<h1>{info.label}</h1>
 			{#if data.rows.length}<span class="chip">{data.rows.length}</span>{/if}
 		</div>
-		{#if data.isGm && data.rows.length}
+		{#if data.canCreate && data.rows.length}
 			<a class="btn primary" href="/c/{data.campaign.slug}/new?kind={data.kind}"><Icon name="plus" size="md" /> New {info.singular.toLowerCase()}</a>
 		{/if}
 	</div>
@@ -91,7 +91,7 @@
 		<div class="empty-card panel">
 			<p class="empty">No {info.label.toLowerCase()} are visible to you in this campaign yet.</p>
 			<div class="empty-actions">
-				{#if data.isGm}
+				{#if data.canCreate}
 					<a class="btn primary" href="/c/{data.campaign.slug}/new?kind={data.kind}"><Icon name="plus" size="md" /> Create first {info.singular.toLowerCase()}</a>
 				{/if}
 				<a class="btn" href="/c/{data.campaign.slug}">Back to dashboard</a>

@@ -90,7 +90,7 @@
 		color: var(--ink-3);
 	}
 	.input-wrap:focus-within {
-		outline: 3px solid var(--focus);
+		outline: 2px solid var(--focus);
 		outline-offset: 1px;
 		background: var(--surface);
 	}

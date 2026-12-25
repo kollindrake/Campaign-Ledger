@@ -32,7 +32,7 @@
 </nav>
 <h1>New entry</h1>
 {#key data.kind}
-	<EntryForm {values} creating options={data.options} kinds={data.kinds} error={form?.error ?? null} uploadAction="?/upload" />
+	<EntryForm canHide={data.canHide} {values} creating options={data.options} kinds={data.kinds} error={form?.error ?? null} uploadAction="?/upload" />
 {/key}
 
 <style>

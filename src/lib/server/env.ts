@@ -93,7 +93,7 @@ export const encryptionKeyText = (env: Env = process.env) => pick(env, 'ENCRYPTI
 /** A key file named explicitly (ENCRYPTION_KEY_FILE or LEDGER_KEY_FILE). */
 export const encryptionKeyFile = (env: Env = process.env) => pick(env, 'ENCRYPTION_KEY_FILE', 'LEDGER_KEY_FILE');
 
-/** INITIAL_SETUP_ENABLED (or GM_SETUP_ENABLED, or ADMIN_SETUP_ENABLED): /setup may create the Campaign Owner. */
+/** INITIAL_SETUP_ENABLED (or GM_SETUP_ENABLED, or ADMIN_SETUP_ENABLED): /setup may create the Master User. */
 export const setupEnabled = (env: Env = process.env) => truthy(pick(env, 'INITIAL_SETUP_ENABLED', 'GM_SETUP_ENABLED', 'ADMIN_SETUP_ENABLED'));
 
 /** The variable that switched setup on, for messages. */

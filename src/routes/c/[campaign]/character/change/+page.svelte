@@ -123,8 +123,8 @@
 		border-left: 4px solid var(--hidden);
 	}
 	.error.unavailable {
-		background: color-mix(in srgb, #b7791f 12%, var(--surface));
-		border-left-color: #b7791f;
+		background: color-mix(in srgb, var(--warn) 12%, var(--surface));
+		border-left-color: var(--warn);
 	}
 	.actions {
 		display: flex;
@@ -137,8 +137,8 @@
 		gap: 0.5rem;
 		padding: 1rem;
 		border-radius: var(--radius);
-		background: color-mix(in srgb, #1f7a4a 10%, var(--surface));
-		border: 1px solid color-mix(in srgb, #1f7a4a 40%, var(--rule));
+		background: color-mix(in srgb, var(--tone-ally) 10%, var(--surface));
+		border: 1px solid color-mix(in srgb, var(--tone-ally) 40%, var(--rule));
 	}
 	.sample {
 		font-size: 0.8125rem;

@@ -14,17 +14,17 @@ import type { IconName } from './icons/registry';
 /**
  * What a tab needs, resolved on the server for the current viewer
  * (see configGrants in #lib/server/config).
- * - configure: Game Master (system.configure)
- * - content:   Game Master or Assistant Game Master (campaign role gm)
- * - users:     Game Master (users.manage)
- * - audit:     Game Master (audit.read)
- * - security:  Campaign Owner (security.manage)
- * - kits:      anyone who could already open the Property Kits list: GMs,
- *              and players when a kit is shared with members
- * - import:    Campaign Owner and Game Masters; Assistant Game Masters when a
- *              Game Master allows it (see #lib/server/imports/access)
+ * - configure:   Manage Campaign
+ * - directories: Manage Directories in at least one directory, or Manage Roles (their permissions)
+ * - structure:   Manage Templates
+ * - users:       Manage Accounts or Manage Roles
+ * - roles:       Manage Roles
+ * - audit:       View Audit Log
+ * - security:    the Master User
+ * - kits:        Manage Templates, and players when a kit is shared with members
+ * - import:      Import Data
  */
-export type ConfigAccess = 'configure' | 'content' | 'users' | 'audit' | 'kits' | 'security' | 'import';
+export type ConfigAccess = 'configure' | 'directories' | 'structure' | 'users' | 'roles' | 'audit' | 'kits' | 'security' | 'import';
 export type ConfigGrants = Record<ConfigAccess, boolean>;
 
 export interface ConfigTab {
@@ -50,7 +50,8 @@ export const CONFIG_CATEGORIES: ConfigCategory[] = [
 		icon: 'settings',
 		tabs: [
 			{ id: 'campaign', label: 'Campaign Details', icon: 'settings', access: 'configure' },
-			{ id: 'dashboard', label: 'Dashboard', icon: 'layout-dashboard', access: 'configure' }
+			{ id: 'dashboard', label: 'Dashboard', icon: 'layout-dashboard', access: 'configure' },
+			{ id: 'public-site', label: 'Public Site', icon: 'globe', access: 'configure' }
 		]
 	},
 	{
@@ -58,18 +59,18 @@ export const CONFIG_CATEGORIES: ConfigCategory[] = [
 		label: 'Structure',
 		icon: 'folder',
 		tabs: [
-			{ id: 'directories', label: 'Directory Manager', icon: 'folder', access: 'content' },
+			{ id: 'directories', label: 'Directory Manager', icon: 'folder', access: 'directories' },
 			{
 				id: 'templates',
 				label: 'Templates',
 				icon: 'layout-template',
 				access: 'kits',
 				children: [
-					{ id: 'pages', label: 'Page Templates', icon: 'file-text', access: 'content' },
+					{ id: 'pages', label: 'Page Templates', icon: 'file-text', access: 'structure' },
 					{ id: 'kits', label: 'Property Kits', icon: 'layers', access: 'kits' }
 				]
 			},
-			{ id: 'relationship-types', label: 'Relationship Types', icon: 'network', access: 'content' }
+			{ id: 'relationship-types', label: 'Relationship Types', icon: 'network', access: 'structure' }
 		]
 	},
 	{
@@ -86,11 +87,11 @@ export const CONFIG_CATEGORIES: ConfigCategory[] = [
 	},
 	{
 		id: 'users',
-		label: 'User Management',
+		label: 'Accounts & Roles',
 		icon: 'users-round',
 		tabs: [
-			{ id: 'accounts', label: 'Accounts', icon: 'users-round', access: 'users' },
-			{ id: 'permissions', label: 'Permissions', icon: 'shield-check', access: 'users' },
+			{ id: 'accounts', label: 'Members', icon: 'users-round', access: 'users' },
+			{ id: 'roles', label: 'Roles', icon: 'shield-check', access: 'roles' },
 			{ id: 'security', label: 'Security', icon: 'lock', access: 'security' },
 			{ id: 'audit-log', label: 'Audit Log', icon: 'history', access: 'audit' }
 		]
@@ -182,6 +183,7 @@ export function categoryLanding(cat: ConfigCategory, memory: ConfigMemory): Conf
 
 const LEGACY: [RegExp, string][] = [
 	[/^\/settings\/users\/?$/, 'users/accounts'],
+	[/^\/configuration\/users\/permissions\/?$/, 'users/roles'],
 	[/^\/settings\/integrations\/?$/, 'integrations/webhooks'],
 	[/^\/settings\/?$/, 'general/campaign'],
 	[/^\/appearance\/directory(\/.*)?$/, 'structure/directories$1'],

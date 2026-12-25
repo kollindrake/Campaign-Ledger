@@ -47,9 +47,7 @@
 		flex-direction: column;
 		padding: clamp(1rem, 6vh, 4rem) clamp(1rem, 6vw, 6rem);
 		/* theme default: the quiet Ledger background */
-		background:
-			radial-gradient(60rem 30rem at 50% -10%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%),
-			var(--paper);
+		background: var(--paper);
 	}
 	.stage {
 		flex: 1 0 auto;
@@ -111,10 +109,8 @@
 	}
 	.surface-translucent .door {
 		background: color-mix(in srgb, var(--surface) 80%, transparent);
-		-webkit-backdrop-filter: blur(14px) saturate(1.2);
-		backdrop-filter: blur(14px) saturate(1.2);
 	}
 	.has-image .door {
-		box-shadow: 0 18px 50px rgb(0 0 0 / 0.35);
+		box-shadow: var(--shadow);
 	}
 </style>

@@ -1,7 +1,7 @@
 import { error, json } from '@sveltejs/kit';
 import { campaignContext } from '#lib/server/context';
 import { collectionEntries, findVisibleBlock, homeContext, homepageDraft, pageOf, publishedHomepage } from '#lib/server/homepage';
-import { roleIn } from '#lib/server/access';
+import { may } from '#lib/server/access';
 import type { EntryKind } from '#lib/types';
 import { userName } from '#lib/server/views';
 
@@ -10,9 +10,10 @@ import { userName } from '#lib/server/views';
 // so a viewer can only page through what that block already shows them.
 export const GET = ({ params, locals, url }) => {
 	const { data, campaign, viewer } = campaignContext(params.campaign, locals.viewer);
-	const isGm = roleIn(campaign, viewer) === 'gm';
-	const layout = (isGm && url.searchParams.get('homepage') === 'draft' && homepageDraft(campaign, viewer.id)) || publishedHomepage(campaign);
-	const block = findVisibleBlock(layout, url.searchParams.get('block') ?? '', isGm);
+	const hidden = may(viewer, campaign, 'view_hidden');
+	const drafts = may(viewer, campaign, 'manage_campaign');
+	const layout = (drafts && url.searchParams.get('homepage') === 'draft' && homepageDraft(campaign, viewer.id)) || publishedHomepage(campaign);
+	const block = findVisibleBlock(layout, url.searchParams.get('block') ?? '', hidden);
 	if (!block) error(404, 'Not found');
 	const page = Math.max(0, Math.min(1000, Number(url.searchParams.get('page')) || 0));
 	const ctx = homeContext(data, viewer, campaign);

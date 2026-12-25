@@ -27,6 +27,7 @@ export interface FontChoice {
 // All self-hosted through Fontsource (imported in app.css); nothing is loaded
 // from a third-party CDN. A browser downloads a face only when it is used.
 export const FONTS: FontChoice[] = [
+	{ id: 'chakra-petch', label: 'Chakra Petch', stack: "'Chakra Petch', 'Atkinson Hyperlegible', system-ui, sans-serif", fallbackLabel: 'Atkinson Hyperlegible', kind: 'display' },
 	{ id: 'fraunces', label: 'Fraunces', stack: "'Fraunces', 'Iowan Old Style', Georgia, serif", fallbackLabel: 'Georgia', kind: 'serif' },
 	{ id: 'literata', label: 'Literata', stack: "'Literata', 'Iowan Old Style', Georgia, serif", fallbackLabel: 'Georgia', kind: 'serif' },
 	{ id: 'eb-garamond', label: 'EB Garamond', stack: "'EB Garamond', Garamond, 'Times New Roman', serif", fallbackLabel: 'Garamond / Times', kind: 'serif' },
@@ -87,7 +88,7 @@ export function defaultTheme(): Theme {
 			favicon: null
 		},
 		type: {
-			headingFont: 'fraunces',
+			headingFont: 'chakra-petch',
 			bodyFont: BODY_DEFAULT,
 			headingScale: 1,
 			headingWeight: 600,
@@ -116,9 +117,9 @@ export function defaultTheme(): Theme {
 			secondary: null
 		},
 		shape: {
-			radius: 10,
+			radius: 4,
 			borderWidth: 1,
-			shadow: 'subtle',
+			shadow: 'hard',
 			contentWidth: 0,
 			spacing: 1,
 			density: 'comfortable',
@@ -195,9 +196,9 @@ export function normalizeTheme(input: unknown): Theme {
 		},
 		colors: Object.fromEntries(COLOR_KEYS.map(({ key }) => [key, color(c[key])])) as unknown as ThemeColors,
 		shape: {
-			radius: num(s.radius, 0, 28, 10, 1),
+			radius: num(s.radius, 0, 28, d.shape.radius, 1),
 			borderWidth: num(s.borderWidth, 0, 4, 1, 1),
-			shadow: oneOf(s.shadow, ['none', 'subtle', 'raised'] as const, 'subtle'),
+			shadow: oneOf(s.shadow, ['none', 'subtle', 'raised', 'hard'] as const, d.shape.shadow),
 			contentWidth: s.contentWidth === 0 || s.contentWidth === '0' ? 0 : num(s.contentWidth, 40, 120, 0, 1),
 			spacing: num(s.spacing, 0.75, 1.5, 1, 0.05),
 			density: oneOf(s.density, ['compact', 'comfortable'] as const, 'comfortable'),
@@ -223,8 +224,8 @@ export const CUSTOM_CSS_MAX = 20000;
 
 // ---------- palette ----------
 
-const LIGHT = { background: '#f4efe5', panel: '#fcfaf5', text: '#27231e', muted: '#6e6458', border: '#dcd1bf', focus: '#285f73' };
-const DARK = { background: '#16181c', panel: '#1e2126', text: '#eee8dc', muted: '#a59d90', border: '#343941', focus: '#8ab4ff' };
+const LIGHT = { background: '#f7eae8', panel: '#efd5d1', text: '#110402', muted: '#5f4440', border: '#d7968c', focus: '#af2e1a' };
+const DARK = { background: '#110402', panel: '#340d07', text: '#f7eae8', muted: '#dfaba3', border: '#691b0f', focus: '#d4a759' };
 
 function luminance(hex: string): number {
 	const [r, g, b] = hexToRgb(hex).map((v) => {
@@ -300,6 +301,8 @@ export function scopeSelector(campaignId: string): string {
 const SHADOWS = {
 	none: 'none',
 	subtle: '0 1px 0 rgb(0 0 0 / 0.04), 0 6px 20px -12px rgb(60 40 10 / 0.35)',
+	/* the default: solid, offset, in the theme's own shade */
+	hard: '4px 4px 0 var(--shade)',
 	raised: '0 2px 4px rgb(0 0 0 / 0.08), 0 14px 32px -14px rgb(30 20 5 / 0.55)'
 };
 
@@ -329,7 +332,14 @@ export function themeVars(theme: Theme): string {
 	set('--radius', `${t.shape.radius}px`);
 	set('--radius-sm', `${Math.round(t.shape.radius * 0.6)}px`);
 	set('--border-w', `${t.shape.borderWidth}px`);
+	set('--wall-w', `${t.shape.borderWidth ? t.shape.borderWidth + 1 : 0}px`);
 	set('--shadow', SHADOWS[t.shape.shadow]);
+	if (t.shape.shadow !== 'hard') {
+		// soft or no shadows: buttons lie flat too
+		set('--btn-shadow', 'none');
+		set('--btn-shadow-hover', 'none');
+		set('--press', '0px');
+	}
 	if (t.shape.contentWidth) set('--content-w', `${t.shape.contentWidth}rem`);
 	set('--space', t.shape.spacing);
 	set('--row-pad', t.shape.density === 'compact' ? '0.3rem' : '0.6rem');
@@ -346,11 +356,15 @@ export function themeVars(theme: Theme): string {
 		set('--ink-3', c.muted!);
 		set('--rule', c.border!);
 		set('--rule-strong', `color-mix(in srgb, ${c.border} 75%, ${c.text})`);
+		set('--wall', c.border!);
+		set('--shade', `color-mix(in srgb, ${c.border} 60%, ${c.background})`);
+		set('--well', 'inset 2px 2px 0 var(--surface-2)');
 		set('--focus', c.focus!);
 	} else {
 		if (c.muted) set('--ink-3', c.muted);
 		if (c.border) {
 			set('--rule', c.border);
+			set('--wall', c.border);
 			set('--rule-strong', `color-mix(in srgb, ${c.border} 80%, currentColor)`);
 		}
 		if (c.focus) set('--focus', c.focus);
@@ -378,7 +392,7 @@ export function themeRules(scope: string, theme: Theme, assetBase: string | null
 	if (nav === 'pill') out.push(`${scope} .ledger-nav-link{border-radius:999px}${scope} .ledger-nav-link[aria-current="page"]{background:var(--accent-soft);color:var(--accent)}`);
 	if (nav === 'underline')
 		out.push(`${scope} .ledger-nav-link{border-radius:0}${scope} .ledger-nav-link[aria-current="page"]{background:transparent;box-shadow:inset 0 -2px 0 var(--accent);color:var(--ink)}`);
-	if (nav === 'solid') out.push(`${scope} .ledger-nav-link[aria-current="page"]{background:var(--button-bg,var(--accent));color:var(--on-button,#fff)}`);
+	if (nav === 'solid') out.push(`${scope} .ledger-nav-link[aria-current="page"]{background:var(--button-bg,var(--accent-fill));color:var(--on-button,var(--on-accent,#fff))}`);
 	const b = t.shape.buttonStyle;
 	out.push(`${scope} .btn{border-radius:var(--btn-radius)}`);
 	if (b === 'outline') out.push(`${scope} .btn.primary{background:transparent;color:var(--button-bg,var(--accent));border-width:2px}`);
@@ -397,15 +411,21 @@ export function themeRules(scope: string, theme: Theme, assetBase: string | null
 	return out.join('\n');
 }
 
+/** Digital Rust, the accent of a campaign that hasn't chosen one. */
+export const DEFAULT_ACCENT = '#af2e1a';
+/** What new campaigns used to be given. Nobody picked it, so those campaigns follow the default. */
+const FORMER_DEFAULT_ACCENT = '#1f6a85';
+
 /**
  * The campaign's accent colour. Appearance → Theme → Colours → Accent is the
  * one place to set it; when the theme leaves it unset, the accent stored on the
  * campaign record (`campaign.accent`, chosen when the campaign was made or in
  * older versions' Campaign Details) is used, so existing campaigns keep their
- * colour without a data migration.
+ * colour without a data migration. The one exception is the old built-in blue,
+ * which was a default rather than a choice.
  */
 export function effectiveAccent(theme: Pick<Theme, 'colors'> | null | undefined, campaignAccent: string): string {
-	return theme?.colors.accent ?? campaignAccent;
+	return theme?.colors.accent ?? (campaignAccent.toLowerCase() === FORMER_DEFAULT_ACCENT ? DEFAULT_ACCENT : campaignAccent);
 }
 
 /**

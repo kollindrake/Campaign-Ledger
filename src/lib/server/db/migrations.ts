@@ -666,6 +666,61 @@ create table import_presets (
 	}
 };
 
+// Account types and roles (data version 19): the four roles on an account
+// become three account types, assignable roles get a table, and directories
+// lose their players/GM-only column (each one's permissions are in its doc).
+// The old campaign_owner is the Master User; everyone else starts as a
+// Standard User here and the web app's data upgrade, which knows what each
+// account could do, assigns the matching roles. The audit log keeps the role
+// names it was written with.
+const m0010: Migration = {
+	async up(db) {
+		await exec(
+			db,
+			`
+drop index users_one_owner;
+alter table users drop constraint users_system_role_check;
+alter table users rename column system_role to account_type;
+alter table users alter column account_type set default 'standard_user';
+update users set account_type = case account_type when 'campaign_owner' then 'master_user' else 'standard_user' end;
+alter table users add constraint users_account_type_check check (account_type in ('master_user', 'operator_user', 'standard_user'));
+create unique index users_one_master on users ((true)) where account_type = 'master_user';
+alter table audit_log drop constraint audit_log_actor_role_check;
+alter table audit_log add constraint audit_log_actor_role_check check (actor_role in ('master_user', 'operator_user', 'standard_user', 'campaign_owner', 'game_master', 'assistant_game_master', 'player'));
+alter table directories drop column visibility;
+create table roles (
+	id text primary key,
+	name text not null,
+	rank integer not null check (rank >= 0),
+	position integer not null,
+	doc jsonb not null
+);
+`
+		);
+	},
+	// For a schema rollback only: the previous app version also needs data from before the upgrade (restore the backup).
+	async down(db) {
+		await exec(
+			db,
+			`
+drop table roles;
+alter table directories add column visibility text not null default 'gm' check (visibility in ('members', 'gm'));
+alter table directories alter column visibility drop default;
+update audit_log set actor_role = case actor_role when 'master_user' then 'campaign_owner' when 'operator_user' then 'game_master' else 'player' end where actor_role in ('master_user', 'operator_user', 'standard_user');
+alter table audit_log drop constraint audit_log_actor_role_check;
+alter table audit_log add constraint audit_log_actor_role_check check (actor_role in ('campaign_owner', 'game_master', 'assistant_game_master', 'player'));
+drop index users_one_master;
+alter table users drop constraint users_account_type_check;
+update users set account_type = case account_type when 'master_user' then 'campaign_owner' when 'operator_user' then 'game_master' else 'player' end;
+alter table users alter column account_type set default 'player';
+alter table users rename column account_type to system_role;
+alter table users add constraint users_system_role_check check (system_role in ('campaign_owner', 'game_master', 'assistant_game_master', 'player'));
+create unique index users_one_owner on users ((true)) where system_role = 'campaign_owner';
+`
+		);
+	}
+};
+
 /** In code rather than files, so the bundled server and CLI carry them. Names sort in order. */
 export const schemaMigrations: Record<string, Migration> = {
 	'0001_ledger_tables': m0001,
@@ -676,5 +731,6 @@ export const schemaMigrations: Record<string, Migration> = {
 	'0006_maps': m0006,
 	'0007_account_security': m0007,
 	'0008_campaign_owner': m0008,
-	'0009_data_import': m0009
+	'0009_data_import': m0009,
+	'0010_accounts_and_roles': m0010
 };

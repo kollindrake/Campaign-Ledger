@@ -90,8 +90,9 @@
 		<p><a class="btn" href="/account/two-factor?replace=1&next={encodeURIComponent(`/c/${data.campaign?.slug ?? ''}/profile/security`)}">Replace authenticator app</a> <span class="muted">Moving to a new phone? Set up the new app here; the old one stops working.</span></p>
 		{#if data.mfaRequired}
 			<p class="muted">
-				{#if data.mfaRequired === 'owner'}The Campaign Owner always uses two-factor sign-in, so it can't be turned off. Keep your recovery codes safe: nobody else can reset it.
-				{:else if data.mfaRequired === 'role'}Your role requires two-factor sign-in, so it can't be turned off. If you lose your phone, use a recovery code or ask whoever manages your account to reset it.
+				{#if data.mfaRequired === 'master'}The Master User always uses two-factor sign-in, so it can't be turned off. Keep your recovery codes safe: nobody else can reset it.
+				{:else if data.mfaRequired === 'type'}Your account type requires two-factor sign-in, so it can't be turned off. If you lose your phone, use a recovery code or ask whoever manages your account to reset it.
+				{:else if data.mfaRequired === 'role'}One of your roles requires two-factor sign-in, so it can't be turned off. If you lose your phone, use a recovery code or ask whoever manages your account to reset it.
 				{:else}Two-factor sign-in is required for your account, so it can't be turned off. If you lose your phone, use a recovery code or ask whoever manages your account to reset it.{/if}
 			</p>
 		{:else}

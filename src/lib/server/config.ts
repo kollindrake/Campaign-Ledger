@@ -1,30 +1,36 @@
 import type { Cookies } from '@sveltejs/kit';
 import type { Campaign, LedgerData, User } from '#lib/types';
 import { CONFIG_COOKIE, readConfigMemory, visibleConfig, type ConfigGrants } from '#lib/config-nav';
-import { can } from './auth/permissions';
+import { may, mayAnywhere } from './access';
+import { canManageSecurity } from './auth/permissions';
+import { isPreviewing } from './view-mode';
 import { kitsFor } from './properties';
 import { canImport } from './imports/access';
 
 /**
- * Which parts of the Campaign Settings workspace this viewer sees. `role` is the
- * campaign role for this request (roleIn), so a GM previewing as a player
- * sees what a player sees. Navigation only: each page checks again.
+ * Which parts of the Campaign Settings workspace this viewer sees. Someone
+ * previewing as a player sees what a player sees. Navigation only: each page
+ * checks again.
  */
-export function configGrants(data: LedgerData, viewer: User, campaign: Campaign, role: 'gm' | 'player' | null): ConfigGrants {
-	const gm = role === 'gm';
+export function configGrants(data: LedgerData, viewer: User, campaign: Campaign): ConfigGrants {
+	const accounts = may(viewer, campaign, 'manage_accounts');
+	const roles = may(viewer, campaign, 'manage_roles');
+	const structure = may(viewer, campaign, 'manage_structure');
 	return {
-		configure: gm && can(viewer, 'system.configure'),
-		content: gm,
-		users: gm && can(viewer, 'users.manage'),
-		audit: gm && can(viewer, 'audit.read'),
-		security: gm && can(viewer, 'security.manage'),
-		kits: gm || (role === 'player' && kitsFor(data, viewer, campaign).length > 0),
-		import: canImport(viewer, campaign, role)
+		configure: may(viewer, campaign, 'manage_campaign'),
+		directories: mayAnywhere(viewer, campaign, 'manage_directories') || roles,
+		structure,
+		users: accounts || roles,
+		roles,
+		audit: may(viewer, campaign, 'view_audit_log'),
+		security: canManageSecurity(viewer) && !isPreviewing(),
+		kits: structure || kitsFor(data, viewer, campaign).length > 0,
+		import: canImport(viewer, campaign)
 	};
 }
 
-export function configNavFor(data: LedgerData, viewer: User, campaign: Campaign, role: 'gm' | 'player' | null) {
-	return visibleConfig(configGrants(data, viewer, campaign, role));
+export function configNavFor(data: LedgerData, viewer: User, campaign: Campaign) {
+	return visibleConfig(configGrants(data, viewer, campaign));
 }
 
 export const configMemory = (cookies: Cookies) => readConfigMemory(cookies.get(CONFIG_COOKIE));

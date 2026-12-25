@@ -21,15 +21,16 @@ export function readableOn(color: string, bg: string, target = 4.6): string {
 	return c;
 }
 
-export const PAPER = '#f4efe5';
-export const SURFACE = '#fcfaf5';
-export const NIGHT = '#16181c';
-export const NIGHT_SURFACE = '#1e2126';
+export const PAPER = '#f7eae8';
+export const SURFACE = '#efd5d1';
+export const NIGHT = '#110402';
+export const NIGHT_SURFACE = '#340d07';
 
 /** CSS custom properties for a campaign accent in both themes. */
 export function accentVars(accent: string): string {
-	const light = readableOn(accent, PAPER);
+	// readable as text on pages and on panels; buttons keep the exact colour (--accent-fill) with whichever text reads on it
+	const light = readableOn(accent, SURFACE);
 	const dark = readableOn(accent, NIGHT_SURFACE, 5);
-	const onAccent = contrast('#ffffff', light) >= 4.5 ? '#ffffff' : '#111111';
-	return `--accent-l:${light};--accent-d:${dark};--on-accent:${onAccent};`;
+	const onAccent = contrast('#ffffff', accent) >= 4.5 ? '#ffffff' : '#110402';
+	return `--accent-l:${light};--accent-d:${dark};--accent-fill:${accent};--on-accent:${onAccent};`;
 }

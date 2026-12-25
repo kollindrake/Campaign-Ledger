@@ -6,6 +6,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Campaign, LedgerData, User } from '#lib/types';
 import { createBlank } from './instance';
 import { CURRENT_VERSION } from './migrations';
+import { AGM_ROLE_ID, GM_ROLE_ID } from './auth/roles-upgrade';
 import * as store from './store';
 import { withPlayerPreview } from './view-mode';
 import { validateLedger } from './db/validate';
@@ -43,28 +44,30 @@ const gm: User = {
 	id: 'u-gm',
 	name: 'Game Master',
 	handle: 'gm',
-	systemRole: 'game_master',
+	accountType: 'standard_user',
+	roleIds: [GM_ROLE_ID],
 	status: 'active'
 };
 const agm: User = {
 	id: 'u-agm',
 	name: 'Assistant',
 	handle: 'agm',
-	systemRole: 'assistant_game_master',
+	accountType: 'standard_user',
+	roleIds: [AGM_ROLE_ID],
 	status: 'active'
 };
 const player: User = {
 	id: 'u-pat',
 	name: 'Pat',
 	handle: 'pat',
-	systemRole: 'player',
+	accountType: 'standard_user',
 	status: 'active'
 };
 const stranger: User = {
 	id: 'u-x',
 	name: 'Stranger',
 	handle: 'x',
-	systemRole: 'player',
+	accountType: 'standard_user',
 	status: 'active'
 };
 
@@ -116,7 +119,7 @@ beforeEach(() => {
 	});
 	campaign = data.campaigns[0];
 	data.users.push(gm, agm, player, stranger);
-	campaign.members.push({ userId: gm.id, role: 'gm' }, { userId: agm.id, role: 'gm' }, { userId: player.id, role: 'player' });
+	campaign.members.push({ userId: gm.id, role: 'player' }, { userId: agm.id, role: 'player' }, { userId: player.id, role: 'player' });
 	store.__setData(data);
 });
 

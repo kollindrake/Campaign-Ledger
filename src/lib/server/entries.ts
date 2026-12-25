@@ -1,9 +1,9 @@
 import { blankTemplate, epochFor, gregorianTemplate, partsFor, toCampaignDay, validateCalendar, validateDate } from '#lib/calendar';
 import { KINDS } from '#lib/nav';
-import { docFromShorthand, toShorthand } from '#lib/richtext';
+import { docFromShorthand, refIds, toShorthand } from '#lib/richtext';
 import type { CalendarDetail, Campaign, Entry, EntryFigure, EntryKind, LedgerData, User, Visibility } from '#lib/types';
 import { compactFigure, normalizeFigure } from '#lib/entry-figure';
-import { canView, inScope, roleIn, visibleEntries } from './access';
+import { canView, everyoneSeesEntry, heldBack, inScope, may, placementBlocked, seesHidden, visibleEntries } from './access';
 import { canSeeFolder, folderOptions } from './directory';
 import { placeNewPage, rememberSlug, type PageScope } from './pages';
 import { chooseIdentifier, entryHref, withIdLinks } from './identifiers';
@@ -13,6 +13,7 @@ import { changed, db, mutate } from './store';
 import { recordRevision } from './revisions';
 import { defaultTemplateFor, setPageTemplate, templatesOf } from './templates';
 import { emit } from './webhooks';
+import { audit } from './auth/accounts';
 
 // Entry mutation services. Every create, edit and delete of an entry goes
 // through here: the form is validated in one place, the write happens in one
@@ -23,16 +24,12 @@ export const SUMMARY_MAX = 400;
 export const BODY_MAX = 50_000;
 export const TAG_MAX = 12;
 
-export function isGm(campaign: Campaign, viewer: User) {
-	return roleIn(campaign, viewer) === 'gm';
-}
-
 export function entryPath(campaign: Campaign, e: Pick<Entry, 'id' | 'slug'>) {
 	return entryHref(campaign, e);
 }
 
 export function entryEvent(campaign: Campaign, e: Entry) {
-	return { type: 'entry', id: e.id, identifier: e.slug, name: e.name, kind: e.kind, path: entryPath(campaign, e), visibility: e.visibility, tags: e.tags ?? [] };
+	return { type: 'entry', id: e.id, identifier: e.slug, name: e.name, kind: e.kind, path: entryPath(campaign, e), visibility: everyoneSeesEntry(e) ? ('members' as const) : ('gm' as const), tags: e.tags ?? [] };
 }
 
 const str = (form: FormData, k: string) => String(form.get(k) ?? '').trim();
@@ -210,12 +207,12 @@ export function readEntryForm(data: LedgerData, viewer: User, campaign: Campaign
 	if (name.length > NAME_MAX) return { error: `Keep the name under ${NAME_MAX} characters.` };
 	if (summary.length > SUMMARY_MAX) return { error: `Keep the summary under ${SUMMARY_MAX} characters.` };
 	if (bodyText.length > BODY_MAX) return { error: 'The text is too long.' };
-	const visible = (id: string) => {
-		const t = data.entries.find((e) => e.id === id);
-		return !!t && canView(viewer, campaign, t);
-	};
+	const visible = linkable(data, viewer, campaign, existing);
 	const body = docFromShorthand(withIdLinks(data, viewer, campaign, bodyText), visible);
+	// only someone who reads GM-only content can make something GM only (they would lose sight of it otherwise)
+	const hides = existing ? seesHidden(viewer, campaign, existing) : may(viewer, campaign, 'view_hidden', str(form, 'directoryId') || null);
 	const visibility: Visibility = str(form, 'visibility') === 'gm' ? 'gm' : 'members';
+	if (visibility === 'gm' && !hides) return { error: 'You need View GM-only Content to make an entry GM only.' };
 	const tags = parseTags(str(form, 'tags'));
 	const today = campaign.currentDay ?? 0;
 	const detail: EntryInput['detail'] = {};
@@ -275,8 +272,13 @@ export function readEntryForm(data: LedgerData, viewer: User, campaign: Campaign
 		if (directoryId && directoryId !== existing?.directoryId) {
 			const dir = data.directories.find((d) => d.id === directoryId && d.worldId === campaign.worldId);
 			if (!dir || !canSeeFolder(campaign, viewer, dir)) return { error: 'That directory is not available.' };
+			if (existing && !may(viewer, campaign, 'create_entries', dir.id)) return { error: 'You can’t move entries to that directory.' };
 			if (dir.archivedAt) return { error: `“${dir.name}” is archived. Restore it in Directory Manager first, or pick another directory.` };
 		}
+	}
+	if (existing && directoryId === null && existing.directoryId) {
+		const blocked = placementBlocked(viewer, campaign, null);
+		if (blocked) return { error: blocked };
 	}
 	// The unique identifier: blank on a new entry means "suggest one from the name"; an existing entry keeps its own.
 	let identifier: string | null = null;
@@ -287,6 +289,26 @@ export function readEntryForm(data: LedgerData, viewer: User, campaign: Campaign
 		identifier = r;
 	}
 	return { kind, name, summary, body, visibility, tags, detail, scope, directoryId, templateId: tpl || null, identifier };
+}
+
+/**
+ * Which references the author's text may keep: entries they can see, and
+ * those the entry already had (so an edit by someone who can't see one
+ * doesn't cut it).
+ */
+function linkable(data: LedgerData, viewer: User, campaign: Campaign, existing?: Entry): (id: string) => boolean {
+	const had = new Set(existing ? refIds(existing.body, true) : []);
+	return (id) => {
+		if (had.has(id)) return true;
+		const t = data.entries.find((e) => e.id === id);
+		return !!t && canView(viewer, campaign, t);
+	};
+}
+
+/** Why this viewer may not create the entry where it would land, or null. Checked before createEntry. */
+export function creationBlocked(data: LedgerData, campaign: Campaign, viewer: User, input: EntryInput): string | null {
+	const at = placeNewPage(data, campaign, { kind: input.kind, name: input.name, character: input.detail.character }, { directoryId: input.directoryId });
+	return placementBlocked(viewer, campaign, at.directoryId);
 }
 
 export function createEntry(campaign: Campaign, viewer: User, input: EntryInput, data: LedgerData = db()): Entry {
@@ -325,8 +347,10 @@ export function updateEntry(campaign: Campaign, viewer: User, id: string, input:
 		Object.assign(e, { name: input.name, summary: input.summary, body: input.body, visibility: input.visibility, tags: input.tags, ...input.detail, updatedAt: new Date().toISOString(), updatedBy: viewer.id });
 		// Moving keeps the id, so links, backlinks, relations, properties, bookmarks and timeline,
 		// calendar and Foundry references all still point at it. What players may see follows
-		// the new directory at once (see restrictedForPlayers in ./access).
+		// the new directory at once (see canView in ./access).
 		if (input.directoryId !== undefined) e.directoryId = input.directoryId;
+		// GM only also takes it off the public site, and it stays off if it is shared again
+		if (e.visibility === 'gm') e.published = null;
 		// A new identifier is the new address; the old one keeps working as a redirect.
 		if (input.identifier && input.identifier !== e.slug) {
 			rememberSlug(d, e.worldId, 'page', e.slug, input.identifier, e.id);
@@ -349,10 +373,7 @@ export { withIdLinks, withNameLinks } from './identifiers';
  */
 export function saveEntryText(data: LedgerData, campaign: Campaign, viewer: User, id: string, markdown: string): string | null {
 	if (markdown.length > BODY_MAX) return 'The text is too long.';
-	const body = docFromShorthand(withIdLinks(data, viewer, campaign, markdown), (rid) => {
-		const t = data.entries.find((e) => e.id === rid);
-		return !!t && canView(viewer, campaign, t);
-	});
+	const body = docFromShorthand(withIdLinks(data, viewer, campaign, markdown), linkable(data, viewer, campaign, data.entries.find((e) => e.id === id)));
 	const updated = mutate((d) => {
 		const e = d.entries.find((x) => x.id === id && inScope(x, campaign) && !x.deletedAt);
 		if (!e) return null;
@@ -411,6 +432,8 @@ export function deleteEntry(campaign: Campaign, viewer: User, id: string): boole
 		if (!e) return null;
 		e.deletedAt = new Date().toISOString();
 		e.updatedBy = viewer.id;
+		// a restored entry comes back to members only; publishing it again is a new decision
+		if (e.published) e.published = null;
 		d.bookmarks = d.bookmarks.filter((b) => b.entryId !== id);
 		if (d.campaigns.find((c) => c.id === campaign.id)?.calendarIds?.includes(id)) {
 			const c = d.campaigns.find((x) => x.id === campaign.id)!;
@@ -423,7 +446,7 @@ export function deleteEntry(campaign: Campaign, viewer: User, id: string): boole
 	return true;
 }
 
-/** Undo a delete (GM only, from the entry list). */
+/** Undo a delete (from the entry list, by someone who may delete there). */
 export function restoreEntry(campaign: Campaign, viewer: User, id: string): boolean {
 	const restored = mutate((d) => {
 		const e = d.entries.find((x) => x.id === id && inScope(x, campaign) && x.deletedAt);
@@ -459,10 +482,10 @@ export function entryFormOptions(data: LedgerData, viewer: User, campaign: Campa
 		entriesLater: kind !== 'timeline',
 		calendars,
 		factions: entries.filter((e) => e.kind === 'faction'),
-		players: campaign.members.filter((m) => m.role === 'player').map((m) => ({ id: m.userId, name: data.users.find((u) => u.id === m.userId)?.name ?? m.userId })),
+		players: campaign.members.map((m) => ({ id: m.userId, name: data.users.find((u) => u.id === m.userId)?.name ?? m.userId })),
 		kits: kitsFor(data, viewer, campaign, kind).map((k) => ({ id: k.id, name: k.name, count: k.properties.length })),
 		templates: templatesOf(data, campaign.worldId, { kind }).map((t) => ({ id: t.id, name: t.name, count: t.fields.filter((f) => f.type !== 'section').length, visibility: t.visibility ?? null })),
-		folders: folderOptions(data, viewer, campaign).filter((f) => !f.archived || f.id === currentDir),
+		folders: folderOptions(data, viewer, campaign).filter((f) => f.id === currentDir || (!f.archived && may(viewer, campaign, 'create_entries', f.id))),
 		campaignDay: campaign.currentDay ?? 0
 	};
 }
@@ -505,4 +528,28 @@ export function restoreRevision(campaign: Campaign, viewer: User, id: string, re
 	});
 	if (updated) emit({ campaignId: campaign.id, event: 'entry.updated', actorId: viewer.id, subject: entryEvent(campaign, updated) });
 	return updated;
+}
+
+/** Why this entry can't be on the public site as it stands, or null. */
+export function publishProblem(e: Entry): string | null {
+	if (e.visibility === 'gm') return 'A GM-only entry can’t be public. Share it with members first.';
+	if (heldBack(e)) return 'It sits under a GM-only parent page or in an archived directory, which keeps it off the public site.';
+	return null;
+}
+
+/** Put an entry on the public site, or take it down. The caller checks Publish to Public Site. */
+export function setPublished(campaign: Campaign, viewer: User, id: string, on: boolean): string | null {
+	return mutate(
+		(d) => {
+			const e = d.entries.find((x) => x.id === id && inScope(x, campaign) && !x.deletedAt);
+			if (!e) return 'That entry no longer exists.';
+			const problem = on ? publishProblem(e) : null;
+			if (problem || !!e.published === on) return problem;
+			e.published = on ? { at: new Date().toISOString(), by: viewer.id } : null;
+			changed('entries', e);
+			audit(d, { actor: viewer, action: on ? 'entry.published' : 'entry.unpublished', targetName: e.name });
+			return null;
+		},
+		{ tracked: 'publish entry' }
+	);
 }

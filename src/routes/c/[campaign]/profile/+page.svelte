@@ -230,7 +230,7 @@
 		cursor: pointer;
 	}
 	.file:focus-within {
-		outline: 2px solid var(--accent-l, #2a9d8f);
+		outline: 2px solid var(--focus);
 		outline-offset: 2px;
 	}
 	.busy {

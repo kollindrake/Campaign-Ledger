@@ -1,3 +1,5 @@
+import { EVERYONE_ID, isPermission } from '#lib/permissions';
+import { isAccountType } from '../auth/roles';
 import type { LedgerData } from '#lib/types';
 import { keyOf, TABLES } from './tables';
 
@@ -225,19 +227,31 @@ export function validateLedger(data: LedgerData): Issue[] {
 		}
 		entryIn('map_markers', mk.id, mk.worldId, mk.campaignId, 'entryId', mk.entryId, true);
 	}
+	// roles and directory permissions (data version 19)
+	const roles = new Set((data.roles ?? []).map((r) => r.id));
+	const positions = new Set<number>();
+	if (!data.roles?.some((r) => r.id === EVERYONE_ID && r.position === 0)) add('roles', EVERYONE_ID, '@everyone is missing or not at position 0');
+	for (const r of data.roles ?? []) {
+		if (positions.has(r.position)) add('roles', r.id, `position ${r.position} is used twice`);
+		positions.add(r.position);
+		for (const p of r.permissions) if (!isPermission(p)) add('roles', r.id, `permission "${p}" is not valid`);
+	}
+	for (const d of data.directories ?? [])
+		for (const o of d.permissions?.overrides ?? []) if (!(o.type === 'role' ? roles : users).has(o.id)) add('directories', d.id, `permission override for unknown ${o.type} ${o.id}`);
 	// accounts (data version 10)
 	const emails = new Set<string>();
 	for (const u of data.users) {
 		if (u.status && !['pending', 'active', 'suspended', 'disabled'].includes(u.status)) add('users', u.id, `status "${u.status}" is not valid`);
-		if (u.systemRole && !['campaign_owner', 'game_master', 'assistant_game_master', 'player'].includes(u.systemRole)) add('users', u.id, `system role "${u.systemRole}" is not valid`);
+		if (u.accountType && !isAccountType(u.accountType)) add('users', u.id, `account type "${u.accountType}" is not valid`);
+		for (const r of u.roleIds ?? []) if (!roles.has(r) || r === EVERYONE_ID) add('users', u.id, `role ${r} does not exist`);
 		if (u.email) {
 			const e = u.email.toLowerCase();
 			if (emails.has(e)) add('users', u.id, `email ${e} is used by another account`);
 			emails.add(e);
 		}
 	}
-	const owners = data.users.filter((u) => u.systemRole === 'campaign_owner');
-	if (owners.length > 1) add('users', owners[1].id, 'only one account can be the Campaign Owner');
+	const owners = data.users.filter((u) => u.accountType === 'master_user');
+	if (owners.length > 1) add('users', owners[1].id, 'only one account can be the Master User');
 	for (const c of data.credentials ?? []) if (!users.has(c.userId)) add('user_credentials', c.userId, 'unknown user');
 	for (const i of data.invitations ?? []) {
 		if (!users.has(i.userId)) add('invitations', i.id, 'unknown user');

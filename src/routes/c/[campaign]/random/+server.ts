@@ -1,7 +1,7 @@
 import { error, redirect } from '@sveltejs/kit';
 import { campaignContext } from '#lib/server/context';
 import { findVisibleBlock, homeContext, homepageDraft, publishedHomepage, randomPool } from '#lib/server/homepage';
-import { roleIn } from '#lib/server/access';
+import { may } from '#lib/server/access';
 import { entryKey } from '#lib/entry-url';
 
 // Opens a random entry the viewer can see. With ?block=<id>, the Random entry
@@ -9,12 +9,13 @@ import { entryKey } from '#lib/entry-url';
 // entry the reader is on.
 export const GET = ({ params, locals, url }) => {
 	const { data, campaign, viewer } = campaignContext(params.campaign, locals.viewer);
-	const isGm = roleIn(campaign, viewer) === 'gm';
+	const hidden = may(viewer, campaign, 'view_hidden');
+	const drafts = may(viewer, campaign, 'manage_campaign');
 	const blockId = url.searchParams.get('block');
 	let block = null;
 	if (blockId) {
-		const layout = (isGm && homepageDraft(campaign, viewer.id)) || publishedHomepage(campaign);
-		block = findVisibleBlock(layout, blockId, isGm) ?? findVisibleBlock(publishedHomepage(campaign), blockId, isGm);
+		const layout = (drafts && homepageDraft(campaign, viewer.id)) || publishedHomepage(campaign);
+		block = findVisibleBlock(layout, blockId, hidden) ?? findVisibleBlock(publishedHomepage(campaign), blockId, hidden);
 		if (!block || block.type !== 'randomEntry') block = null;
 	}
 	const not = url.searchParams.get('not');

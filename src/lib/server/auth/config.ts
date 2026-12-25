@@ -9,7 +9,7 @@ function num(v: string | undefined, fallback: number, min: number, max: number):
 }
 
 /**
- * INITIAL_SETUP_ENABLED=true opens /setup (create the Campaign Owner). Off
+ * INITIAL_SETUP_ENABLED=true opens /setup (create the Master User). Off
  * unless set. GM_SETUP_ENABLED and ADMIN_SETUP_ENABLED, its earlier names,
  * are still read when the newer name is not set (see #lib/server/env).
  */
@@ -24,7 +24,7 @@ export const inviteExpiryHours = (env: Record<string, string | undefined> = proc
 /** How long a sign-in lasts, in days (SESSION_DAYS, default 14). */
 export const sessionDays = (env: Record<string, string | undefined> = process.env) => num(env.SESSION_DAYS, 14, 1, 365);
 
-/** Invitation lifetimes a Game Master can pick, in hours. The configured default is always offered. */
+/** Invitation lifetimes that can be picked, in hours. The configured default is always offered. */
 export function expiryChoices(env: Record<string, string | undefined> = process.env, extra: number[] = []): { hours: number; label: string }[] {
 	const base = [24, 72, 168, 336];
 	const def = inviteExpiryHours(env);

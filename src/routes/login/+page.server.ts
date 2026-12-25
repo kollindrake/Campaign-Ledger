@@ -8,6 +8,7 @@ import { mfaEnabled } from '#lib/server/auth/mfa';
 import { burnVerify, hashPassword, needsRehash, verifyPassword } from '#lib/server/auth/password';
 import { limits } from '#lib/server/auth/rate-limit';
 import { clientIp, safeNext } from '#lib/server/auth/request';
+import { landingFor } from '#lib/server/auth/landing';
 import { endSession, SESSION_COOKIE } from '#lib/server/auth/sessions';
 import { completeSignIn, endChallenge, noteFailure, signInWait, startChallenge } from '#lib/server/auth/signin';
 import { waitMessage } from '#lib/server/auth/throttle';
@@ -19,7 +20,7 @@ import { statusOf } from '#lib/server/auth/permissions';
 // progressive limits (see #lib/server/auth/throttle).
 
 export const load = ({ locals, url }) => {
-	if (locals.user) redirect(303, safeNext(url.searchParams.get('next')));
+	if (locals.user) redirect(303, landingFor(db(), locals.user, url.searchParams.get('next')));
 	const data = db();
 	// One deployment serves one campaign, so the sign-in page always shows the
 	// primary campaign's look, whatever `next` says (redirects ignore the look).
@@ -27,7 +28,7 @@ export const load = ({ locals, url }) => {
 	return {
 		campaign: campaign?.name ?? 'Campaign Ledger',
 		look: publicLoginLook(data, campaign),
-		// only while setup is on and there is no Game Master yet
+		// only while setup is on and there is no Master User yet
 		setupLink: gmSetupEnabled() && !ownerExists(data),
 		next: safeNext(url.searchParams.get('next'), ''),
 		notice: url.searchParams.get('done')
@@ -44,7 +45,6 @@ export const actions = {
 		// never truncated: an over-long password is simply wrong
 		const raw = String(form.get('password') ?? '');
 		const password = raw.length > 1024 ? '' : raw;
-		const next = safeNext(form.get('next'));
 		const ip = clientIp(event);
 		const values = { login };
 
@@ -68,9 +68,9 @@ export const actions = {
 		}
 		// the password was right: now it's safe to say why the account can't sign in
 		const fresh = db().users.find((u) => u.id === user.id);
-		if (!fresh || statusOf(fresh) === 'disabled') return fail(403, { values, error: 'This account is disabled. Contact your Game Master.' });
-		if (statusOf(fresh) === 'suspended') return fail(403, { values, error: 'This account is suspended. Contact your Game Master.' });
-		if (statusOf(fresh) !== 'active') return fail(403, { values, error: 'This account is not activated yet. Use the invitation link from your Game Master.' });
+		if (!fresh || statusOf(fresh) === 'disabled') return fail(403, { values, error: 'This account is disabled. Contact a campaign administrator.' });
+		if (statusOf(fresh) === 'suspended') return fail(403, { values, error: 'This account is suspended. Contact a campaign administrator.' });
+		if (statusOf(fresh) !== 'active') return fail(403, { values, error: 'This account is not activated yet. Use the invitation link a campaign administrator sent you.' });
 
 		if (needsRehash(cred.passwordHash)) {
 			const h = await hashPassword(password);
@@ -83,6 +83,7 @@ export const actions = {
 				{ tracked: 'rehash password' }
 			);
 		}
+		const next = landingFor(db(), fresh, form.get('next'));
 		// a new session id on every sign-in (no fixation); end any old one in this browser
 		endSession(cookies.get(SESSION_COOKIE));
 		if (mfaEnabled(db(), fresh.id)) {

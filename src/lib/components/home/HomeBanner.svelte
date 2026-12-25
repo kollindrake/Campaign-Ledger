@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { uploadUrl } from '#lib/entry-figure';
 	import Art from '#lib/components/Art.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import type { ResolvedLink } from '#lib/home/view';
@@ -36,8 +37,8 @@
 	} = $props();
 
 	const pos = $derived(`${banner.focusX}% ${banner.focusY}%`);
-	const imageUrl = $derived(banner.source === 'upload' && banner.image ? `/c/${slug}/theme-assets/${banner.image}` : null);
-	const logoUrl = $derived(showLogo && banner.logo ? `/c/${slug}/theme-assets/${banner.logo}` : null);
+	const imageUrl = $derived(banner.source === 'upload' && banner.image ? uploadUrl(slug, banner.image) : null);
+	const logoUrl = $derived(showLogo && banner.logo ? uploadUrl(slug, banner.logo) : null);
 	const gradColor = $derived(banner.gradientColor ?? 'var(--paper)');
 	const gradient = $derived.by(() => {
 		const a = `color-mix(in srgb, ${gradColor} ${banner.gradientStrength}%, transparent)`;
@@ -105,7 +106,7 @@
 		overflow: hidden;
 		isolation: isolate;
 		border-radius: var(--radius);
-		background: #1b1822;
+		background: #230905;
 		box-shadow: var(--shadow);
 	}
 	.hero.bleed {
@@ -212,7 +213,7 @@
 		background: rgb(255 255 255 / 0.12);
 		border-color: rgb(255 255 255 / 0.55);
 		color: #fff;
-		backdrop-filter: blur(4px);
+		
 	}
 	.on-image:hover {
 		background: rgb(255 255 255 / 0.22);

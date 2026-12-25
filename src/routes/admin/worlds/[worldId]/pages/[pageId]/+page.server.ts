@@ -2,6 +2,7 @@ import { error, fail } from '@sveltejs/kit';
 import { KINDS } from '#lib/nav';
 import { directoryOptions } from '#lib/server/directories';
 import { parentLoop, updatePagePlacement, type PageMove } from '#lib/server/pages';
+import { canView, mayEdit, placementBlocked } from '#lib/server/access';
 import { setPageTemplate, templatesOf } from '#lib/server/templates';
 import { campaignsOfWorld, worldAdminContext } from '#lib/server/worlds';
 import { entryKey } from '#lib/entry-url';
@@ -11,14 +12,16 @@ import { entryKey } from '#lib/entry-url';
 function context(params: { worldId: string; pageId: string }, viewer: App.Locals['viewer']) {
 	const c = worldAdminContext(params.worldId, viewer);
 	const page = c.data.entries.find((e) => e.id === params.pageId && e.worldId === c.world.id && !e.deletedAt);
-	if (!page) error(404, 'Not found');
-	return { ...c, page };
+	// the campaign whose rules apply: one where this viewer may edit the entry
+	const campaign = page && campaignsOfWorld(c.data, c.world.id).find((x) => mayEdit(viewer, x, page));
+	if (!page || !campaign) error(404, 'Not found');
+	return { ...c, page, campaign };
 }
 
 export const load = ({ params, locals, url }) => {
-	const { data, world, page, viewer } = context(params, locals.viewer);
+	const { data, world, page, viewer, campaign } = context(params, locals.viewer);
 	const campaigns = campaignsOfWorld(data, world.id);
-	const editIn = campaigns.filter((c) => (!page.campaignId || c.id === page.campaignId) && c.members.some((m) => m.userId === viewer.id && m.role === 'gm'));
+	const editIn = campaigns.filter((c) => mayEdit(viewer, c, page));
 	return {
 		created: url.searchParams.get('created') === '1',
 		page: {
@@ -35,9 +38,9 @@ export const load = ({ params, locals, url }) => {
 		templates: templatesOf(data, world.id, { kind: page.kind, includeArchived: true })
 			.filter((t) => !t.archivedAt || t.id === page.templateId)
 			.map((t) => ({ id: t.id, name: t.name, archived: !!t.archivedAt })),
-		directories: directoryOptions(data, world.id),
+		directories: directoryOptions(data, world.id).filter((d) => d.id === page.directoryId || !placementBlocked(viewer, campaign, d.id)),
 		parents: data.entries
-			.filter((e) => e.worldId === world.id && !e.deletedAt && e.id !== page.id && !parentLoop(data, page.id, e.id))
+			.filter((e) => e.worldId === world.id && !e.deletedAt && e.id !== page.id && canView(viewer, campaign, e) && !parentLoop(data, page.id, e.id))
 			.sort((a, b) => a.name.localeCompare(b.name))
 			.map((e) => ({ id: e.id, name: e.name })),
 		campaigns: campaigns.map((c) => ({ id: c.id, name: c.name })),
@@ -48,7 +51,7 @@ export const load = ({ params, locals, url }) => {
 
 export const actions = {
 	save: async ({ params, locals, request }) => {
-		const { data, page, viewer } = context(params, locals.viewer);
+		const { data, page, viewer, campaign } = context(params, locals.viewer);
 		const form = await request.formData();
 		const s = (k: string) => String(form.get(k) ?? '').trim();
 		const change: PageMove = {
@@ -57,6 +60,12 @@ export const actions = {
 			parentId: s('parentId') || null,
 			scope: { campaignId: s('scope') && s('scope') !== 'world' ? s('scope') : null }
 		};
+		if (change.directoryId !== page.directoryId) {
+			const blocked = placementBlocked(viewer, campaign, change.directoryId ?? null);
+			if (blocked) return fail(400, { error: blocked });
+		}
+		const parent = change.parentId && change.parentId !== page.parentId ? data.entries.find((e) => e.id === change.parentId) : null;
+		if (parent && !mayEdit(viewer, campaign, parent)) return fail(400, { error: 'Pick a parent page you can edit.' });
 		const r = updatePagePlacement(data, viewer.id, page.id, change);
 		if ('error' in r) return fail(400, { error: r.error });
 		return { saved: true };

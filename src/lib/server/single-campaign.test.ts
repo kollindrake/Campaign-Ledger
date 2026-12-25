@@ -9,6 +9,7 @@ import { folderOptions, sidebarTree, worldTree } from './directory';
 import { createEntry, readEntryForm, updateEntry } from './entries';
 import { createBlank, createInitial, demoMode, keepOneCampaign, primaryCampaign, servedCampaign } from './instance';
 import { createSeed } from './seed';
+import { GM_ROLE_ID } from './auth/roles-upgrade';
 import * as store from './store';
 import { validateLedger } from './db/validate';
 
@@ -29,8 +30,8 @@ const dirInput = (name: string, o: Record<string, string> = {}) => {
 	if ('error' in r) throw new Error(r.error);
 	return r;
 };
-const mkdir = (name: string, parentId: string | null = null, o: Record<string, string> = {}) => {
-	const r = createDirectory(data, campaign.worldId, gm.id, parentId, dirInput(name, o));
+const mkdir = (name: string, parentId: string | null = null, o: Record<string, string> = {}, isPrivate = false) => {
+	const r = createDirectory(data, campaign.worldId, gm.id, parentId, dirInput(name, o), { private: isPrivate });
 	if ('error' in r) throw new Error(r.error);
 	return r;
 };
@@ -44,8 +45,8 @@ const write = (name: string, fields: Record<string, string> = {}) => {
 function blankWithPlayer(): LedgerData {
 	const d = createBlank({ campaignName: 'The Hollow Coast', now: Date.parse('2026-12-02T00:00:00Z') });
 	// what Game Master setup does on a blank install (see routes/setup)
-	d.users.push({ id: 'u-admin', name: 'Game Master', handle: 'admin', systemRole: 'game_master', status: 'active' });
-	d.campaigns[0].members.push({ userId: 'u-admin', role: 'gm' });
+	d.users.push({ id: 'u-admin', name: 'Game Master', handle: 'admin', accountType: 'standard_user', roleIds: [GM_ROLE_ID], status: 'active' });
+	d.campaigns[0].members.push({ userId: 'u-admin', role: 'player' });
 	d.users.push({ id: 'u-pat', name: 'Pat', handle: 'pat' });
 	d.campaigns[0].members.push({ userId: 'u-pat', role: 'player' });
 	return d;
@@ -138,16 +139,16 @@ describe('Directory Manager limits', () => {
 		const b = mkdir('B');
 		for (let i = 0; i < DIR_CHILD_MAX; i++) mkdir(`A${i}`, a.id);
 		const inner = mkdir('Inner', b.id);
-		expect(moveDirectory(data, b.id, gm.id, a.id)).toHaveProperty('error'); // A is full
-		expect(moveDirectory(data, b.id, gm.id, inner.id)).toHaveProperty('error'); // into its own child
-		expect(moveDirectory(data, b.id, gm.id, b.id)).toHaveProperty('error'); // into itself
+		expect(moveDirectory(data, b.id, gm, a.id)).toHaveProperty('error'); // A is full
+		expect(moveDirectory(data, b.id, gm, inner.id)).toHaveProperty('error'); // into its own child
+		expect(moveDirectory(data, b.id, gm, b.id)).toHaveProperty('error'); // into itself
 		expect(data.directories.find((d) => d.id === b.id)!.parentId).toBeNull();
 	});
 
 	it('always allows reordering inside a full level, and keeps the order', () => {
 		const roots = Array.from({ length: DIR_CHILD_MAX }, (_, i) => mkdir(`R${i}`));
 		const last = roots.at(-1)!;
-		expect('error' in moveDirectory(data, last.id, gm.id, null, roots[0].id)).toBe(false);
+		expect('error' in moveDirectory(data, last.id, gm, null, roots[0].id)).toBe(false);
 		expect(sidebarTree(data, gm, campaign).folders.map((f) => f.name)).toEqual(['R5', 'R0', 'R1', 'R2', 'R3', 'R4']);
 	});
 
@@ -168,7 +169,7 @@ describe('Directory Manager limits', () => {
 		expect(r).toHaveProperty('error');
 		expect(seed.directories.filter((d) => d.worldId === w && !d.parentId)).toHaveLength(roots.length);
 		// reordering what is there still works
-		expect('error' in moveDirectory(seed, roots.at(-1)!.id, 'u-ines', null, roots[0].id)).toBe(false);
+		expect('error' in moveDirectory(seed, roots.at(-1)!.id, seed.users.find((u) => u.id === 'u-ines')!, null, roots[0].id)).toBe(false);
 	});
 });
 
@@ -195,8 +196,8 @@ describe('the World sidebar', () => {
 		expect(tree.loose.map((e) => e.name)).toEqual(['Loose note']);
 	});
 
-	it('hides GM-only directories and everything inside them from players', () => {
-		const secrets = mkdir('Secrets', null, { visibility: 'gm' });
+	it('hides private directories and everything inside them from players', () => {
+		const secrets = mkdir('Secrets', null, {}, true);
 		const vault = mkdir('Vault', secrets.id);
 		const open = write('Open letter', { directoryId: vault.id });
 		expect(sidebarTree(data, player, campaign).folders).toEqual([]);
@@ -224,7 +225,7 @@ describe('the directory selector', () => {
 
 	it('moves an entry without changing its id, links, relations, properties or bookmarks, and re-checks who may see it', () => {
 		const open = mkdir('Open');
-		const hidden = mkdir('Hidden', null, { visibility: 'gm' });
+		const hidden = mkdir('Hidden', null, {}, true);
 		const a = write('Mira', { directoryId: open.id });
 		const b = write('The Quay', { directoryId: open.id, body: `Mira waits at [[Mira]].` });
 		data.relations.push({ id: 'r-1', worldId: campaign.worldId, campaignId: null, fromId: a.id, toId: b.id, label: 'waits at', reverseLabel: '', visibility: 'members', typeId: null, note: '', fields: {}, createdAt: '', updatedAt: '', updatedBy: gm.id } as never);
@@ -240,7 +241,7 @@ describe('the directory selector', () => {
 		expect(JSON.stringify(data.entries.find((e) => e.id === b.id)!.body)).toContain(a.id);
 		expect(data.relations.find((r) => r.id === 'r-1')).toMatchObject({ fromId: a.id, toId: b.id });
 		expect(data.bookmarks.some((x) => x.entryId === a.id)).toBe(true);
-		// inside a GM-only directory now: players lose it at once
+		// inside a private directory now: players lose it at once
 		expect(canView(player, campaign, data.entries.find((e) => e.id === a.id)!)).toBe(false);
 	});
 

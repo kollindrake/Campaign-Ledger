@@ -17,6 +17,7 @@ import { defaultPolicy, mfaRequiredFor, mfaRequirementOf, saveSecuritySettings, 
 import { open, resetKeyCache, seal } from './secret-box';
 import { resolveSession, revokeSessions, sessionRef, sessionsOf, startSession } from './sessions';
 import { accountKey, clearFailures, countFailure, ipKey, lockLeft, recordFailure, resetUnknown, RULES, throttleWait, unknownFailure, unknownWait } from './throttle';
+import { GM_ROLE_ID } from './roles-upgrade';
 import { ownerUpgrade, securityUpgrade } from './upgrade';
 
 let data: LedgerData;
@@ -31,11 +32,11 @@ beforeEach(() => {
 	resetKeyCache();
 	resetUnknown();
 	data = createBlank({ campaignName: 'Salt & Iron' });
-	gm = { id: 'u-g', name: 'Ada Lovelace', handle: 'ada', email: 'ada@example.test', systemRole: 'game_master', status: 'active' };
-	player = { id: 'u-p', name: 'Pip', handle: 'pip', email: 'pip@example.test', systemRole: 'player', status: 'active' };
+	gm = { id: 'u-g', name: 'Ada Lovelace', handle: 'ada', email: 'ada@example.test', accountType: 'standard_user', roleIds: [GM_ROLE_ID], status: 'active' };
+	player = { id: 'u-p', name: 'Pip', handle: 'pip', email: 'pip@example.test', accountType: 'standard_user', status: 'active' };
 	data.users.push(gm, player);
 	data.credentials.push({ userId: gm.id, passwordHash: 'x', updatedAt: '2026-12-01T00:00:00Z' }, { userId: player.id, passwordHash: 'x', updatedAt: '2026-12-01T00:00:00Z' });
-	syncMembership(data, gm, { worldOwner: true });
+	syncMembership(data, gm);
 	syncMembership(data, player);
 	store.__setData(data);
 });
@@ -162,15 +163,18 @@ describe('two-factor', () => {
 });
 
 describe('security policy', () => {
-	it('always requires two-factor for the Campaign Owner; others by role setting or their own switch', () => {
-		expect(defaultPolicy({}).mfa).toEqual({ campaign_owner: 'required', game_master: 'optional', assistant_game_master: 'optional', player: 'optional' });
+	it('always requires two-factor for the Master User; others by type, role or their own switch', () => {
+		expect(defaultPolicy({}).mfa).toEqual({ master_user: 'required', operator_user: 'optional', standard_user: 'optional' });
 		expect(mfaRequiredFor(data, gm)).toBe(false);
-		expect(mfaRequirementOf(data, { ...gm, systemRole: 'campaign_owner' })).toBe('owner');
+		expect(mfaRequirementOf(data, { ...gm, accountType: 'master_user' })).toBe('master');
 		expect(mfaRequirementOf(data, { ...player, mfaRequired: true })).toBe('account');
-		saveSecuritySettings(data, { mfa: { campaign_owner: 'optional', game_master: 'optional', player: 'required' }, sessionDays: 9999 });
+		data.roles.find((r) => r.id === GM_ROLE_ID)!.requireMfa = true;
+		expect(mfaRequirementOf(data, gm)).toBe('role');
+		expect(mfaRequirementOf(data, player)).toBeNull();
+		saveSecuritySettings(data, { mfa: { master_user: 'optional', operator_user: 'optional', standard_user: 'required' }, sessionDays: 9999 });
 		const p = securityPolicy(data, {});
-		expect(p.mfa).toEqual({ campaign_owner: 'required', game_master: 'optional', assistant_game_master: 'optional', player: 'required' });
-		expect(mfaRequirementOf(data, player)).toBe('role');
+		expect(p.mfa).toEqual({ master_user: 'required', operator_user: 'optional', standard_user: 'required' });
+		expect(mfaRequirementOf(data, player)).toBe('type');
 		expect(p.sessionDays).toBe(14); // out of range: the default
 		expect(defaultPolicy({ SESSION_IDLE_HOURS: '12', SESSION_DAYS: '3' })).toMatchObject({ sessionIdleHours: 12, sessionDays: 3 });
 	});
@@ -272,7 +276,7 @@ describe('data version 14', () => {
 			const e = await startEnrollment(gm, 'L', T0);
 			confirmEnrollment(data, gm, e.token, codeAt(baseOf(e.manualKey), T0), T0);
 			recordFailure(data, [accountKey(player.id), ipKey('198.51.100.7')], T0);
-			saveSecuritySettings(data, { mfa: { player: 'required' } });
+			saveSecuritySettings(data, { mfa: { standard_user: 'required' } });
 			await t.db.transaction().execute(async (trx) => {
 				await applyChanges(trx, diff(data));
 				await setDataVersion(trx, CURRENT_VERSION);
@@ -288,38 +292,35 @@ describe('data version 14', () => {
 });
 
 describe('data version 15', () => {
+	/** Accounts as version 14 stored them. */
+	const old = (id: string, systemRole: string, createdAt = '2026-01-01T00:00:00Z') => ({ id, name: id, handle: id, systemRole, status: 'active', createdAt });
+	const v14 = (auditLog: unknown[]) => ({ version: 14, users: [old('u-g', 'game_master'), old('u-p', 'player'), old('u-b', 'game_master', '2020-01-01T00:00:00Z')], credentials: ['u-g', 'u-p', 'u-b'].map((userId) => ({ userId, passwordHash: 'x', updatedAt: '' })), auditLog });
+	type Out = { users: { id: string; systemRole: string }[]; credentials: unknown[]; auditLog: { action: string }[] };
 	it('makes the Game Master who ran setup the Campaign Owner, and only them', () => {
-		const other: User = { id: 'u-b', name: 'Bea', handle: 'bea', systemRole: 'game_master', status: 'active', createdAt: '2020-01-01T00:00:00Z' };
-		data.users.push(other);
-		data.credentials.push({ userId: other.id, passwordHash: 'x', updatedAt: '' });
-		data.auditLog.push({ id: 'a-s', at: '2026-01-01T00:00:00Z', actorId: gm.id, action: 'gm.setup', targetId: gm.id, detail: '', ip: null });
-		const up = ownerUpgrade({ ...structuredClone(data), version: 14 } as never) as unknown as LedgerData;
-		expect(up.users.filter((u) => u.systemRole === 'campaign_owner').map((u) => u.id)).toEqual([gm.id]);
-		expect(up.users.find((u) => u.id === other.id)?.systemRole).toBe('game_master');
-		expect(up.credentials).toEqual(data.credentials);
+		const from = v14([{ id: 'a-s', at: '2026-01-01T00:00:00Z', actorId: 'u-g', action: 'gm.setup', targetId: 'u-g', detail: '', ip: null }]);
+		const up = ownerUpgrade(structuredClone(from) as never) as unknown as Out;
+		expect(up.users.filter((u) => u.systemRole === 'campaign_owner').map((u) => u.id)).toEqual(['u-g']);
+		expect(up.users.find((u) => u.id === 'u-b')?.systemRole).toBe('game_master');
+		expect(up.credentials).toEqual(from.credentials);
 		expect(up.auditLog[0].action).toBe('owner.setup');
-		expect(validateLedger(up)).toEqual([]);
 	});
 	it('without a setup entry, the earliest active Game Master with a password', () => {
-		const other: User = { id: 'u-b', name: 'Bea', handle: 'bea', systemRole: 'game_master', status: 'active', createdAt: '2020-01-01T00:00:00Z' };
-		data.users.push(other);
-		data.credentials.push({ userId: other.id, passwordHash: 'x', updatedAt: '' });
-		const up = ownerUpgrade({ ...structuredClone(data), version: 14 } as never) as unknown as LedgerData;
-		expect(up.users.find((u) => u.systemRole === 'campaign_owner')?.id).toBe(other.id);
+		const up = ownerUpgrade(v14([]) as never) as unknown as Out;
+		expect(up.users.find((u) => u.systemRole === 'campaign_owner')?.id).toBe('u-b');
 	});
-	it('PostgreSQL allows only one Campaign Owner', async () => {
+	it('PostgreSQL allows only one Master User', async () => {
 		const t = await testDb();
 		try {
-			gm.systemRole = 'campaign_owner';
+			gm.accountType = 'master_user';
 			const first = diff(data);
 			await t.db.transaction().execute(async (trx) => {
 				await applyChanges(trx, first);
 				await setDataVersion(trx, CURRENT_VERSION);
 			});
-			player.systemRole = 'campaign_owner';
+			player.accountType = 'master_user';
 			const second = diff(data, first.next);
 			expect(second.count).toBe(1);
-			await expect(t.db.transaction().execute((trx) => applyChanges(trx, second))).rejects.toThrow(/users_one_owner/);
+			await expect(t.db.transaction().execute((trx) => applyChanges(trx, second))).rejects.toThrow(/users_one_master/);
 		} finally {
 			await t.close();
 		}
