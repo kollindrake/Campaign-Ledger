@@ -21,15 +21,23 @@ export function readableOn(color: string, bg: string, target = 4.6): string {
 	return c;
 }
 
-export const PAPER = '#f4efe5';
-export const SURFACE = '#fcfaf5';
-export const NIGHT = '#16181c';
-export const NIGHT_SURFACE = '#1e2126';
+/** The panel colours an accent has to be readable on: a light campaign palette's, and the Ledger default's (app.css). */
+export const LIGHT_SURFACE = '#dfecd8';
+export const NIGHT_SURFACE = '#132710';
 
-/** CSS custom properties for a campaign accent in both themes. */
+/** Phosphor green, the accent of a campaign that hasn't chosen one, and how it lights up on hover. */
+export const DEFAULT_ACCENT = '#65be47';
+const DEFAULT_ACCENT_HOVER = '#92d879';
+
+/** A chosen colour, a little lighter, for hover. */
+export const lit = (color: string) => `color-mix(in srgb, ${color} 90%, #fff)`;
+
+/** CSS custom properties for a campaign accent on light and dark surfaces. */
 export function accentVars(accent: string): string {
-	const light = readableOn(accent, PAPER);
+	// readable as text on pages and on panels; buttons keep the exact colour (--accent-fill) with whichever text reads on it
+	const light = readableOn(accent, LIGHT_SURFACE);
 	const dark = readableOn(accent, NIGHT_SURFACE, 5);
-	const onAccent = contrast('#ffffff', light) >= 4.5 ? '#ffffff' : '#111111';
-	return `--accent-l:${light};--accent-d:${dark};--on-accent:${onAccent};`;
+	const onAccent = contrast('#ffffff', accent) >= 4.5 ? '#ffffff' : '#0b1808';
+	const hover = accent.toLowerCase() === DEFAULT_ACCENT ? DEFAULT_ACCENT_HOVER : lit(accent);
+	return `--accent-l:${light};--accent-d:${dark};--accent-fill:${accent};--accent-hover:${hover};--on-accent:${onAccent};`;
 }

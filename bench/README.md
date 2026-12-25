@@ -46,7 +46,7 @@ one ("Exit handler never called").
 `bench.sh` makes them on first use, in `$BENCH_WORK/fixtures`:
 
 1. `stack.sh seed` starts a demo stack (`DEMO_MODE=true`), `seed.mjs` claims the
-   Campaign Owner over HTTP with a fixed setup token and enrols TOTP, then the
+   Master User over HTTP with a fixed setup token and enrols TOTP, then the
    ledger is exported (`seed.json`; the authenticator secret goes to
    `owner.json`). The stacks share one fixed, throwaway `ENCRYPTION_KEY`, so
    the sealed TOTP secret opens on every stack made from the fixture.

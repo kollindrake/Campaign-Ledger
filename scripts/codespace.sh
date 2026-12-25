@@ -349,8 +349,8 @@ status() {
 	fi
 	local code
 	code="$(setup_code)"
-	if [ -n "$code" ] && ! grep -q 'Campaign Owner account exists' "$LOGS/app.log" 2>/dev/null; then
-		say "No Campaign Owner yet: open $(public_url)/setup and enter the setup code $code"
+	if [ -n "$code" ] && ! grep -q 'Master User exists' "$LOGS/app.log" 2>/dev/null; then
+		say "No Master User yet: open $(public_url)/setup and enter the setup code $code"
 	fi
 	if [ -n "${CODESPACE_NAME:-}" ]; then
 		say "Players: make port $APP_PORT public (bash scripts/codespace.sh share), then send them $(public_url)"

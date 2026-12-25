@@ -1,12 +1,9 @@
-import { error } from '@sveltejs/kit';
-import { campaignContext } from '#lib/server/context';
-import { can } from '#lib/server/auth/permissions';
+import { permissionContext } from '#lib/server/context';
 import { auditRows } from '#lib/server/auth/audit-log';
 
-// Campaign Settings → User Management → Audit Log. Game Masters only (audit.read);
-// everyone else, a GM previewing as a player included, gets the same 404 as a missing page.
+// Campaign Settings → Accounts & Roles → Audit Log: View Audit Log. Everyone
+// else, staff previewing as a player included, gets the same 404 as a missing page.
 export const load = ({ params, locals }) => {
-	const { data, role, viewer } = campaignContext(params.campaign, locals.viewer);
-	if (role !== 'gm' || !can(viewer, 'audit.read')) error(404, 'Not found');
+	const { data } = permissionContext(params.campaign, locals.viewer, 'view_audit_log');
 	return { auditLog: auditRows(data) };
 };

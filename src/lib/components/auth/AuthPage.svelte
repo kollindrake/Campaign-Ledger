@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 
-	// Shell for the pages outside every campaign (sign in, Game Master setup,
+	// Shell for the pages outside every campaign (sign in, Master User setup,
 	// invitations): plain Ledger styling, never a campaign theme. `front` is the
 	// sign-in page: LoginScene draws the whole page (background, branded card),
 	// so the shell leaves out the campaign name and only keeps the shared form styles.
@@ -35,7 +35,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: 1rem;
-		--accent: var(--accent-l);
 	}
 	.auth-wrap.front {
 		display: block;
@@ -46,16 +45,7 @@
 		font-family: var(--font-display);
 		font-weight: 600;
 		font-size: 1.1rem;
-		color: var(--accent-l);
-	}
-	@media (prefers-color-scheme: dark) {
-		.auth-wrap {
-			--accent: var(--accent-d);
-			--on-accent: #10161a;
-		}
-		.brand {
-			color: var(--accent-d);
-		}
+		color: var(--accent);
 	}
 	.auth-wrap :global(h1) {
 		font-family: var(--font-display);
@@ -71,7 +61,7 @@
 		gap: 1rem;
 		padding: 1.2rem;
 		background: var(--surface);
-		border: 1px solid var(--rule);
+		border: var(--wall-w) solid var(--wall);
 		border-radius: var(--radius);
 		box-shadow: var(--shadow);
 	}
@@ -85,9 +75,9 @@
 	}
 	.auth-wrap :global(input) {
 		padding: 0.55rem 0.65rem;
-		border: 1px solid var(--rule-strong);
+		border: var(--wall-w) solid var(--rule-strong);
 		border-radius: var(--radius-sm);
-		background: var(--paper);
+		background: var(--field);
 		color: var(--ink);
 		font: inherit;
 	}

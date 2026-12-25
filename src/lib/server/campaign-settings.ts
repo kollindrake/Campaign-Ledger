@@ -27,7 +27,7 @@ const PARTS: SettingsPart[] = ['campaign', 'dashboard', 'navigation'];
 const SIDEBAR_GROUPS = NAV_GROUPS.filter((g) => g.id !== 'config');
 
 function gmOnly(slug: string, viewer: App.Locals['viewer']) {
-	// Game Masters only (not Assistant Game Masters): see configContext
+	// needs Manage Campaign: see configContext
 	const ctx = configContext(slug, viewer);
 	return ctx;
 }

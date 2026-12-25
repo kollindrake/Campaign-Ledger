@@ -1,12 +1,12 @@
 import type { Campaign, Entry, LedgerData, User } from '#lib/types';
-import { canView, roleIn } from './access';
+import { canView, isMember, may, seesHidden } from './access';
 import { generation } from './store';
 
 // Who may load an uploaded image. Campaign uploads (banners, builder images,
 // pictures and images in entry text) share one folder and are served by
 // /c/:slug/theme-assets/:file. An image that only entries use is private to
-// those entries: a player gets it only from an entry they can read, and not
-// from inside a GM secret. Images the campaign's settings use (theme, banner,
+// those entries: a member gets it only from an entry they can read, and from
+// inside a GM secret only when they read those. Images the campaign's settings use (theme, banner,
 // homepage, login and 404 pages) stay open to every member, as before.
 
 const FILE = /[a-f0-9]{16,64}\.(?:ico|png|jpe?g|webp|gif)/g;
@@ -58,16 +58,19 @@ function build(data: LedgerData) {
 	return index;
 }
 
+const canReadUse = (viewer: User, campaign: Campaign, uses: Use[]) => uses.some((u) => canView(viewer, campaign, u.entry) && (!u.secret || seesHidden(viewer, campaign, u.entry)));
+
 /**
- * Whether this member may load an uploaded campaign image. GMs load anything;
- * players load settings images and images of entries they can read.
+ * Whether this member may load an uploaded campaign image: settings images and
+ * images of entries they can read.
  */
 export function canLoadUpload(data: LedgerData, viewer: User, campaign: Campaign, file: string): boolean {
-	const role = roleIn(campaign, viewer);
-	if (!role) return false;
-	if (role === 'gm') return true;
+	if (!isMember(campaign, viewer)) return false;
 	const { byFile, open } = build(data);
 	const uses = byFile.get(file);
-	if (!uses || open.has(file)) return true;
-	return uses.some((u) => !u.secret && canView(viewer, campaign, u.entry));
+	if (open.has(file)) return true;
+	// Nothing uses it (yet): just uploaded in an editor, or left over. File names
+	// are content hashes, so only whoever uploaded or was sent one knows it.
+	if (!uses) return true;
+	return canReadUse(viewer, campaign, uses) || (may(viewer, campaign, 'view_hidden') && uses.every((u) => !!u.entry.deletedAt));
 }

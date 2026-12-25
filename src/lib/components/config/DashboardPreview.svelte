@@ -287,7 +287,7 @@
 		padding: 0.18rem;
 		border: var(--border-w, 1px) solid var(--rule-strong);
 		border-radius: var(--radius-sm);
-		background: var(--paper);
+		background: var(--field);
 		gap: 0.18rem;
 	}
 	.seg-btn {
@@ -304,7 +304,7 @@
 	.seg-btn[aria-pressed='true'] {
 		background: var(--surface);
 		color: var(--accent);
-		box-shadow: 0 1px 2px rgb(39 31 20 / 0.12);
+		box-shadow: var(--shadow);
 	}
 	.seg-btn:disabled {
 		opacity: 0.55;
@@ -645,7 +645,7 @@
 		font-weight: 700;
 		padding: 0.1rem 0.42rem;
 		border-radius: 999px;
-		background: var(--accent);
+		background: var(--accent-fill);
 		color: var(--on-accent, #fff);
 	}
 	.mini-filter {

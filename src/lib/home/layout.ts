@@ -94,6 +94,7 @@ export function normalizeRow(raw: unknown): HomeRow | null {
 		widths,
 		columns,
 		visibility: r.visibility === 'gm' ? 'gm' : 'members',
+		...(r.public === true && r.visibility !== 'gm' ? { public: true } : {}),
 		bleed: r.bleed === true,
 		gap: pick(r.gap, ['none', 'small', 'medium', 'large'] as const, 'medium'),
 		space: pick(r.space, ['none', 'small', 'medium', 'large'] as const, 'medium'),

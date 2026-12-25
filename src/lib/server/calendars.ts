@@ -1,7 +1,8 @@
+import { isMaster } from './auth/roles';
 import { addMonths, addYears, dateFor, daysInMonth, monthGrid, moonPhase, partsFor, relativeDays, seasonFor, toCampaignDay, validateDate } from '#lib/calendar';
 import { occurrences } from '#lib/reminders';
 import type { CalendarDateParts, CalendarDetail, Campaign, Entry, EntryRef, LedgerData, Reminder, ReminderRecurrence, User, Visibility } from '#lib/types';
-import { canView, inScope, roleIn, visibleEntries } from './access';
+import { canView, everyoneSeesEntry, inScope, isMember, mayEdit, seesHidden, visibleEntries } from './access';
 import { entryPath } from './entries';
 import { newId } from './relations';
 import { db, mutate } from './store';
@@ -40,9 +41,10 @@ export function calendarChain(data: LedgerData, viewer: User, campaign: Campaign
 
 export function canSeeReminder(data: LedgerData, viewer: User, campaign: Campaign, r: Reminder): boolean {
 	if (r.campaignId !== campaign.id) return false;
-	const role = roleIn(campaign, viewer);
-	if (!role || (role !== 'gm' && r.visibility !== 'members')) return false;
-	if (!calendarEntry(data, viewer, campaign, r.calendarId)) return false;
+	// reminders are for members: the public site shows none
+	if (!isMember(campaign, viewer)) return false;
+	const cal = calendarEntry(data, viewer, campaign, r.calendarId);
+	if (!cal || (r.visibility !== 'members' && !seesHidden(viewer, campaign, cal))) return false;
 	// a reminder about an entry the viewer can't see would give the entry away
 	if (r.entryId) {
 		const e = data.entries.find((x) => x.id === r.entryId);
@@ -226,7 +228,7 @@ function reminderEvent(data: LedgerData, campaign: Campaign, r: Reminder) {
 	const target = r.entryId ? data.entries.find((e) => e.id === r.entryId) : null;
 	const cal = data.entries.find((e) => e.id === r.calendarId)!;
 	const subject = target ?? cal;
-	const visibility: Visibility = r.visibility === 'gm' || subject.visibility === 'gm' || cal.visibility === 'gm' ? 'gm' : 'members';
+	const visibility: Visibility = r.visibility === 'members' && everyoneSeesEntry(subject) && everyoneSeesEntry(cal) ? 'members' : 'gm';
 	return { type: 'reminder', id: r.id, name: `${r.title} (${subject.name})`, kind: subject.kind, path: entryPath(campaign, cal), visibility, tags: subject.tags ?? [] };
 }
 
@@ -291,7 +293,7 @@ function emitAdvanced(campaign: Campaign, actorId: string, cal: Entry, days: num
 export function advanceCalendar(data: LedgerData, campaign: Campaign, viewer: User, calendarId: string, days: number): { ok: true; synced: boolean } | { error: string } {
 	if (!Number.isInteger(days) || days === 0 || Math.abs(days) > 100_000) return { error: 'Advance by a whole number of days.' };
 	const cal = calendarEntry(data, viewer, campaign, calendarId);
-	if (!cal || roleIn(campaign, viewer) !== 'gm') return { error: 'Only the GM can change the date.' };
+	if (!cal || !mayEdit(viewer, campaign, cal)) return { error: 'You need Edit Entries on this calendar to change the date.' };
 	const synced = cal.calendar!.currentDay == null;
 	mutate((d) => {
 		if (synced) {
@@ -309,7 +311,7 @@ export function advanceCalendar(data: LedgerData, campaign: Campaign, viewer: Us
 /** Set the calendar's present date to a date in that calendar. */
 export function setCalendarDate(data: LedgerData, campaign: Campaign, viewer: User, calendarId: string, date: CalendarDateParts) {
 	const cal = calendarEntry(data, viewer, campaign, calendarId);
-	if (!cal || roleIn(campaign, viewer) !== 'gm') return { error: 'Only the GM can change the date.' };
+	if (!cal || !mayEdit(viewer, campaign, cal)) return { error: 'You need Edit Entries on this calendar to change the date.' };
 	const err = validateDate(cal.calendar!, date);
 	if (err) return { error: err };
 	const target = toCampaignDay(cal.calendar!, date);
@@ -361,8 +363,8 @@ export function runAutoAdvance(now = new Date()): { campaignId: string; calendar
 	for (const m of moved) {
 		const campaign = db().campaigns.find((c) => c.id === m.campaignId)!;
 		const cal = db().entries.find((e) => e.id === m.calendarId)!;
-		const gm = campaign.members.find((x) => x.role === 'gm')?.userId ?? 'system';
-		emitAdvanced(campaign, gm, cal, m.days);
+		// nobody pressed a button: it is recorded as the Master User
+		emitAdvanced(campaign, db().users.find(isMaster)?.id ?? 'system', cal, m.days);
 	}
 	return moved;
 }

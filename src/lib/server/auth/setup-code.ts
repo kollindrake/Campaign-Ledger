@@ -3,15 +3,15 @@ import { pick } from '../env';
 
 // The one-time setup code that protects /setup.
 //
-// While initial setup is switched on and no Campaign Owner exists, creating
-// the Owner needs this code as well as the setting. Without it, anyone who
+// While initial setup is switched on and no Master User exists, creating
+// the Master User needs this code as well as the setting. Without it, anyone who
 // reached the server first (a port left open, a proxy published early) could
-// claim the Owner account. The code is:
+// claim the Master User account. The code is:
 // - INITIAL_SETUP_TOKEN when set (useful for scripted installs), otherwise
 // - random (100 bits), made when the server starts and printed once in the
 //   server log, where only someone with access to the container can read it.
 // It lives only in memory: a restart makes a new one, and it stops working
-// for good once the Owner exists (setup closes).
+// for good once the Master User exists (setup closes).
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I
 
@@ -27,7 +27,7 @@ function makeRandom(): string {
 /** Letters and digits only, upper case: "abcd-efgh" and "ABCDEFGH" match. */
 export const normalizeCode = (v: string) => v.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
 
-/** The current setup code, as shown to the server owner. */
+/** The current setup code, as shown to whoever runs the server. */
 export function setupCode(env: Record<string, string | undefined> = process.env): string {
 	const fixed = pick(env, 'INITIAL_SETUP_TOKEN');
 	if (fixed) return fixed;
@@ -41,7 +41,7 @@ export function setupCodeMatches(given: unknown, env: Record<string, string | un
 	return timingSafeEqual(digest(given), digest(setupCode(env)));
 }
 
-/** Forget the random code (after the Owner is created, and in tests). */
+/** Forget the random code (after the Master User is created, and in tests). */
 export function retireSetupCode() {
 	random = null;
 }

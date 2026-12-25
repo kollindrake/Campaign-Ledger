@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { accentVars, contrast } from './color';
 import { scopeCustomCss } from './theme-css';
 import { contrastChecks, defaultTheme, normalizeTheme, resolvePalette, themeVars } from './theme';
 
@@ -48,18 +50,61 @@ describe('theme values', () => {
 			banner: { source: 'upload', image: '../../etc/passwd' }
 		});
 		expect(t.colors.background).toBeNull();
-		expect(t.type.headingFont).toBe('fraunces');
+		expect(t.type.headingFont).toBe('chakra-petch');
 		expect(t.banner.source).toBe('none');
 	});
 	it('fills a partial palette from matching defaults', () => {
 		const p = resolvePalette({ ...defaultTheme().colors, background: '#101820' });
 		expect(p.dark).toBe(true);
-		expect(p.colors.text).toBe('#eee8dc');
+		expect(p.colors.text).toBe('#dbebd3');
 	});
 	it('flags unreadable colours', () => {
 		const t = defaultTheme();
 		t.colors.background = '#ffffff';
 		t.colors.text = '#eeeeee';
 		expect(contrastChecks(t, '#1f6a85').find((c) => c.label === 'Body text on page')!.ok).toBe(false);
+	});
+});
+
+const css = readFileSync('src/app.css', 'utf8');
+
+describe('Digital Rust, the default', () => {
+	const token = (name: string) => css.match(new RegExp(`--${name}: (#[0-9a-f]{6});`))![1];
+	const surfaces = ['paper', 'surface', 'surface-2', 'surface-3'].map(token);
+	it('reads on every surface', () => {
+		for (const text of ['ink', 'ink-2', 'ink-3', 'accent-d', 'accent-hover', 'focus', 'hidden', 'warn', 'info', 'tone-ally', 'tone-neutral', 'tone-rival']) {
+			for (const s of surfaces) expect(contrast(token(text), s), `--${text} on ${s}`).toBeGreaterThanOrEqual(4.5);
+		}
+		// walls of buttons and fields
+		for (const s of surfaces) expect(contrast(token('rule-strong'), s)).toBeGreaterThanOrEqual(3);
+		for (const fill of ['accent-fill', 'accent-hover']) expect(contrast(token('on-accent'), token(fill))).toBeGreaterThanOrEqual(4.5);
+	});
+	it('is what the default accent and an unfinished dark palette use', () => {
+		expect(accentVars('#65be47')).toContain(`--accent-d:${token('accent-d')};--accent-fill:${token('accent-fill')};--accent-hover:${token('accent-hover')};--on-accent:${token('on-accent')};`);
+		const p = resolvePalette({ ...defaultTheme().colors, background: '#101820' }).colors;
+		expect([p.panel, p.text, p.muted, p.border, p.focus]).toEqual(['surface', 'ink', 'ink-3', 'rule', 'focus'].map(token));
+	});
+	it('keeps a chosen accent exactly as the fill, with text that reads on it', () => {
+		const v = accentVars('#7a2f8c');
+		expect(v).toContain('--accent-fill:#7a2f8c;');
+		expect(v).toContain('--on-accent:#ffffff;');
+		expect(v).not.toContain('#92d879');
+	});
+	it('lightens a dark text colour chosen without a palette, and leaves a full palette alone', () => {
+		const t = defaultTheme();
+		t.colors.link = '#3d2a17';
+		t.colors.heading = '#ffe0a0';
+		const link = themeVars(t).match(/--link:(#[0-9a-f]{6})/)![1];
+		expect(contrast(link, token('surface'))).toBeGreaterThanOrEqual(4.5);
+		expect(themeVars(t)).toContain('--heading:#ffe0a0');
+		t.colors.background = '#ffffff';
+		expect(themeVars(t)).toContain('--link:#3d2a17');
+	});
+	it('gives a light palette dark status colours and no glow', () => {
+		const t = defaultTheme();
+		t.colors.background = '#ffffff';
+		const vars = themeVars(t);
+		expect(vars).toMatch(/--glow:0%/);
+		for (const k of ['hidden', 'warn', 'info', 'tone-ally', 'tone-neutral', 'tone-rival']) expect(contrast(vars.match(new RegExp(`--${k}:(#[0-9a-f]{6})`))![1], '#dfecd8'), k).toBeGreaterThanOrEqual(4.5);
 	});
 });

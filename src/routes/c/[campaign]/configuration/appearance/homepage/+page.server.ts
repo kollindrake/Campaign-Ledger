@@ -11,7 +11,7 @@ import { visibleEntries } from '#lib/server/access';
 // private draft; Publish makes it the campaign's homepage.
 
 function gmOnly(slug: string, viewer: App.Locals['viewer']) {
-	// Game Masters only (not Assistant Game Masters): see configContext
+	// needs Manage Campaign: see configContext
 	const ctx = configContext(slug, viewer);
 	return ctx;
 }

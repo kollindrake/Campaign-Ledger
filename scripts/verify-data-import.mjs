@@ -50,7 +50,7 @@ const ready = (page) => page.waitForFunction(() => document.documentElement.data
 const shot = (name) => gm.screenshot({ path: `${OUT}/${name}.png` });
 const PW = 'correct horse battery staple';
 
-// ---- Campaign Owner setup ----
+// ---- Master User setup ----
 await gm.goto(`${BASE}/setup?code=${SETUP_CODE}`);
 await ready(gm);
 await gm.fill('#username', 'ada');
@@ -66,7 +66,7 @@ await gm.fill('#code', totp.generate());
 await gm.click('button.primary');
 await gm.waitForSelector('text=Save your recovery codes');
 await Promise.all([gm.waitForURL((u) => u.pathname !== '/account/two-factor'), gm.click("text=I've saved them, continue")]);
-await gm.goto(`${BASE}/`);
+await gm.goto(`${BASE}/login`);
 await gm.waitForLoadState('networkidle');
 const base = new URL(gm.url()).pathname.match(/^\/c\/[^/]+/)?.[0];
 const imp = `${BASE}${base}/configuration/data/import`;
@@ -224,7 +224,7 @@ await ready(gm);
 await shot('8-history');
 await check('Import History lists the run with who imported it, as Name (Role)', async () => {
 	const t = await gm.locator('table.runs').innerText();
-	return t.includes('characters test.csv') && /\(Campaign Owner\)/.test(t);
+	return t.includes('characters test.csv') && /\(Master User\)/.test(t);
 });
 await check('error report downloads as CSV', async () => {
 	const [dl] = await Promise.all([gm.waitForEvent('download'), gm.locator('a[aria-label^="Error report"]').first().click()]);

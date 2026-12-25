@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { uploadUrl } from '#lib/entry-figure';
+	import { linkBase, uploadSlug } from '#lib/site-links';
 	import { page } from '$app/state';
 	import EntryLink from '#lib/components/EntryLink.svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -22,9 +24,9 @@
 
 	const v = $derived(block.view);
 	const theme = getThemeContext();
-	const slug = $derived(page.params.campaign!);
-	const base = $derived(`/c/${slug}`);
-	const logoUrl = $derived(theme.banner.logo ? `${base}/theme-assets/${theme.banner.logo}` : null);
+	const slug = $derived(uploadSlug(page) ?? '');
+	const base = $derived(linkBase(page) ?? '');
+	const logoUrl = $derived(theme.banner.logo ? uploadUrl(slug, theme.banner.logo) : null);
 	const label = $derived(block.title || block.type);
 
 	let playing = $state(false);
@@ -198,7 +200,7 @@
 	{/if}
 {:else if v.type === 'logo'}
 	<figure class="logo-block lb-{v.align} ls-{v.size}">
-		{#if logoUrl}<img src={logoUrl} alt="{page.data.campaign?.name ?? 'Campaign'} logo" />{:else}<p class="empty">Upload a logo in Theme → Branding.</p>{/if}
+		{#if logoUrl}<img src={logoUrl} alt="{page.data.campaign?.name ?? page.data.site?.name ?? 'Campaign'} logo" />{:else}<p class="empty">Upload a logo in Theme → Branding.</p>{/if}
 		{#if v.caption}<figcaption>{v.caption}</figcaption>{/if}
 	</figure>
 {:else if v.type === 'calendar'}
@@ -400,10 +402,10 @@
 		background: color-mix(in srgb, var(--tone, var(--accent)) 9%, var(--surface));
 	}
 	.tone-lore {
-		--tone: var(--secondary, #8a6d3b);
+		--tone: var(--secondary, var(--info));
 	}
 	.tone-warning {
-		--tone: #b7791f;
+		--tone: var(--warn);
 	}
 	.tone-danger {
 		--tone: var(--tone-rival);

@@ -1,5 +1,5 @@
 # Benchmark override for compose.yml: adds only what the harness needs to
-# set up a throwaway Campaign Owner, plus optional container limits so a run
+# set up a throwaway Master User, plus optional container limits so a run
 # can match the target host. Unset limits mean none (as in compose.yml).
 services:
   campaign-ledger:

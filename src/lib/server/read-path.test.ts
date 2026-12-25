@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Campaign, Directory, Entry, LedgerData, Relation, User } from '#lib/types';
-import { canView, canViewRelation, entryById, inScope, roleIn, visibleEntries, visibleRelationCount } from './access';
+import { canView, canViewDirectory, canViewRelation, entryById, everyoneSeesDirectory, inScope, may, visibleEntries, visibleRelationCount } from './access';
 import { childDirectories, createDirectory, directoryTreeOf, readDirectoryForm, setArchived, sortByName, sortPages, DIR_DEPTH_MAX, type DirNode } from './directories';
 import { sidebarEntries, sidebarTree, worldTree } from './directory';
 import { deleteEntry, restoreEntry } from './entries';
 import { updatePagePlacement } from './pages';
 import { relationsFor } from './relations';
 import { createSeed } from './seed';
+import { GM_ROLE_ID } from './auth/roles-upgrade';
 import * as store from './store';
 import { withPlayerPreview } from './view-mode';
 import { entryDetail } from './views';
@@ -24,14 +25,13 @@ function refSortByName(pages: Entry[]): Entry[] {
 
 function refCanViewRelation(data: LedgerData, viewer: User, campaign: Campaign, r: Relation) {
 	if (!inScope(r, campaign)) return false;
-	const role = roleIn(campaign, viewer);
-	if (!role || (role !== 'gm' && r.visibility !== 'members')) return false;
+	if (r.visibility !== 'members' && !may(viewer, campaign, 'view_hidden')) return false;
 	const from = data.entries.find((e) => e.id === r.fromId);
 	const to = data.entries.find((e) => e.id === r.toId);
 	return !!from && !!to && canView(viewer, campaign, from) && canView(viewer, campaign, to);
 }
 
-function refDirectoryTreeOf(data: LedgerData, worldId: string, visible: Entry[], opts: { gm: boolean; includeArchived?: boolean }) {
+function refDirectoryTreeOf(data: LedgerData, worldId: string, visible: Entry[], opts: { open: ReadonlySet<string>; closed: ReadonlySet<string>; includeArchived?: boolean }) {
 	const pageRow = (e: Entry) => ({ id: e.id, name: e.name, slug: e.slug, kind: e.kind, gmOnly: e.visibility === 'gm', campaignId: e.campaignId, parentId: e.parentId });
 	const byDir = new Map<string | null, Entry[]>();
 	for (const e of visible) {
@@ -43,13 +43,13 @@ function refDirectoryTreeOf(data: LedgerData, worldId: string, visible: Entry[],
 			.filter((d) => d.worldId === worldId)
 			.filter((d) => d.parentId === parentId && (includeArchived || !d.archivedAt))
 			.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
-	const build = (parentId: string | null, depth: number, parentHidden: boolean): DirNode[] =>
+	const build = (parentId: string | null, depth: number): DirNode[] =>
 		depth > DIR_DEPTH_MAX
 			? []
-			: refChildren(parentId, opts.gm && !!opts.includeArchived)
-					.filter((d) => opts.gm || (d.visibility === 'members' && !d.archivedAt))
+			: refChildren(parentId, !!opts.includeArchived)
+					.filter((d) => opts.open.has(d.id))
 					.map((d) => {
-						const children = build(d.id, depth + 1, parentHidden || d.visibility === 'gm' || !!d.archivedAt);
+						const children = build(d.id, depth + 1);
 						const pages = refSortByName(byDir.get(d.id) ?? []).map(pageRow);
 						return {
 							id: d.id,
@@ -58,8 +58,8 @@ function refDirectoryTreeOf(data: LedgerData, worldId: string, visible: Entry[],
 							icon: d.icon,
 							color: d.color,
 							description: d.description,
-							gmOnly: d.visibility === 'gm',
-							inherited: parentHidden,
+							gmOnly: opts.closed.has(d.id),
+							synced: !!d.parentId && d.permissions?.synced !== false,
 							archived: !!d.archivedAt,
 							sort: d.sort,
 							defaultKind: d.defaultKind,
@@ -68,7 +68,7 @@ function refDirectoryTreeOf(data: LedgerData, worldId: string, visible: Entry[],
 							total: pages.length + children.reduce((n, c) => n + c.total, 0)
 						};
 					});
-	return { tree: build(null, 0, false), loose: refSortByName(byDir.get(null) ?? []).map(pageRow) };
+	return { tree: build(null, 0), loose: refSortByName(byDir.get(null) ?? []).map(pageRow) };
 }
 
 // ---------- fixtures ----------
@@ -82,9 +82,11 @@ const ids = (list: { id: string }[]) => list.map((x) => x.id);
 
 beforeEach(() => {
 	data = createSeed(Date.parse('2026-12-01T00:00:00Z'));
-	// roles to exercise: Inés is the Campaign Owner (and GM here), Mira a second GM, Dana a player
-	user('u-ines').systemRole = 'campaign_owner';
-	tide().members.push({ userId: 'u-mira', role: 'gm' });
+	// roles to exercise: Inés is the Master User, Mira a second GM, Dana a player
+	user('u-ines').accountType = 'master_user';
+	user('u-ines').roleIds = [];
+	user('u-mira').roleIds = [GM_ROLE_ID];
+	tide().members.push({ userId: 'u-mira', role: 'player' });
 	store.__setData(data);
 });
 afterEach(() => store.__setData(null));
@@ -103,9 +105,9 @@ function expectSameAsBefore(v: Viewer) {
 		const c = tide();
 		const who = v.who();
 		const visible = visibleEntries(data, who, c);
-		const gm = c.members.find((m) => m.userId === who.id)?.role === 'gm' && v.label !== 'Player preview';
-		expect(directoryTreeOf(data, W, visible, { gm })).toEqual(refDirectoryTreeOf(data, W, visible, { gm }));
-		expect(directoryTreeOf(data, W, visible, { gm, includeArchived: true })).toEqual(refDirectoryTreeOf(data, W, visible, { gm, includeArchived: true }));
+		const open = new Set(data.directories.filter((d) => canViewDirectory(who, c, d.id)).map((d) => d.id));
+		const closed = new Set(data.directories.filter((d) => !everyoneSeesDirectory(d.id)).map((d) => d.id));
+		for (const includeArchived of [false, true]) expect(directoryTreeOf(data, W, visible, { open, includeArchived })).toEqual(refDirectoryTreeOf(data, W, visible, { open, closed, includeArchived }));
 		for (const r of data.relations) expect(canViewRelation(data, who, c, r)).toBe(refCanViewRelation(data, who, c, r));
 		expect(visibleRelationCount(data, who, c)).toBe(relationsFor(data, who, c).length);
 	});
@@ -180,10 +182,9 @@ describe('relations and the directory tree, per role', () => {
 // ---------- changes show up on the next read ----------
 
 describe('changes take effect immediately', () => {
-	const input = (name: string, visibility: 'members' | 'gm' = 'members') => {
+	const input = (name: string) => {
 		const f = new FormData();
 		f.set('name', name);
-		f.set('visibility', visibility);
 		const r = readDirectoryForm(f);
 		if ('error' in r) throw new Error(r.error);
 		return r;
@@ -205,7 +206,7 @@ describe('changes take effect immediately', () => {
 		const r = related();
 		const id = entry(r.fromId).id;
 		const before = visibleRelationCount(data, player(), tide());
-		const secret = createDirectory(data, W, 'u-ines', null, input('Sealed', 'gm'));
+		const secret = createDirectory(data, W, 'u-ines', null, input('Sealed'), { private: true });
 		if ('error' in secret) throw new Error(secret.error);
 		updatePagePlacement(data, 'u-ines', id, { directoryId: secret.id });
 		expect(canViewRelation(data, player(), tide(), r)).toBe(false);
@@ -258,9 +259,10 @@ describe('changes take effect immediately', () => {
 		const shelf = createDirectory(data, W, 'u-ines', null, input('Late shelf'));
 		if ('error' in shelf) throw new Error(shelf.error);
 		expect(ids(worldTree(data, user('u-ines'), c, null, visible))).toContain(shelf.id);
+		const rootsFor = (u: User) => ids(refDirectoryTreeOf(data, W, visible, { open: new Set(data.directories.filter((d) => canViewDirectory(u, c, d.id)).map((d) => d.id)), closed: new Set() }).tree);
 		// a player's tree for the same list is worked out for the player, not reused
-		expect(ids(worldTree(data, player(), c, null, visible))).toEqual(ids(refDirectoryTreeOf(data, W, visible, { gm: false }).tree));
-		expect(ids(worldTree(data, user('u-ines'), c, null, visible))).toEqual(ids(refDirectoryTreeOf(data, W, visible, { gm: true }).tree));
+		expect(ids(worldTree(data, player(), c, null, visible))).toEqual(rootsFor(player()));
+		expect(ids(worldTree(data, user('u-ines'), c, null, visible))).toEqual(rootsFor(user('u-ines')));
 	});
 });
 
@@ -291,18 +293,17 @@ describe('sidebar skeleton', () => {
 		const sealed = createDirectory(data, W, 'u-ines', null, (() => {
 			const f = new FormData();
 			f.set('name', 'Sealed shelf');
-			f.set('visibility', 'gm');
 			const r = readDirectoryForm(f);
 			if ('error' in r) throw new Error(r.error);
 			return r;
-		})());
+		})(), { private: true });
 		if ('error' in sealed) throw new Error(sealed.error);
 		const page = data.entries.find((e) => e.worldId === W && e.visibility === 'members' && !e.deletedAt)!;
 		updatePagePlacement(data, 'u-ines', page.id, { directoryId: sealed.id });
 		expect(sidebarEntries(data, user('u-ines'), tide(), [sealed.id])[sealed.id].map((e) => e.id)).toContain(page.id);
 		expect(sidebarEntries(data, user('u-dana'), tide(), [sealed.id])).toEqual({});
 		withPlayerPreview([tide().id], () => expect(sidebarEntries(data, user('u-ines'), tide(), [sealed.id])).toEqual({}));
-		store.mutate((d) => (d.directories.find((x) => x.id === sealed.id)!.visibility = 'members'));
+		store.mutate((d) => (d.directories.find((x) => x.id === sealed.id)!.permissions = { synced: false, overrides: [] }));
 		expect(sidebarEntries(data, user('u-dana'), tide(), [sealed.id])[sealed.id].map((e) => e.id)).toContain(page.id);
 	});
 });

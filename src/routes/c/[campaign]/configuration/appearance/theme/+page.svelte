@@ -2,7 +2,7 @@
 	import { deserialize } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import Icon from '#lib/components/Icon.svelte';
-	import { BODY_DEFAULT, COLOR_KEYS, contrastChecks, defaultTheme, effectiveAccent, normalizeTheme, themeStylesheet } from '#lib/theme';
+	import { BODY_DEFAULT, COLOR_KEYS, contrastChecks, DEFAULT_ACCENT, defaultTheme, effectiveAccent, normalizeTheme, themeStylesheet } from '#lib/theme';
 	import { scopeCustomCss } from '#lib/theme-css';
 	import type { PreviewMessage } from '#lib/theme-context';
 	import type { Theme, ThemeColors } from '#lib/types';
@@ -297,20 +297,20 @@
 
 	// ---------- helpers ----------
 	const DEFAULT_SWATCH: Record<keyof ThemeColors, string> = {
-		background: '#f6f1e7',
-		panel: '#fffdf8',
-		sidebar: '#f3ede1',
-		heading: '#1d1a16',
-		text: '#1d1a16',
-		muted: '#655d52',
-		link: '#1f6a85',
-		accent: '#1f6a85',
-		button: '#1f6a85',
-		buttonText: '#ffffff',
-		border: '#ddd2bf',
-		focus: '#0b57d0',
-		primary: '#1f6a85',
-		secondary: '#8a6d3b'
+		background: '#091106',
+		panel: '#132710',
+		sidebar: '#0d1b0a',
+		heading: '#dbebd3',
+		text: '#dbebd3',
+		muted: '#a0c791',
+		link: DEFAULT_ACCENT,
+		accent: DEFAULT_ACCENT,
+		button: DEFAULT_ACCENT,
+		buttonText: '#0b1808',
+		border: '#2d5423',
+		focus: '#92d879',
+		primary: DEFAULT_ACCENT,
+		secondary: '#e9b54a'
 	};
 	// Unset Accent uses the stored campaign accent; unset Links and Buttons follow the accent.
 	const swatch = (key: keyof ThemeColors) => (key === 'accent' || key === 'link' || key === 'button' ? effectiveAccent(theme, data.accent) : DEFAULT_SWATCH[key]);
@@ -650,8 +650,8 @@
 			{:else if tab === 'colors'}
 				<div class="panel-body" role="tabpanel" id="panel-colors" aria-labelledby="tab-colors">
 					<p class="hint">
-						Unset colours use the Ledger default, which follows each reader's light or dark setting. Once you set the page, panel, sidebar or text colour, the
-						palette is fixed and the remaining colours are filled to match.
+						Unset colours use the Ledger default, Digital Rust: phosphor green on dark hardware, for every reader. Once you set the page, panel, sidebar or text
+						colour, the remaining colours are filled to match it, light or dark.
 					</p>
 					<ul class="colors">
 						{#each COLOR_KEYS as c (c.key)}
@@ -701,6 +701,7 @@
 					</div>
 					<fieldset class="seg">
 						<legend>Shadow</legend>
+						<label><input type="radio" bind:group={theme.shape.shadow} value="hard" /> Solid edge</label>
 						<label><input type="radio" bind:group={theme.shape.shadow} value="none" /> None</label>
 						<label><input type="radio" bind:group={theme.shape.shadow} value="subtle" /> Subtle</label>
 						<label><input type="radio" bind:group={theme.shape.shadow} value="raised" /> Raised</label>
@@ -1142,7 +1143,7 @@
 		padding: 0.4rem 0.5rem;
 		border: 1px solid var(--rule-strong);
 		border-radius: 6px;
-		background: var(--paper);
+		background: var(--field);
 		min-width: 0;
 	}
 	input[type='range'] {
@@ -1262,7 +1263,7 @@
 		gap: 0.35rem;
 		align-items: center;
 		font-size: 0.875rem;
-		color: color-mix(in srgb, #1f7a4a 80%, var(--ink));
+		color: color-mix(in srgb, var(--tone-ally) 80%, var(--ink));
 	}
 	.checks li.bad {
 		color: var(--hidden);
@@ -1279,7 +1280,7 @@
 		gap: 0.3rem;
 		align-items: center;
 		font-size: 0.85rem;
-		color: color-mix(in srgb, #1f7a4a 80%, var(--ink));
+		color: color-mix(in srgb, var(--tone-ally) 80%, var(--ink));
 	}
 	.sel dl {
 		margin: 0.5rem 0;

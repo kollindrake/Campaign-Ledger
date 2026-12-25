@@ -4,12 +4,12 @@ import { applyKit, clampForSave, coerceValue, displayValue, emptyConfig, evaluat
 import { doc } from '#lib/richtext';
 import type { Campaign, Entry, EntryKind, EntryProperty, EntryRef, LedgerData, RichBlock, PropertyConfig, PropertyKit, PropertyType, PropertyValue, User, Visibility } from '#lib/types';
 import { KINDS, MARKER_ICONS } from '#lib/nav';
-import { canView, inScope, roleIn } from './access';
+import { canView, inScope, isMember, isPublicViewer, may, mayEdit, seesHidden } from './access';
 import { entryPath } from './entries';
 import { newId } from './relations';
 import { db, mutate } from './store';
 import { emit } from './webhooks';
-import { renderDoc, toRef } from './views';
+import { plainOf, renderDoc, toRef } from './views';
 import { editorLookup, withIdLinks, withNameLinks } from './identifiers';
 
 // Properties and property kits: visibility, views and mutation services.
@@ -17,14 +17,13 @@ import { editorLookup, withIdLinks, withNameLinks } from './identifiers';
 const MAX_PER_ENTRY = 200;
 
 export function canSeeProperty(viewer: User, campaign: Campaign, entry: Entry, p: Pick<EntryProperty, 'visibility'>): boolean {
-	return canView(viewer, campaign, entry) && (roleIn(campaign, viewer) === 'gm' || p.visibility === 'members');
+	return canView(viewer, campaign, entry) && (p.visibility === 'members' || seesHidden(viewer, campaign, entry));
 }
 
-/** GMs edit everything; a player may change values (not settings) on a character they play. */
+/** Edit Entries changes everything; a player may change values (not settings) on a character they play. */
 export function canEditValues(viewer: User, campaign: Campaign, entry: Entry): boolean {
-	if (!canView(viewer, campaign, entry)) return false;
-	const role = roleIn(campaign, viewer);
-	return role === 'gm' || (role === 'player' && entry.kind === 'character' && entry.character?.playerId === viewer.id);
+	if (!isMember(campaign, viewer) || !canView(viewer, campaign, entry)) return false;
+	return mayEdit(viewer, campaign, entry) || (entry.kind === 'character' && entry.character?.playerId === viewer.id);
 }
 
 export function propertiesOf(data: LedgerData, entryId: string): EntryProperty[] {
@@ -59,19 +58,19 @@ export interface PropertyView {
 
 export function propertyViews(data: LedgerData, viewer: User, campaign: Campaign, entry: Entry) {
 	const all = propertiesOf(data, entry.id);
-	const isGm = roleIn(campaign, viewer) === 'gm';
+	const isGm = mayEdit(viewer, campaign, entry);
 	const see = (p: EntryProperty) => canSeeProperty(viewer, campaign, entry, p);
 	const evaluated = evaluateProperties(all, { entryName: entry.name, canSee: see });
 	let lookup: ReturnType<typeof editorLookup> | undefined;
 	const editable = (md: string) => withNameLinks(data, viewer, campaign, md, (lookup ??= editorLookup(data, viewer, campaign)));
-	const views: PropertyView[] = all.filter(see).map((p) => {
+	const every: PropertyView[] = all.filter(see).map((p) => {
 		const ev = evaluated.get(p.id) ?? { value: p.value, error: null, min: null, max: null };
 		let ref: PropertyView['ref'] = null;
 		if (p.type === 'entry' && typeof p.value === 'string' && p.value) {
 			const t = data.entries.find((e) => e.id === p.value);
 			ref = t && canView(viewer, campaign, t) ? toRef(t) : 'unknown';
 		}
-		const paragraph = p.type === 'paragraph' && typeof p.value === 'string' && p.value ? renderDoc(data, viewer, campaign, doc(p.value)) : null;
+		const paragraph = p.type === 'paragraph' && typeof p.value === 'string' && p.value ? renderDoc(data, viewer, campaign, doc(p.value), seesHidden(viewer, campaign, entry)) : null;
 		return {
 			id: p.id,
 			name: p.name,
@@ -79,7 +78,8 @@ export function propertyViews(data: LedgerData, viewer: User, campaign: Campaign
 			typeLabel: PROPERTY_TYPES[p.type].label,
 			glyph: PROPERTY_TYPES[p.type].glyph,
 			description: p.description,
-			display: p.type === 'entry' ? '' : displayValue(ev.value),
+			// formatted text as plain words, from what this viewer may read: the source names hidden entries and holds GM secrets
+			display: p.type === 'entry' ? '' : p.type === 'paragraph' ? (paragraph ? plainOf(paragraph) : '') : displayValue(ev.value),
 			// players never receive raw entry ids they can't see or paragraph source with hidden references
 			value: p.type === 'entry' ? (ref && ref !== 'unknown' ? ref.id : null) : p.type === 'paragraph' ? (isGm && typeof p.value === 'string' ? editable(p.value) : null) : p.value,
 			ref,
@@ -96,6 +96,8 @@ export function propertyViews(data: LedgerData, viewer: User, campaign: Campaign
 			order: p.order
 		};
 	});
+	// a field pointing at an entry that isn't public would tell visitors there is one
+	const views = isPublicViewer(viewer) ? every.filter((v) => v.ref !== 'unknown') : every;
 	return {
 		groups: groupBySection(views),
 		pinned: views.filter((v) => v.pinned && v.type !== 'section'),
@@ -252,7 +254,7 @@ export function setPropertyValue(data: LedgerData, campaign: Campaign, viewer: U
 	const p = list.find((x) => x.id === id);
 	if (!p || !canSeeProperty(viewer, campaign, entry, p) || !canEditValues(viewer, campaign, entry)) return { error: 'You can’t change that property.' };
 	if (p.type === 'formula' || p.type === 'section') return { error: 'That property is calculated.' };
-	if (roleIn(campaign, viewer) !== 'gm' && (p.type === 'paragraph' || p.type === 'entry')) return { error: 'Ask the GM to change that property.' };
+	if (!mayEdit(viewer, campaign, entry) && (p.type === 'paragraph' || p.type === 'entry')) return { error: 'Ask the GM to change that property.' };
 	const v = readValue(data, viewer, campaign, p, raw);
 	if ('error' in v) return v;
 	let value = v.value;
@@ -315,8 +317,7 @@ export function reorderProperties(campaign: Campaign, viewer: User, entry: Entry
 // ---------- property kits ----------
 
 export function canSeeKit(viewer: User, campaign: Campaign, k: PropertyKit) {
-	const role = roleIn(campaign, viewer);
-	return k.campaignId === campaign.id && !!role && (role === 'gm' || k.visibility === 'members');
+	return k.campaignId === campaign.id && isMember(campaign, viewer) && (k.visibility === 'members' || may(viewer, campaign, 'manage_structure') || may(viewer, campaign, 'view_hidden'));
 }
 
 /** Kits this viewer can see; archived ones only when asked (the Templates → Property Kits list). */
@@ -398,9 +399,9 @@ export interface KitApplyReport {
  */
 export function applyKitToEntries(data: LedgerData, campaign: Campaign, viewer: User, kitId: string, entryIds: string[], replace: boolean, rng?: () => number): KitApplyReport | { error: string } {
 	const kit = data.propertyKits.find((k) => k.id === kitId && k.campaignId === campaign.id);
-	if (!kit || roleIn(campaign, viewer) !== 'gm') return { error: 'Pick a property kit from this campaign.' };
+	if (!kit || !canSeeKit(viewer, campaign, kit)) return { error: 'Pick a property kit from this campaign.' };
 	if (kit.archivedAt) return { error: `“${kit.name}” is archived. Restore it before applying it.` };
-	const targets = [...new Set(entryIds)].map((id) => data.entries.find((e) => e.id === id)).filter((e): e is Entry => !!e && canView(viewer, campaign, e));
+	const targets = [...new Set(entryIds)].map((id) => data.entries.find((e) => e.id === id)).filter((e): e is Entry => !!e && mayEdit(viewer, campaign, e));
 	if (!targets.length) return { error: 'Tick at least one entry.' };
 	const report: KitApplyReport = { entries: 0, added: 0, replaced: 0, kept: 0, skipped: entryIds.length - targets.length };
 	const now = new Date().toISOString();

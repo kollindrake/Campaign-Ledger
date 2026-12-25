@@ -1,10 +1,11 @@
+import type { Permission } from './permissions';
 import type { CampaignLoginPage } from './login-look';
 import type { CampaignNotFoundPage } from './not-found-look';
 // Shared types. The shape follows the engineering brief: one `entries` table
 // holding every kind of record, with a small per-kind `detail` object, and a
 // single visibility predicate (see #lib/server/access.ts) deciding every read.
 
-// First release per the brief: no public/guest access. Non-members see nothing.
+// 'gm' needs View GM-only Content. Showing an entry to visitors is separate: Entry.published.
 export type Visibility = 'members' | 'gm';
 export type Role = 'gm' | 'player';
 
@@ -28,11 +29,47 @@ export type NavGroupId = 'world' | 'time' | 'sessions' | 'config';
 // docs/authentication.md and #lib/server/auth.
 
 /**
- * System-wide role (data version 11; version 10 had 'admin' | 'player').
- * Campaign roles (gm/player) live in Campaign.members and follow from this
- * (see syncMembership in #lib/server/auth/accounts).
+ * What kind of account this is (data version 19), separate from its roles:
+ * one Master User per installation, Operator Users (Administrator), and
+ * Standard Users. See docs/accounts-and-roles.md.
  */
-export type SystemRole = 'campaign_owner' | 'game_master' | 'assistant_game_master' | 'player';
+export type AccountType = 'master_user' | 'operator_user' | 'standard_user';
+/** The labels accounts had before version 19. Only history (audit events, import runs) still carries them. */
+export type LegacyRole = 'campaign_owner' | 'game_master' | 'assistant_game_master' | 'player';
+
+/** An assignable role (data version 19). See #lib/server/auth/roles for the rules. */
+export interface MemberRole {
+	/** 'everyone' for the built-in role every signed-in member has */
+	id: string;
+	name: string;
+	/** server-wide grants; anything not listed has no effect on what other roles grant */
+	permissions: Permission[];
+	/** unique; 0 is @everyone, higher outranks lower */
+	position: number;
+	/** member names take the colour of their highest role that has one */
+	color: string | null;
+	/** list its members separately */
+	hoist: boolean;
+	/** members with this role must use two-factor sign-in */
+	requireMfa?: boolean;
+	createdAt: string;
+	updatedAt: string;
+}
+
+/** Allow / Deny for one role or member in one directory. A permission in neither list is inherited. */
+export interface DirectoryOverride {
+	type: 'role' | 'member';
+	id: string;
+	allow: Permission[];
+	deny: Permission[];
+}
+
+export interface DirectoryPermissions {
+	/** follow the parent directory's overrides (never true at the top level) */
+	synced: boolean;
+	/** its own overrides; unused while synced */
+	overrides: DirectoryOverride[];
+}
 /** suspended (data version 15): blocked for now, like disabled, but meant to be temporary */
 export type AccountStatus = 'pending' | 'active' | 'suspended' | 'disabled';
 
@@ -44,7 +81,9 @@ export interface User {
 	handle: string;
 	// ---- added in data version 10; optional so older code paths and test fixtures keep working ----
 	email?: string | null;
-	systemRole?: SystemRole;
+	accountType?: AccountType;
+	/** assigned roles; @everyone is implied */
+	roleIds?: string[];
 	status?: AccountStatus;
 	createdAt?: string;
 	lastLoginAt?: string | null;
@@ -55,7 +94,7 @@ export interface User {
 	/** the account's own settings from Your account → Preferences */
 	preferences?: UserPreferences;
 	// ---- added in data version 15 ----
-	/** a Game Master made two-factor sign-in mandatory for this account (User Management → Require 2FA) */
+	/** staff made two-factor sign-in mandatory for this account (Accounts & Roles → Members → Require 2FA) */
 	mfaRequired?: boolean;
 }
 
@@ -149,10 +188,11 @@ export interface AuthThrottle {
 
 export type MfaRequirement = 'optional' | 'required';
 
-/** Campaign Settings → User Management → Security. One row (id 'security'); missing fields use the defaults in #lib/server/auth/policy. */
+/** Campaign Settings → Accounts & Roles → Security. One row (id 'security'); missing fields use the defaults in #lib/server/auth/policy. */
 export interface SecuritySettings {
 	id: 'security';
-	mfa?: Partial<Record<SystemRole, MfaRequirement>>;
+	/** by account type; the Master User is always required. Roles have their own switch (MemberRole.requireMfa). */
+	mfa?: Partial<Record<AccountType, MfaRequirement>>;
 	sessionIdleHours?: number;
 	sessionDays?: number;
 	inviteHours?: number;
@@ -171,7 +211,8 @@ export interface AuditEvent {
 	// log stays accurate after renames, role changes and deletions ----
 	/** display name, else username */
 	actorName?: string | null;
-	actorRole?: SystemRole | null;
+	/** the actor's account type; events from before version 19 keep the role name of that time */
+	actorRole?: AccountType | LegacyRole | null;
 	targetName?: string | null;
 	action: string;
 	targetId: string | null;
@@ -236,8 +277,8 @@ export interface Directory {
 	defaultKind: EntryKind | null;
 	/** template for new pages here (data version 9) */
 	defaultTemplateId?: string | null;
-	/** 'gm' hides the directory and everything under it from players */
-	visibility: Visibility;
+	/** who may do what here (data version 19): see #lib/server/auth/roles */
+	permissions?: DirectoryPermissions;
 	archivedAt: string | null;
 	createdAt: string;
 	updatedAt: string;
@@ -509,6 +550,8 @@ export interface Entry {
 	summary: string;
 	body: DocNode;
 	visibility: Visibility;
+	/** on the public site since then (data version 19); unset or null = signed-in members only. See canView. */
+	published?: { at: string; by: string } | null;
 	deletedAt?: string | null;
 	image?: Art;
 	/** an uploaded picture (file name in the campaign's uploads), shown instead of the generated art */
@@ -603,8 +646,8 @@ export interface Campaign {
 	login?: CampaignLoginPage;
 	/** 404 Page Builder settings (optional; missing uses the default 404 design). */
 	notFound?: CampaignNotFoundPage;
-	/** Data Management settings (optional; missing = the defaults in #lib/server/imports/access) */
-	imports?: CampaignImportSettings;
+	/** the public presentation page at / (optional; missing = the defaults in #lib/server/public-site) */
+	publicSite?: PublicSiteSettings;
 	/** Rules library: PDF rulebooks players read in the app (optional; missing = none). See #lib/server/rulebooks. */
 	rulebooks?: Rulebook[];
 }
@@ -628,17 +671,21 @@ export interface Rulebook {
 	pages: number | null;
 	/** content-hash file name of a JPEG of the first page, or null */
 	cover: string | null;
-	/** members = players can read it; gm = Game Masters only */
+	/** members = players can read it; gm = only roles with View GM-only Content */
 	visibility: Visibility;
 	createdAt: string;
 	updatedAt: string;
 	updatedBy: string;
 }
 
-/** Campaign Settings → Data Management. */
-export interface CampaignImportSettings {
-	/** Assistant Game Masters may import data (off by default) */
-	assistantGameMasters: boolean;
+/** Campaign Settings → General → Public Site. Everything not switched on here stays private. */
+export interface PublicSiteSettings {
+	/** off: visitors see only the campaign's name and the Log in button */
+	enabled: boolean;
+	showTagline: boolean;
+	showIntro: boolean;
+	/** also draw the homepage builder's rows whose "Show on the public site" is on */
+	useHomepage: boolean;
 }
 
 export interface Bookmark {
@@ -680,6 +727,8 @@ export interface LedgerData {
 	credentials: Credential[];
 	invitations: Invitation[];
 	sessions: AuthSession[];
+	/** data version 19 */
+	roles: MemberRole[];
 	auditLog: AuditEvent[];
 	// ---- added in data version 13 (world maps) ----
 	maps: LedgerMap[];
@@ -800,7 +849,7 @@ export interface RelationshipType {
 // ---------- campaign themes ----------
 
 export type FontId = string;
-export type ShadowId = 'none' | 'subtle' | 'raised';
+export type ShadowId = 'none' | 'subtle' | 'raised' | 'hard';
 export type DensityId = 'compact' | 'comfortable';
 
 export interface ThemeBanner {
@@ -854,7 +903,7 @@ export interface ThemeType {
 	bodyTracking: number; // em, -0.02..0.1
 }
 
-/** Every colour is optional: null keeps the Ledger default, which follows light/dark mode. */
+/** Every colour is optional: null keeps the Ledger default. */
 export interface ThemeColors {
 	background: string | null;
 	panel: string | null;
@@ -1289,6 +1338,8 @@ export interface HomeRow {
 	widths: number[];
 	columns: HomeColumn[];
 	visibility: Visibility;
+	/** also shown on the public site, when Public Site uses the homepage (never for GM-only rows) */
+	public?: boolean;
 	/** edge to edge (outside the content container) */
 	bleed: boolean;
 	gap: 'none' | 'small' | 'medium' | 'large';
@@ -1455,8 +1506,6 @@ export interface MapMarker {
 export interface CampaignMapSettings {
 	/** opened from the sidebar's Maps link and the dashboard */
 	defaultMapId: string | null;
-	/** Assistant Game Masters may create, edit and delete maps and markers */
-	assistantsManage: boolean;
 }
 
 // ---------- data import (data version 17) ----------
@@ -1495,7 +1544,7 @@ export interface ImportRun {
 	durationMs: number;
 	actorId: string;
 	actorName: string;
-	actorRole: SystemRole;
+	actorRole: AccountType | LegacyRole;
 	fileName: string;
 	format: string;
 	destination: { key: string; label: string; kind: EntryKind | null; templateId: string | null };

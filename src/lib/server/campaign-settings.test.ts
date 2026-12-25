@@ -70,8 +70,10 @@ describe('cover image (Appearance → Theme → Branding)', () => {
 describe('accent colour', () => {
 	it('is the theme accent, falling back to the stored campaign accent', () => {
 		const t = defaultTheme();
-		expect(effectiveAccent(t, '#1f6a85')).toBe('#1f6a85');
-		expect(effectiveAccent(null, '#1f6a85')).toBe('#1f6a85');
+		expect(effectiveAccent(t, '#2f6a85')).toBe('#2f6a85');
+		expect(effectiveAccent(null, '#2f6a85')).toBe('#2f6a85');
+		// the old built-in blue was a default nobody chose, so it follows the new default
+		expect(effectiveAccent(null, '#1f6a85')).toBe('#65be47');
 		t.colors.accent = '#aa3300';
 		expect(effectiveAccent(t, '#1f6a85')).toBe('#aa3300');
 	});

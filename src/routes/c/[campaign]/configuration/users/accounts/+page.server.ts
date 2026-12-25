@@ -1,6 +1,8 @@
 import { error, fail } from '@sveltejs/kit';
 import type { RequestEvent } from '@sveltejs/kit';
-import type { LedgerData, SystemRole, User } from '#lib/types';
+import { EVERYONE_ID } from '#lib/permissions';
+import type { LedgerData, MemberRole, User } from '#lib/types';
+import { may } from '#lib/server/access';
 import { campaignContext } from '#lib/server/context';
 import { mutate } from '#lib/server/store';
 import {
@@ -22,57 +24,99 @@ import { securityPolicy } from '#lib/server/auth/policy';
 import { confirmIdentity, needsPassword } from '#lib/server/auth/signin';
 import { db } from '#lib/server/store';
 import { issueInvitation, openInvitation, revokeInvitations } from '#lib/server/auth/invitations';
-import { can, grantableRoles, isRole, outranks, ROLE_LABEL, ROLE_SHORT, ROLES, STATUS_LABEL, statusOf, systemRoleOf } from '#lib/server/auth/permissions';
+import { can, STATUS_LABEL, statusOf, TYPE_LABEL } from '#lib/server/auth/permissions';
+import {
+	ACCOUNT_TYPES,
+	accountBlocked,
+	accountType,
+	appearanceOf,
+	assignedRoles,
+	isAccountType,
+	isAdministrator,
+	isMaster,
+	roleBlocked,
+	setMemberRoles,
+	signInBlocked,
+	sortedRoles,
+	storedType,
+	typeBlocked
+} from '#lib/server/auth/roles';
 import { clientIp } from '#lib/server/auth/request';
 import { revokeSessions } from '#lib/server/auth/sessions';
 import { newId } from '#lib/server/auth/tokens';
 import { avatarFor, ensureAvatar } from '#lib/server/avatars';
 
-// Campaign Settings → User Management → Accounts. Game Masters only: everyone else,
-// Assistant Game Masters and a GM previewing as a player included, gets the same 404 as a page that
-// doesn't exist. Every action checks again on the server, runs inside one
-// synchronous write (so its checks can't race another request) and is
-// written to the audit log.
+// Campaign Settings → Accounts & Roles → Members. Open to Manage Accounts
+// and Manage Roles; everyone else, staff previewing as a player included,
+// gets the same 404 as a page that doesn't exist. Every action checks its own
+// permission and the rank rule again (see #lib/server/auth/roles), runs
+// inside one synchronous write (so its checks can't race another request) and
+// is written to the audit log.
 //
 // Invitation links are shown once, in the response to the action that made
 // them; only their hash is stored.
 
 function adminContext(slug: string, viewer: User) {
 	const ctx = campaignContext(slug, viewer);
-	if (ctx.role !== 'gm' || !can(viewer, 'users.manage')) error(404, 'Not found');
-	return ctx;
+	const accounts = may(viewer, ctx.campaign, 'manage_accounts');
+	const roles = may(viewer, ctx.campaign, 'manage_roles');
+	if (!accounts && !roles) error(404, 'Not found');
+	return { ...ctx, accounts, roles };
 }
 
 export const load = ({ params, locals }) => {
-	const { data, campaign } = adminContext(params.campaign, locals.viewer);
+	const { data, campaign, viewer, accounts, roles } = adminContext(params.campaign, locals.viewer);
 	const now = Date.now();
 	const users = data.users.map((u) => {
 		const inv = openInvitation(data, u.id, now);
+		const look = appearanceOf(data, u);
+		const blocked = u.id === viewer.id ? 'This is your own account.' : accountBlocked(data, viewer, u);
 		return {
 			id: u.id,
 			username: u.handle,
 			name: u.name,
 			avatar: avatarFor(data, u.id),
-			email: u.email ?? '',
-			role: systemRoleOf(u),
+			// contact and sign-in details are for account managers only
+			email: accounts ? (u.email ?? '') : '',
+			type: accountType(data, u),
+			// Operator by the account itself, rather than through a role
+			operator: storedType(u) === 'operator_user',
+			roleIds: assignedRoles(data, u).map((r) => r.id),
+			color: look.color,
+			hoist: look.hoist?.id ?? null,
 			status: statusOf(u),
 			createdAt: u.createdAt ?? null,
-			lastLoginAt: u.lastLoginAt ?? null,
+			lastLoginAt: accounts ? (u.lastLoginAt ?? null) : null,
 			hasPassword: hasPassword(data, u.id),
 			mfa: mfaEnabled(data, u.id),
-			// why two-factor is required: 'owner' (always, locked), 'role' (Security settings), 'account' (the switch here), or null
+			// why two-factor is required: 'master' (always), 'type' or 'role' (Security settings), 'account' (the switch here), or null
 			mfaRequired: mfaRequirementOf(data, u),
 			mfaSwitch: !!u.mfaRequired,
-			// what the viewer may do to this account: only accounts below their own rank
-			manageable: outranks(locals.viewer, u),
-			invite: inv ? { purpose: inv.purpose, expiresAt: inv.expiresAt } : null,
-			self: u.id === locals.viewer.id
+			/** why the viewer can't manage this account, or null */
+			blocked,
+			manageable: accounts && !blocked,
+			assignable: roles && (!blocked || (u.id === viewer.id && isMaster(viewer))),
+			/** sign-in links and two-factor resets need more than rank */
+			linkBlocked: accounts && !blocked ? signInBlocked(data, viewer, u) : null,
+			invite: inv && accounts ? { purpose: inv.purpose, expiresAt: inv.expiresAt } : null,
+			self: u.id === viewer.id
 		};
 	});
 	return {
 		users,
-		roles: ROLES.map((id) => ({ id, label: ROLE_LABEL[id], short: ROLE_SHORT[id] })),
-		grantable: grantableRoles(locals.viewer),
+		can: { accounts, roles, types: isAdministrator(data, viewer) },
+		types: ACCOUNT_TYPES.map((id) => ({ id, label: TYPE_LABEL[id] })),
+		roles: sortedRoles(data)
+			.filter((r) => r.id !== EVERYONE_ID)
+			.map((r) => ({
+				id: r.id,
+				name: r.name,
+				color: r.color,
+				hoist: r.hoist,
+				administrator: r.permissions.includes('administrator'),
+				/** why the viewer can't give or take it, or null */
+				blocked: roleBlocked(data, viewer, r) ?? (r.permissions.some((p) => !can(viewer, p, data)) ? 'It includes permissions you don’t have.' : null)
+			})),
 		statuses: Object.entries(STATUS_LABEL).map(([id, label]) => ({ id, label })),
 		expiry: { choices: choices(), default: securityPolicy(data).inviteHours, resetDefault: securityPolicy(data).resetHours },
 		needPassword: needsPassword(locals),
@@ -80,16 +124,17 @@ export const load = ({ params, locals }) => {
 	};
 };
 
+const CONFIRM_OPERATOR = 'Operator Users have every permission. Tick the confirmation to go ahead.';
+
 type Ev = RequestEvent<{ campaign: string }>;
 
-async function begin(event: Ev) {
+async function begin(event: Ev, need: 'accounts' | 'roles' = 'accounts') {
 	const viewer = event.locals.viewer;
-	adminContext(event.params.campaign, viewer);
+	if (!adminContext(event.params.campaign, viewer)[need]) error(404, 'Not found');
 	const form = await event.request.formData();
 	return { form, actor: viewer, ip: clientIp(event) };
 }
 
-const roleOf = (v: FormDataEntryValue | null): SystemRole | null => (isRole(v) ? v : null);
 const choices = () => {
 	const p = securityPolicy(db());
 	return expiryChoices(process.env, [p.inviteHours, p.resetHours]);
@@ -106,80 +151,137 @@ function target(data: LedgerData, id: FormDataEntryValue | null): User | null {
 	return data.users.find((u) => u.id === String(id ?? '')) ?? null;
 }
 
+/** The actor as the ledger has them now (their roles may have changed since the request started). */
+const fresh = (data: LedgerData, actor: User, need: 'manage_accounts' | 'manage_roles' = 'manage_accounts') => {
+	const u = data.users.find((x) => x.id === actor.id);
+	return u && can(u, need, data) ? u : null;
+};
+
 /**
  * Inside a write: the account `actor` may manage, or why not. Nobody
- * manages their own account here, or one of the same or a higher rank, so a
- * Game Master can't touch another Game Master or the Campaign Owner, whatever
- * the request says.
+ * manages their own account here, the Master User, or anyone whose highest
+ * role is equal to or above their own, whatever the request says.
+ * `signIn`: for handing out sign-in links and resetting two-factor.
  */
-function manageable(data: LedgerData, actor: User, id: FormDataEntryValue | null): { user: User } | { error: string } {
+function manageable(data: LedgerData, actor: User, id: FormDataEntryValue | null, signIn = false): { user: User } | { error: string } {
 	const u = target(data, id);
 	if (!u) return { error: 'That account no longer exists.' };
-	if (u.id === actor.id) return { error: 'Manage your own account from Your account.' };
-	const shield = protectedAccount(u);
-	if (shield) return { error: shield };
-	if (!outranks(actor, u)) return { error: `Only the Campaign Owner can manage ${ROLE_LABEL[systemRoleOf(u)]} accounts.` };
-	return { user: u };
+	const me = fresh(data, actor);
+	if (!me) return { error: 'You need Manage Accounts.' };
+	const blocked = protectedAccount(u) ?? (signIn ? signInBlocked(data, me, u) : accountBlocked(data, me, u));
+	return blocked ? { error: blocked } : { user: u };
 }
+
+const roleNames = (list: MemberRole[]) => list.map((r) => r.name).join(', ');
 
 export const actions = {
 	create: async (event) => {
 		const { form, actor, ip } = await begin(event);
-		const values = { username: normUsername(form.get('username')), name: normName(form.get('name')), email: normEmail(form.get('email')), role: roleOf(form.get('role')) ?? 'player' };
+		const type = form.get('type') === 'operator_user' ? ('operator_user' as const) : ('standard_user' as const);
+		const values = { username: normUsername(form.get('username')), name: normName(form.get('name')), email: normEmail(form.get('email')), type, roleIds: form.getAll('roles').map(String) };
 		const hours = hoursOf(form.get('hours'));
 		const res = mutate((data) => {
 			ensureAuthTables(data);
 			const errors = accountProblems(data, values);
-			if (!grantableRoles(actor).includes(values.role)) errors.role = `You can't create ${ROLE_LABEL[values.role]} accounts.`;
-			if (Object.keys(errors).length) return { errors };
+			const me = fresh(data, actor);
+			if (!me) return { errors: { type: 'You need Manage Accounts.' } };
+			const wrongType = typeBlocked(data, me, 'standard_user', type) ?? (type === 'operator_user' && form.get('confirmOperator') !== 'on' ? CONFIRM_OPERATOR : null);
+			if (wrongType) errors.type = wrongType;
+			else if (form.get('type') === 'master_user') errors.type = 'There is one Master User, created at setup.';
 			const user: User = {
 				id: newId('u'),
 				name: values.name,
 				handle: values.username,
 				email: values.email,
-				systemRole: values.role,
+				accountType: type,
+				roleIds: [],
 				status: 'pending',
 				createdAt: new Date().toISOString(),
 				lastLoginAt: null
 			};
+			let given: MemberRole[] = [];
+			if (values.roleIds.length) {
+				const r = can(me, 'manage_roles', data) ? setMemberRoles(data, me, user, values.roleIds) : { error: 'You need Manage Roles to give roles.' };
+				if ('error' in r) errors.roles = r.error;
+				else given = r.added;
+			}
+			if (Object.keys(errors).length) return { errors };
 			data.users.push(ensureAvatar(user));
 			syncMembership(data, user);
-			const { token, invitation } = issueInvitation(data, user, { purpose: 'activate', hours, actor });
-			audit(data, { actor, action: 'account.created', target: user, detail: `${ROLE_LABEL[values.role]}, invitation valid ${hours} h`, ip });
+			const { token, invitation } = issueInvitation(data, user, { purpose: 'activate', hours, actor: me });
+			audit(data, { actor: me, action: 'account.created', target: user, detail: `${TYPE_LABEL[type]}${given.length ? ` with ${roleNames(given)}` : ''}, invitation valid ${hours} h`, ip });
 			return { token, user, expiresAt: invitation.expiresAt };
 		});
-		if ('errors' in res) return fail(400, { form: 'create', values, errors: res.errors });
+		if ('errors' in res) return fail(400, { form: 'create', values, errors: res.errors as Record<string, string> });
 		return { message: `Created ${res.user.name}. Send them this invitation link.`, link: { userId: res.user.id, name: res.user.name, url: linkFor(event, res.token), expiresAt: res.expiresAt, purpose: 'activate' as const } };
 	},
 
+	/** Username, display name and email. */
 	update: async (event) => {
 		const { form, actor, ip } = await begin(event);
 		const id = String(form.get('id') ?? '');
-		const values = { username: normUsername(form.get('username')), name: normName(form.get('name')), email: normEmail(form.get('email')), role: roleOf(form.get('role')) };
+		const values = { username: normUsername(form.get('username')), name: normName(form.get('name')), email: normEmail(form.get('email')) };
 		const res = mutate((data) => {
 			const m = manageable(data, actor, id);
 			if ('error' in m) return m;
 			const u = m.user;
 			const errors = accountProblems(data, values, u.id);
-			if (!values.role) errors.role = 'Choose a role.';
 			if (Object.keys(errors).length) return { errors };
-			const role = values.role!;
 			const changes: string[] = [];
-			if (role !== systemRoleOf(u)) {
-				if (!grantableRoles(actor).includes(role)) return { errors: { role: `You can't make an account ${ROLE_LABEL[role]}.` } };
-				changes.push(`role ${ROLE_LABEL[systemRoleOf(u)]} → ${ROLE_LABEL[role]}`);
-			}
 			if (u.handle !== values.username) changes.push(`username ${u.handle} → ${values.username}`);
 			if (u.name !== values.name) changes.push('display name');
 			if ((u.email ?? '') !== values.email) changes.push('email');
 			if (!changes.length) return { message: 'Nothing changed.' };
-			Object.assign(u, { handle: values.username, name: values.name, email: values.email, systemRole: role });
+			Object.assign(u, { handle: values.username, name: values.name, email: values.email });
 			syncMembership(data, u);
-			audit(data, { actor, action: changes.some((c) => c.startsWith('role')) ? 'account.role-changed' : 'account.updated', target: u, detail: changes.join(', '), ip });
+			audit(data, { actor, action: 'account.updated', target: u, detail: changes.join(', '), ip });
 			return { message: `Saved ${u.name}.` };
 		});
-		if ('errors' in res) return fail(400, { form: 'update', id, values, errors: res.errors });
-		if ('error' in res) return fail(404, { error: res.error });
+		if ('errors' in res) return fail(400, { form: 'update', id, values, errors: res.errors as Record<string, string> });
+		if ('error' in res) return fail(403, { error: res.error });
+		return { message: res.message };
+	},
+
+	/** Standard User or Operator User. Only administrators, only accounts they outrank, and never the Master User. */
+	type: async (event) => {
+		const { form, actor, ip } = await begin(event);
+		const to = form.get('type');
+		const res = mutate((data) => {
+			const m = manageable(data, actor, form.get('id'));
+			if ('error' in m) return m;
+			const u = m.user;
+			const from = storedType(u);
+			if (!isAccountType(to)) return { error: 'Choose an account type.' };
+			const blocked = typeBlocked(data, fresh(data, actor)!, from, to);
+			if (blocked) return { error: blocked };
+			if (from === to) return { message: 'Nothing changed.' };
+			if (to === 'operator_user' && form.get('confirmOperator') !== 'on') return { error: CONFIRM_OPERATOR };
+			u.accountType = to;
+			audit(data, { actor, action: 'account.type-changed', target: u, detail: `${TYPE_LABEL[from]} → ${TYPE_LABEL[to]}`, ip });
+			const still = to === 'standard_user' && accountType(data, u) === 'operator_user' ? ' They are still an Operator User through a role with Administrator.' : '';
+			return { message: `${u.name} is now ${to === 'operator_user' ? 'an Operator User' : 'a Standard User'}.${still}` };
+		});
+		if ('error' in res) return fail(403, { error: res.error });
+		return { message: res.message };
+	},
+
+	/** Give and take roles (Manage Roles). */
+	roles: async (event) => {
+		const { form, actor, ip } = await begin(event, 'roles');
+		const res = mutate((data) => {
+			const u = target(data, form.get('id'));
+			const me = fresh(data, actor, 'manage_roles');
+			if (!u || !me) return { error: 'That account no longer exists.' };
+			const before = accountType(data, u);
+			const r = setMemberRoles(data, me, u, form.getAll('roles').map(String));
+			if ('error' in r) return r;
+			if (!r.added.length && !r.removed.length) return { message: 'Nothing changed.' };
+			const after = accountType(data, u);
+			const detail = [r.added.length ? `added ${roleNames(r.added)}` : '', r.removed.length ? `removed ${roleNames(r.removed)}` : '', before !== after ? `now ${TYPE_LABEL[after]}` : ''].filter(Boolean).join('; ');
+			audit(data, { actor: me, action: 'account.roles-changed', target: u, detail, ip });
+			return { message: `Saved ${u.name}’s roles.${before !== after ? ` They are now ${after === 'operator_user' ? 'an Operator User' : 'a Standard User'}.` : ''}` };
+		});
+		if ('error' in res) return fail(403, { error: res.error });
 		return { message: res.message };
 	},
 
@@ -187,7 +289,7 @@ export const actions = {
 		const { form, actor, ip } = await begin(event);
 		const hours = hoursOf(form.get('hours'));
 		const res = mutate((data) => {
-			const m = manageable(data, actor, form.get('id'));
+			const m = manageable(data, actor, form.get('id'), true);
 			if ('error' in m) return m;
 			const u = m.user;
 			const status = statusOf(u);
@@ -209,7 +311,7 @@ export const actions = {
 		const { form, actor, ip } = await begin(event);
 		const hours = hoursOf(form.get('hours'), 'reset');
 		const res = mutate((data) => {
-			const m = manageable(data, actor, form.get('id'));
+			const m = manageable(data, actor, form.get('id'), true);
 			if ('error' in m) return m;
 			const u = m.user;
 			if (statusOf(u) !== 'active') return { error: statusOf(u) === 'pending' ? 'This account is not activated yet. Send an invitation instead.' : 'Reactivate the account first.' };
@@ -226,8 +328,8 @@ export const actions = {
 
 	/**
 	 * Reset two-factor for someone who lost their phone and recovery codes.
-	 * The Game Master confirms their own password first; the account is
-	 * signed out everywhere and, if its role requires two-factor, sets it up
+	 * Whoever resets it confirms their own password first; the account is
+	 * signed out everywhere and, if it must use two-factor, sets it up
 	 * again at its next sign-in. Not for your own account (use Your account →
 	 * Security).
 	 */
@@ -235,12 +337,12 @@ export const actions = {
 		const { form, actor, ip } = await begin(event);
 		const id = String(form.get('id') ?? '');
 		if (id === actor.id) return fail(400, { error: 'Manage your own two-factor sign-in from Your account → Security.', mfaFor: id });
-		const pre = manageable(db(), actor, id);
+		const pre = manageable(db(), actor, id, true);
 		if ('error' in pre) return fail(400, { error: pre.error, mfaFor: id });
 		const who = await confirmIdentity(event, form);
 		if (!who.ok) return fail(400, { error: who.error, mfaFor: id });
 		const res = mutate((data) => {
-			const m = manageable(data, actor, id);
+			const m = manageable(data, actor, id, true);
 			if ('error' in m) return m;
 			const u = m.user;
 			// removes the secret and every recovery code
@@ -265,7 +367,8 @@ export const actions = {
 			u.mfaRequired = on;
 			const ended = on && !mfaEnabled(data, u.id) ? revokeSessions(data, u.id) : 0;
 			audit(data, { actor, action: on ? 'mfa.required' : 'mfa.not-required', target: u, detail: ended ? `signed out of ${ended} session${ended === 1 ? '' : 's'} until set up` : '', ip });
-			const still = !on && mfaRequirementOf(data, u) === 'role' ? ` Their role still requires it (Security settings).` : '';
+			const why = mfaRequirementOf(data, u);
+			const still = !on && why ? ` ${why === 'type' ? 'Their account type' : 'One of their roles'} still requires it (Security settings).` : '';
 			return { message: on ? `${u.name} must use two-factor sign-in${mfaEnabled(data, u.id) ? '' : ' and will set it up at their next sign-in'}.` : `Two-factor is optional for ${u.name} again.${still}` };
 		});
 		if ('error' in res) return fail(400, { error: res.error });

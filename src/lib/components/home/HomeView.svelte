@@ -264,15 +264,15 @@
 		padding: 0.25rem 0.55rem;
 		border-radius: 999px;
 		border: 0;
-		background: #1d1a16;
-		color: #fff;
+		background: var(--accent-fill);
+		color: var(--on-accent);
 		font: 700 0.75rem/1.4 'Atkinson Hyperlegible', system-ui, sans-serif;
 		cursor: pointer;
 		opacity: 0;
 		transition: opacity 0.15s;
 	}
 	.editable:hover {
-		outline: 2px dashed color-mix(in srgb, #0b57d0 60%, transparent);
+		outline: 2px dashed var(--focus);
 		outline-offset: 3px;
 	}
 	.editable:hover .edit-btn,

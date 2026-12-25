@@ -3,6 +3,7 @@
 	import { enhance } from '$app/forms';
 	import Icon from '#lib/components/Icon.svelte';
 	import IconPicker from '#lib/components/IconPicker.svelte';
+	import PermissionPanel from '#lib/components/config/DirectoryPermissions.svelte';
 	import MarkdownEditor from '#lib/components/markdown/MarkdownEditor.svelte';
 	let { data, form } = $props();
 	const d = $derived(data.dir);
@@ -27,14 +28,17 @@
 	<div class="head">
 		<h1 style:--dir-color={d.color}><span class="icon"><Icon name={d.icon} size="lg" /></span> {d.name}</h1>
 		{#if d.archived}<span class="chip">Archived</span>{/if}
-		{#if d.visibility === 'gm'}<span class="chip gm">GM only</span>{/if}
+		{#if data.permissions.private && !d.archived}<span class="chip gm">Private</span>{/if}
 		<a class="btn ghost" href="/c/{slug}/w/{d.slug}"><Icon name="book-open" size="sm" /> Open landing page</a>
-		<a class="btn ghost" href="/c/{slug}/new?directory={d.id}"><Icon name="file-plus" size="sm" /> New entry here</a>
+		{#if data.can.create && !d.archived}<a class="btn ghost" href="/c/{slug}/new?directory={d.id}"><Icon name="file-plus" size="sm" /> New entry here</a>{/if}
 	</div>
-	{#if form?.error}<p class="form-error" role="alert">{form.error}</p>{/if}
-	{#if form?.saved}<p class="ok" role="status">{form.saved}</p>{/if}
+	{#if form && 'error' in form && form.error}<p class="form-error" role="alert">{form.error}</p>{/if}
+	{#if form && 'saved' in form && form.saved}<p class="ok" role="status">{form.saved}</p>{/if}
 
-	<div class="cols">
+	<PermissionPanel panel={data.permissions} can={data.can} name={d.name} {manager} {slug} saved={form && 'permissionsSaved' in form ? form.permissionsSaved : null} error={form && 'permissionsError' in form ? form.permissionsError : null} />
+
+	<div class="cols" class:single={!data.can.manage}>
+		{#if data.can.manage}
 		<section class="panel" aria-labelledby="set-h">
 			<h2 id="set-h">Settings</h2>
 			<form method="POST" action="?/save" class="ledger-form" use:enhance={keep}>
@@ -55,21 +59,6 @@
 						<input id="d-color" name="color" type="color" value={d.color ?? '#7d7466'} oninput={(e) => (pickColor = e.currentTarget.value)} />
 					</div>
 				</div>
-				<fieldset>
-					<legend>Permissions</legend>
-					<div class="field">
-						<label for="d-vis">Who can see this directory</label>
-						<select id="d-vis" name="visibility" aria-describedby="d-vis-hint">
-							<option value="members" selected={d.visibility === 'members'}>Everyone in the campaign</option>
-							<option value="gm" selected={d.visibility === 'gm'}>GMs only</option>
-						</select>
-						<p class="hint" id="d-vis-hint">
-							Inherited: “GMs only” also hides every directory and entry inside it from players, whatever their own setting. Moving an entry or directory in
-							or out of here changes what players see straight away.
-							{#if data.restrictedAbove}<strong>Already GM only through “{data.restrictedAbove}” above it.</strong>{/if}
-						</p>
-					</div>
-				</fieldset>
 				<fieldset>
 					<legend>New entries made here</legend>
 					<div class="row">
@@ -106,7 +95,7 @@
 					<button class="btn">Restore</button>
 				{:else}
 					<button class="btn">Archive</button>
-					<span class="hint">Hides it and everything inside from players and from the sidebar. Entries keep their addresses and links.</span>
+					<span class="hint">Hides it and everything inside from the sidebar, and from members who can’t read GM-only content. Entries keep their addresses and links.</span>
 				{/if}
 			</form>
 			{#if data.empty}
@@ -115,16 +104,19 @@
 				<p class="hint">Only an empty directory can be deleted. Move its entries and directories out, or archive it.</p>
 			{/if}
 		</section>
+		{/if}
 
 		<div class="side">
+			{#if data.can.landing}
 			<section class="panel" aria-labelledby="land-h">
 				<h2 id="land-h">Landing page</h2>
-				<p class="hint">Shown above the list of what’s inside. Markdown, with <code>[[Entry name]]</code> links.</p>
+				<p class="hint">Shown above the list of what’s inside. Markdown, with <code>((Entry name))</code> links.</p>
 				<form method="POST" action="?/landing" class="ledger-form" use:enhance={keep}>
 					<MarkdownEditor id="d-landing" name="landing" bind:value={landing} entries={data.mentionable} {slug} label="Landing page text" />
 					<div class="actions"><button class="btn primary">Save landing page</button></div>
 				</form>
 			</section>
+			{/if}
 
 			<section class="panel" aria-labelledby="in-h">
 				<h2 id="in-h">Inside</h2>
@@ -174,6 +166,9 @@
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
 		gap: 1.5rem;
 		align-items: start;
+	}
+	.cols.single {
+		grid-template-columns: minmax(0, 1fr);
 	}
 	@media (max-width: 60rem) {
 		.cols {

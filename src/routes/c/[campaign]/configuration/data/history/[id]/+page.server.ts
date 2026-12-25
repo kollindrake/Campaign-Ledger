@@ -1,4 +1,5 @@
 import { error, fail } from '@sveltejs/kit';
+import { canOpenRun } from '#lib/server/imports/access';
 import { importGuard } from '#lib/server/imports/guard';
 import { rollbackImport, rollbackPreview } from '#lib/server/imports/rollback';
 import { summary } from '#lib/server/imports/presets';
@@ -7,9 +8,9 @@ import { summary } from '#lib/server/imports/presets';
 // removes what the import created and restores what it changed; records
 // edited since the import are conflicts, kept unless ticked.
 export const load = ({ params, locals }) => {
-	const { data, campaign } = importGuard(params.campaign, locals.viewer);
+	const { data, campaign, viewer } = importGuard(params.campaign, locals.viewer);
 	const run = data.imports.find((r) => r.id === params.id && r.campaignId === campaign.id);
-	if (!run) error(404, 'Not found');
+	if (!run || !canOpenRun(data, viewer, campaign, run)) error(404, 'Not found');
 	const live = new Map(data.entries.map((e) => [e.id, e]));
 	return {
 		run: summary(run),

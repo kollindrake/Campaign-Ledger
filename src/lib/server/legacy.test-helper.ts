@@ -12,10 +12,13 @@ export function toV7(data: LedgerData): Obj {
 	for (const c of data.campaigns) if (!home.has(c.worldId)) home.set(c.worldId, c.id);
 	const own = (o: { worldId: string; campaignId: string | null }) => o.campaignId ?? home.get(o.worldId)!;
 	const strip = <T extends Obj>(o: T, ...keys: string[]) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
-	const { worlds: _w, directories: _d, slugRedirects: _s, relationshipTypes: _t, revisions: _r, templates: _p, maps: _m1, mapFolders: _m2, mapMarkerCategories: _m3, mapMarkers: _m4, ...rest } = structuredClone(data) as LedgerData & Obj;
+	const { worlds: _w, directories: _d, slugRedirects: _s, relationshipTypes: _t, revisions: _r, templates: _p, maps: _m1, mapFolders: _m2, mapMarkerCategories: _m3, mapMarkers: _m4, roles: _r2, ...rest } = structuredClone(data) as LedgerData & Obj;
 	return {
 		...rest,
 		version: 7,
+		// account types, roles and the note each upgrade writes came with version 19
+		users: rest.users.map((u) => strip(u as never, 'accountType', 'roleIds')),
+		auditLog: rest.auditLog.filter((a) => a.action !== 'account.type-migrated'),
 		campaigns: rest.campaigns.map((c) => strip(c as never, 'worldId')),
 		entries: rest.entries.map((e) => ({ ...strip(e as never, 'worldId', 'slug', 'directoryId', 'parentId', 'order'), campaignId: own(e) })),
 		relations: rest.relations.map((r) => ({ ...strip(r as never, 'worldId', 'typeId', 'description', 'metadata'), campaignId: own(r) })),
@@ -28,7 +31,7 @@ export function toV7(data: LedgerData): Obj {
 
 /** Data version 8: the current data without what version 9 added. */
 export function toV8(data: LedgerData): Obj {
-	const { relationshipTypes: _t, revisions: _r, templates: _p, maps: _m1, mapFolders: _m2, mapMarkerCategories: _m3, mapMarkers: _m4, ...rest } = structuredClone(data) as LedgerData & Obj;
+	const { relationshipTypes: _t, revisions: _r, templates: _p, maps: _m1, mapFolders: _m2, mapMarkerCategories: _m3, mapMarkers: _m4, roles: _r2, ...rest } = structuredClone(data) as LedgerData & Obj;
 	return {
 		...rest,
 		version: 8,

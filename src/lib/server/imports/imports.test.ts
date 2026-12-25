@@ -2,11 +2,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { LedgerData, SystemRole, User } from '#lib/types';
+import type { LedgerData, User } from '#lib/types';
 import { createSeed } from '../seed';
 import * as store from '../store';
 import { configGrants } from '../config';
-import { roleIn } from '../access';
+import { AGM_ROLE_ID, GM_ROLE_ID } from '../auth/roles-upgrade';
+import { everyoneSeesDirectory } from '../access';
+import { withPlayerPreview } from '../view-mode';
 import { canImport } from './access';
 import { importContext } from './context';
 import { addChunk, beginImport, cancelImport, commitImport, sweepStages, STAGE_TTL_MS, stagedCount } from './commit';
@@ -31,15 +33,14 @@ const PLAYER = 'u-tibor';
 let seq = 0;
 const newId = () => `test-import-${(seq++).toString().padStart(4, '0')}`;
 
-function setRole(id: string, role: SystemRole) {
+type TestRole = 'master' | 'gm' | 'agm' | 'player';
+function setRole(id: string, role: TestRole) {
 	const u = store.db().users.find((x) => x.id === id)!;
-	u.systemRole = role;
+	u.accountType = role === 'master' ? 'master_user' : 'standard_user';
+	u.roleIds = role === 'gm' ? [GM_ROLE_ID] : role === 'agm' ? [AGM_ROLE_ID] : [];
 	u.status = 'active';
 	const c = tide();
-	const m = c.members.find((x) => x.userId === id);
-	const campaignRole = role === 'player' ? 'player' : 'gm';
-	if (m) m.role = campaignRole;
-	else c.members.push({ userId: id, role: campaignRole });
+	if (!c.members.some((x) => x.userId === id)) c.members.push({ userId: id, role: 'player' });
 }
 
 type Rec = { rid?: string; row?: number; values: Record<string, string>; excluded?: boolean };
@@ -68,8 +69,8 @@ beforeEach(() => {
 	data.imports ??= [];
 	data.importPresets ??= [];
 	store.__setData(data);
-	setRole(GM, 'game_master');
-	setRole(AGM, 'assistant_game_master');
+	setRole(GM, 'gm');
+	setRole(AGM, 'agm');
 	setRole(PLAYER, 'player');
 	// the seed world has seven top-level directories; leave room for new ones (Directory Manager limit is six)
 	const roots = store.db().directories.filter((d) => d.worldId === tide().worldId && !d.parentId && !d.archivedAt);
@@ -84,19 +85,18 @@ afterEach(() => {
 });
 
 describe('permissions', () => {
-	it('lets the Owner and Game Masters import; Assistant GMs only when allowed; players never', () => {
+	it('needs Import Data: the Master User and Game Masters have it, Assistant GMs when their role gets it, players never', () => {
 		const c = tide();
-		setRole('u-dana', 'campaign_owner');
-		expect(canImport(user('u-dana'), c, roleIn(c, user('u-dana')))).toBe(true);
-		expect(canImport(user(GM), c, roleIn(c, user(GM)))).toBe(true);
-		expect(canImport(user(AGM), c, roleIn(c, user(AGM)))).toBe(false);
-		expect(canImport(user(PLAYER), c, roleIn(c, user(PLAYER)))).toBe(false);
-		// a GM previewing as a player
-		expect(canImport(user(GM), c, 'player')).toBe(false);
-		c.imports = { assistantGameMasters: true };
-		expect(canImport(user(AGM), c, 'gm')).toBe(true);
-		expect(configGrants(store.db(), user(AGM), c, 'gm').import).toBe(true);
-		expect(configGrants(store.db(), user(PLAYER), c, 'player').import).toBe(false);
+		store.mutate(() => setRole('u-dana', 'master'));
+		expect(canImport(user('u-dana'), c)).toBe(true);
+		expect(canImport(user(GM), c)).toBe(true);
+		expect(canImport(user(AGM), c)).toBe(false);
+		expect(canImport(user(PLAYER), c)).toBe(false);
+		withPlayerPreview([c.id], () => expect(canImport(user(GM), c)).toBe(false));
+		store.mutate((d) => d.roles.find((r) => r.id === AGM_ROLE_ID)!.permissions.push('import_data'));
+		expect(canImport(user(AGM), c)).toBe(true);
+		expect(configGrants(store.db(), user(AGM), c).import).toBe(true);
+		expect(configGrants(store.db(), user(PLAYER), c).import).toBe(false);
 	});
 });
 
@@ -146,10 +146,10 @@ describe('commit', () => {
 		expect(dir.name).toBe('Strip');
 		expect(d.directories.find((x) => x.id === dir.parentId)!.name).toBe('Imported Places');
 		// a directory holding a players' record is visible to players
-		expect(dir.visibility).toBe('members');
+		expect(everyoneSeesDirectory(dir.id)).toBe(true);
 		// audit log in the established format
 		const a = d.auditLog.at(-1)!;
-		expect(a).toMatchObject({ action: 'import.completed', actorId: GM, actorRole: 'game_master', targetName: 'test.csv' });
+		expect(a).toMatchObject({ action: 'import.completed', actorId: GM, actorRole: 'standard_user', targetName: 'test.csv' });
 		// downloads were kept
 		expect(readRunFile(r, 'refined')).toContain('Import Test Strip');
 		expect(readRunFile(r, 'errors')).toContain('excluded');
@@ -197,7 +197,7 @@ describe('commit', () => {
 		const c = tide();
 		const id = newId();
 		beginImport(c, user(GM), { importId: id, destination: 'kind:article', total: 1 }, 100);
-		setRole('u-dana', 'game_master');
+		setRole('u-dana', 'gm');
 		expect(addChunk(c, user('u-dana'), { importId: id, offset: 0, records: [] }, () => new Set(['name']))).toMatchObject({ status: 410 });
 		expect(cancelImport(c, user('u-dana'), id)).toBe(false);
 	});
@@ -282,7 +282,7 @@ describe('rollback', () => {
 		expect(d.relations.some((x) => r.run.createdRelationIds.includes(x.id))).toBe(true);
 		// the empty directory it created is gone
 		expect(d.directories.some((x) => x.name === 'RB Dir')).toBe(false);
-		expect(d.auditLog.at(-1)).toMatchObject({ action: 'import.partly-rolled-back', actorRole: 'game_master' });
+		expect(d.auditLog.at(-1)).toMatchObject({ action: 'import.partly-rolled-back', actorRole: 'standard_user' });
 		// include the conflict explicitly
 		const rest = rollbackImport(tide(), user(GM), id, new Set([d.entries.find((e) => e.name === 'RB Two')!.id]));
 		expect(rest).toMatchObject({ removed: 1, run: { status: 'rolled-back' } });

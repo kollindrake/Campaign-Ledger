@@ -11,15 +11,16 @@
 	let q = $state('');
 	let roleFilter = $state('');
 	let statusFilter = $state('');
-	type SortKey = 'username' | 'name' | 'role' | 'status' | 'mfaRequiredLabel' | 'mfaStatus' | 'lastLoginAt';
-	let sortKey = $state<SortKey>('username');
+	type SortKey = 'name' | 'type' | 'status' | 'mfaRequiredLabel' | 'mfaStatus' | 'lastLoginAt';
+	let sortKey = $state<SortKey>('name');
 	let sortDir = $state<1 | -1>(1);
 
-	const roleLabel = (id: string) => data.roles.find((r) => r.id === id)?.label ?? id;
-	const roleShort = (id: string) => data.roles.find((r) => r.id === id)?.short ?? id;
+	let typeFilter = $state('');
+	const roleOf = (id: string) => data.roles.find((r) => r.id === id);
+	const typeLabel = (id: string) => data.types.find((t) => t.id === id)?.label ?? id;
 	// 2FA Status: Enabled, Pending Enrollment (required, not set up yet) or Disabled
 	const mfaStatus = (u: { mfa: boolean; mfaRequired: string | null }) => (u.mfa ? 'Enabled' : u.mfaRequired ? 'Pending Enrollment' : 'Disabled');
-	const REQUIRED_WHY: Record<string, string> = { owner: 'Always (Campaign Owner)', role: 'Yes (by role)', account: 'Yes' };
+	const REQUIRED_WHY: Record<string, string> = { master: 'Always (Master User)', type: 'Yes (by account type)', role: 'Yes (by role)', account: 'Yes' };
 	const users = $derived(data.users.map((u) => ({ ...u, mfaStatus: mfaStatus(u), mfaRequiredLabel: u.mfaRequired ? REQUIRED_WHY[u.mfaRequired] : 'No' })));
 	const statusLabel = (id: string) => data.statuses.find((s) => s.id === id)?.label ?? id;
 
@@ -27,13 +28,14 @@
 		const needle = q.trim().toLowerCase();
 		const list = users.filter(
 			(u) =>
-				(!roleFilter || u.role === roleFilter) &&
+				(!roleFilter || (roleFilter === 'none' ? !u.roleIds.length : u.roleIds.includes(roleFilter))) &&
+				(!typeFilter || u.type === typeFilter) &&
 				(!statusFilter || u.status === statusFilter) &&
 				(!needle || [u.username, u.name, u.email].some((v) => v.toLowerCase().includes(needle)))
 		);
 		const val = (u: (typeof users)[number]): string => {
 			const v = u[sortKey];
-			if (sortKey === 'role') return roleLabel(u.role);
+			if (sortKey === 'type') return typeLabel(u.type);
 			if (sortKey === 'status') return statusLabel(u.status);
 			return v == null ? '' : String(v).toLowerCase();
 		};
@@ -44,6 +46,16 @@
 			if (!x !== !y) return x ? -1 : 1;
 			return x < y ? -sortDir : x > y ? sortDir : 0;
 		});
+	});
+
+	// Members of a role with "list separately" on get a heading of their own,
+	// in role order; everyone else follows (just "Members" when there are none).
+	const groups = $derived.by(() => {
+		const hoisted = data.roles
+			.filter((x) => x.hoist)
+			.map((x) => ({ id: x.id, name: x.name, color: x.color as string | null, rows: rows.filter((u) => u.hoist === x.id) }));
+		const rest = { id: '', name: hoisted.some((g) => g.rows.length) ? 'Everyone else' : 'Members', color: null, rows: rows.filter((u) => !hoisted.some((g) => g.id === u.hoist)) };
+		return [...hoisted, rest].filter((g) => g.rows.length);
 	});
 
 	function sortBy(k: SortKey) {
@@ -60,6 +72,9 @@
 	let managing = $state<string | null>(null);
 	let confirmDelete = $state<string | null>(null);
 	let copied = $state(false);
+	let newType = $state('standard_user');
+	/** account types being changed in an open panel, by account */
+	let typePick = $state<Record<string, string>>({});
 
 	$effect(() => {
 		if (form && 'form' in form && form.form === 'create') creating = true;
@@ -91,10 +106,11 @@
 		await update({ reset: false });
 		if (result.type === 'success') creating = false;
 	};
+	const cols = $derived(data.can.accounts ? 7 : 6);
 	const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 </script>
 
-<svelte:head><title>Accounts · Campaign Settings · {data.campaignName}</title></svelte:head>
+<svelte:head><title>Members · Campaign Settings · {data.campaignName}</title></svelte:head>
 
 {#snippet expirySelect(id: string, def: number = data.expiry.default)}
 	<label class="inline" for={id}>Link valid for</label>
@@ -103,16 +119,41 @@
 	</select>
 {/snippet}
 
+{#snippet confirmOperator()}
+	<div class="callout bad">
+		<p><strong>An Operator User has every permission,</strong> and no directory can shut them out. For anything less, keep a Standard User and give them roles.</p>
+		<label class="check"><input type="checkbox" name="confirmOperator" required /> Yes, make this account an Operator User</label>
+	</div>
+{/snippet}
+
+{#snippet rolePicks(held: string[], key: string)}
+	<fieldset class="picks">
+		<legend>Roles</legend>
+		{#each data.roles as r (r.id)}
+			{@const has = held.includes(r.id)}
+			<label class="check" title={r.blocked ?? undefined}>
+				<input type="checkbox" name="roles" value={r.id} checked={has} disabled={!!r.blocked} id="{key}-{r.id}" />
+				<span class="dot" style:background={r.color ?? 'var(--ink-3)'} aria-hidden="true"></span>{r.name}
+				{#if r.administrator}<span class="chip accent">Admin</span>{/if}
+				{#if r.blocked}<Icon name="lock" size="sm" label={r.blocked} />{/if}
+			</label>
+			{#if r.blocked && has}<input type="hidden" name="roles" value={r.id} />{/if}
+		{:else}
+			<p class="hint">No roles yet. Make one under Roles.</p>
+		{/each}
+	</fieldset>
+{/snippet}
+
 <div class="page">
-	<p class="kicker">User Management</p>
+	<p class="kicker">Accounts & Roles</p>
 	<div class="head">
-		<h1>Accounts</h1>
-		{#if !creating}<button class="btn primary" onclick={() => (creating = true)}><Icon name="plus" size="md" /> New account</button>{/if}
+		<h1>Members</h1>
+		{#if data.can.accounts && !creating}<button class="btn primary" onclick={() => (creating = true)}><Icon name="plus" size="md" /> New account</button>{/if}
 	</div>
 	<p class="lede">
-		Accounts for everyone at this table. You create an account and send its invitation link; they choose their own password. The <strong>Campaign Owner</strong> (one per
-		ledger, made at setup) controls everything and can't be suspended or removed. <strong>Game Masters</strong> run campaigns, settings and the accounts below them. <strong>Assistant Game Masters</strong> write and organise campaign content, GM-only material included, but can't change settings or
-		accounts. <strong>Players</strong> see what's shared with players.
+		Everyone with an account. The <strong>account type</strong> says how far an account reaches: one <strong>Master User</strong> holds the installation,
+		<strong>Operator Users</strong> have every permission, and <strong>Standard Users</strong> can do what their <a href="/c/{data.campaign.slug}/configuration/users/roles">roles</a> allow. You can
+		manage members whose highest role is below yours.
 	</p>
 
 	{#if form && 'link' in form && form.link}
@@ -150,14 +191,20 @@
 					<input id="new-email" name="email" type="email" value={createValues?.email ?? ''} required maxlength="254" autocomplete="off" aria-invalid={!!errors.email} />
 					{#if errors.email}<p class="form-error small">{errors.email}</p>{/if}
 				</div>
-				<div class="field">
-					<label for="new-role">Role</label>
-					<select id="new-role" name="role">
-						{#each data.roles.filter((x) => data.grantable.includes(x.id)) as r (r.id)}<option value={r.id} selected={(createValues?.role ?? 'player') === r.id}>{r.label}</option>{/each}
-					</select>
-				</div>
+				{#if data.can.types}
+					<div class="field">
+						<label for="new-type">Account type</label>
+						<select id="new-type" name="type" bind:value={newType}>
+							{#each data.types.filter((t) => t.id !== 'master_user') as t (t.id)}<option value={t.id}>{t.label}</option>{/each}
+						</select>
+					</div>
+				{/if}
 			</div>
-			<p class="hint">No password here: the account stays <strong>Pending</strong> until the player opens their invitation link and chooses one.</p>
+			{#if newType === 'operator_user'}{@render confirmOperator()}{/if}
+			{#if errors.type}<p class="form-error small">{errors.type}</p>{/if}
+			{#if data.can.roles && data.roles.length}{@render rolePicks((createValues && 'roleIds' in createValues && (createValues.roleIds as string[])) || [], 'new')}{/if}
+			{#if errors.roles}<p class="form-error small">{errors.roles}</p>{/if}
+			<p class="hint">No password here: the account stays <strong>Pending</strong> until they open their invitation link and choose one.</p>
 			<div class="actions">
 				{@render expirySelect('new-hours')}
 				<button class="btn primary">Create and get invitation link</button>
@@ -173,10 +220,17 @@
 				<Icon name="search" size="sm" />
 				<input type="search" bind:value={q} placeholder="Search username, name or email" aria-label="Search accounts" />
 			</div>
+			<label class="inline">Type
+				<select bind:value={typeFilter}>
+					<option value="">All</option>
+					{#each data.types as t (t.id)}<option value={t.id}>{t.label}</option>{/each}
+				</select>
+			</label>
 			<label class="inline">Role
 				<select bind:value={roleFilter}>
 					<option value="">All</option>
-					{#each data.roles as r (r.id)}<option value={r.id}>{r.label}</option>{/each}
+					{#each data.roles as r (r.id)}<option value={r.id}>{r.name}</option>{/each}
+					<option value="none">No role</option>
 				</select>
 			</label>
 			<label class="inline">Status
@@ -193,33 +247,37 @@
 			<table class="users">
 				<thead>
 					<tr>
-						{#each [['username', 'Username'], ['name', 'Display Name'], ['role', 'Role'], ['status', 'Account Status'], ['mfaRequiredLabel', '2FA Required'], ['mfaStatus', '2FA Status'], ['lastLoginAt', 'Last Login']] as [k, label] (k)}
-							<th scope="col" aria-sort={ariaSort(k as SortKey)}>
-								<button type="button" class="sort" onclick={() => sortBy(k as SortKey)}>
+						{#each [['name', 'Member'], ['type', 'Account Type'], ['', 'Roles'], ['status', 'Status'], ['mfaStatus', '2FA'], ['lastLoginAt', 'Last Login']].filter(([k]) => data.can.accounts || k !== 'lastLoginAt') as [k, label] (k)}
+							<th scope="col" aria-sort={k ? ariaSort(k as SortKey) : undefined}>
+								{#if !k}{label}{:else}<button type="button" class="sort" onclick={() => sortBy(k as SortKey)}>
 									{label}{#if sortKey === k}<span class="dir" aria-hidden="true">{sortDir === 1 ? '▲' : '▼'}</span>{/if}
-								</button>
+								</button>{/if}
 							</th>
 						{/each}
 						<th scope="col">Actions</th>
 					</tr>
 				</thead>
+				{#each groups as g (g.id)}
 				<tbody>
-					{#each rows as u (u.id)}
+					{#if groups.length > 1 || g.id}
+						<tr class="group-row"><th scope="rowgroup" colspan={cols}><span class="tint" style:--role={g.color}>{g.name}</span> <span class="count">{g.rows.length}</span></th></tr>
+					{/if}
+					{#each g.rows as u (u.id)}
+						{@const open = u.manageable || u.assignable || u.self}
 						<tr class:open={managing === u.id} class:disabled={u.status === 'disabled' || u.status === 'suspended'}>
-							<td data-label="Username"><span class="user-cell"><UserAvatar user={u.avatar} size={30} decorative /><strong>{u.username}</strong>{#if u.self}<span class="chip">You</span>{/if}</span></td>
-							<td data-label="Display Name">{u.name}</td>
-							<td data-label="Role"><span class="chip role-{u.role}" class:accent={u.role === 'game_master' || u.role === 'campaign_owner'} title={roleLabel(u.role)}>{roleShort(u.role)}</span></td>
-							<td data-label="Account Status">
+							<td data-label="Member"><span class="user-cell"><UserAvatar user={u.avatar} size={30} decorative /><span class="who"><strong class="tint" style:--role={u.color}>{u.name || u.username}</strong><span class="sub-note">@{u.username}</span></span>{#if u.self}<span class="chip">You</span>{/if}</span></td>
+							<td data-label="Account Type"><span class="chip" class:accent={u.type !== 'standard_user'}>{typeLabel(u.type)}</span>{#if u.type === 'operator_user' && !u.operator}<span class="sub-note">through a role</span>{/if}</td>
+							<td data-label="Roles"><span class="role-chips">{#each u.roleIds as id (id)}{@const x = roleOf(id)}{#if x}<span class="chip role"><span class="dot" style:background={x.color ?? 'var(--ink-3)'} aria-hidden="true"></span>{x.name}</span>{/if}{:else}<span class="sub-note">None</span>{/each}</span></td>
+							<td data-label="Status">
 								<span class="status {u.status}">{statusLabel(u.status)}</span>
 								{#if u.invite}<span class="sub-note">{u.invite.purpose === 'reset' ? 'reset link' : 'invited'}, expires {timeUntil(u.invite.expiresAt)}</span>
 								{:else if u.status === 'pending'}<span class="sub-note">no open invitation</span>{/if}
 							</td>
-							<td data-label="2FA Required">{u.mfaRequiredLabel}</td>
-							<td data-label="2FA Status"><span class="mfa {u.mfaStatus === 'Enabled' ? 'on' : u.mfaStatus === 'Disabled' ? 'off' : 'pending'}">{u.mfaStatus}</span></td>
-							<td data-label="Last Login">{#if u.lastLoginAt}<time datetime={u.lastLoginAt} title={exactTime(u.lastLoginAt)}>{timeAgo(u.lastLoginAt)}</time>{:else}Never{/if}</td>
+							<td data-label="2FA"><span class="mfa {u.mfaStatus === 'Enabled' ? 'on' : u.mfaStatus === 'Disabled' ? 'off' : 'pending'}">{u.mfaStatus}</span>{#if u.mfaRequired}<span class="sub-note">Required: {u.mfaRequiredLabel}</span>{/if}</td>
+							{#if data.can.accounts}<td data-label="Last Login">{#if u.lastLoginAt}<time datetime={u.lastLoginAt} title={exactTime(u.lastLoginAt)}>{timeAgo(u.lastLoginAt)}</time>{:else}Never{/if}</td>{/if}
 							<td data-label="Actions">
-								<button type="button" class="btn small" disabled={!u.manageable && !u.self} title={u.self ? 'Your own account: change it from Your account' : !u.manageable ? 'Only the Campaign Owner can manage this account' : undefined} aria-expanded={managing === u.id} aria-controls="manage-{u.id}" onclick={() => { managing = managing === u.id ? null : u.id; confirmDelete = null; }}>
-									<Icon name="pencil" size="sm" /> {managing === u.id ? 'Close' : u.manageable ? 'Manage' : 'View'}
+								<button type="button" class="btn small" disabled={!open} title={open ? undefined : (u.blocked ?? undefined)} aria-expanded={managing === u.id} aria-controls="manage-{u.id}" onclick={() => { managing = managing === u.id ? null : u.id; confirmDelete = null; }}>
+									<Icon name="pencil" size="sm" /> {managing === u.id ? 'Close' : u.manageable || u.assignable ? 'Manage' : 'View'}
 								</button>
 							</td>
 						</tr>
@@ -227,11 +285,40 @@
 							{@const fe = form && 'form' in form && form.form === 'update' && form.id === u.id ? errors : {}}
 							{@const fv = form && 'form' in form && form.form === 'update' && form.id === u.id ? form.values : null}
 							<tr class="manage-row">
-								<td colspan="8" id="manage-{u.id}">
-									{#if !u.manageable}
-										<p class="hint">This is your own account{u.email ? ` (${u.email})` : ''}. Change your name, password and two-factor sign-in from <a href="/c/{data.campaign.slug}/profile">Your account</a>; nobody can change your role or suspend you here.</p>
-									{:else}
-									<div class="manage">
+								<td colspan={cols} id="manage-{u.id}">
+									{#if u.self}
+										<p class="hint">This is your own account{u.email ? ` (${u.email})` : ''}. Change your name, password and two-factor sign-in from <a href="/c/{data.campaign.slug}/profile">Your account</a>.{u.assignable ? '' : ' Nobody can change their own roles or account type.'}</p>
+									{/if}
+									{#if u.assignable || u.manageable}
+									<div class="manage" class:single={!u.manageable}>
+										<div class="ops">
+											{#if u.assignable}
+												{#key u.roleIds.join()}
+													<form method="POST" action="?/roles" class="ledger-form" use:enhance={keep}>
+														<input type="hidden" name="id" value={u.id} />
+														{@render rolePicks(u.roleIds, `u-${u.id}`)}
+														<div class="actions"><button class="btn small" class:primary={!u.manageable}>Save roles</button></div>
+													</form>
+												{/key}
+											{/if}
+											{#if data.can.types && u.manageable}
+												{@const pick = typePick[u.id] ?? (u.operator ? 'operator_user' : 'standard_user')}
+												<form method="POST" action="?/type" class="ledger-form" use:enhance={keep}>
+													<input type="hidden" name="id" value={u.id} />
+													<div class="field">
+														<label for="u-{u.id}-type">Account type</label>
+														<select id="u-{u.id}-type" name="type" value={pick} onchange={(e) => (typePick[u.id] = e.currentTarget.value)}>
+															{#each data.types.filter((t) => t.id !== 'master_user') as t (t.id)}<option value={t.id}>{t.label}</option>{/each}
+														</select>
+														{#if u.type === 'operator_user' && !u.operator}<p class="hint">An Operator User now because one of their roles has Administrator.</p>{/if}
+													</div>
+													{#if pick === 'operator_user' && !u.operator}{@render confirmOperator()}{/if}
+													<div class="actions"><button class="btn small" disabled={pick === (u.operator ? 'operator_user' : 'standard_user')}>Change account type</button></div>
+												</form>
+											{/if}
+										</div>
+										{#if u.manageable}
+										<div class="ops">
 										<form method="POST" action="?/update" class="ledger-form" use:enhance={keep}>
 											<input type="hidden" name="id" value={u.id} />
 											<h3>Account details</h3>
@@ -251,27 +338,20 @@
 													<input id="u-{u.id}-email" name="email" type="email" value={fv?.email ?? u.email} required maxlength="254" autocomplete="off" aria-invalid={!!fe.email} />
 													{#if fe.email}<p class="form-error small">{fe.email}</p>{/if}
 												</div>
-												<div class="field">
-													<label for="u-{u.id}-role">Role</label>
-													<select id="u-{u.id}-role" name="role">
-														{#each data.roles.filter((x) => data.grantable.includes(x.id)) as r (r.id)}<option value={r.id} selected={(fv?.role ?? u.role) === r.id}>{r.label}</option>{/each}
-													</select>
-													{#if fe.role}<p class="form-error small">{fe.role}</p>{/if}
-												</div>
 											</div>
 											<div class="actions"><button class="btn primary small">Save changes</button></div>
 										</form>
 
-										<div class="ops">
 											<h3>Access</h3>
-											{#if u.status === 'pending'}
+											{#if u.linkBlocked}<p class="hint">{u.linkBlocked}</p>{/if}
+											{#if u.status === 'pending' && !u.linkBlocked}
 												<form method="POST" action="?/invite" class="op" use:enhance={keep}>
 													<input type="hidden" name="id" value={u.id} />
 													{@render expirySelect(`u-${u.id}-hours`)}
 													<button class="btn small">{u.invite ? 'Regenerate invitation' : 'Generate invitation'}</button>
 												</form>
 											{/if}
-											{#if u.status === 'active'}
+											{#if u.status === 'active' && !u.linkBlocked}
 												<form method="POST" action="?/reset" class="op" use:enhance={keep}>
 													<input type="hidden" name="id" value={u.id} />
 													{@render expirySelect(`u-${u.id}-rhours`, data.expiry.resetDefault)}
@@ -282,9 +362,9 @@
 												<input type="hidden" name="id" value={u.id} />
 												<label class="inline check"><input type="checkbox" name="required" checked={u.mfaSwitch} onchange={(e) => e.currentTarget.form?.requestSubmit()} /> Require two-factor authentication</label>
 												<noscript><button class="btn small">Save</button></noscript>
-												{#if u.mfaRequired === 'role'}<span class="hint">Their role requires it anyway (Security settings).</span>{/if}
+												{#if u.mfaRequired === 'role' || u.mfaRequired === 'type'}<span class="hint">{u.mfaRequired === 'type' ? 'Their account type' : 'One of their roles'} requires it anyway (Security settings).</span>{/if}
 											</form>
-											{#if u.mfa}
+											{#if u.mfa && !u.linkBlocked}
 												<form method="POST" action="?/resetMfa" class="op" use:enhance={keep}>
 													<input type="hidden" name="id" value={u.id} />
 													{#if data.needPassword}
@@ -336,6 +416,7 @@
 												{#if u.email}Email: {u.email}.{/if}
 											</p>
 										</div>
+										{/if}
 									</div>
 									{/if}
 								</td>
@@ -343,6 +424,7 @@
 						{/if}
 					{/each}
 				</tbody>
+				{/each}
 			</table>
 		{/if}
 	</section>
@@ -350,6 +432,10 @@
 </div>
 
 <style>
+	/* a role's colour, moved towards the text colour so any choice stays readable on any theme */
+	.tint {
+		color: color-mix(in srgb, var(--role, var(--ink)) 50%, var(--ink));
+	}
 	.user-cell {
 		display: inline-flex;
 		align-items: center;
@@ -413,7 +499,7 @@
 		padding: 0.4rem 0.55rem;
 		border: 1px solid var(--rule-strong);
 		border-radius: var(--radius-sm);
-		background: var(--paper);
+		background: var(--field);
 		color: var(--ink);
 	}
 	.hint {
@@ -434,7 +520,7 @@
 		padding: 0.35rem 0.5rem;
 		border: 1px solid var(--rule-strong);
 		border-radius: var(--radius-sm);
-		background: var(--paper);
+		background: var(--field);
 		color: var(--ink);
 		font: inherit;
 		font-weight: 400;
@@ -454,7 +540,7 @@
 		padding: 0 0.6rem;
 		border: 1px solid var(--rule-strong);
 		border-radius: var(--radius-sm);
-		background: var(--paper);
+		background: var(--field);
 		color: var(--ink-3);
 	}
 	.search input {
@@ -526,7 +612,7 @@
 	td .chip {
 		margin-left: 0.35rem;
 	}
-	td[data-label='Role'] .chip {
+	td[data-label='Account Type'] .chip {
 		margin-left: 0;
 	}
 	.status {
@@ -544,9 +630,10 @@
 	}
 	.status.active::before {
 		background: var(--tone-ally);
+		box-shadow: 0 0 6px color-mix(in srgb, var(--tone-ally) var(--glow), transparent);
 	}
 	.status.pending::before {
-		background: #b7791f;
+		background: var(--warn);
 	}
 	.status.disabled::before {
 		background: var(--hidden);
@@ -556,11 +643,11 @@
 		white-space: nowrap;
 	}
 	.mfa.on {
-		color: var(--ok, #2a7d4f);
+		color: var(--tone-ally);
 		font-weight: 600;
 	}
 	.mfa.pending {
-		color: var(--warn, #b45309);
+		color: var(--warn);
 		font-weight: 600;
 	}
 	.mfa.off {
@@ -570,10 +657,40 @@
 		gap: 0.4rem;
 		align-items: center;
 	}
-	.chip.role-assistant_game_master {
-		background: color-mix(in srgb, var(--accent) 8%, var(--surface));
-		color: var(--accent);
-		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+	.who {
+		display: flex;
+		flex-direction: column;
+		line-height: 1.25;
+	}
+	.role-chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.3rem;
+	}
+	td .role-chips .chip {
+		margin: 0;
+	}
+	.dot {
+		flex: none;
+		width: 0.65rem;
+		height: 0.65rem;
+		border-radius: 50%;
+		border: 1px solid var(--rule-strong);
+	}
+	.group-row th {
+		text-transform: none;
+		letter-spacing: 0;
+		font-size: 0.875rem;
+		color: var(--ink-2);
+		background: var(--surface-3);
+	}
+	.ledger-form .picks {
+		flex-direction: row;
+		flex-wrap: wrap;
+		gap: 0.4rem 1.1rem;
+	}
+	.manage.single {
+		grid-template-columns: minmax(0, 1fr);
 	}
 	.sub-note {
 		display: block;
@@ -586,7 +703,7 @@
 	}
 	.manage {
 		display: grid;
-		grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+		grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
 		gap: 1.25rem;
 	}
 	.ops {
@@ -615,7 +732,7 @@
 		padding: 0.35rem 0.5rem;
 		border: 1px solid var(--rule-strong);
 		border-radius: var(--radius-sm);
-		background: var(--paper);
+		background: var(--field);
 		color: var(--ink);
 		font: inherit;
 		width: 12rem;

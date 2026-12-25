@@ -1,6 +1,6 @@
 # 404 Page Builder
 
-Game Masters design the campaign's 404 page in **Campaign Settings → Appearance → 404 Page Builder** (`/c/:slug/configuration/appearance/not-found`), after the Homepage Builder and the [Login Page Builder](login-page.md), with the same access.
+Members with **Manage Campaign** design the campaign's 404 page in **Campaign Settings → Appearance → 404 Page Builder** (`/c/:slug/configuration/appearance/not-found`), after the Homepage Builder and the [Login Page Builder](login-page.md), with the same access.
 
 ## Controls
 

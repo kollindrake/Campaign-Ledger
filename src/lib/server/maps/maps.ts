@@ -180,13 +180,6 @@ export function setDefaultMap(campaign: Campaign, id: string | null): boolean {
 	});
 }
 
-export function setAssistantsManage(campaign: Campaign, allowed: boolean) {
-	mutate((d) => {
-		const c = d.campaigns.find((x) => x.id === campaign.id)!;
-		c.maps = { ...mapSettings(c), assistantsManage: allowed };
-	});
-}
-
 // ---------- map categories (folders) ----------
 
 export const FOLDER_DEPTH_MAX = 6;

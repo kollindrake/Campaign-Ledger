@@ -11,9 +11,11 @@ import { defaultOptions, type Decision, type DraftRecord, type ImportOptions } f
 import { readMapping } from '#lib/import/mapping';
 import { normName, parseBoolean, parseNumber } from '#lib/import/values';
 import type { ImportDestination } from '#lib/import/schema';
-import { canView, inScope } from '../access';
+import { inScope, may, mayAnywhere } from '../access';
 import { audit } from '../auth/accounts';
-import { systemRoleOf } from '../auth/permissions';
+import { accountType } from '../auth/roles';
+import { newDirectoryPermissions } from '../directories';
+import { canImportInto, canImportOver } from './access';
 import { childDirectories } from '../directories';
 import { entryEvent } from '../entries';
 import { defaultDirectoryFor, placeNewPage } from '../pages';
@@ -255,7 +257,7 @@ function commitStage(campaign: Campaign, viewer: User, s: Stage, confirmOverwrit
 	const t0 = Date.now();
 	const startedAt = new Date(s.createdAt).toISOString();
 	const data = db();
-	const ctx = importContext(data, viewer, campaign, true);
+	const ctx = importContext(data, viewer, campaign, mayAnywhere(viewer, campaign, 'manage_directories'));
 	const dest = ctx.destinations.find((d) => d.key === s.destinationKey);
 	if (!dest) return { error: 'That destination is no longer available.', status: 400, problems: [] };
 	const checker = new Checker(ctx, dest, s.options);
@@ -293,7 +295,7 @@ function commitStage(campaign: Campaign, viewer: User, s: Stage, confirmOverwrit
 	const overwrites = finals.filter((f) => f.action === 'update' || f.action === 'merge');
 	for (const f of overwrites) {
 		const target = data.entries.find((e) => e.id === f.targetId && inScope(e, campaign) && !e.deletedAt);
-		if (!target || !canView(viewer, campaign, target))
+		if (!target || !canImportOver(viewer, campaign, target))
 			return { error: `Record ${f.row} (“${f.name}”) points at an entry that no longer exists. Choose again.`, status: 409, problems: [] };
 	}
 	if (overwrites.length && !confirmOverwrite) return { error: `Confirm that ${overwrites.length} existing record${overwrites.length === 1 ? '' : 's'} will be changed.`, status: 428, problems: [] };
@@ -301,6 +303,9 @@ function commitStage(campaign: Campaign, viewer: User, s: Stage, confirmOverwrit
 
 	// 2. plan every write (nothing is changed yet)
 	const plan = planWrites(data, campaign, viewer, dest, s, checker, finals);
+
+	const blocked = planBlocked(viewer, campaign, plan);
+	if (blocked) return { error: blocked, status: 403, problems: [] };
 
 	// 3. apply in one change (one transaction)
 	const now = plan.now;
@@ -324,7 +329,7 @@ function commitStage(campaign: Campaign, viewer: User, s: Stage, confirmOverwrit
 		durationMs: Date.now() - t0 + Math.max(0, t0 - s.createdAt),
 		actorId: viewer.id,
 		actorName: viewer.name || viewer.handle,
-		actorRole: systemRoleOf(viewer),
+		actorRole: accountType(data, viewer),
 		fileName: s.file.name,
 		format: s.file.format,
 		destination: { key: dest.key, label: dest.label, kind: dest.kind, templateId: dest.templateId },
@@ -399,6 +404,23 @@ function commitStage(campaign: Campaign, viewer: User, s: Stage, confirmOverwrit
 	return { run: structuredClone(db().imports.find((r) => r.id === run.id) ?? run) };
 }
 
+/** Where the plan would write that this viewer may not, or null. */
+function planBlocked(viewer: User, campaign: Campaign, plan: Plan): string | null {
+	const made = new Map(plan.directories.map((d) => [d.id, d]));
+	for (const d of plan.directories)
+		if (!(d.parentId && made.has(d.parentId)) && !(d.parentId ? may(viewer, campaign, 'manage_directories', d.parentId) : may(viewer, campaign, 'manage_directories'))) return `You can’t create the directory “${d.name}” there. Choose existing directories instead.`;
+	// a new directory follows the one it is made in
+	const real = (id: string | null): string | null => {
+		let cur = id;
+		while (cur && made.has(cur)) cur = made.get(cur)!.parentId;
+		return cur;
+	};
+	const moved = plan.updates.filter((u) => u.patch.directoryId !== undefined && u.patch.directoryId !== u.target.directoryId).map((u) => u.patch.directoryId ?? null);
+	const places = new Set([...plan.created.map((e) => real(e.directoryId)), ...moved.map(real)]);
+	for (const id of places) if (!canImportInto(viewer, campaign, id)) return id ? 'Some records would go into a directory you can’t import into. Choose another directory for them.' : 'You can’t add entries outside a directory. Choose a directory for every record.';
+	return null;
+}
+
 interface Plan {
 	now: string;
 	directories: Directory[];
@@ -453,7 +475,7 @@ function planWrites(data: LedgerData, campaign: Campaign, viewer: User, dest: Im
 				sort: 'name',
 				order,
 				defaultKind: null,
-				visibility: memberDirs.has(p.key) || s.options.visibility === 'members' ? 'members' : 'gm',
+				permissions: newDirectoryPermissions(data, parentId, !(memberDirs.has(p.key) || s.options.visibility === 'members'), plan.directories),
 				archivedAt: null,
 				createdAt: now,
 				updatedAt: now,

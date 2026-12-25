@@ -34,6 +34,6 @@
 </div>
 <fieldset>
 	<legend>Who can read it</legend>
-	<label class="check"><input type="radio" name="visibility" value="members" checked={visibility === 'members'} /> Players and Game Masters</label>
-	<label class="check"><input type="radio" name="visibility" value="gm" checked={visibility === 'gm'} /> Game Masters only</label>
+	<label class="check"><input type="radio" name="visibility" value="members" checked={visibility === 'members'} /> Everyone in the campaign</label>
+	<label class="check"><input type="radio" name="visibility" value="gm" checked={visibility === 'gm'} /> GM only</label>
 </fieldset>

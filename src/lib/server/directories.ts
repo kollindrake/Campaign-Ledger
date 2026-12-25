@@ -2,8 +2,10 @@ import { KINDS } from '#lib/nav';
 import { docFromShorthand } from '#lib/richtext';
 import { resolveTitleLinks, type LinkTarget } from '#lib/wikilinks';
 import { SLUG_RE, uniqueSlug } from '#lib/slug';
-import type { Directory, DirectorySort, Entry, EntryKind, LedgerData, Visibility } from '#lib/types';
-import { directoryRestricted } from './access';
+import type { Directory, DirectoryOverride, DirectorySort, Entry, EntryKind, LedgerData, User } from '#lib/types';
+import { bit, EVERYONE_ID, maskOf, permissionsIn } from '#lib/permissions';
+import { everyoneSeesDirectory } from './access';
+import { applyOverrides, cloneOverrides, directoriesById, effectiveOverrides, everyoneRole, permissionsAfterMove, roleMask, rolesOf } from './auth/roles';
 import { rememberSlug } from './pages';
 import { db, mutate } from './store';
 import { emptyDoc } from './worldify';
@@ -11,8 +13,8 @@ import { emptyDoc } from './worldify';
 // Directories: the folder tree of a world's knowledge base (data version 8).
 // A directory is a record, not a path. Pages point at it by id, so renaming,
 // moving or archiving a directory never changes a page's id, slug, links,
-// relations or bookmarks. Visibility is inherited: a GM-only or archived
-// directory hides everything below it from players (see ./access).
+// relations or bookmarks. Who may do what in one is in its permissions (see
+// ./auth/roles): its own overrides, or its parent's while it is synced.
 
 export const DIR_NAME_MAX = 80;
 export const DIR_DESCRIPTION_MAX = 400;
@@ -136,9 +138,10 @@ export interface DirNode {
 	icon: string;
 	color: string | null;
 	description: string;
+	/** members with no roles can't open it */
 	gmOnly: boolean;
-	/** hidden from players by a directory above it */
-	inherited: boolean;
+	/** follows its parent's permissions */
+	synced: boolean;
 	archived: boolean;
 	sort: DirectorySort;
 	defaultKind: EntryKind | null;
@@ -149,10 +152,12 @@ export interface DirNode {
 }
 
 /**
- * The directory tree with the pages `visible` allows. Players never get GM
- * only or archived directories (or anything below them); GMs get them marked.
+ * The directory tree with the pages `visible` allows and the directories in
+ * `open`. A directory the viewer can't open is left out; ones inside it that
+ * they can open move up to the nearest directory they can, so its name is
+ * never given away.
  */
-export function directoryTreeOf(data: LedgerData, worldId: string, visible: Entry[], opts: { gm: boolean; includeArchived?: boolean }): { tree: DirNode[]; loose: DirNode['pages'] } {
+export function directoryTreeOf(data: LedgerData, worldId: string, visible: Entry[], opts: { open: ReadonlySet<string>; includeArchived?: boolean }): { tree: DirNode[]; loose: DirNode['pages'] } {
 	const pageRow = (e: Entry) => ({ id: e.id, name: e.name, slug: e.slug, kind: e.kind, gmOnly: e.visibility === 'gm', campaignId: e.campaignId, parentId: e.parentId });
 	const dirIds = new Set(data.directories.map((d) => d.id));
 	const byDir = new Map<string | null, Entry[]>();
@@ -161,37 +166,38 @@ export function directoryTreeOf(data: LedgerData, worldId: string, visible: Entr
 		(byDir.get(k) ?? byDir.set(k, []).get(k)!).push(e);
 	}
 	// each level's directories, in the same order childDirectories gives
-	const archivedToo = opts.gm && !!opts.includeArchived;
+	const archivedToo = !!opts.includeArchived;
 	const byParent = new Map<string | null, Directory[]>();
 	for (const d of data.directories)
 		if (d.worldId === worldId && (archivedToo || !d.archivedAt)) (byParent.get(d.parentId) ?? byParent.set(d.parentId, []).get(d.parentId)!).push(d);
 	for (const list of byParent.values()) list.sort((a, b) => a.order - b.order || DEFAULT_ORDER.compare(a.name, b.name));
-	const build = (parentId: string | null, depth: number, parentHidden: boolean): DirNode[] =>
+	// the directories shown at a level: open ones, and what is open inside closed ones
+	const shown = (parentId: string | null, depth: number): Directory[] =>
+		depth > DIR_DEPTH_MAX ? [] : (byParent.get(parentId) ?? []).flatMap((d) => (opts.open.has(d.id) ? [d] : shown(d.id, depth + 1)));
+	const build = (parentId: string | null, depth: number): DirNode[] =>
 		depth > DIR_DEPTH_MAX
 			? []
-			: (byParent.get(parentId) ?? [])
-					.filter((d) => opts.gm || (d.visibility === 'members' && !d.archivedAt))
-					.map((d) => {
-						const children = build(d.id, depth + 1, parentHidden || d.visibility === 'gm' || !!d.archivedAt);
-						const pages = sortByName(byDir.get(d.id) ?? []).map(pageRow);
-						return {
-							id: d.id,
-							name: d.name,
-							slug: d.slug,
-							icon: d.icon,
-							color: d.color,
-							description: d.description,
-							gmOnly: d.visibility === 'gm',
-							inherited: parentHidden,
-							archived: !!d.archivedAt,
-							sort: d.sort,
-							defaultKind: d.defaultKind,
-							pages,
-							children,
-							total: pages.length + children.reduce((n, c) => n + c.total, 0)
-						};
-					});
-	return { tree: build(null, 0, false), loose: sortByName(byDir.get(null) ?? []).map(pageRow) };
+			: shown(parentId, depth).map((d) => {
+					const children = build(d.id, depth + 1);
+					const pages = sortByName(byDir.get(d.id) ?? []).map(pageRow);
+					return {
+						id: d.id,
+						name: d.name,
+						slug: d.slug,
+						icon: d.icon,
+						color: d.color,
+						description: d.description,
+						gmOnly: !everyoneSeesDirectory(d.id),
+						synced: !!d.parentId && d.permissions?.synced !== false,
+						archived: !!d.archivedAt,
+						sort: d.sort,
+						defaultKind: d.defaultKind,
+						pages,
+						children,
+						total: pages.length + children.reduce((n, c) => n + c.total, 0)
+					};
+				});
+	return { tree: build(null, 0), loose: sortByName(byDir.get(null) ?? []).map(pageRow) };
 }
 
 // ---------- forms ----------
@@ -203,7 +209,6 @@ export interface DirectoryInput {
 	color: string | null;
 	description: string;
 	defaultKind: EntryKind | null;
-	visibility: Visibility;
 	sort: DirectorySort;
 	showIndex: boolean;
 	/** only when the form has the field */
@@ -234,7 +239,6 @@ export function readDirectoryForm(form: FormData): DirectoryInput | { error: str
 		color: color ? color.toLowerCase() : null,
 		description,
 		defaultKind: kind in KINDS ? (kind as EntryKind) : null,
-		visibility: s('visibility') === 'gm' ? 'gm' : 'members',
 		sort,
 		// a hidden 'false' followed by the checkbox: checked sends both
 		showIndex: form.getAll('showIndex').length ? form.getAll('showIndex').some((v) => v === 'on' || v === 'true') : true,
@@ -255,7 +259,47 @@ function validParent(data: LedgerData, worldId: string, parentId: string | null,
 	return null;
 }
 
-export function createDirectory(data: LedgerData, worldId: string, actorId: string, parentId: string | null, input: DirectoryInput): Result<Directory> {
+const VIEW = bit('view_directory');
+const HIDDEN = bit('view_hidden');
+
+/**
+ * `base` with the directory closed to members without a role: @everyone is
+ * denied View Directory, and each role that could already read GM-only
+ * content here is allowed it. "Private" on a new directory uses this.
+ */
+export function privateOverrides(data: LedgerData, base: readonly DirectoryOverride[]): DirectoryOverride[] {
+	const out = cloneOverrides(base);
+	const at = (id: string) => {
+		let o = out.find((x) => x.type === 'role' && x.id === id);
+		if (!o) out.push((o = { type: 'role', id, allow: [], deny: [] }));
+		return o;
+	};
+	for (const r of rolesOf(data)) {
+		if (r.id === EVERYONE_ID) continue;
+		const m = roleMask(data, r, base);
+		if (!(m & VIEW) || !(m & HIDDEN)) continue;
+		const o = at(r.id);
+		o.allow = permissionsIn(maskOf(o.allow) | VIEW);
+	}
+	const e = at(EVERYONE_ID);
+	e.allow = permissionsIn(maskOf(e.allow) & ~VIEW);
+	e.deny = permissionsIn(maskOf(e.deny) | VIEW);
+	return out;
+}
+
+/** A new directory follows its parent, or is private: closed to members without a role that reads GM-only content. `planned`: directories being made in the same change. */
+export function newDirectoryPermissions(data: LedgerData, parentId: string | null, isPrivate: boolean, planned: readonly Directory[] = []): NonNullable<Directory['permissions']> {
+	const byId = directoriesById(data);
+	for (const d of planned) byId.set(d.id, d);
+	const parent = parentId ? byId.get(parentId) : undefined;
+	const base = parent ? effectiveOverrides(parent, byId) : [];
+	const everyone = applyOverrides(maskOf(everyoneRole(data)?.permissions), base, { userId: null, roleIds: new Set() });
+	// a parent that is private already keeps it private
+	if (!isPrivate || (parent && !(everyone & VIEW))) return { synced: !!parentId, overrides: [] };
+	return { synced: false, overrides: privateOverrides(data, base) };
+}
+
+export function createDirectory(data: LedgerData, worldId: string, actorId: string, parentId: string | null, input: DirectoryInput, opts: { private?: boolean } = {}): Result<Directory> {
 	const bad = validParent(data, worldId, parentId) ?? levelFull(data, worldId, parentId);
 	if (bad) return { error: bad };
 	const taken = (s: string) => data.directories.some((d) => d.worldId === worldId && d.slug === s);
@@ -275,7 +319,7 @@ export function createDirectory(data: LedgerData, worldId: string, actorId: stri
 		sort: input.sort,
 		order: childDirectories(data, worldId, parentId, true).reduce((m, d) => Math.max(m, d.order), -1) + 1,
 		defaultKind: input.defaultKind,
-		visibility: input.visibility,
+		permissions: newDirectoryPermissions(data, parentId, !!opts.private),
 		archivedAt: null,
 		createdAt: now,
 		updatedAt: now,
@@ -308,8 +352,12 @@ export function updateDirectory(data: LedgerData, id: string, actorId: string, i
 	});
 }
 
-/** Move under another parent (or to the top), placed before `beforeId` or last. */
-export function moveDirectory(data: LedgerData, id: string, actorId: string, parentId: string | null, beforeId: string | null = null): Result<Directory> {
+/**
+ * Move under another parent (or to the top), placed before `beforeId` or last.
+ * A synced directory follows its new parent when the actor may change its
+ * permissions, and otherwise keeps the ones it had (see permissionsAfterMove).
+ */
+export function moveDirectory(data: LedgerData, id: string, actor: User, parentId: string | null, beforeId: string | null = null): Result<Directory> {
 	const dir = data.directories.find((d) => d.id === id);
 	if (!dir) return { error: 'That directory no longer exists.' };
 	const bad = validParent(data, dir.worldId, parentId, id);
@@ -321,13 +369,14 @@ export function moveDirectory(data: LedgerData, id: string, actorId: string, par
 	}
 	return mutate((d) => {
 		const x = d.directories.find((y) => y.id === id)!;
+		x.permissions = permissionsAfterMove(d, actor, x, parentId);
 		x.parentId = parentId;
 		const siblings = childDirectories(d, x.worldId, parentId, true).filter((s) => s.id !== id);
 		const at = beforeId ? siblings.findIndex((s) => s.id === beforeId) : -1;
 		siblings.splice(at < 0 ? siblings.length : at, 0, x);
 		siblings.forEach((s, i) => (s.order = i));
 		x.updatedAt = new Date().toISOString();
-		x.updatedBy = actorId;
+		x.updatedBy = actor.id;
 		return structuredClone(x);
 	});
 }
@@ -402,7 +451,9 @@ export function saveLanding(id: string, actorId: string, markdown: string, canSe
 	});
 }
 
-/** Players may open this directory's landing page (not GM only or archived, itself or above). */
-export function directoryOpenToPlayers(id: string): boolean {
-	return !directoryRestricted(id);
+/** What a move did to a directory's permissions, for the message after it. */
+export function movedNote(before: { parentId: string | null; synced: boolean }, after: Directory): string {
+	if (before.parentId === after.parentId) return '';
+	if (after.permissions?.synced && after.parentId) return ' It follows the permissions of the directory it is in now.';
+	return before.synced && before.parentId ? ' It keeps the permissions it had, as its own.' : '';
 }

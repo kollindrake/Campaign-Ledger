@@ -5,8 +5,8 @@ import { configNavFor } from '#lib/server/config';
 
 // Structure → Templates opens its first sub-tab this viewer may use: Page Templates, else Property Kits.
 export const load = ({ params, locals }) => {
-	const { data, campaign, role, viewer } = campaignContext(params.campaign, locals.viewer);
-	const tab = configNavFor(data, viewer, campaign, role)
+	const { data, campaign, viewer } = campaignContext(params.campaign, locals.viewer);
+	const tab = configNavFor(data, viewer, campaign)
 		.find((c) => c.id === 'structure')
 		?.tabs.find((t) => t.id === 'templates');
 	const first = tab?.children?.[0];

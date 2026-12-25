@@ -6,7 +6,7 @@
 
 	const ACTION_LABEL: Record<string, string> = {
 		'gm.setup': 'Game Master account initialized',
-		'owner.setup': 'Campaign Owner account initialized',
+		'owner.setup': 'Master User account initialized',
 		'account.suspended': 'Account suspended',
 		'mfa.required': 'Two-factor made mandatory',
 		'mfa.not-required': 'Two-factor made optional',
@@ -15,6 +15,18 @@
 		'profile.image': 'Profile image uploaded',
 		'account.updated': 'Account edited',
 		'account.role-changed': 'Role changed',
+		'account.type-changed': 'Account type changed',
+		'account.type-migrated': 'Account carried over to the new account types',
+		'account.roles-changed': 'Roles changed',
+		'role.created': 'Role created',
+		'role.updated': 'Role edited',
+		'role.moved': 'Role moved',
+		'role.deleted': 'Role deleted',
+		'directory.permissions-changed': 'Directory permissions changed',
+		'entry.published': 'Entry published to the public site',
+		'campaign.public-site-changed': 'Public site settings changed',
+		'entry.unpublished': 'Entry taken off the public site',
+		'public-site.changed': 'Public site settings changed',
 		'account.disabled': 'Account disabled',
 		'account.reactivated': 'Account reactivated',
 		'account.deleted': 'Account deleted',
@@ -48,9 +60,9 @@
 <svelte:head><title>Audit Log · Campaign Settings · {data.campaign.name}</title></svelte:head>
 
 <div class="page">
-	<p class="kicker">User Management</p>
+	<p class="kicker">Accounts & Roles</p>
 	<h1>Audit Log</h1>
-	<p class="lede">The last 100 account, sign-in and security events, newest first. Each one names who did it and their role at the time.</p>
+	<p class="lede">The last 100 account, sign-in and security events, newest first. Each one names who did it and what their account was at the time.</p>
 
 	{#if data.auditLog.length}
 		<ol class="audit">

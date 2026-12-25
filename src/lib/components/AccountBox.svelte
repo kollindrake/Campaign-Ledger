@@ -6,16 +6,17 @@
 	// campaign's colours, fonts and custom CSS can never hide or restyle them.
 	let {
 		viewer,
-		realRole,
+		staff,
 		mode,
 		base
 	}: {
 		viewer: { id: string; name: string; username: string; roleLabel: string; src: string };
-		realRole: 'gm' | 'player';
+		/** may preview the campaign as a member without staff permissions */
+		staff: boolean;
 		mode: 'manage' | 'player';
 		base: string;
 	} = $props();
-	const previewing = $derived(mode === 'player' && realRole === 'gm');
+	const previewing = $derived(mode === 'player' && staff);
 </script>
 
 <div class="account">
@@ -28,7 +29,7 @@
 		</span>
 	</a>
 	<div class="row">
-		{#if realRole === 'gm'}
+		{#if staff}
 			<form method="POST" action="{base}/mode">
 				<input type="hidden" name="mode" value={previewing ? 'manage' : 'player'} />
 				<input type="hidden" name="back" value={page.url.pathname} />

@@ -5,8 +5,8 @@ import { configMemory, configNavFor } from '#lib/server/config';
 
 // /configuration opens the last tab this browser used, else the first one the viewer may open.
 export const load = ({ params, locals, cookies }) => {
-	const { data, campaign, role, viewer } = campaignContext(params.campaign, locals.viewer);
-	const nav = configNavFor(data, viewer, campaign, role);
+	const { data, campaign, viewer } = campaignContext(params.campaign, locals.viewer);
+	const nav = configNavFor(data, viewer, campaign);
 	const { last } = configMemory(cookies);
 	const found = last && findTab(nav, last.category, last.tab);
 	const cat = found ? found.category : nav[0];

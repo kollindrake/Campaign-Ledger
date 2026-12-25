@@ -1,17 +1,17 @@
-import { error, fail } from '@sveltejs/kit';
+import { fail } from '@sveltejs/kit';
 import { KINDS } from '#lib/nav';
-import { campaignContext } from '#lib/server/context';
-import { isGm } from '#lib/server/entries';
+import { campaignContext, permissionContext } from '#lib/server/context';
+import { may } from '#lib/server/access';
 import { duplicateKit, entriesUsingKit, kitsFor, kitUsage, setKitArchived } from '#lib/server/properties';
 import { previewFields, uploadedText } from '#lib/server/template-library';
 import { importKits, KIT_FORMAT, readExportFile } from '#lib/server/templates';
 
-// Campaign Settings → Structure → Templates → Property Kits. Game Masters and
-// Assistant Game Masters manage kits; players see the kits shared with
+// Campaign Settings → Structure → Templates → Property Kits. Manage
+// Templates edits kits; players see the kits shared with
 // members (read only, GM-only properties left out).
 export const load = ({ params, locals }) => {
 	const { data, campaign, viewer } = campaignContext(params.campaign, locals.viewer);
-	const gm = isGm(campaign, viewer);
+	const gm = may(viewer, campaign, 'manage_structure');
 	const base = `/c/${campaign.slug}/configuration/structure/templates/kits`;
 	return {
 		isGm: gm,
@@ -34,9 +34,7 @@ export const load = ({ params, locals }) => {
 };
 
 function gmContext(slug: string, viewer: App.Locals['viewer']) {
-	const ctx = campaignContext(slug, viewer);
-	if (!isGm(ctx.campaign, ctx.viewer)) error(404, 'Not found');
-	return ctx;
+	return permissionContext(slug, viewer, 'manage_structure');
 }
 
 export const actions = {

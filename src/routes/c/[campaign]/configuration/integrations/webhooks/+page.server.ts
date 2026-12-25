@@ -19,7 +19,7 @@ import {
 // Webhooks are campaign configuration: GM only, and a non-GM gets the same
 // 404 as a missing campaign. Secrets are shown once, right after they're made.
 function gmContext(slug: string, viewer: App.Locals['viewer']) {
-	// Game Masters only (not Assistant Game Masters): see configContext
+	// needs Manage Campaign: see configContext
 	const ctx = configContext(slug, viewer);
 	return ctx;
 }

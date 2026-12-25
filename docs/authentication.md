@@ -1,16 +1,18 @@
 # Accounts and sign-in
 
-Every page of Campaign Ledger needs a sign-in. There is no public sign-up and no default account: the Campaign Owner is created once, on a setup page that only exists while the server allows it, and everyone else is invited from User Management.
+Campaign pages need a sign-in; visitors without one see only the [public site](public-site.md). There is no public sign-up and no default account: the Master User is created once, on a setup page that only exists while the server allows it, and everyone else is invited from Accounts & Roles.
 
-Code: `src/lib/server/auth/` (accounts, sessions, invitations, passwords, two-factor, throttling, security settings, permissions), `src/hooks.server.ts` (the sign-in check on every request), routes `/login`, `/login/mfa`, `/logout`, `/setup`, `/invite/[token]`, `/account/two-factor`, `/c/[campaign]/profile/*` (Your account) and `/c/[campaign]/configuration/users/*` (User Management).
+What the account types and roles may do is in [accounts-and-roles.md](accounts-and-roles.md).
+
+Code: `src/lib/server/auth/` (accounts, sessions, invitations, passwords, two-factor, throttling, security settings, permissions), `src/hooks.server.ts` (the sign-in check on every request), routes `/login`, `/login/mfa`, `/logout`, `/setup`, `/invite/[token]`, `/account/two-factor`, `/c/[campaign]/profile/*` (Your account) and `/c/[campaign]/configuration/users/*` (Accounts & Roles).
 
 ## Settings
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `INITIAL_SETUP_ENABLED` | `false` (`true` with `npm run host:start`) | `true` serves `/setup` and, while no Campaign Owner account exists, shows **Create Campaign Owner Account** on the sign-in page. Anything else: no link, and the page and its form answer 404. The earlier names `GM_SETUP_ENABLED` and `ADMIN_SETUP_ENABLED` are still read when the newer ones are unset. |
+| `INITIAL_SETUP_ENABLED` | `false` (`true` with `npm run host:start`) | `true` serves `/setup` and, while no Master User account exists, shows **Create Master User Account** on the sign-in page. Anything else: no link, and the page and its form answer 404. The earlier names `GM_SETUP_ENABLED` and `ADMIN_SETUP_ENABLED` are still read when the newer ones are unset. |
 | `INITIAL_SETUP_TOKEN` | random | The one-time **setup code** `/setup` asks for. Unset: a random code is printed in the server log at start-up (new on every restart). |
-| `INVITE_EXPIRY_HOURS` | `72` | Default lifetime of invitation and password-reset links. Game Masters can also pick 1, 3, 7 or 14 days per link. |
+| `INVITE_EXPIRY_HOURS` | `72` | Default lifetime of invitation and password-reset links. Whoever makes the link can also pick 1, 3, 7 or 14 days per link. |
 | `SESSION_DAYS` | `14` | Default for the longest sign-in, in days. |
 | `SESSION_IDLE_HOURS` | `168` | Default for signing out after this many hours without use. |
 | `ENCRYPTION_KEY` | unset | Key that encrypts two-factor secrets: 32 bytes as base64 or hex (`openssl rand -base64 32`). Older name `LEDGER_SECRET_KEY`. Unset: a random key is made once in `ENCRYPTION_KEY_FILE` (`npm run host:start` keeps it in `.ledger/encryption.key`). In production one of the two must be set. With PostgreSQL the app refuses to start with a key other than the one the database was set up with. |
@@ -18,43 +20,41 @@ Code: `src/lib/server/auth/` (accounts, sessions, invitations, passwords, two-fa
 | `PASSWORD_BLOCKLIST_FILE` | unset | Extra passwords to refuse, one per line. |
 | `ADDRESS_HEADER`, `XFF_DEPTH` | unset | Behind a reverse proxy: the header with the client's address (`X-Forwarded-For`) and how many proxies sit in front. Sign-in limits and the audit log use this address, so set it only when the proxy overwrites the header. |
 
-`SESSION_DAYS`, `SESSION_IDLE_HOURS` and `INVITE_EXPIRY_HOURS` are defaults: the Campaign Owner can change each one under Campaign Settings → User Management → **Security**, and that setting wins.
+`SESSION_DAYS`, `SESSION_IDLE_HOURS` and `INVITE_EXPIRY_HOURS` are defaults: the Master User can change each one under Campaign Settings → Accounts & Roles → **Security**, and that setting wins.
 
 With `npm run host:start` they go in `.ledger/settings.env` (see `.env.example` and DEPLOYMENT.md).
 
-## The Campaign Owner
+## The Master User
 
-There is exactly one **Campaign Owner**, above every Game Master. It is the account made at setup.
+There is exactly one **Master User**, above everyone else. It is the account made at setup.
 
 1. Start with `INITIAL_SETUP_ENABLED=true`. The server log shows a one-time **setup code**.
-2. On the sign-in page choose **Create Campaign Owner Account**: the setup code, username, email address, password, confirm password.
-3. You are signed in and taken straight to two-factor setup (an authenticator app, then your recovery codes). The Owner always uses two-factor; nothing else opens until it is set up.
-4. Setup closes by itself once the Owner exists. You may also set `INITIAL_SETUP_ENABLED=false`.
+2. On the sign-in page choose **Create Master User Account**: the setup code, username, email address, password, confirm password.
+3. You are signed in and taken straight to two-factor setup (an authenticator app, then your recovery codes). The Master User always uses two-factor; nothing else opens until it is set up.
+4. Setup closes by itself once the Master User exists. You may also set `INITIAL_SETUP_ENABLED=false`.
 
-Setup refuses once the Owner exists (and the link disappears), checked on the server inside the same write that creates the account, so two submissions can't both succeed. The data enforces it too: in PostgreSQL a unique index (`users_one_owner`) allows one `campaign_owner` row. The server log warns at start-up if setup is still enabled after the Owner exists, or if there is no Owner and setup is off.
+Setup refuses once the Master User exists (and the link disappears), checked on the server inside the same write that creates the account, so two submissions can't both succeed. The data enforces it too: in PostgreSQL a unique index (`users_one_owner`) allows one `campaign_owner` row. The server log warns at start-up if setup is still enabled after the Master User exists, or if there is no Owner and setup is off.
 
-Nobody can delete, suspend, disable or demote the Owner, or reset its two-factor, through User Management, the Owner included; it changes its own name, password and authenticator from Your account. If the Owner loses both its phone and its recovery codes there is no way back from the web pages yet; a server-side recovery command is planned (see Room to grow).
+Nobody can delete, suspend, disable or demote the Master User, or reset its two-factor, through Accounts & Roles, the Master User included; it changes its own name, password and authenticator from Your account. If the Master User loses both its phone and its recovery codes there is no way back from the web pages yet; a server-side recovery command is planned (see Room to grow).
 
 ## Accounts and invitations
 
-Campaign Settings → **User Management** (the sidebar's Campaign Settings entry) is for the Owner and Game Masters. Anyone else, Assistant Game Masters and anyone using Preview as player included, gets 404.
+**Campaign Settings → Accounts & Roles → Members** opens for members with `Manage Accounts` or `Manage Roles`. Everyone else, and anyone using Preview as player, gets 404. You can only manage members ranked below you; the server refuses any action on the others however it is sent. Nobody can make a second Master User, change their own type or roles, or suspend, disable or delete themselves.
 
-Who manages whom: the **Owner** manages and grants Game Master, Assistant Game Master and Player. A **Game Master** manages and grants only Assistant Game Master and Player; other Game Masters and the Owner show in the table but can't be opened, and the server refuses any action on them however it is sent. Nobody can make a second Owner, change their own role, or suspend, disable or delete themselves.
+The table: **Member, Account Type, Roles, Status, 2FA** (Enabled, Disabled, or Pending Enrollment when required but not set up yet), **Last Login, Actions**. The email address shows when you open an account.
 
-The table: **Username, Display Name, Role, Account Status, 2FA Required, 2FA Status** (Enabled, Disabled, or Pending Enrollment when required but not set up yet), **Last Login, Actions**. The email address shows when you open an account.
-
-- **Create account**: username, display name, email, role (from the roles you may grant). No password. The account is **Pending** and you get its invitation link, `https://<your ORIGIN>/invite/<token>`, with a Copy button. Send it however you like.
-- The player opens the link, sees their username, display name, email and role, chooses and confirms a password, and is sent to sign in. The account is now **Active** and the link is dead.
+- **Create account**: username, display name, email, account type (Master User and Operator Users only) and roles (with `Manage Roles`). No password. The account is **Pending** and you get its invitation link, `https://<your ORIGIN>/invite/<token>`, with a Copy button. Send it however you like.
+- The player opens the link, sees their username, display name, email and account type, chooses and confirms a password, and is sent to sign in. The account is now **Active** and the link is dead.
 - **Regenerate** gives a new link and revokes the old one. **Revoke** kills the open link. Links are shown once, when made: only a hash is stored, so a lost link is regenerated, not looked up.
 - **Reset password** (active accounts) makes a one-time reset link the same way. The old password keeps working until the new one is set; setting it signs the account out everywhere.
 - **Suspend** (for now) and **Disable** both block sign-in, end every session and revoke open links. **Reactivate** restores either (Active if it has a password, else Pending).
-- **Require two-factor authentication**: a switch per account. Turning it on for an account without two-factor signs it out; it sets up an authenticator at its next sign-in. The Owner's is always on and can't be changed.
+- **Require two-factor authentication**: a switch per account. Turning it on for an account without two-factor signs it out; it sets up an authenticator at its next sign-in. The Master User's is always on and can't be changed.
 - **Reset 2FA**: removes the account's authenticator and every recovery code (you confirm your own password; the account is signed out everywhere). If two-factor is required for it, it sets up a new authenticator at its next sign-in.
 - **Delete** removes the account, its memberships, bookmarks, links and sessions; type the username to confirm. Pages it wrote keep their text.
-- **Edit** username, display name, email and role.
-- The table has search (username, name, email), role and status filters, and sorting on every column. The audit log below lists the last 100 events, each with who did it as **Display Name (Role)**.
+- **Edit** username, display name and email; change roles and, for the Master User and Operator Users, the account type.
+- The table has search (username, name, email), type, role and status filters, and sorting on every column. The Audit Log page lists events, each with who did it as **Display Name (Account Type)**.
 
-Guard rails, all on the server: the rank rule above; the Owner can't be removed or changed by anyone; you can't suspend, disable, delete or change the role of your own account; usernames and emails are unique, case-insensitively. Every change is in the audit log.
+Guard rails, all on the server: the rank rule above; the Master User can't be removed or changed by anyone; you can't suspend, disable, delete or change the type or roles of your own account; usernames and emails are unique, case-insensitively. Every change is in the audit log.
 
 ## Your account
 
@@ -73,9 +73,9 @@ An authenticator app (Microsoft Authenticator, Google Authenticator, Bitwarden, 
 
 - **Setup** (`/account/two-factor`): scan the QR code or type the key, then enter a code to confirm. Nothing is stored until the code is right. You then get **10 recovery codes**, shown once, to copy, download or print.
 - **Signing in**: after the password, the code (or a recovery code). Each code works once; one step of clock drift either way is accepted. Five wrong codes end the attempt.
-- **Who must use it**: the Campaign Owner, always. Game Masters, Assistant Game Masters and Players are optional by default; the Owner can make a whole role *Required* (Campaign Settings → User Management → Security), and the Owner or a Game Master can require it for one account (Accounts → Require two-factor authentication). Anyone may turn it on for themselves. A required account without it is signed out when the requirement starts, is sent to setup right after its next sign-in, can open nothing else (pages redirect to setup; other requests get 403) and can't turn two-factor off.
+- **Who must use it**: the Master User, always. It is optional for everyone else by default; the Master User can make it *Required* for an account type or a role (Campaign Settings → Accounts & Roles → Security), and whoever manages an account can require it for that account (Members → Require two-factor authentication). Anyone may turn it on for themselves. A required account without it is signed out when the requirement starts, is sent to setup right after its next sign-in, can open nothing else (pages redirect to setup; other requests get 403) and can't turn two-factor off.
 - **Replace authenticator** (Your account → Security): set up the new app with your password, a code from the current app and a code from the new one. The old app and old recovery codes stop working only once the new app is confirmed, and you get new recovery codes.
-- **Lost phone**: use a recovery code, then set up again or make new codes. Without codes, whoever manages the account (a Game Master for Assistant Game Masters and Players, the Owner for Game Masters) uses Accounts → Manage → **Reset 2FA**. Nobody resets their own this way, and nobody can reset the Owner's.
+- **Lost phone**: use a recovery code, then set up again or make new codes. Without codes, whoever manages the account (`Manage Accounts` and a higher rank) uses Members → Manage → **Reset 2FA**. Nobody resets their own this way, and nobody can reset the Master User's.
 - **Storage**: the secret is encrypted with AES-256-GCM using the server key (see `ENCRYPTION_KEY`), bound to the account. Recovery codes have 80 bits of randomness and only their SHA-256 is stored.
 
 **Back up the key.** If the key is lost or changed, authenticator codes stop working (sign-in says so and offers recovery codes, which keep working). With `npm run host:start` and no `ENCRYPTION_KEY`, the key is `.ledger/encryption.key`, which `npm run host:backup` includes; or set `ENCRYPTION_KEY` yourself and keep a copy.
@@ -84,7 +84,7 @@ An authenticator app (Microsoft Authenticator, Google Authenticator, Bitwarden, 
 
 At least 8 characters, at most 256, anything allowed (spaces and long passphrases welcome; no rules about symbols or capitals, and no forced periodic changes). Refused: the 20,000 most common passwords of 8 or more characters (from the NCSC list in SecLists), your username, name or email address, one repeated character, keyboard and alphabet runs, plus anything in `PASSWORD_BLOCKLIST_FILE`. The rules apply when a password is chosen (setup, invitation, reset, change, and reset links made by an administrator), checked on the server; the form shows how many characters are still missing as you type. Nothing is cut short: password fields have no length limit in the browser, and a password over the limit gets a message, never silent truncation. Existing passwords keep working. Password fields have a Show button and the `autocomplete` hints password managers use.
 
-## Statuses and roles
+## Statuses
 
 | Status | Meaning |
 | --- | --- |
@@ -93,26 +93,19 @@ At least 8 characters, at most 256, anything allowed (spaces and long passphrase
 | Suspended | Can't sign in for now; sessions were ended. Reactivate to undo. |
 | Disabled | Can't sign in; sessions were ended. |
 
-| Role | Identifier | Permissions |
-| --- | --- | --- |
-| Campaign Owner | `campaign_owner` | Everything, including the Security settings and managing Game Masters. Exactly one; always uses two-factor; can't be deleted, suspended or demoted. |
-| Game Master | `game_master` | Everything else: accounts below their rank (Assistant Game Masters and Players), invitations and password resets for them, the audit log, dashboard settings, theme and homepage, Foundry and integrations, and all campaign content. |
-| Assistant Game Master | `assistant_game_master` | Campaign content: entries and pages, Directory Manager, property kits, page templates, relationship types, and GM-only material. No settings, integrations or accounts, so no way to promote themselves or change a Game Master. |
-| Player | `player` | What is shared with players, their character, bookmarks. No configuration or User Management. |
-
-On the server: configuration pages and their actions require the `system.configure` capability (Game Master), User Management requires `users.manage` (Owner and Game Master) plus the rank rule, the Security settings require `security.manage` (Owner only), and content requires the campaign role `gm`, which Game Masters and Assistant Game Masters both hold. The sidebar and settings tabs hide what a role can't open, but hiding is a convenience: every page and action checks again.
-
 ## Security
 
 - **Passwords**: Argon2id (`hash-wasm`, a WebAssembly build, in line with the no-native-binaries rule), 19 MiB memory, 2 iterations, 1 lane (OWASP's first recommended setting), random 16-byte salt, PHC string. See Passwords above for the rules. Parameters live in each hash; older weaker hashes are upgraded at the next sign-in.
 - **Sessions**: 256-bit random token in the `ledger_session` cookie (`HttpOnly`, `SameSite=Lax`, `Secure` when the site is served over HTTPS, so set `ORIGIN` to the `https://` address behind a proxy). Only its SHA-256 is stored, and the Sessions tab names sessions by a further hash, never the stored id. A new token at every sign-in. Every request re-reads the account, so a disabled or deleted account is out on its next click. A session ends after the inactivity timeout or the longest-session limit, whichever comes first. Changing your password, turning two-factor on or off, replacing it, an administrator resetting it, suspending or disabling the account, or requiring two-factor for an account that hasn't set it up signs out the account's other sessions.
 - **Invitations**: 256-bit random tokens, stored as SHA-256 hashes, single use, revocable, regenerable, expiring. Invitation pages send `Referrer-Policy: no-referrer` and `Cache-Control: no-store`.
 - **Sign-in limits** (stored with the data, so in PostgreSQL in production, and kept across restarts): wrong passwords, wrong codes and wrong current passwords count against the account and the address. An account pauses for 1 minute after 5 failures, 5 minutes after 10, 15 after 15, then an hour for every further 5; an address after 20, 40, 60, then hourly per 20. Pauses end on their own (no permanent lockouts) and a successful sign-in clears the account's count; a quiet day clears any count. Names that match no account are counted in memory with the same rule, so a pause looks the same for real and made-up usernames, and the table can't be filled with junk. An unknown username takes as long to refuse as a wrong password and gets the same message. On top of that, per process: 60 sign-in requests, 30 invitation-link requests and 10 setup submissions per address per 15 minutes.
-- **Authorization** is on the server: the request hook sends signed-out visitors to `/login` (or 401 for non-page requests); campaign pages check membership and role (`#lib/server/access`); configuration checks `system.configure` and User Management `users.manage` on every load and action. Form posts are checked against `ORIGIN` by SvelteKit (CSRF).
-- **Audit log**: Campaign Owner setup; account create/edit/role change/suspend/disable/reactivate/delete; two-factor required or made optional per account, authenticator replaced; invitation create/regenerate/revoke/redeem; password reset start/finish and password changes; sign-in, sign-out, failed sign-in and pauses (account and address); sessions signed out; two-factor on/off/reset, recovery codes used and regenerated; Security settings changes. Each with when, from which address, and who: their display name (else username) and role *at the time*, stored with the event, so entries stay right after renames, role changes and deletions. Actions with no account behind them (failed sign-ins, pauses) show as **System**. Passwords, codes, secrets and session tokens are never written to it; failed sign-ins for names that match no account aren't logged at all, because people sometimes type a password into the username box. Kept for the retention period in the Security settings (default 365 days) and at most the newest 20,000 events.
-- **Secrets stay out of user records**: password hashes, two-factor secrets, recovery-code hashes, invitation hashes and session hashes are separate tables, never part of the user object pages receive or any administrator page's data; User Management only sees whether two-factor is on.
+- **Authorization** is on the server: the request hook sends signed-out visitors to `/login` (or 401 for non-page requests) for everything except the public site; every campaign page, data request and action checks the permission it needs, in the directory it concerns (`#lib/server/access`). Form posts are checked against `ORIGIN` by SvelteKit (CSRF).
+- **Audit log**: Master User setup; account create/edit/type change/suspend/disable/reactivate/delete; two-factor required or made optional per account, authenticator replaced; roles created, edited, moved, deleted, given and taken; directory permissions; publishing; invitation create/regenerate/revoke/redeem; password reset start/finish and password changes; sign-in, sign-out, failed sign-in and pauses (account and address); sessions signed out; two-factor on/off/reset, recovery codes used and regenerated; Security settings changes. Each with when, from which address, and who: their display name (else username) and account type *at the time*, stored with the event, so entries stay right after renames, role changes and deletions. Actions with no account behind them (failed sign-ins, pauses) show as **System**. Passwords, codes, secrets and session tokens are never written to it; failed sign-ins for names that match no account aren't logged at all, because people sometimes type a password into the username box. Kept for the retention period in the Security settings (default 365 days) and at most the newest 20,000 events.
+- **Secrets stay out of user records**: password hashes, two-factor secrets, recovery-code hashes, invitation hashes and session hashes are separate tables, never part of the user object pages receive or any administrator page's data; Accounts & Roles only sees whether two-factor is on.
 
 ## Storage and upgrading
+
+Data version 19 and PostgreSQL schema `0010_accounts_and_roles` replace the old roles with account types and roles: see [the mapping](accounts-and-roles.md#upgrading-from-campaign-owner-game-master-assistant-game-master-and-player). The paragraphs below describe older versions and use the names of that time.
 
 Data version 15 adds the **Campaign Owner** (`systemRole: 'campaign_owner'`), the `suspended` status and the per-account `mfaRequired` switch. The upgrade makes the Game Master who ran setup (from the audit log, else the earliest active Game Master with a password) the Owner; setup audit entries read "Campaign Owner account initialized". Nothing else changes: every account, password, two-factor enrolment and session is kept. If the new Owner hasn't set up two-factor, it is asked to at its next request. PostgreSQL schema migration `0008_campaign_owner` widens the role and status checks and adds the unique index `users_one_owner` (at most one Owner).
 
@@ -128,10 +121,4 @@ The JSON store keeps a copy of the old file as `ledger.json.v<N>.bak`. Demonstra
 
 ## Room to grow
 
-Permissions are layered so later features slot in without a rewrite (see `src/lib/server/auth/permissions.ts`):
-
-1. **Account status**: only active accounts have sessions.
-2. **System role → capabilities** (`can(user, 'users.manage')`): `users.manage`, `audit.read`, `system.configure`, `content.manage`, `security.manage`. Roles also have a rank (Owner 3, Game Master 2, Assistant Game Master 1, Player 0): `outranks(actor, target)` decides who may manage whom. A new role or capability is one table entry; routes ask for capabilities, never role names.
-3. **Campaign role** (`Campaign.members[].role`) through `roleIn` and `canView` in `#lib/server/access`. Campaign-specific roles extend this.
-4. Next: explicit grants (narrowing what an Assistant Game Master sees of GM content, for example) (subject, resource kind, resource id, permission) for character assignments, directory permissions and individual pages, consulted by `canView` and `restrictedForPlayers`, which already walk directories and parent pages.
-5. Planned: an owner recovery command run on the server (for a Campaign Owner who lost both phone and recovery codes), optional email delivery of links, audit filtering and export, and passkeys.
+Planned: a recovery command run on the server (for a Master User who lost both phone and recovery codes), optional email delivery of links, audit filtering and export, and passkeys.

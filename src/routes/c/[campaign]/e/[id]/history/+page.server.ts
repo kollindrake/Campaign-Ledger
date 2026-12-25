@@ -1,5 +1,5 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { canView, inScope } from '#lib/server/access';
+import { inScope, mayEdit, seesHidden } from '#lib/server/access';
 import { campaignContext } from '#lib/server/context';
 import { restoreRevision } from '#lib/server/entries';
 import { diffLines, revisionsOf, versionText } from '#lib/server/revisions';
@@ -8,12 +8,12 @@ import { timeAgo } from '#lib/time';
 import { avatarFor } from '#lib/server/avatars';
 import { canonicalEntryUrl, entryByKey, entryHref } from '#lib/server/identifiers';
 
-// A page's history: GM only, because versions include GM secrets.
+// A page's history: Edit Entries and View GM-only Content, because versions include GM secrets.
 function context(params: { campaign: string; id: string }, viewer: App.Locals['viewer']) {
 	const c = campaignContext(params.campaign, viewer);
 	const found = entryByKey(c.data, c.campaign, params.id);
 	const entry = found && inScope(found, c.campaign) && !found.deletedAt ? found : undefined;
-	if (!entry || c.role !== 'gm' || !canView(c.viewer, c.campaign, entry)) error(404, 'Not found');
+	if (!entry || !mayEdit(c.viewer, c.campaign, entry) || !seesHidden(c.viewer, c.campaign, entry)) error(404, 'Not found');
 	return { ...c, entry };
 }
 
@@ -46,7 +46,7 @@ export const load = ({ params, locals, url }) => {
 					number: sel.number,
 					name: sel.name,
 					summary: sel.summary,
-					body: renderDoc(data, viewer, campaign, sel.body),
+					body: renderDoc(data, viewer, campaign, sel.body, true),
 					diff: diffLines(versionText(sel), current),
 					isCurrent: versionText(sel) === current
 				}

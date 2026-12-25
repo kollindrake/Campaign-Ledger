@@ -1,4 +1,4 @@
-// In-memory rate limiting for invitation links and Game Master setup, which
+// In-memory rate limiting for invitation links and first-account setup, which
 // are not password guessing (invitation tokens have 256 bits): it only caps
 // request volume per address. Sign-in, two-factor codes and password
 // confirmations use the persistent, progressive limits in ./throttle.
@@ -52,7 +52,7 @@ export const limits = {
 	loginIp: new RateLimiter(60, MIN15),
 	/** opening or submitting invitation and reset links, per address */
 	invite: new RateLimiter(30, MIN15),
-	/** Game Master setup submissions, per address */
+	/** first-account setup submissions, per address */
 	setup: new RateLimiter(10, MIN15)
 };
 

@@ -13,7 +13,7 @@ Only **The Glass Prairie** has a sample Foundry world (Foundry 13, D&D 5e). The 
 
 ## Trying the states
 
-In demonstration mode with The Glass Prairie, invite **Dana Reyes** from User Management, sign in as her, then open the campaign.
+In demonstration mode with The Glass Prairie, invite **Dana Reyes** from Campaign Settings → Accounts & Roles, sign in as her, then open the campaign.
 
 - `/c/glass-prairie/character?state=offline` (also `missing`, `forbidden`, `pending`, `ok`) switches the sample sync status.
 - On the change and signup forms:

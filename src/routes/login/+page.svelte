@@ -7,7 +7,7 @@
 	let { data, form } = $props();
 	let busy = $state(false);
 	const notices: Record<string, string> = {
-		setup: 'Campaign Owner account created. Sign in to continue.',
+		setup: 'Master User account created. Sign in to continue.',
 		activated: 'Your account is ready. Sign in with your new password.',
 		reset: 'Your password was changed. Sign in with the new one.',
 		signedout: 'You are signed out.',
@@ -56,7 +56,7 @@
 			<button class="btn primary submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
 		</form>
 		{#if data.setupLink}
-			<p class="setup"><a href="/setup">Create Campaign Owner Account</a></p>
+			<p class="setup"><a href="/setup">Create Master User account</a></p>
 		{/if}
 	</LoginScene>
 </AuthPage>

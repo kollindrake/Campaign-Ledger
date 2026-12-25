@@ -145,7 +145,8 @@ export function thumbWidth(px: number): number {
 
 /** Address of an uploaded image, optionally a WebP copy about `px` CSS pixels wide. */
 export function uploadUrl(slug: string, file: string, px?: number): string {
-	const base = `/c/${slug}/theme-assets/${file}`;
+	// no slug = the public site, which serves only what it shows (see #lib/server/public-site)
+	const base = slug ? `/c/${slug}/theme-assets/${file}` : `/media/${file}`;
 	return px ? `${base}?w=${thumbWidth(px)}` : base;
 }
 

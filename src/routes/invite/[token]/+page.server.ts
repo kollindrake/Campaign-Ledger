@@ -5,7 +5,7 @@ import { audit, ensureAuthTables } from '#lib/server/auth/accounts';
 import { INVITE_PROBLEM, lookupInvitation, revokeInvitations } from '#lib/server/auth/invitations';
 import { hashPassword, minLength, passwordProblem } from '#lib/server/auth/password';
 import { mfaEnabled } from '#lib/server/auth/mfa';
-import { ROLE_LABEL, systemRoleOf } from '#lib/server/auth/permissions';
+import { accountLabel } from '#lib/server/auth/permissions';
 import { limits, waitMessage } from '#lib/server/auth/rate-limit';
 import { clientIp } from '#lib/server/auth/request';
 import { revokeSessions } from '#lib/server/auth/sessions';
@@ -31,7 +31,7 @@ export const load = (event) => {
 		purpose: found.invitation.purpose,
 		expiresAt: found.invitation.expiresAt,
 		minLength: minLength(mfaEnabled(db(), u.id)),
-		account: { username: u.handle, name: u.name, email: u.email ?? '', role: ROLE_LABEL[systemRoleOf(u)] }
+		account: { username: u.handle, name: u.name, email: u.email ?? '', role: accountLabel(db(), u) }
 	};
 };
 

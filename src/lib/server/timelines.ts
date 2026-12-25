@@ -3,10 +3,10 @@ import { KINDS, MARKER_ICONS } from '#lib/nav';
 import { doc } from '#lib/richtext';
 import { eraForYear, sortElements, sortEras } from '#lib/timeline';
 import type { Campaign, Entry, EntryKind, EntryRef, LedgerData, RichBlock, TimelineElement, TimelineEra, User, Visibility } from '#lib/types';
-import { canView, inScope, roleIn, rowScope } from './access';
+import { entryById, canEnter, canView, everyoneSeesEntry, inScope, isPublicViewer, mayEdit, rowScope, seesHidden } from './access';
 import { entryPath } from './entries';
 import { newId } from './relations';
-import { mutate } from './store';
+import { db, mutate } from './store';
 import { emit } from './webhooks';
 import { renderDoc, toRef } from './views';
 import { editorLookup, withIdLinks, withNameLinks } from './identifiers';
@@ -14,9 +14,12 @@ import { editorLookup, withIdLinks, withNameLinks } from './identifiers';
 // Timelines: eras and elements, their visibility, the view model for the
 // central-axis page, and mutation services.
 
-export function canSeeTimelineRow(viewer: User, campaign: Campaign, row: { worldId: string; campaignId: string | null; visibility: Visibility }) {
-	const role = roleIn(campaign, viewer);
-	return inScope(row, campaign) && !!role && (role === 'gm' || row.visibility === 'members');
+/** An era or element follows its timeline: GM-only ones need View GM-only Content there. */
+export function canSeeTimelineRow(viewer: User, campaign: Campaign, row: { worldId: string; campaignId: string | null; visibility: Visibility; timelineId: string }) {
+	if (!inScope(row, campaign) || !canEnter(campaign, viewer)) return false;
+	if (row.visibility === 'members') return true;
+	const tl = entryById(db(), row.timelineId);
+	return !!tl && seesHidden(viewer, campaign, tl);
 }
 
 function timelineEntry(data: LedgerData, viewer: User, campaign: Campaign, id: string): Entry | null {
@@ -69,7 +72,7 @@ function rangeLabel(e: Pick<TimelineEra, 'startYear' | 'endYear'>): string {
 export function timelineView(data: LedgerData, viewer: User, campaign: Campaign, timelineId: string) {
 	const tl = timelineEntry(data, viewer, campaign, timelineId);
 	if (!tl) return null;
-	const isGm = roleIn(campaign, viewer) === 'gm';
+	const isGm = mayEdit(viewer, campaign, tl);
 	let lookup: ReturnType<typeof editorLookup> | undefined;
 	const editable = (md: string) => withNameLinks(data, viewer, campaign, md, (lookup ??= editorLookup(data, viewer, campaign)));
 	const eras = sortEras(data.timelineEras.filter((e) => e.timelineId === tl.id && canSeeTimelineRow(viewer, campaign, e)));
@@ -79,6 +82,7 @@ export function timelineView(data: LedgerData, viewer: User, campaign: Campaign,
 		const target = el.entryId ? data.entries.find((e) => e.id === el.entryId) : null;
 		// an element about an entry the viewer can't see would give it away
 		if (target && !target.deletedAt && !canView(viewer, campaign, target)) return null;
+		if (el.entryId && isPublicViewer(viewer) && (!target || target.deletedAt)) return null;
 		const ref = target ? (canView(viewer, campaign, target) ? toRef(target) : 'removed') : null;
 		let calendarLabel: string | null = null;
 		if (el.calendarDate) {
@@ -89,7 +93,7 @@ export function timelineView(data: LedgerData, viewer: User, campaign: Campaign,
 		return {
 			id: el.id,
 			name: el.name,
-			description: el.description ? renderDoc(data, viewer, campaign, doc(el.description)) : [],
+			description: el.description ? renderDoc(data, viewer, campaign, doc(el.description), seesHidden(viewer, campaign, tl)) : [],
 			descriptionSource: isGm ? editable(el.description) : null,
 			year: el.year,
 			yearLabel,
@@ -111,7 +115,7 @@ export function timelineView(data: LedgerData, viewer: User, campaign: Campaign,
 		id: era.id,
 		name: era.name,
 		abbreviation: era.abbreviation,
-		description: era.description ? renderDoc(data, viewer, campaign, doc(era.description)) : [],
+		description: era.description ? renderDoc(data, viewer, campaign, doc(era.description), seesHidden(viewer, campaign, tl)) : [],
 		descriptionSource: isGm ? editable(era.description) : null,
 		startYear: era.startYear,
 		endYear: era.endYear,
@@ -226,7 +230,7 @@ function emitTimeline(data: LedgerData, campaign: Campaign, viewer: User, timeli
 		campaignId: campaign.id,
 		event: 'timeline.updated',
 		actorId: viewer.id,
-		subject: { type: 'timeline', id: tl.id, name: tl.name, kind: 'timeline', path: entryPath(campaign, tl), visibility: tl.visibility === 'gm' || visibility === 'gm' ? 'gm' : 'members', tags: tl.tags ?? [] },
+		subject: { type: 'timeline', id: tl.id, name: tl.name, kind: 'timeline', path: entryPath(campaign, tl), visibility: visibility === 'gm' || !everyoneSeesEntry(tl) ? 'gm' : 'members', tags: tl.tags ?? [] },
 		details
 	});
 }

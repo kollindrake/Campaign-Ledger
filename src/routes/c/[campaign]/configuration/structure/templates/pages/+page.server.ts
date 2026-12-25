@@ -19,8 +19,8 @@ import type { EntryKind } from '#lib/types';
 
 // Campaign Settings → Structure → Templates → Page Templates: the world's page
 // templates (list, preview, duplicate, archive, import, export), and the
-// campaign kits that can be copied into a new one. Game Masters and
-// Assistant Game Masters (worldConfigContext).
+// campaign kits that can be copied into a new one. Needs
+// Manage Templates (worldConfigContext).
 export const load = ({ params, locals }) => {
 	const { data, world, base } = worldConfigContext(params.campaign, locals.viewer);
 	const campaigns = new Map(campaignsOfWorld(data, world.id).map((c) => [c.id, c.name]));

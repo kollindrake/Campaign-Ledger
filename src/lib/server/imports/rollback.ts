@@ -2,6 +2,7 @@ import type { Campaign, EntryProperty, GmNote, ImportRun, ImportRunItem, LedgerD
 import { audit } from '../auth/accounts';
 import { recordRevision } from '../revisions';
 import { mutate } from '../store';
+import { canOpenRun } from './access';
 
 // Rolling back an import. Every record an import created or changed is
 // listed on its ImportRun with the entry's updatedAt right after the import
@@ -104,7 +105,7 @@ export function rollbackPreview(data: LedgerData, run: ImportRun): RollbackPrevi
 export function rollbackImport(campaign: Campaign, viewer: User, runId: string, include: Set<string>): { run: ImportRun; kept: number; removed: number; restored: number } | { error: string } {
 	return mutate((d) => {
 		const run = d.imports.find((r) => r.id === runId && r.campaignId === campaign.id);
-		if (!run) return { error: 'That import no longer exists.' };
+		if (!run || !canOpenRun(d, viewer, campaign, run)) return { error: 'That import no longer exists.' };
 		if (run.status === 'rolled-back') return { error: 'This import has already been rolled back.' };
 		const now = new Date().toISOString();
 		let kept = 0;
@@ -140,7 +141,9 @@ export function rollbackImport(campaign: Campaign, viewer: User, runId: string, 
 				const before = { name: e.name, summary: e.summary, body: e.body, updatedAt: e.updatedAt, updatedBy: e.updatedBy };
 				const prev = structuredClone(it.before.entry);
 				for (const k of Object.keys(e)) if (!(k in prev)) delete (e as unknown as Record<string, unknown>)[k];
-				Object.assign(e, prev, { updatedAt: now, updatedBy: viewer.id });
+				// publishing is its own decision: rolling back neither publishes nor takes down
+				const published = e.published ?? null;
+				Object.assign(e, prev, { updatedAt: now, updatedBy: viewer.id, published });
 				recordRevision(d, before, e, viewer.id);
 				restoredIds.add(e.id);
 				restoredProps.push(...structuredClone(it.before.properties));

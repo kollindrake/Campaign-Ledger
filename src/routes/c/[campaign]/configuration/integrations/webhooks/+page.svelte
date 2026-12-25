@@ -300,7 +300,7 @@
 	.secret .value {
 		font-size: 0.95rem;
 		padding: 0.35rem 0.5rem;
-		background: var(--paper);
+		background: var(--field);
 		border: 1px solid var(--rule);
 		border-radius: var(--radius-sm);
 		user-select: all;
@@ -437,7 +437,7 @@
 		white-space: pre-wrap;
 		word-break: break-word;
 		font-size: 0.8rem;
-		background: var(--paper);
+		background: var(--field);
 		border: 1px solid var(--rule);
 		border-radius: var(--radius-sm);
 		padding: 0.6rem;

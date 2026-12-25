@@ -55,11 +55,11 @@
 	}
 	.tabs a[aria-current='page'] {
 		color: var(--ink);
-		border-bottom-color: var(--accent-l, #2a9d8f);
+		border-bottom-color: var(--accent);
 		font-weight: 600;
 	}
 	.tabs a:focus-visible {
-		outline: 2px solid var(--accent-l, #2a9d8f);
+		outline: 2px solid var(--focus);
 		outline-offset: -2px;
 	}
 	.account-page :global(.panel) {
@@ -76,7 +76,7 @@
 	.account-page :global(.flash) {
 		padding: 0.55rem 0.8rem;
 		border-radius: 8px;
-		background: color-mix(in srgb, var(--accent, #2a9d8f) 12%, transparent);
+		background: color-mix(in srgb, var(--accent) 12%, transparent);
 	}
 	.account-page :global(.muted) {
 		color: var(--ink-3);

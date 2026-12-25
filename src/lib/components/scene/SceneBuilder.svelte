@@ -437,7 +437,7 @@
 		padding: 0.4rem 0.5rem;
 		border: 1px solid var(--rule-strong);
 		border-radius: 6px;
-		background: var(--paper);
+		background: var(--field);
 		min-width: 0;
 	}
 	.scene-builder :global(input[type='text']),
@@ -445,7 +445,7 @@
 		padding: 0.45rem 0.6rem;
 		border: 1px solid var(--rule-strong);
 		border-radius: 6px;
-		background: var(--paper);
+		background: var(--field);
 		color: var(--ink);
 		font: inherit;
 		min-width: 0;
@@ -533,7 +533,7 @@
 		touch-action: none;
 	}
 	.focus-pad:focus-visible {
-		outline: 3px solid var(--focus);
+		outline: 2px solid var(--focus);
 		outline-offset: 2px;
 	}
 	/* the whole picture, so the pin sits exactly on the chosen point */

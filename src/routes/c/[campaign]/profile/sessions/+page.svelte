@@ -73,7 +73,7 @@
 		white-space: nowrap;
 	}
 	tr.current td {
-		background: color-mix(in srgb, var(--accent, #2a9d8f) 8%, transparent);
+		background: color-mix(in srgb, var(--accent) 8%, transparent);
 	}
 	.mono {
 		font-family: var(--font-mono, monospace);

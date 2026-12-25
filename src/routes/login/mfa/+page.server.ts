@@ -13,7 +13,7 @@ import { waitMessage } from '#lib/server/auth/throttle';
 // short-lived challenge cookie set after the right password.
 
 export const load = ({ cookies, locals }) => {
-	if (locals.user) redirect(303, '/');
+	if (locals.user) redirect(303, campaignBase(db()));
 	const c = readChallenge(cookies);
 	if (!c) redirect(303, '/login?done=mfa');
 	return { campaign: primaryCampaign(db())?.name ?? 'Campaign Ledger' };
@@ -54,7 +54,7 @@ export const actions = {
 					res.reason === 'replay'
 						? 'That code was just used. Wait for the next one.'
 						: res.reason === 'unreadable'
-							? "Authenticator codes can't be checked right now. Use a recovery code, or ask your Game Master."
+							? "Authenticator codes can't be checked right now. Use a recovery code, or ask a campaign administrator."
 							: "That code isn't right. Check your authenticator app and try again."
 			});
 		}

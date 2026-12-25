@@ -525,7 +525,7 @@
 	}
 	.mapedit.placing {
 		cursor: crosshair;
-		outline: 3px solid var(--focus);
+		outline: 2px solid var(--focus);
 	}
 	.mapedit img {
 		display: block;

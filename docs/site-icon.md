@@ -24,7 +24,7 @@ Everything runs inside the app (no outside service): `src/lib/server/images/` is
 - Campaign pages use the icon of the theme they show (a GM's draft preview included).
 - Sign-in, setup, error and 404 pages use the published icon through `/site-icon/<file>`, which serves only the published icon to signed-out visitors; other uploads stay members-only under `/c/:slug/theme-assets/`.
 - Icons are stored under content-hash names, so a changed icon gets a new address: browsers fetch it at once and the tab updates after publishing (the root layout re-reads the icon on publish).
-- With no icon set, the Ledger's own `/favicon.ico` stays.
+- With no icon set, the Ledger's own `/favicon.ico` stays: Lucide's Orbit.
 
 ## Requirements and limits
 

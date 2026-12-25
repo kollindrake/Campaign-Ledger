@@ -182,7 +182,7 @@
 				const name = (e as { name?: string })?.name;
 				loadError =
 					name === 'PasswordException'
-						? 'This PDF is protected with a password, which the reader can’t open. Ask your Game Master for an unlocked copy.'
+						? 'This PDF is protected with a password, which the reader can’t open. Ask whoever uploaded it for an unlocked copy.'
 						: name === 'InvalidPDFException'
 							? 'This file isn’t a readable PDF.'
 							: 'The rulebook could not be opened. Check your connection and try again.';
@@ -651,7 +651,7 @@
 		font: inherit;
 		font-weight: 700;
 		color: var(--ink);
-		background: var(--paper);
+		background: var(--field);
 		border: 1px solid var(--rule);
 		border-radius: var(--radius-sm);
 	}
@@ -661,7 +661,7 @@
 		font: inherit;
 		font-size: 0.875rem;
 		color: var(--ink);
-		background: var(--paper);
+		background: var(--field);
 		border: 1px solid var(--rule);
 		border-radius: var(--radius-sm);
 		width: auto;
@@ -700,7 +700,7 @@
 		padding: 0.3rem 0.6rem 0.3rem 2rem;
 		font: inherit;
 		color: var(--ink);
-		background: var(--paper);
+		background: var(--field);
 		border: 1px solid var(--rule-strong, var(--rule));
 		border-radius: var(--radius-sm);
 	}
@@ -712,7 +712,7 @@
 		font-variant-numeric: tabular-nums;
 	}
 	.find-count.none {
-		color: var(--danger, #b3261e);
+		color: var(--hidden);
 	}
 	.find-opt {
 		display: inline-flex;

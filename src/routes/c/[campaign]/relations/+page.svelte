@@ -228,7 +228,7 @@
 		outline: none;
 	}
 	.search:focus-within {
-		outline: 3px solid var(--focus);
+		outline: 2px solid var(--focus);
 		outline-offset: 2px;
 	}
 	.tone-filter {
@@ -244,8 +244,8 @@
 		font-size: 0.85rem;
 	}
 	.tone-filter .chip[aria-pressed='true'] {
-		background: var(--accent);
-		border-color: var(--accent);
+		background: var(--accent-fill);
+		border-color: var(--accent-fill);
 		color: var(--on-accent, #fff);
 	}
 	.bulk {

@@ -75,34 +75,15 @@
 		<p class="empty">No imports yet.</p>
 	{/if}
 
-	{#if data.canManage}
-		<section class="access">
-			<h2>Who can import</h2>
-			<form
-				method="POST"
-				action="?/access"
-				use:enhance={() => {
-					saving = true;
-					return async ({ update }) => {
-						await update({ reset: false });
-						saving = false;
-					};
-				}}
-			>
-				<p>Campaign Owners and Game Masters can always import. Players never can.</p>
-				<label>
-					<input type="checkbox" name="assistantGameMasters" checked={data.access.assistantGameMasters} onchange={(e) => e.currentTarget.form?.requestSubmit()} disabled={saving} />
-					Assistant Game Masters can import data and roll imports back
-				</label>
-				<noscript><button class="btn small" type="submit">Save</button></noscript>
-				{#if form && 'saved' in form}<span class="saved" role="status">Saved.</span>{/if}
-				{#if form && 'error' in form}<p class="form-error" role="alert">{form.error}</p>{/if}
-			</form>
-		</section>
-	{/if}
+	<p class="who">Members with the Import Data permission can import, into directories where they may create entries and read GM-only content.</p>
 </div>
 
 <style>
+	.who {
+		margin-top: 1.5rem;
+		color: var(--ink-3);
+		font-size: 0.875rem;
+	}
 	.page {
 		max-width: 80rem;
 	}
@@ -170,19 +151,6 @@
 		margin-top: 2rem;
 		max-width: 44rem;
 		font-size: 0.875rem;
-	}
-	.access h2 {
-		font-size: 1rem;
-		margin-bottom: 0.4rem;
-	}
-	.access p {
-		color: var(--ink-2);
-		margin-bottom: 0.4rem;
-	}
-	.access label {
-		display: flex;
-		gap: 0.5rem;
-		align-items: center;
 	}
 	.saved {
 		color: var(--ink-3);

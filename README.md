@@ -13,7 +13,7 @@ npm install
 npm run dev          # http://localhost:5173
 ```
 
-Open **http://localhost:5173/**. You'll get the sign-in page. A new installation has no accounts, so the first time start it with `INITIAL_SETUP_ENABLED=true npm run dev`, use **Create Campaign Owner Account** on the sign-in page, and enter the setup code printed in the terminal. See [Accounts and sign-in](#accounts-and-sign-in).
+Open **http://localhost:5173/**. You'll get the public site, with **Log in** at the top. A new installation has no accounts, so the first time start it with `INITIAL_SETUP_ENABLED=true npm run dev`, use **Create Master User Account** on the sign-in page, and enter the setup code printed in the terminal. See [Accounts and sign-in](#accounts-and-sign-in).
 
 ### Hosting (GitHub Codespaces, WSL or Linux)
 
@@ -56,7 +56,7 @@ npm start            # http://localhost:3000 (set PORT / ORIGIN to change)
 
 One Campaign Ledger deployment is one campaign (one knowledge base). Run more campaigns as separate deployments (for example one codespace each), each with its own database and storage. See [docs/single-campaign.md](docs/single-campaign.md).
 
-A new installation starts **empty**: one campaign, no accounts, and no directories, entries, templates or relationship types. Create the Game Master on `/setup` (see below), then build the World in **Campaign Settings → Directory Manager**. `LEDGER_CAMPAIGN_NAME` names the campaign on first start.
+A new installation starts **empty**: one campaign, no accounts, and no directories, entries, templates or relationship types. Create the Master User on `/setup` (see below), then build the World in **Campaign Settings → Directory Manager**. `LEDGER_CAMPAIGN_NAME` names the campaign on first start.
 
 Without `DATABASE_URL` the ledger is a JSON file, `data/ledger.json` (git-ignored), created on first start. Uploaded images go in `data/uploads/`. An older file is migrated in place on start (`src/lib/server/migrations.ts`) after a copy is saved as `ledger.json.v<N>.bak`; nothing is deleted. A file from a newer build is never overwritten.
 
@@ -66,17 +66,17 @@ Without `DATABASE_URL` the ledger is a JSON file, `data/ledger.json` (git-ignore
 
 ## Accounts and sign-in
 
-Everything needs a sign-in. There is no public sign-up and no default account. Full details: [docs/authentication.md](docs/authentication.md).
+Visitors can browse what you publish to the [public site](docs/public-site.md); everything else needs a sign-in. There is no public sign-up and no default account. Full details: [docs/authentication.md](docs/authentication.md) and [docs/accounts-and-roles.md](docs/accounts-and-roles.md).
 
-1. **First Game Master.** Start with `GM_SETUP_ENABLED=true` (an environment variable; with `npm run host:start` it is on by default; the old name `ADMIN_SETUP_ENABLED` still works). The sign-in page shows **Create Game Master Account**: username, email, password and confirmation. It closes for good once a Game Master account exists. Then start without the variable (or with `false`): the link, the page and its form are gone (404).
-2. **Players and assistants.** In **Campaign Settings → User Management**  the Game Master creates accounts (username, display name, email, role: Game Master, Assistant Game Master or Player) and gets a one-time invitation link to send. The player opens it, sees their account, chooses a password, and signs in.
-3. From the same table: search, filter and sort; edit accounts and roles; regenerate or revoke invitations; start a password reset (another one-time link); disable and reactivate (disabling signs them out everywhere); delete. The audit log underneath records every change and who made it, as "Display Name (Role)".
+1. **Master User.** Start with `INITIAL_SETUP_ENABLED=true` (on by default with `npm run host:start`). The sign-in page shows **Create Master User Account**: the setup code from the server log, username, email and password, then two-factor sign-in. Setup closes for good once the account exists.
+2. **Everyone else.** In **Campaign Settings → Accounts & Roles → Members**, create an account and send its one-time invitation link. They open it, choose a password, and sign in.
+3. **Roles.** In **Accounts & Roles → Roles**, set what each role may do. In the **Directory Manager**, allow or deny permissions per directory.
 
-**Roles.** *Game Master*: everything, including settings, integrations and accounts. *Assistant Game Master*: campaign content (entries, directories, kits, templates, GM-only material) but no settings or accounts. *Player*: what's shared with players.
+**Account types.** *Master User*: everything, exactly one. *Operator User*: a member with `Administrator`. *Standard User*: everyone else, with what `@everyone` and their roles grant.
 
-The sidebar's account box shows who is signed in, has **Sign out**, and for game masters **Preview as player**.
+The sidebar's account box shows who is signed in, has **Sign out**, and for staff **Preview as player**.
 
-Upgrading a ledger from before accounts: everyone in it becomes a *pending* account with no password (game masters as Game Masters). Run once with `GM_SETUP_ENABLED=true`: setup takes over the existing game master profile, keeping its campaign and bookmarks. Then invite the players from User Management.
+Upgrading a ledger with the older roles (Campaign Owner, Game Master, Assistant Game Master, Player) keeps everyone's access: see [the mapping](docs/accounts-and-roles.md#upgrading-from-campaign-owner-game-master-assistant-game-master-and-player). In a ledger from before accounts, everyone becomes a *pending* account; run once with `INITIAL_SETUP_ENABLED=true`, take over the existing profile, then invite the others.
 
 ### Demo campaigns (demonstration mode)
 

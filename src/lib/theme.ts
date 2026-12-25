@@ -1,4 +1,4 @@
-import { accentVars, contrast } from './color';
+import { accentVars, contrast, DEFAULT_ACCENT, lit, readableOn } from './color';
 import { hexToRgb } from './art/util';
 import type { Theme, ThemeColors } from './types';
 
@@ -27,6 +27,7 @@ export interface FontChoice {
 // All self-hosted through Fontsource (imported in app.css); nothing is loaded
 // from a third-party CDN. A browser downloads a face only when it is used.
 export const FONTS: FontChoice[] = [
+	{ id: 'chakra-petch', label: 'Chakra Petch', stack: "'Chakra Petch', 'Atkinson Hyperlegible', system-ui, sans-serif", fallbackLabel: 'Atkinson Hyperlegible', kind: 'display' },
 	{ id: 'fraunces', label: 'Fraunces', stack: "'Fraunces', 'Iowan Old Style', Georgia, serif", fallbackLabel: 'Georgia', kind: 'serif' },
 	{ id: 'literata', label: 'Literata', stack: "'Literata', 'Iowan Old Style', Georgia, serif", fallbackLabel: 'Georgia', kind: 'serif' },
 	{ id: 'eb-garamond', label: 'EB Garamond', stack: "'EB Garamond', Garamond, 'Times New Roman', serif", fallbackLabel: 'Garamond / Times', kind: 'serif' },
@@ -87,7 +88,7 @@ export function defaultTheme(): Theme {
 			favicon: null
 		},
 		type: {
-			headingFont: 'fraunces',
+			headingFont: 'chakra-petch',
 			bodyFont: BODY_DEFAULT,
 			headingScale: 1,
 			headingWeight: 600,
@@ -116,9 +117,9 @@ export function defaultTheme(): Theme {
 			secondary: null
 		},
 		shape: {
-			radius: 10,
+			radius: 4,
 			borderWidth: 1,
-			shadow: 'subtle',
+			shadow: 'hard',
 			contentWidth: 0,
 			spacing: 1,
 			density: 'comfortable',
@@ -195,9 +196,9 @@ export function normalizeTheme(input: unknown): Theme {
 		},
 		colors: Object.fromEntries(COLOR_KEYS.map(({ key }) => [key, color(c[key])])) as unknown as ThemeColors,
 		shape: {
-			radius: num(s.radius, 0, 28, 10, 1),
+			radius: num(s.radius, 0, 28, d.shape.radius, 1),
 			borderWidth: num(s.borderWidth, 0, 4, 1, 1),
-			shadow: oneOf(s.shadow, ['none', 'subtle', 'raised'] as const, 'subtle'),
+			shadow: oneOf(s.shadow, ['none', 'subtle', 'raised', 'hard'] as const, d.shape.shadow),
 			contentWidth: s.contentWidth === 0 || s.contentWidth === '0' ? 0 : num(s.contentWidth, 40, 120, 0, 1),
 			spacing: num(s.spacing, 0.75, 1.5, 1, 0.05),
 			density: oneOf(s.density, ['compact', 'comfortable'] as const, 'comfortable'),
@@ -223,8 +224,12 @@ export const CUSTOM_CSS_MAX = 20000;
 
 // ---------- palette ----------
 
-const LIGHT = { background: '#f4efe5', panel: '#fcfaf5', text: '#27231e', muted: '#6e6458', border: '#dcd1bf', focus: '#285f73' };
-const DARK = { background: '#16181c', panel: '#1e2126', text: '#eee8dc', muted: '#a59d90', border: '#343941', focus: '#8ab4ff' };
+/** Fills the gaps of a palette with a light page. */
+const LIGHT = { background: '#eef5ea', panel: '#dfecd8', text: '#0b1808', muted: '#45593c', border: '#9dbb90', focus: '#2c6623' };
+/** The Ledger default (app.css), which also fills the gaps of a dark palette. */
+const DARK = { background: '#091106', panel: '#132710', text: '#dbebd3', muted: '#a0c791', border: '#2d5423', focus: '#92d879' };
+/** Status colours for a light page; app.css has the ones for dark. */
+const LIGHT_STATUS = { '--hidden': '#9c2f22', '--warn': '#6c4d06', '--info': '#2b5a56', '--tone-ally': '#455925', '--tone-neutral': '#5a5a50', '--tone-rival': '#9c2f22' };
 
 function luminance(hex: string): number {
 	const [r, g, b] = hexToRgb(hex).map((v) => {
@@ -236,13 +241,13 @@ function luminance(hex: string): number {
 
 /**
  * When a GM sets any surface or text colour, the palette becomes fixed (it no
- * longer follows the reader's light/dark setting) and every unset colour is
- * filled from the matching Ledger default, so a half-finished palette never
+ * longer builds on the Ledger default) and every unset colour is filled to
+ * match, light or dark, so a half-finished palette never
  * puts light text on a light page.
  */
 export function resolvePalette(c: ThemeColors): { fixed: boolean; dark: boolean; colors: ThemeColors } {
 	const fixed = !!(c.background || c.panel || c.text || c.sidebar);
-	if (!fixed) return { fixed, dark: false, colors: c };
+	if (!fixed) return { fixed, dark: true, colors: c };
 	const ref = c.background ?? c.panel ?? (c.text ? (luminance(c.text) > 0.4 ? DARK.background : LIGHT.background) : LIGHT.background);
 	const dark = luminance(ref) < 0.3;
 	const base = dark ? DARK : LIGHT;
@@ -261,6 +266,9 @@ export function resolvePalette(c: ThemeColors): { fixed: boolean; dark: boolean;
 	};
 }
 
+/** Text for a button colour when none is chosen: white, or near-black where white is hard to read. */
+const onButton = (button: string) => (contrast('#ffffff', button) >= 4.5 ? '#ffffff' : '#0b1808');
+
 export interface ContrastCheck {
 	label: string;
 	ratio: number;
@@ -272,15 +280,15 @@ export interface ContrastCheck {
 export function contrastChecks(theme: Theme, accentFallback: string): ContrastCheck[] {
 	const { fixed, colors: c } = resolvePalette(theme.colors);
 	if (!fixed && !Object.values(theme.colors).some(Boolean)) return [];
-	const bg = c.background ?? LIGHT.background;
-	const panel = c.panel ?? LIGHT.panel;
+	const bg = c.background ?? DARK.background;
+	const panel = c.panel ?? DARK.panel;
 	const pairs: [string, string | null, string, number][] = [
 		['Body text on page', c.text, bg, 4.5],
 		['Body text on panels', c.text, panel, 4.5],
 		['Headings on page', c.heading ?? c.text, bg, 3],
 		['Muted text on panels', c.muted, panel, 4.5],
 		['Links on page', c.link ?? c.accent ?? accentFallback, bg, 4.5],
-		['Button text on buttons', c.buttonText ?? '#ffffff', c.button ?? c.accent ?? accentFallback, 4.5],
+		['Button text on buttons', c.buttonText ?? onButton(c.button ?? c.primary ?? c.accent ?? accentFallback), c.button ?? c.primary ?? c.accent ?? accentFallback, 4.5],
 		['Focus ring on page', c.focus, bg, 3]
 	];
 	return pairs
@@ -300,6 +308,8 @@ export function scopeSelector(campaignId: string): string {
 const SHADOWS = {
 	none: 'none',
 	subtle: '0 1px 0 rgb(0 0 0 / 0.04), 0 6px 20px -12px rgb(60 40 10 / 0.35)',
+	/* the default: solid, offset, in the theme's own shade */
+	hard: '4px 4px 0 var(--shade)',
 	raised: '0 2px 4px rgb(0 0 0 / 0.08), 0 14px 32px -14px rgb(30 20 5 / 0.55)'
 };
 
@@ -329,12 +339,21 @@ export function themeVars(theme: Theme): string {
 	set('--radius', `${t.shape.radius}px`);
 	set('--radius-sm', `${Math.round(t.shape.radius * 0.6)}px`);
 	set('--border-w', `${t.shape.borderWidth}px`);
+	set('--wall-w', `${t.shape.borderWidth ? t.shape.borderWidth + 1 : 0}px`);
 	set('--shadow', SHADOWS[t.shape.shadow]);
+	if (t.shape.shadow !== 'hard') {
+		// soft or no shadows: buttons lie flat too
+		set('--btn-shadow', 'none');
+		set('--btn-shadow-hover', 'none');
+		set('--press', '0px');
+	}
 	if (t.shape.contentWidth) set('--content-w', `${t.shape.contentWidth}rem`);
 	set('--space', t.shape.spacing);
 	set('--row-pad', t.shape.density === 'compact' ? '0.3rem' : '0.6rem');
 
 	const { fixed, dark, colors: c } = resolvePalette(t.colors);
+	// text colours chosen without a palette sit on the dark default: lightened only if they can't be read there
+	const text = (color: string) => (fixed ? color : readableOn(color, DARK.panel));
 	if (fixed) {
 		set('color-scheme', dark ? 'dark' : 'light');
 		set('--paper', c.background!);
@@ -346,26 +365,44 @@ export function themeVars(theme: Theme): string {
 		set('--ink-3', c.muted!);
 		set('--rule', c.border!);
 		set('--rule-strong', `color-mix(in srgb, ${c.border} 75%, ${c.text})`);
+		set('--wall', c.border!);
+		set('--shade', `color-mix(in srgb, ${c.border} 60%, ${c.background})`);
+		set('--field', c.background!);
+		set('--well', 'inset 2px 2px 0 var(--surface-2)');
+		// the phosphor glow belongs to the Ledger default
+		set('--glow', '0%');
+		set('--code-bg', '#1b1d22');
+		if (!dark) {
+			set('--accent-d', 'var(--accent-l)');
+			set('--hover-l', 'var(--accent-l)');
+			for (const [k, val] of Object.entries(LIGHT_STATUS)) set(k, val);
+		}
 		set('--focus', c.focus!);
 	} else {
-		if (c.muted) set('--ink-3', c.muted);
+		if (c.muted) set('--ink-3', text(c.muted));
 		if (c.border) {
 			set('--rule', c.border);
+			set('--wall', c.border);
 			set('--rule-strong', `color-mix(in srgb, ${c.border} 80%, currentColor)`);
 		}
 		if (c.focus) set('--focus', c.focus);
 	}
 	if (c.sidebar) set('--sidebar-bg', c.sidebar);
-	if (c.heading) set('--heading', c.heading);
-	if (c.link) set('--link', c.link);
+	if (c.heading) set('--heading', text(c.heading));
+	if (c.link) set('--link', text(c.link));
 	if (c.accent) {
-		// one accent for both light and dark readers
+		// used exactly as chosen with a palette of the GM's own; on the default, accentVars keeps it readable as text
 		set('--accent-l', c.accent);
-		set('--accent-d', c.accent);
+		if (fixed) set('--accent-d', c.accent);
 	}
 	if (c.primary) set('--primary', c.primary);
 	if (c.secondary) set('--secondary', c.secondary);
-	if (c.button ?? c.primary) set('--button-bg', (c.button ?? c.primary)!);
+	const button = c.button ?? c.primary;
+	if (button) {
+		set('--button-bg', button);
+		set('--button-hover', lit(button));
+		if (!c.buttonText) set('--on-button', onButton(button));
+	}
 	if (c.buttonText) set('--on-button', c.buttonText);
 	return v.join(';');
 }
@@ -378,7 +415,7 @@ export function themeRules(scope: string, theme: Theme, assetBase: string | null
 	if (nav === 'pill') out.push(`${scope} .ledger-nav-link{border-radius:999px}${scope} .ledger-nav-link[aria-current="page"]{background:var(--accent-soft);color:var(--accent)}`);
 	if (nav === 'underline')
 		out.push(`${scope} .ledger-nav-link{border-radius:0}${scope} .ledger-nav-link[aria-current="page"]{background:transparent;box-shadow:inset 0 -2px 0 var(--accent);color:var(--ink)}`);
-	if (nav === 'solid') out.push(`${scope} .ledger-nav-link[aria-current="page"]{background:var(--button-bg,var(--accent));color:var(--on-button,#fff)}`);
+	if (nav === 'solid') out.push(`${scope} .ledger-nav-link[aria-current="page"]{background:var(--button-bg,var(--accent-fill));color:var(--on-button,var(--on-accent,#fff))}`);
 	const b = t.shape.buttonStyle;
 	out.push(`${scope} .btn{border-radius:var(--btn-radius)}`);
 	if (b === 'outline') out.push(`${scope} .btn.primary{background:transparent;color:var(--button-bg,var(--accent));border-width:2px}`);
@@ -397,15 +434,20 @@ export function themeRules(scope: string, theme: Theme, assetBase: string | null
 	return out.join('\n');
 }
 
+export { DEFAULT_ACCENT };
+/** What new campaigns used to be given. Nobody picked these, so those campaigns follow the default. */
+const FORMER_DEFAULT_ACCENTS = ['#1f6a85', '#af2e1a'];
+
 /**
  * The campaign's accent colour. Appearance → Theme → Colours → Accent is the
  * one place to set it; when the theme leaves it unset, the accent stored on the
  * campaign record (`campaign.accent`, chosen when the campaign was made or in
  * older versions' Campaign Details) is used, so existing campaigns keep their
- * colour without a data migration.
+ * colour without a data migration. The exceptions are the earlier built-in
+ * accents, which were defaults rather than choices.
  */
 export function effectiveAccent(theme: Pick<Theme, 'colors'> | null | undefined, campaignAccent: string): string {
-	return theme?.colors.accent ?? campaignAccent;
+	return theme?.colors.accent ?? (FORMER_DEFAULT_ACCENTS.includes(campaignAccent.toLowerCase()) ? DEFAULT_ACCENT : campaignAccent);
 }
 
 /**

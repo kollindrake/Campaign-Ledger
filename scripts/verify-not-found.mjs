@@ -47,7 +47,7 @@ const shot = (page, name) => page.screenshot({ path: `${OUT}/${name}.png` });
 
 const PW = 'a long admin passphrase';
 
-// ---- Campaign Owner setup (with mandatory two-factor); its session is reused below ----
+// ---- Master User setup (with mandatory two-factor); its session is reused below ----
 const gmCtx = await browser.newContext({ viewport: { width: 1440, height: 950 } });
 const gm = await gmCtx.newPage();
 gm.on('pageerror', (e) => log(false, `page error: ${e.message}`));
@@ -66,7 +66,7 @@ await gm.fill('#code', new TOTP({ secret: Secret.fromBase32(key), digits: 6, per
 await gm.click('button.primary');
 await gm.waitForSelector('text=Save your recovery codes');
 await Promise.all([gm.waitForURL((u) => u.pathname !== '/account/two-factor'), gm.click("text=I've saved them, continue")]);
-await gm.goto(`${BASE}/`);
+await gm.goto(`${BASE}/login`);
 await gm.waitForLoadState('networkidle');
 const base = new URL(gm.url()).pathname.match(/^\/c\/[^/]+/)?.[0];
 const cookies = await gmCtx.cookies();

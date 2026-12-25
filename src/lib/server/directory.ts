@@ -13,7 +13,7 @@ import { childrenOf, normalizeDirectory } from '#lib/home/directory';
 import type { DirectoryNode } from '#lib/home/view';
 import { KINDS, type IconName } from '#lib/nav';
 import type { Campaign, Directory, DirectoryCategory, Entry, EntryKind, LedgerData, User, WorldDirectory } from '#lib/types';
-import { directoryRestricted, roleIn, visibleEntries } from './access';
+import { canViewDirectory, isPublicViewer, may, visibleEntries } from './access';
 import { directoryPath, directoryTreeOf, sortByName, type DirNode } from './directories';
 import { generation, mutate } from './store';
 
@@ -21,12 +21,11 @@ import { generation, mutate } from './store';
 /** Kinds with their own sidebar groups (Time, Sessions): listed in the World only when filed in a directory. */
 export const OWN_GROUP_KINDS: EntryKind[] = ['session', 'calendar', 'event', 'timeline'];
 
-const isGmIn = (campaign: Campaign, viewer: User) => roleIn(campaign, viewer) === 'gm';
 
-/** May this viewer open this directory? GMs: any live one (archived too, marked). Players: nothing GM only or archived, itself or above. */
+/** May this viewer open this directory? View Directory there, and View GM-only Content when it is archived. */
 export function canSeeFolder(campaign: Campaign, viewer: User, d: Directory): boolean {
 	if (d.worldId !== campaign.worldId) return false;
-	return isGmIn(campaign, viewer) || !directoryRestricted(d.id);
+	return canViewDirectory(viewer, campaign, d.id);
 }
 
 /** A directory by id, address or old address, if this viewer may open it. */
@@ -54,7 +53,7 @@ const toNode = (n: DirNode): DirectoryNode => ({
 	description: n.description,
 	count: n.pages.length,
 	total: n.total,
-	gmOnly: n.gmOnly || n.inherited,
+	gmOnly: n.gmOnly,
 	children: n.children.map(toNode)
 });
 
@@ -67,6 +66,7 @@ const toNode = (n: DirNode): DirectoryNode => ({
 // Callers copy the nodes, never edit them.
 type TreeHit = { gen: number; data: LedgerData; visible: Entry[]; result: ReturnType<typeof directoryTreeOf> };
 const trees = new Map<string, TreeHit[]>();
+let treesGen = -1;
 const TREES_PER_KEY = 4;
 
 const sameList = (a: Entry[], b: Entry[]) => {
@@ -77,14 +77,16 @@ const sameList = (a: Entry[], b: Entry[]) => {
 };
 
 function sharedTree(data: LedgerData, viewer: User, campaign: Campaign, visible: Entry[]) {
-	const gm = isGmIn(campaign, viewer);
-	const key = `${campaign.worldId}\u0000${gm}`;
+	const open = data.directories.filter((d) => canSeeFolder(campaign, viewer, d)).map((d) => d.id);
+	// viewers who can open the same directories share a tree
+	const key = `${campaign.worldId}\u0000${open.join()}`;
 	const gen = generation();
+	if (treesGen !== gen) (trees.clear(), (treesGen = gen));
 	let list = trees.get(key);
 	if (list && list.some((h) => h.gen !== gen || h.data !== data)) list = list.filter((h) => h.gen === gen && h.data === data);
 	const hit = list?.find((h) => sameList(h.visible, visible));
 	if (hit) return hit.result;
-	const result = directoryTreeOf(data, campaign.worldId, visible, { gm });
+	const result = directoryTreeOf(data, campaign.worldId, visible, { open: new Set(open) });
 	trees.set(key, [{ gen, data, visible, result }, ...(list ?? [])].slice(0, TREES_PER_KEY));
 	return result;
 }
@@ -157,7 +159,7 @@ export function sidebarTree(
 		name: n.name,
 		icon: n.icon,
 		color: n.color,
-		gmOnly: n.gmOnly || n.inherited,
+		gmOnly: n.gmOnly,
 		children: n.children.map(folder),
 		entries: opts.skeleton ? [] : n.pages.map(sidebarEntry),
 		count: n.pages.length
@@ -206,7 +208,11 @@ export function folderOptions(data: LedgerData, viewer: User, campaign: Campaign
 	const walk = (parentId: string | null, trail: string[], depth: number) => {
 		if (depth > 40) return;
 		for (const d of all.filter((x) => x.parentId === parentId).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))) {
-			if (!canSeeFolder(campaign, viewer, d)) continue;
+			// one they can't open is left out of the path, but what is inside it may still be theirs
+			if (!canSeeFolder(campaign, viewer, d)) {
+				walk(d.id, trail, depth);
+				continue;
+			}
 			const path = [...trail, d.name];
 			out.push({ id: d.id, path: path.join(' / '), depth, archived: !!d.archivedAt });
 			walk(d.id, path, depth + 1);
@@ -239,7 +245,7 @@ export function directoryOf(campaign: Campaign): WorldDirectory {
 }
 
 function canSeeCategory(campaign: Campaign, viewer: User, c: DirectoryCategory): boolean {
-	return c.visibility === 'members' || roleIn(campaign, viewer) === 'gm';
+	return !isPublicViewer(viewer) && (c.visibility === 'members' || may(viewer, campaign, 'view_hidden'));
 }
 
 /** Categories this viewer can see: a hidden parent hides its whole branch. */

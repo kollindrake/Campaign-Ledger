@@ -2,22 +2,22 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Campaign, Rulebook, User, Visibility } from '#lib/types';
-import { roleIn } from './access';
+import { isMember, may } from './access';
 import { maxUploadBytes } from './env';
 import { imageInfo } from './maps/assets';
 import { mutate, uploadsDir } from './store';
 
-// The rules library: PDF rulebooks the Game Master uploads and players read
+// The rules library: PDF rulebooks staff upload and members read
 // in the app (/c/:campaign/rules). The list lives on the campaign doc
 // (campaign.rulebooks), so it needs no table or data version of its own; the
 // PDFs live in the upload store under uploads/rulebooks/<campaign id>/,
 // named by a hash of their bytes.
 //
 // Who sees what is decided here and nowhere else:
-// - Game Masters and Assistant Game Masters (role "gm" in the campaign)
-//   upload, edit and delete rulebooks and see every one.
-// - Players, and a GM previewing as a player, see a rulebook only when it is
-//   shared with players (visibility "members").
+// - Manage Rules Library uploads, edits and deletes rulebooks and sees every
+//   one; View GM-only Content (server-wide) sees every one.
+// - Everyone else, and staff previewing as a player, see a rulebook only when
+//   it is shared with players (visibility "members"). The public site shows none.
 // - A file is served only when a rulebook this viewer can see uses it, so a
 //   GM-only rulebook's PDF never reaches a player even if they learn its name.
 //
@@ -45,15 +45,14 @@ const text = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s
 
 // ---------- access ----------
 
-/** May this viewer upload, edit and delete rulebooks? Game Masters and Assistant Game Masters. */
+/** May this viewer upload, edit and delete rulebooks? Manage Rules Library. */
 export function canManageRulebooks(viewer: User, campaign: Campaign): boolean {
-	return roleIn(campaign, viewer) === 'gm';
+	return may(viewer, campaign, 'manage_rules');
 }
 
 export function canViewRulebook(viewer: User, campaign: Campaign, r: Rulebook): boolean {
-	const role = roleIn(campaign, viewer);
-	if (!role) return false;
-	return role === 'gm' || r.visibility === 'members';
+	if (!isMember(campaign, viewer)) return false;
+	return r.visibility === 'members' || may(viewer, campaign, 'manage_rules') || may(viewer, campaign, 'view_hidden');
 }
 
 export function rulebooksOf(campaign: Campaign): Rulebook[] {

@@ -101,7 +101,7 @@
 				<p>No rulebooks yet. Upload the PDFs for your game system and choose which ones players can read.</p>
 				<button class="btn primary" onclick={() => (adding = true)}><Icon name="upload" size="md" /> Upload a PDF</button>
 			{:else}
-				<p>Your Game Master hasn’t shared any rulebooks yet.</p>
+				<p>No rulebooks have been shared yet.</p>
 			{/if}
 		</div>
 	{/if}
@@ -196,7 +196,7 @@
 		aspect-ratio: 3 / 4;
 		object-fit: cover;
 		object-position: top;
-		box-shadow: 0 4px 14px rgb(0 0 0 / 0.3);
+		box-shadow: var(--shadow);
 		background: #fff;
 		transition: transform 0.15s ease;
 	}

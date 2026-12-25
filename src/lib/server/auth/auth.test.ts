@@ -11,13 +11,15 @@ import { applyChanges, diff, loadLedger, setDataVersion } from '../db/ledger';
 import { migrateSchema } from '../db/connect';
 import { TABLES } from '../db/tables';
 import { sql } from 'kysely';
-import { roleIn } from '../access';
-import { accountProblems, audit, gameMasterExists, ownerOf, protectedAccount, removeAccount, setupClaim, syncMembership } from './accounts';
+import { canEnter, may } from '../access';
+import { accountProblems, audit, ownerExists, ownerOf, protectedAccount, removeAccount, setupClaim, syncMembership } from './accounts';
 import { accountsUpgrade, gmRolesUpgrade } from './upgrade';
 import { gmSetupEnabled, usesLegacySetupVar, expiryChoices, inviteExpiryHours } from './config';
 import { issueInvitation, lookupInvitation, openInvitation, revokeInvitations } from './invitations';
 import { hashPassword, needsRehash, passwordProblem, verifyPassword } from './password';
-import { actorLabel, can, grantableRoles, outranks, systemRoleOf } from './permissions';
+import { actorLabel, can, canManageSecurity } from './permissions';
+import { accountType, outranks } from './roles';
+import { AGM_ROLE_ID, GM_ROLE_ID } from './roles-upgrade';
 import { RateLimiter } from './rate-limit';
 import { safeNext } from './request';
 import { endSession, resolveSession, revokeSessions, startSession } from './sessions';
@@ -29,11 +31,11 @@ const meta = { ip: '127.0.0.1', userAgent: 'test' };
 /** A blank install after administrator setup, plus one invited player. */
 function installed(): { data: LedgerData; admin: User; player: User } {
 	const d = createBlank({ campaignName: 'Salt & Iron' });
-	const admin: User = { id: 'u-a', name: 'Ada', handle: 'ada', email: 'ada@example.test', systemRole: 'game_master', status: 'active', createdAt: '2026-12-01T00:00:00Z' };
-	const player: User = { id: 'u-p', name: 'Pip', handle: 'pip', email: 'pip@example.test', systemRole: 'player', status: 'pending', createdAt: '2026-12-01T00:00:00Z' };
+	const admin: User = { id: 'u-a', name: 'Ada', handle: 'ada', email: 'ada@example.test', accountType: 'standard_user', roleIds: [GM_ROLE_ID], status: 'active', createdAt: '2026-12-01T00:00:00Z' };
+	const player: User = { id: 'u-p', name: 'Pip', handle: 'pip', email: 'pip@example.test', accountType: 'standard_user', status: 'pending', createdAt: '2026-12-01T00:00:00Z' };
 	d.users.push(admin, player);
 	d.credentials.push({ userId: admin.id, passwordHash: 'x', updatedAt: '2026-12-01T00:00:00Z' });
-	syncMembership(d, admin, { worldOwner: true });
+	syncMembership(d, admin);
 	syncMembership(d, player);
 	return { data: d, admin, player };
 }
@@ -88,7 +90,7 @@ describe('accounts', () => {
 		const d = createBlank();
 		expect(d.users).toEqual([]);
 		expect(d.credentials).toEqual([]);
-		expect(gameMasterExists(d)).toBe(false);
+		expect(ownerExists(d)).toBe(false);
 	});
 	it('validates usernames and emails, case-insensitively unique', () => {
 		expect(accountProblems(data, { username: 'ada', name: 'A', email: 'new@example.test' })).toHaveProperty('username');
@@ -96,24 +98,27 @@ describe('accounts', () => {
 		expect(accountProblems(data, { username: 'x', name: 'A', email: 'nope' })).toMatchObject({ username: expect.any(String), email: expect.any(String) });
 		expect(accountProblems(data, { username: 'ada', name: 'Ada', email: 'ada@example.test' }, 'u-a')).toEqual({});
 	});
-	it('administrators are GMs of the campaign; players are players', () => {
+	it('every account is a member; what it may do comes from its type and roles', () => {
 		const c = data.campaigns[0];
-		expect(roleIn(c, data.users.find((u) => u.id === 'u-a')!)).toBe('gm');
-		expect(roleIn(c, data.users.find((u) => u.id === 'u-p')!)).toBe('player');
-	});
-	it('capabilities follow the system role and need an active account', () => {
 		const [admin, player] = data.users;
-		expect(can(admin, 'users.manage')).toBe(true);
-		expect(can(player, 'users.manage')).toBe(false);
-		expect(can({ ...admin, status: 'disabled' }, 'users.manage')).toBe(false);
-		expect(can(null, 'users.manage')).toBe(false);
+		expect([admin, player].every((u) => canEnter(c, u))).toBe(true);
+		expect(may(admin, c, 'view_hidden')).toBe(true);
+		expect(may(player, c, 'view_hidden')).toBe(false);
+		expect(may(player, c, 'view_directory')).toBe(true);
 	});
-	it('protects the Campaign Owner, the one account that always keeps control', () => {
+	it('permissions need an active account', () => {
+		const [admin, player] = data.users;
+		expect(can(admin, 'manage_accounts')).toBe(true);
+		expect(can(player, 'manage_accounts')).toBe(false);
+		expect(can({ ...admin, status: 'disabled' }, 'manage_accounts')).toBe(false);
+		expect(can(null, 'manage_accounts')).toBe(false);
+	});
+	it('protects the Master User, the one account that always keeps control', () => {
 		const a = data.users.find((u) => u.id === 'u-a')!;
 		expect(protectedAccount(a)).toBeNull();
-		a.systemRole = 'campaign_owner';
+		a.accountType = 'master_user';
 		expect(ownerOf(data)?.id).toBe('u-a');
-		expect(protectedAccount(a)).toMatch(/Campaign Owner/);
+		expect(protectedAccount(a)).toMatch(/Master User/);
 	});
 	it('deleting an account removes its memberships, sign-ins and links, and the ledger stays valid', () => {
 		const p = data.users.find((u) => u.id === 'u-p')!;
@@ -123,13 +128,6 @@ describe('accounts', () => {
 		expect(data.campaigns[0].members.some((m) => m.userId === 'u-p')).toBe(false);
 		expect(data.invitations).toEqual([]);
 		expect(validateLedger(data)).toEqual([]);
-	});
-	it('demoting to player drops an explicit world GM role', () => {
-		const a = data.users.find((u) => u.id === 'u-a')!;
-		a.systemRole = 'player';
-		syncMembership(data, a);
-		expect(data.campaigns[0].members.find((m) => m.userId === 'u-a')?.role).toBe('player');
-		expect(data.worlds[0].members.some((m) => m.userId === 'u-a')).toBe(false);
 	});
 });
 
@@ -141,11 +139,12 @@ describe('data version 10', () => {
 		const up = migrate(v9 as never)!.data;
 		expect(up.version).toBe(CURRENT_VERSION);
 		expect(up.users.every((u) => u.status === 'pending' && u.email === null)).toBe(true);
-		expect(up.users.find((u) => u.id === 'u-ines')?.systemRole).toBe('game_master');
-		expect(up.users.find((u) => u.id === 'u-mira')?.systemRole).toBe('player');
+		// then version 19 turned those into account types and roles
+		expect(up.users.find((u) => u.id === 'u-ines')).toMatchObject({ accountType: 'standard_user', roleIds: [GM_ROLE_ID] });
+		expect(up.users.find((u) => u.id === 'u-mira')).toMatchObject({ accountType: 'standard_user', roleIds: [] });
 		expect(up.credentials).toEqual([]);
 		expect(up.sessions).toEqual([]);
-		expect(gameMasterExists(up)).toBe(false);
+		expect(ownerExists(up)).toBe(false);
 	});
 	it('makes usernames lowercase and unique without touching ids', () => {
 		const out = accountsUpgrade({ version: 9, users: [{ id: 'a', name: 'A', handle: 'Sam' }, { id: 'b', name: 'B', handle: 'sam' }, { id: 'c', name: 'C', handle: '' }], campaigns: [], worlds: [] }) as unknown as LedgerData;
@@ -156,12 +155,9 @@ describe('data version 10', () => {
 		]);
 	});
 	it('setup takes over the carried-over GM profile', () => {
-		const up = accountsUpgrade(createSeed() as never) as unknown as LedgerData;
-		for (const u of up.users) Object.assign(u, { status: 'pending' });
-		up.credentials = [];
-		const claim = setupClaim(up);
-		expect(claim?.systemRole).toBe('game_master');
-		expect(up.campaigns[0].members.find((m) => m.userId === claim!.id)?.role).toBe('gm');
+		const { credentials: _c, invitations: _i, sessions: _s, auditLog: _a, ...rest } = structuredClone(createSeed());
+		const up = migrate({ ...rest, version: 9, users: rest.users.map((u: User) => ({ id: u.id, name: u.name, handle: u.handle })) } as never)!.data;
+		expect(setupClaim(up)?.id).toBe('u-ines');
 	});
 });
 
@@ -263,7 +259,7 @@ describe('PostgreSQL', () => {
 			const back = (await loadLedger(db))!;
 			expect(compareLedgers(d, back.data)).toEqual([]);
 			const users = await db.selectFrom('users' as never).selectAll().execute();
-			expect(users.find((u: Record<string, unknown>) => u.id === 'u-a')).toMatchObject({ status: 'active', system_role: 'game_master', email: 'ada@example.test' });
+			expect(users.find((u: Record<string, unknown>) => u.id === 'u-a')).toMatchObject({ status: 'active', account_type: 'standard_user', email: 'ada@example.test' });
 			// password hashes are not part of the user's own document
 			expect(JSON.stringify(users)).not.toContain('passwordHash');
 			// deleting an account deletes its rows in one change set
@@ -283,7 +279,8 @@ describe('Game Master roles (data version 11)', () => {
 		const { data: d, admin, player } = installed();
 		const raw = structuredClone(d) as unknown as Record<string, unknown> & { version: number; users: Record<string, unknown>[] };
 		raw.version = 10;
-		raw.users.find((u) => u.id === admin.id)!.systemRole = 'admin';
+		for (const u of raw.users) Object.assign(u, { systemRole: u.id === admin.id ? 'admin' : 'player', accountType: undefined, roleIds: undefined });
+		(raw.campaigns as { members: { userId: string; role: string }[] }[])[0].members.find((m) => m.userId === admin.id)!.role = 'gm';
 		raw.auditLog = [
 			{ id: 'a-1', at: '2026-12-01T00:00:00Z', actorId: admin.id, action: 'admin.setup', targetId: admin.id, detail: 'first administrator', ip: null },
 			{ id: 'a-2', at: '2026-12-01T00:01:00Z', actorId: admin.id, action: 'account.created', targetId: 'u-gone', detail: '', ip: null }
@@ -291,91 +288,84 @@ describe('Game Master roles (data version 11)', () => {
 		raw.invitations = [{ id: 'inv-1', userId: player.id, purpose: 'activate', tokenHash: hashToken('t'), createdAt: '2026-12-01T00:00:00Z', createdBy: admin.id, expiresAt: '2099-01-01T00:00:00Z', usedAt: null, revokedAt: null }];
 		return raw;
 	}
-	it('turns the Administrator who ran setup into the Campaign Owner and keeps passwords, invitations and history', () => {
+	it('turns the Administrator who ran setup into the Master User and keeps passwords, invitations and history', () => {
 		const before = v10();
 		const up = migrate(before as never)!.data;
 		expect(up.version).toBe(CURRENT_VERSION);
-		// v11 made it a Game Master; v15 made the one who ran setup the Campaign Owner
-		expect(up.users.find((u) => u.id === 'u-a')?.systemRole).toBe('campaign_owner');
-		expect(up.users.find((u) => u.id === 'u-p')?.systemRole).toBe('player');
+		// v11 made it a Game Master; v15 made the one who ran setup the Campaign Owner, v19 calls that the Master User
+		expect(up.users.find((u) => u.id === 'u-a')).toMatchObject({ accountType: 'master_user', roleIds: [] });
+		expect(up.users.find((u) => u.id === 'u-p')).toMatchObject({ accountType: 'standard_user', roleIds: [] });
 		expect(up.credentials).toEqual(before.credentials);
 		expect(up.invitations).toEqual(before.invitations);
-		expect(up.auditLog).toHaveLength(2);
+		expect(up.auditLog.slice(2).map((a) => a.action)).toEqual(['account.type-migrated', 'account.type-migrated']);
 		expect(up.auditLog[0]).toMatchObject({ action: 'owner.setup', detail: 'first Game Master', actorName: 'Ada', actorRole: 'game_master', targetName: 'Ada' });
 		// history about a deleted account is kept
 		expect(up.auditLog[1]).toMatchObject({ targetId: 'u-gone', targetName: 'Deleted account' });
 		expect(validateLedger(up)).toEqual([]);
-		expect(gameMasterExists(up)).toBe(true);
+		expect(ownerExists(up)).toBe(true);
 	});
-	it('reads a leftover version 10 role as Game Master', () => {
-		expect(systemRoleOf({ id: 'x', name: 'X', handle: 'x', systemRole: 'admin' as never })).toBe('game_master');
+	it('names the old roles on the way through', () => {
 		expect(gmRolesUpgrade({ version: 10, users: [], auditLog: [] }).version).toBe(11);
 	});
-	it('Assistant Game Masters manage content but not configuration or accounts', () => {
-		const agm: User = { id: 'u-g', name: 'Gil', handle: 'gil', systemRole: 'assistant_game_master', status: 'active' };
-		expect(can(agm, 'content.manage')).toBe(true);
-		expect(can(agm, 'system.configure')).toBe(false);
-		expect(can(agm, 'users.manage')).toBe(false);
-		expect(can(agm, 'audit.read')).toBe(false);
-		data.users.push(agm);
-		syncMembership(data, agm);
-		// GM-only material and content editing come from the campaign role
-		expect(roleIn(data.campaigns[0], agm)).toBe('gm');
-		// and never world ownership
-		data.worlds[0].members.push({ userId: agm.id, role: 'owner' });
-		syncMembership(data, agm);
-		expect(data.worlds[0].members.find((m) => m.userId === agm.id)?.role).toBe('gm');
+	it('the starting Assistant Game Master role manages content but not configuration or accounts', () => {
+		const agm: User = { id: 'u-g', name: 'Gil', handle: 'gil', accountType: 'standard_user', roleIds: [AGM_ROLE_ID], status: 'active' };
+		expect(can(agm, 'edit_entries')).toBe(true);
+		for (const p of ['manage_campaign', 'manage_accounts', 'manage_roles', 'view_audit_log', 'administrator'] as const) expect(can(agm, p), p).toBe(false);
+		expect(accountType(data, agm)).toBe('standard_user');
 	});
-	it('accounts manage and grant only the roles below their own', () => {
-		const owner: User = { id: 'u-o', name: 'O', handle: 'o', systemRole: 'campaign_owner', status: 'active' };
-		const gm: User = { id: 'u-gm', name: 'G', handle: 'g', systemRole: 'game_master', status: 'active' };
-		const gm2: User = { id: 'u-gm2', name: 'H', handle: 'h', systemRole: 'game_master', status: 'active' };
-		const agm: User = { id: 'u-g', name: 'Gil', handle: 'gil', systemRole: 'assistant_game_master', status: 'active' };
-		expect(outranks(owner, gm)).toBe(true);
-		expect(outranks(gm, owner)).toBe(false);
-		expect(outranks(gm, gm2)).toBe(false);
-		expect(outranks(gm, agm)).toBe(true);
-		expect(outranks(gm, gm)).toBe(false);
-		expect(outranks(agm, agm)).toBe(false);
-		expect(grantableRoles(owner)).toEqual(['game_master', 'assistant_game_master', 'player']);
-		expect(grantableRoles(gm)).toEqual(['assistant_game_master', 'player']);
-		expect(grantableRoles(agm)).toEqual(['player']);
-		expect(can(owner, 'security.manage')).toBe(true);
-		expect(can(gm, 'security.manage')).toBe(false);
+	it('accounts manage only those ranked below them, and security settings are the Master User’s', () => {
+		const make = (id: string, over: Partial<User>): User => ({ id, name: id, handle: id, accountType: 'standard_user', status: 'active', ...over });
+		const master = make('m', { accountType: 'master_user' });
+		const gm = make('g', { roleIds: [GM_ROLE_ID] });
+		const gm2 = make('g2', { roleIds: [GM_ROLE_ID] });
+		const agm = make('a', { roleIds: [AGM_ROLE_ID] });
+		expect(outranks(data, master, gm)).toBe(true);
+		expect(outranks(data, gm, master)).toBe(false);
+		expect(outranks(data, gm, gm2)).toBe(false);
+		expect(outranks(data, gm, agm)).toBe(true);
+		expect(outranks(data, gm, gm)).toBe(false);
+		expect(canManageSecurity(master)).toBe(true);
+		expect(canManageSecurity(gm)).toBe(false);
+		expect(canManageSecurity(make('o', { accountType: 'operator_user' }))).toBe(false);
 	});
 });
 
 describe('audit attribution', () => {
-	it('records "Display Name (Role)" as it was, even after a role change or deletion', () => {
+	it('records "Display Name (Account Type)" as it was, even after a type change or deletion', () => {
 		const gm = data.users.find((u) => u.id === 'u-a')!;
 		const pip = data.users.find((u) => u.id === 'u-p')!;
 		audit(data, { actor: gm, action: 'account.created', target: pip });
 		audit(data, { actor: pip, action: 'account.activated', target: pip });
-		pip.systemRole = 'assistant_game_master';
+		pip.accountType = 'operator_user';
 		pip.name = 'Pip Renamed';
 		removeAccount(data, 'u-p');
 		const [created, redeemed] = data.auditLog;
-		expect(actorLabel(created.actorName, created.actorRole)).toBe('Ada (Game Master)');
+		expect(actorLabel(created.actorName, created.actorRole)).toBe('Ada (Standard User)');
 		expect(created.targetName).toBe('Pip');
-		expect(actorLabel(redeemed.actorName, redeemed.actorRole)).toBe('Pip (Player)');
+		expect(actorLabel(redeemed.actorName, redeemed.actorRole)).toBe('Pip (Standard User)');
 		expect(data.auditLog).toHaveLength(2);
+		// entries from before the rename keep the label they were written with
+		expect(actorLabel('Ada', 'game_master')).toBe('Ada (Game Master)');
+		expect(actorLabel('Ada', 'campaign_owner')).toBe('Ada (Campaign Owner)');
 	});
 	it('falls back to the username, and system actions have no actor', () => {
-		const nameless: User = { id: 'u-n', name: '', handle: 'nameless', systemRole: 'player', status: 'active' };
+		const nameless: User = { id: 'u-n', name: '', handle: 'nameless', accountType: 'standard_user', status: 'active' };
 		audit(data, { actor: nameless, action: 'account.activated', target: nameless });
 		audit(data, { actor: null, action: 'maintenance' });
-		expect(data.auditLog[0]).toMatchObject({ actorName: 'nameless', actorRole: 'player' });
+		expect(data.auditLog[0]).toMatchObject({ actorName: 'nameless', actorRole: 'standard_user' });
 		expect(data.auditLog[1]).toMatchObject({ actorId: null, actorName: null, actorRole: null });
 	});
 });
 
 describe('PostgreSQL upgrade to Game Master roles', () => {
-	it('schemas 0005-0008 and the data upgrades turn a stored Administrator into the Campaign Owner', async () => {
+	it('schemas 0005 to 0010 and the data upgrades turn a stored Administrator into the Master User', async () => {
 		const { db, close } = await testDb({ upTo: '0004_accounts' });
 		try {
 			const { data: d } = installed();
 			const v10 = structuredClone(d) as LedgerData;
-			(v10.users[0] as unknown as Record<string, unknown>).systemRole = 'admin';
+			for (const u of v10.users) Object.assign(u, { systemRole: u.id === 'u-a' ? 'admin' : 'player', accountType: undefined, roleIds: undefined });
+			v10.campaigns[0].members.find((m) => m.userId === 'u-a')!.role = 'gm';
+			delete (v10 as Partial<LedgerData>).roles;
 			v10.auditLog = [{ id: 'a-1', at: '2026-12-01T00:00:00Z', actorId: 'u-a', action: 'admin.setup', targetId: 'u-a', detail: 'first administrator', ip: null }];
 			v10.version = 10;
 			// write it the way schema 0004 stored it (no actor_role column yet)
@@ -387,21 +377,26 @@ describe('PostgreSQL upgrade to Game Master roles', () => {
 				for (const spec of TABLES) {
 					const columns = have.get(spec.table);
 					if (!columns) continue; // added by a later schema migration
-					const rows = spec.rows(v10).map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => columns.has(k)).map(([k, v]) => [k, k === 'doc' ? JSON.stringify(v) : k === 'system_role' && v === 'game_master' ? 'admin' : v])));
+					const rows = spec.rows(v10).map((r) => {
+						const old = Object.fromEntries(Object.entries(r).filter(([k]) => columns.has(k)).map(([k, v]) => [k, k === 'doc' ? JSON.stringify(v) : v]));
+						if (spec.table === 'users') old.system_role = r.id === 'u-a' ? 'admin' : 'player';
+						if (spec.table === 'directories') old.visibility = 'members';
+						return old;
+					});
 					if (rows.length) await trx.insertInto(spec.table as never).values(rows as never).execute();
 				}
 				await setDataVersion(trx, 10);
 			});
-			expect(await migrateSchema(db)).toEqual(['0005_gm_roles', '0006_maps', '0007_account_security', '0008_campaign_owner', '0009_data_import']);
+			expect(await migrateSchema(db)).toEqual(['0005_gm_roles', '0006_maps', '0007_account_security', '0008_campaign_owner', '0009_data_import', '0010_accounts_and_roles']);
 			expect(await upgradeStoredData(db)).toBe(10);
 			const back = (await loadLedger(db))!.data;
-			// Game Master at version 11, then the Campaign Owner at version 15 (it ran setup)
-			expect(back.users.find((u) => u.id === 'u-a')).toMatchObject({ systemRole: 'campaign_owner', status: 'active' });
+			// Game Master at version 11, then the Campaign Owner at version 15 (it ran setup), and the Master User at 19
+			expect(back.users.find((u) => u.id === 'u-a')).toMatchObject({ accountType: 'master_user', status: 'active' });
 			expect(back.credentials).toEqual(v10.credentials);
 			expect(back.auditLog[0]).toMatchObject({ action: 'owner.setup', actorRole: 'game_master', actorName: 'Ada' });
-			const row = await sql<{ system_role: string }>`select system_role from users where id = 'u-a'`.execute(db);
-			expect(row.rows[0].system_role).toBe('campaign_owner');
-			const a = await sql<{ actor_role: string }>`select actor_role from audit_log`.execute(db);
+			const row = await sql<{ account_type: string }>`select account_type from users where id = 'u-a'`.execute(db);
+			expect(row.rows[0].account_type).toBe('master_user');
+			const a = await sql<{ actor_role: string }>`select actor_role from audit_log where id = 'a-1'`.execute(db);
 			expect(a.rows[0].actor_role).toBe('game_master');
 		} finally {
 			await close();

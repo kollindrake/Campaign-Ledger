@@ -220,7 +220,7 @@
 		border-radius: var(--radius-sm);
 		background: var(--surface);
 		color: var(--ink);
-		box-shadow: 0 10px 28px rgb(0 0 0 / 0.22);
+		box-shadow: var(--shadow);
 	}
 	.search {
 		display: flex;

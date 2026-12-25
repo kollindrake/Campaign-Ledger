@@ -12,6 +12,8 @@ export interface RenderOptions {
 	asset: (file: string) => string;
 	/** GM secrets are only included when true */
 	gm: boolean;
+	/** drop the text of references this reader can't open (it usually names the entry) */
+	hideLabels?: boolean;
 	/** the summary shown on an embedded page's card */
 	summary?: (id: string) => string;
 }
@@ -51,7 +53,7 @@ export function renderRich(d: DocNode, opt: RenderOptions): RichBlock[] {
 			}
 			const target = n.attrs.entryId ? opt.resolve(n.attrs.entryId) : null;
 			if (target) return { t: 'link', ref: target, label: n.attrs.label ?? target.name };
-			return { t: 'hidden', label: n.attrs.label };
+			return opt.hideLabels ? { t: 'hidden', label: null } : { t: 'hidden', label: n.attrs.label };
 		});
 	const blocks = (list: BlockNode[]): RichBlock[] =>
 		list.flatMap((b): RichBlock[] => {

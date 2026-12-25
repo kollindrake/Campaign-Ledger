@@ -1,4 +1,6 @@
+import { startingRoles } from './auth/roles-upgrade';
 import { COVER_PRESETS } from '#lib/covers';
+import { DEFAULT_ACCENT } from '#lib/theme';
 import { slugify } from '#lib/slug';
 import type { Campaign, LedgerData } from '#lib/types';
 import { CURRENT_VERSION } from './migrations';
@@ -11,9 +13,8 @@ import { demoSetting } from './env';
 // own database and storage.
 //
 // - A new installation starts blank: one campaign with nothing in it and no
-//   accounts at all (no default credentials). The Campaign Owner is
-//   created on /setup while GM_SETUP_ENABLED=true, and becomes the
-//   campaign's GM. No directories, entries, templates, relationship types or
+//   accounts at all (no default credentials). The Master User is
+//   created on /setup while INITIAL_SETUP_ENABLED=true. No directories, entries, templates, relationship types or
 //   genre content are created.
 // - Demo content exists only when demonstration mode is switched on
 //   (DEMO_MODE=true, formerly LEDGER_DEMO, or the slug of one demo campaign). The demo is a single
@@ -62,12 +63,13 @@ export function createBlank(opts: BlankOptions = {}): LedgerData {
 		navGroups: ['world', 'time', 'sessions', 'config'],
 		coverPreset: preset,
 		cover: COVER_PRESETS[preset].art,
-		accent: '#1f6a85',
+		accent: DEFAULT_ACCENT,
 		members: []
 	};
 	return {
 		version: CURRENT_VERSION,
 		users: [],
+		roles: startingRoles(now),
 		worlds: [{ id: campaign.worldId, slug, name, summary: '', members: [], createdAt: now, updatedAt: now, archivedAt: null }],
 		directories: [],
 		slugRedirects: [],
