@@ -10,11 +10,11 @@ export const load = ({ params, locals }) => {
 	// Every entry this viewer may see, so the web can show unconnected ones on request.
 	const entries = visibleEntries(data, viewer, campaign)
 		.filter((e) => e.kind !== 'calendar' && e.kind !== 'event' && e.kind !== 'session')
-		.map((e) => ({ id: e.id, name: e.name, kind: e.kind, image: e.image, gmOnly: e.visibility === 'gm', summary: e.summary }));
+		.map((e) => ({ id: e.id, slug: e.slug, name: e.name, kind: e.kind, image: e.image, picture: e.picture ?? undefined, gmOnly: e.visibility === 'gm', summary: e.summary }));
 	// sessions and events can still be ends of a relation; keep those too
 	const extra = visibleEntries(data, viewer, campaign)
 		.filter((e) => !entries.some((x) => x.id === e.id) && relations.some((r) => r.from.id === e.id || r.to.id === e.id))
-		.map((e) => ({ id: e.id, name: e.name, kind: e.kind, image: e.image, gmOnly: e.visibility === 'gm', summary: e.summary }));
+		.map((e) => ({ id: e.id, slug: e.slug, name: e.name, kind: e.kind, image: e.image, picture: e.picture ?? undefined, gmOnly: e.visibility === 'gm', summary: e.summary }));
 	return {
 		relations,
 		entries: [...entries, ...extra],

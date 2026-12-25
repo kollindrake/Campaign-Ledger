@@ -1,7 +1,7 @@
 <script lang="ts">
 	import EntrySelect, { type PickEntry } from '#lib/components/builder/EntrySelect.svelte';
 	import Icon from '#lib/components/Icon.svelte';
-	import { iconSvg, MARKER_ICON_NAMES } from '#lib/map/icons';
+	import { iconSvg, MARKER_ICON_GROUPS } from '#lib/map/icons';
 	import type { MarkerCategoryView } from '#lib/map/types';
 	import { uploadMarkerImage } from '#lib/map/upload';
 	import type { MapMarkerProperty } from '#lib/types';
@@ -119,14 +119,21 @@
 
 	<fieldset>
 		<legend>Icon</legend>
-		<div class="icons" role="radiogroup" aria-label="Marker icon">
-			<button type="button" class="icon-choice default" role="radio" aria-checked={d.icon === null} class:on={d.icon === null} onclick={() => (d.icon = null)} title="Category icon">
-				<span>{@html iconSvg(cat?.icon ?? 'pin', 18)}</span><span class="tiny">Category</span>
-			</button>
-			{#each MARKER_ICON_NAMES as name (name)}
-				<button type="button" class="icon-choice" role="radio" aria-checked={d.icon === name} class:on={d.icon === name} onclick={() => (d.icon = name)} aria-label={name} title={name}>
-					{@html iconSvg(name, 18)}
+		<div class="icon-groups" role="radiogroup" aria-label="Marker icon">
+			<div class="icons">
+				<button type="button" class="icon-choice default" role="radio" aria-checked={d.icon === null} class:on={d.icon === null} onclick={() => (d.icon = null)} title="Use the category's icon">
+					<span>{@html iconSvg(cat?.icon ?? 'pin', 18)}</span><span class="tiny">Category</span>
 				</button>
+			</div>
+			{#each MARKER_ICON_GROUPS as g (g.label)}
+				<p class="group-label">{g.label}</p>
+				<div class="icons">
+					{#each g.icons as i (i.name)}
+						<button type="button" class="icon-choice" role="radio" aria-checked={d.icon === i.name} class:on={d.icon === i.name} onclick={() => (d.icon = i.name)} aria-label={i.label} title={i.label}>
+							{@html iconSvg(i.name, 18)}
+						</button>
+					{/each}
+				</div>
 			{/each}
 		</div>
 		<label class="check">
@@ -201,6 +208,28 @@
 		border-radius: 50%;
 		color: #fff;
 		flex: none;
+	}
+	.icon-groups {
+		display: grid;
+		gap: 0.25rem;
+		max-height: 20rem;
+		overflow-y: auto;
+		padding-right: 0.15rem;
+	}
+	/* phones: the panel is a bottom sheet that scrolls already, so no scroll inside it */
+	@media (max-width: 640px) {
+		.icon-groups {
+			max-height: none;
+			overflow: visible;
+		}
+	}
+	.group-label {
+		margin: 0.4rem 0 0;
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		color: var(--ink-3);
 	}
 	.icons {
 		display: grid;

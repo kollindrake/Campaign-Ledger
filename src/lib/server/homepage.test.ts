@@ -282,7 +282,7 @@ describe('timeline block from a timeline entry', () => {
 		expect(gm.items.map((i) => i.name)).toContain('The Drowned Vault found');
 		expect(player.items.map((i) => i.name)).not.toContain('The Drowned Vault found');
 		expect(player.items[0].era).toBeTruthy();
-		expect(player.href).toBe('/c/ninefold-tide/e/nt-tl-chronicle');
+		expect(player.href).toBe(`/c/ninefold-tide/e/${data.entries.find((e) => e.id === 'nt-tl-chronicle')!.slug}`);
 		expect(JSON.stringify(player)).not.toContain('nt-vault');
 	});
 	it('shows nothing for a timeline from another campaign', () => {

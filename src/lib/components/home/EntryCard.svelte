@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { entryKey } from '#lib/entry-url';
 	import { page } from '$app/state';
 	import Art from '#lib/components/Art.svelte';
 	import RichText from '#lib/components/RichText.svelte';
@@ -17,7 +18,7 @@
 		eager = false
 	}: { card: CardData; variant?: CardVariant; excerpt?: RichBlock[]; headingLevel?: 2 | 3 | 4; eager?: boolean } = $props();
 
-	const href = $derived(`/c/${page.params.campaign}/e/${card.ref.id}`);
+	const href = $derived(`/c/${page.params.campaign}/e/${entryKey(card.ref)}`);
 	const kind = $derived(KINDS[card.ref.kind]);
 	const crop = $derived(variant === 'compact' || (card.ref.kind === 'character' && variant !== 'overlay' && variant !== 'featured') ? 'face' : 'full');
 	const hasImage = $derived(variant !== 'text');
@@ -26,7 +27,7 @@
 <article class="ledger-entry-card card v-{variant}" data-variant={variant} data-kind={card.ref.kind}>
 	{#if hasImage}
 		<div class="media" aria-hidden="true">
-			<Art art={card.ref.image} crop={variant === 'portrait' ? 'full' : crop} class="art" fallback={card.ref.name} />
+			<Art art={card.ref.image} picture={card.ref.picture} width={variant === 'compact' ? 64 : variant === 'featured' || variant === 'overlay' ? 720 : 360} crop={variant === 'portrait' ? 'full' : crop} class="art" fallback={card.ref.name} />
 			{#if variant === 'overlay' || variant === 'featured'}<span class="shade"></span>{/if}
 		</div>
 	{/if}

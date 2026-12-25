@@ -5,9 +5,10 @@
 		['**bold**   *italic*   ++underline++   ~~strike~~', 'Text styles; they can be combined: **bold *and italic***'],
 		['==highlight==   x^2^   H~2~O   `code`', 'Highlight, superscript, subscript, inline code'],
 		['[text](https://example.com)', 'Link to a web page'],
-		['@ or [[ then a name', 'Link an entry: pick it from the list ([[entry-id|Label]])'],
-		['[[Page title]]   [[Page title|other words]]', 'Link by title; saved as a link to that page, so renaming it never breaks the link'],
-		['![[Page title]]   on its own line', 'Embed another page as a card with its summary'],
+		['(( then a name', 'Link an entry: pick it from the list (↑ ↓, Enter, Esc closes)'],
+		['((The Red Olive Grove))   ((The Red Olive Grove|the grove))', 'Link by name, with your own words after |; saved as a link to that entry, so renaming it never breaks the link'],
+		['((red_olive_grove|The Red Olive Grove))', 'Link by unique identifier, when two entries share a name'],
+		['!((The Red Olive Grove))   on its own line', 'Embed another entry as a card with its summary'],
 		['[TOC]   on its own line', 'Table of contents from the headings'],
 		['- item   1. item   - [ ] task   - [x] done', 'Lists; indent two spaces to nest one inside another'],
 		['> Quotation   then   > — Who said it', 'Quotation with attribution'],
@@ -21,7 +22,7 @@
 		['Text[^1]   and anywhere:   [^1]: The note', 'Footnote, listed at the end of the text'],
 		['{center} Paragraph   ## {right} Heading', 'Alignment: {left} {center} {right} {justify}'],
 		['---', 'Divider'],
-		['Image button', 'Upload a picture: ![Alt](file "Caption"){wide | left | right}'],
+		['Image button, or paste or drop an image', 'Upload a picture: ![Alt](file "Caption"){wide | left | right}'],
 		['End a line with \\', 'Line break without a new paragraph'],
 		['\\*', 'A literal character that would otherwise format text']
 	];

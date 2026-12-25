@@ -2,6 +2,7 @@ import { error, redirect } from '@sveltejs/kit';
 import { campaignContext } from '#lib/server/context';
 import { findVisibleBlock, homeContext, homepageDraft, publishedHomepage, randomPool } from '#lib/server/homepage';
 import { roleIn } from '#lib/server/access';
+import { entryKey } from '#lib/entry-url';
 
 // Opens a random entry the viewer can see. With ?block=<id>, the Random entry
 // block's restrictions (kinds, tags) apply. ?not=<id> avoids repeating the
@@ -21,5 +22,5 @@ export const GET = ({ params, locals, url }) => {
 	if (pool.length > 1 && not) pool = pool.filter((e) => e.id !== not);
 	if (!pool.length) error(404, 'There is no entry to show yet.');
 	const pick = pool[Math.floor(Math.random() * pool.length)];
-	redirect(303, `/c/${campaign.slug}/e/${pick.id}`);
+	redirect(303, `/c/${campaign.slug}/e/${entryKey(pick)}`);
 };

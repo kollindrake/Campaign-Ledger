@@ -4,6 +4,43 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Added: more Lucide icons for map pins
+No data version or schema migration.
+- **Map markers and marker categories can use 83 icons** (was 26), including **Building complex** and **Bridge**, plus church, shop, warehouse, lighthouse, grave, wall, signpost, route, trail, ship, sailboat, forest, palm, farmland, spring, fishery, tavern, inn, market, mine, smithy, battle, haunting, magic and more. The pickers group them under Settlements & buildings, Roads & travel, Nature, Inns & trade and Danger & mystery, with a name on hover.
+- Existing markers and categories keep their icons. The new icons ship only with map pages (`src/lib/map/icons.ts`), not every page.
+
+### Added: featured entry images (Entry image section, infobox layouts)
+No data version or schema migration (`Entry.figure` is optional; entries without it use the defaults).
+- **Entry image section** on every entry's edit page (all kinds): upload an image or pick one already uploaded to the campaign, preview it before saving, replace or remove it, and add alt text, a caption, the artist and a source link.
+- **Placement:** Left or Right (the picture beside the summary, the entry's details and its pinned properties, like a wiki infobox), Center, Full width, or Hidden (kept for cards, search and links but not shown on the page). Characters and other kinds default to Left, places to Full width. Phones stack the picture above the details.
+- **Display settings:** size, shape (original, square, portrait, landscape), contain or cover, which part stays in view, border and shadow, corners (theme, square, extra round), caption and artist visibility. Everything uses the campaign theme's colours, fonts, borders and radius. Clicking the picture opens a larger view.
+- **Sized copies:** `/c/:slug/theme-assets/:file?w=<width>` serves a WebP copy (made once, kept in `uploads/<campaign>/thumbs/`, so backups include it); thumbnails in links, lists, cards, search and the relations web load small copies with a 2x copy for sharp screens. Originals and transparency are kept. Entry pictures are uploaded as is (up to 15 MB) and checked on the server to really decode.
+- `scripts/verify-entry-figures.mjs`: 34 end-to-end checks with desktop, tablet and phone screenshots.
+
+### Added: pictures and images on character, place and every other entry
+No data version or schema migration (`Entry.picture` is optional).
+- **Entry pictures:** GMs upload a picture for any entry from its page (Add picture, Change picture, Remove picture). It replaces the generated portrait or scene in the header (wide banner for places) and shows in link thumbnails, cards, search and the relations web.
+- **Images in the text:** besides the Image button, GMs can paste or drop image files (several at once) into the Markdown editor; the New entry form can upload images too.
+- **Private images:** players only load images of entries they can read; images in GM-only entries or inside GM secrets are a 404 for them. Settings images (theme, banner, homepage, login, 404) are unchanged.
+
+### Changed: entry links by name, and readable entry addresses
+
+Data version 18 (in-memory upgrade, no PostgreSQL schema migration: identifiers live in the existing `slug` column, old addresses in `slug_redirects`).
+
+- **Link entries by name**: write `((The Red Olive Grove))`, `((The Red Olive Grove|other words))` or `!((The Red Olive Grove))` (embed). Stored text keeps the entry's id, so renaming an entry never breaks a link and every link shows the current name. Readers see the name as a link; the parentheses appear only in the editor. The older `[[…]]` form is still read everywhere and shows as `((…))` in the editor once saved.
+- **Typing `((` opens an entry menu** (name, icon, directory path, and the identifier where two entries share a name). ↑ ↓, Enter, Esc. Only entries the author may see are offered.
+- **Every entry has a unique identifier** shown in the entry editor: suggested from the name (lowercase, underscores, no leading "The"/"A"/"An"), editable, unique within the world. A duplicate is reported as you type, blocks the form, and is refused by the server: "An entry with the unique identifier 'red_olive_grove' already exists. Please choose a different identifier."
+- **Entry addresses use the identifier**: `/c/my-campaign/e/red_olive_grove`. Old `/e/<id>` addresses and old identifiers redirect (308) to the current one, after the visibility check, so an address never reveals a hidden entry.
+- **Shared names**: a `((Name))` that matches several entries stays unlinked and the editor lists it with each candidate's directory path and identifier; picking one rewrites it as `((identifier|Name))`.
+- **Upgrade (v17 → v18)**: identifiers made from names are made again by the new rules (`the-lamplit-quay` → `lamplit_quay`); hand-chosen ones keep their words with underscores. Every old address is kept as a redirect. Links, relations, backlinks, directories, GM notes, revisions and permissions point at ids and are unchanged.
+- **Data Import** reads a Unique Identifier column and `((Name))` links, and step 5 reports duplicate identifiers and missing or ambiguous links.
+
+### Added: Rules library (PDF rulebooks)
+No data version or schema migration (rulebooks are stored on the campaign; files in the upload folder under `rulebooks/`).
+- **Rules** in the sidebar opens a library of the PDF rulebooks for the campaign's game system, grouped by shelf, with a cover drawn from each PDF's first page.
+- **Reader** built on Mozilla PDF.js (`pdfjs-dist`): table of contents and page thumbnails, page box and `?page=` links, zoom presets, buttons, keyboard, Ctrl/⌘ + wheel and pinch, full-text search with highlights, match case and whole words, working links, download and full screen. It remembers the last page per rulebook and works on phones.
+- **Game Masters and Assistant Game Masters** upload (up to 250 MB, sent in small pieces so `BODY_SIZE_LIMIT` needn't change), edit, set **Players and Game Masters** or **Game Masters only**, and delete. Players see only shared rulebooks; everything else is a 404, files included. See docs/rules-library.md.
+
 ### Removed: Campaign Ledger signature at the foot of every page
 No data version or schema migration.
 - **The book and "Campaign Ledger" wordmark footer is gone** from every page (sign-in, setup, invitations, campaign pages, 404 and error pages). Pages get back their usual bottom padding. Its artwork, component, docs/branding.md and `scripts/verify-site-branding.mjs` are removed. The small "Campaign Ledger" label above the campaign name on the sign-in card is removed too. The app's name in page titles, campaign logos and site icons are unchanged.

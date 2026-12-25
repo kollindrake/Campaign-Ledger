@@ -39,6 +39,8 @@ import type {
 // Inline:
 //   **bold**  *italic* or _italic_  ++underline++  ~~strike~~  ==highlight==
 //   ^superscript^  ~subscript~  `code`  [text](https://…)  [[entry-id|label]]
+//   (authors write ((Entry name)) or ((unique_identifier|label)): see #lib/wikilinks,
+//   which turns those into [[entry-id|label]] before parsing)
 //   [^1] footnote marker; a line ending in \ breaks the line; \* is a literal *.
 
 export const CALLOUT_TONES: CalloutTone[] = ['note', 'lore', 'warning', 'danger', 'success'];

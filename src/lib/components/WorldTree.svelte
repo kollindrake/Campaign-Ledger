@@ -1,4 +1,5 @@
 <script module lang="ts">
+	import { entryKey } from '#lib/entry-url';
 	import type { SidebarEntry as Row } from '#lib/server/directory';
 
 	// The sidebar is mounted twice (the side panel and the narrow-screen
@@ -107,7 +108,7 @@
 	const looseShown = $derived.by(() => {
 		if (allLoose || tree.loose.length <= LOOSE_SHOWN) return tree.loose;
 		const first = tree.loose.slice(0, LOOSE_SHOWN);
-		const current = currentEntry && !first.some((e) => e.id === currentEntry) ? tree.loose.find((e) => e.id === currentEntry) : undefined;
+		const current = currentEntry && !first.some((e) => entryKey(e) === currentEntry || e.id === currentEntry) ? tree.loose.find((e) => entryKey(e) === currentEntry || e.id === currentEntry) : undefined;
 		return current ? [...first, current] : first;
 	});
 
@@ -231,8 +232,8 @@
 		{ label: 'Directory settings', icon: 'settings', href: `${base}/configuration/structure/directories/${encodeURIComponent(f.id)}` }
 	];
 	const entryMenu = (e: { id: string }): MenuItem[] => [
-		{ label: 'Open entry', icon: 'book-open', href: `${base}/e/${e.id}` },
-		{ label: 'Edit entry', icon: 'pencil', href: `${base}/e/${e.id}/edit` }
+		{ label: 'Open entry', icon: 'book-open', href: `${base}/e/${entryKey(e)}` },
+		{ label: 'Edit entry', icon: 'pencil', href: `${base}/e/${entryKey(e)}/edit` }
 	];
 </script>
 
@@ -281,7 +282,7 @@
 
 	{#snippet entryRow(e: SidebarEntry, icon: string, color: string | null)}
 		<li class="item" class:hidden={e.gmOnly} style:--dir-color={color}>
-			<a class="entry" href="{base}/e/{e.id}" aria-current={currentEntry === e.id ? 'page' : undefined}>
+			<a class="entry" href="{base}/e/{entryKey(e)}" aria-current={currentEntry === entryKey(e) || currentEntry === e.id ? 'page' : undefined}>
 				<span class="ico"><Icon name={icon} size="sm" /></span><span class="name">{e.name}</span>
 			</a>
 			{@render more(`e:${e.id}`, e.name, entryMenu(e))}
@@ -327,7 +328,7 @@
 			{#if hits.length}
 				<ul class="tree top">
 					{#each hits as h (h.id)}
-						{@render entryRow({ id: h.id, name: h.name, icon: KINDS[h.kind]?.icon ?? 'file', gmOnly: h.visibility === 'gm' }, KINDS[h.kind]?.icon ?? 'file', null)}
+						{@render entryRow({ id: h.id, slug: h.slug ?? '', name: h.name, icon: KINDS[h.kind]?.icon ?? 'file', gmOnly: h.visibility === 'gm' }, KINDS[h.kind]?.icon ?? 'file', null)}
 					{/each}
 				</ul>
 			{:else if searching || searched !== query}

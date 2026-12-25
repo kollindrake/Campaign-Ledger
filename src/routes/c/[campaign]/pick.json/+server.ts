@@ -9,5 +9,5 @@ import { isGm, pickableEntries } from '#lib/server/relations';
 export const GET = ({ params, locals }) => {
 	const { data, campaign, viewer } = campaignContext(params.campaign, locals.viewer);
 	if (!isGm(campaign, viewer)) error(404, 'Not found');
-	return json({ entries: pickableEntries(data, viewer, campaign) }, { headers: { 'cache-control': 'private, no-store' } });
+	return json({ entries: pickableEntries(data, viewer, campaign, undefined, { withPaths: true }) }, { headers: { 'cache-control': 'private, no-store' } });
 };

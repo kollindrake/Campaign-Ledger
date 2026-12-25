@@ -9,6 +9,7 @@ import { newId } from './relations';
 import { mutate } from './store';
 import { emit } from './webhooks';
 import { renderDoc, toRef } from './views';
+import { editorLookup, withIdLinks, withNameLinks } from './identifiers';
 
 // Timelines: eras and elements, their visibility, the view model for the
 // central-axis page, and mutation services.
@@ -69,6 +70,8 @@ export function timelineView(data: LedgerData, viewer: User, campaign: Campaign,
 	const tl = timelineEntry(data, viewer, campaign, timelineId);
 	if (!tl) return null;
 	const isGm = roleIn(campaign, viewer) === 'gm';
+	let lookup: ReturnType<typeof editorLookup> | undefined;
+	const editable = (md: string) => withNameLinks(data, viewer, campaign, md, (lookup ??= editorLookup(data, viewer, campaign)));
 	const eras = sortEras(data.timelineEras.filter((e) => e.timelineId === tl.id && canSeeTimelineRow(viewer, campaign, e)));
 	const hiddenEras = new Set(data.timelineEras.filter((e) => e.timelineId === tl.id && !canSeeTimelineRow(viewer, campaign, e)).map((e) => e.id));
 
@@ -87,7 +90,7 @@ export function timelineView(data: LedgerData, viewer: User, campaign: Campaign,
 			id: el.id,
 			name: el.name,
 			description: el.description ? renderDoc(data, viewer, campaign, doc(el.description)) : [],
-			descriptionSource: isGm ? el.description : null,
+			descriptionSource: isGm ? editable(el.description) : null,
 			year: el.year,
 			yearLabel,
 			calendarLabel,
@@ -109,7 +112,7 @@ export function timelineView(data: LedgerData, viewer: User, campaign: Campaign,
 		name: era.name,
 		abbreviation: era.abbreviation,
 		description: era.description ? renderDoc(data, viewer, campaign, doc(era.description)) : [],
-		descriptionSource: isGm ? era.description : null,
+		descriptionSource: isGm ? editable(era.description) : null,
 		startYear: era.startYear,
 		endYear: era.endYear,
 		range: rangeLabel(era),
@@ -223,12 +226,13 @@ function emitTimeline(data: LedgerData, campaign: Campaign, viewer: User, timeli
 		campaignId: campaign.id,
 		event: 'timeline.updated',
 		actorId: viewer.id,
-		subject: { type: 'timeline', id: tl.id, name: tl.name, kind: 'timeline', path: entryPath(campaign, tl.id), visibility: tl.visibility === 'gm' || visibility === 'gm' ? 'gm' : 'members', tags: tl.tags ?? [] },
+		subject: { type: 'timeline', id: tl.id, name: tl.name, kind: 'timeline', path: entryPath(campaign, tl), visibility: tl.visibility === 'gm' || visibility === 'gm' ? 'gm' : 'members', tags: tl.tags ?? [] },
 		details
 	});
 }
 
 export function saveEra(data: LedgerData, campaign: Campaign, viewer: User, timelineId: string, id: string | null, input: EraInput): string | null {
+	input = { ...input, description: withIdLinks(data, viewer, campaign, input.description) };
 	const saved = mutate((d) => {
 		if (id) {
 			const era = d.timelineEras.find((e) => e.id === id && e.timelineId === timelineId);
@@ -276,6 +280,7 @@ export function reorderEras(data: LedgerData, campaign: Campaign, viewer: User, 
 }
 
 export function saveElement(data: LedgerData, campaign: Campaign, viewer: User, timelineId: string, id: string | null, input: ElementInput): string | null {
+	input = { ...input, description: withIdLinks(data, viewer, campaign, input.description) };
 	const now = new Date().toISOString();
 	const saved = mutate((d) => {
 		if (id) {

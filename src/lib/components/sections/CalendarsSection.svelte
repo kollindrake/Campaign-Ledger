@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { entryKey } from '#lib/entry-url';
 	import { enhance } from '$app/forms';
 	import EntryLink from '#lib/components/EntryLink.svelte';
 	import SectionHeading from '#lib/components/SectionHeading.svelte';
@@ -60,7 +61,7 @@
 							<span class="weekday">{cal.today.weekday}{cal.widget?.today.season ? ` · ${cal.widget.today.season}` : ''}</span>
 						</p>
 						{#if gm && cal.widget && base}
-							<form method="POST" action="{base}/e/{cal.ref.id}?/calAdvance" class="advance" use:enhance={() => async ({ update }) => update({ reset: false })}>
+							<form method="POST" action="{base}/e/{entryKey(cal.ref)}?/calAdvance" class="advance" use:enhance={() => async ({ update }) => update({ reset: false })}>
 								<span class="kicker">{cal.widget.synced ? 'Advance the campaign day' : 'Advance this calendar'}</span>
 								<button class="btn small" name="days" value="-1" aria-label="Back one day">−1</button>
 								<button class="btn small" name="days" value="1" aria-label="Forward one day">+1 day</button>

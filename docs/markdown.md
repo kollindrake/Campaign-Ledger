@@ -9,6 +9,10 @@ Every entry page (characters, locations, factions, articles, sessions, events, c
 
 Players never see the switch, the editor, or the Markdown source. The save action (`?/text`) and image upload (`?/upload`) refuse anyone who isn't a GM of the campaign with a 404.
 
+**Entry pictures.** A GM can give any entry an uploaded picture: quickly with Add picture beside Read and Edit (action `?/picture`), or in the **Entry image** section of the edit page (action `?/image`, `src/lib/components/figure/EntryImageEditor.svelte`), which also picks an image already uploaded to the campaign and sets alt text, caption, artist, source link, placement (left/right infobox beside the summary, facts and pinned properties; center; full width; hidden) and display (size, shape, fit, focus, border, corners). The picture replaces the generated art in the header and in link thumbnails, cards, search and the relations web. Stored as `Entry.picture` and `Entry.figure` (only non-default settings; see `src/lib/entry-figure.ts`). Thumbnails ask for WebP copies with `?w=` (see `src/lib/server/thumbnails.ts`).
+
+**Who can load an image.** Uploads are served by `/c/:slug/theme-assets/:file`. An image that only entries use (`#lib/server/entry-images`) goes to players only when they can read one of those entries and the image isn't only inside a GM secret; images of GM-only entries and secrets are a 404 for them. Images used by the campaign's settings (theme, banner, homepage, login and 404 pages) stay open to every member. End-to-end check: `scripts/verify-entry-images.mjs`.
+
 ## What you can write
 
 | Type | To get |
@@ -17,9 +21,11 @@ Players never see the switch, the editor, or the Markdown source. The save actio
 | `**bold**`, `*italic*` or `_italic_`, `++underline++`, `~~strike~~` | Text styles, which can be nested: `**bold *and italic***` |
 | `==highlight==`, `x^2^`, `H~2~O`, `` `code` `` | Highlight, superscript, subscript, inline code |
 | `[text](https://example.com)` | Web link (http, https, mailto, in-app `/…` paths and `#anchors` only) |
-| `@name` or `[[name` then pick, stored as `[[entry-id\|Label]]` | Entry link; "Unknown" to readers who can't see the entry |
-| `[[Page title]]`, `[[Page title\|other words]]` | Link by title or page address. Saved as an id link, so renaming the page never breaks it. A title that matches no page you can see stays as typed |
-| `![[Page title]]` on its own line | Embeds the page as a card with its summary; left out for readers who can't see it |
+| `((` then pick (or `@`) | Opens the entry menu: name, icon, directory path, and the unique identifier where two entries share a name. ↑ ↓ to move, Enter to pick, Esc to close. Inserts `((Entry name))` |
+| `((The Red Olive Grove))`, `((The Red Olive Grove\|other words))` | Entry link by display name. Saved as a link to the entry's id, so renaming the entry never breaks it, and the editor shows the current name. Readers see the name (or your words) as a link, never the parentheses; "Unknown" to readers who can't see the entry |
+| `((red_olive_grove\|The Red Olive Grove))` | Entry link by unique identifier, for a name several entries share. The editor lists such links under the text and lets you pick the entry by directory path and identifier |
+| `!((The Red Olive Grove))` on its own line | Embeds the entry as a card with its summary; left out for readers who can't see it |
+| `[[Page title]]`, `[[entry-id\|Label]]`, `![[Page title]]` | The older link syntax, still read everywhere (old text, imports). The editor shows these as `((…))` once saved |
 | `[TOC]` on its own line | Table of contents from the headings the reader can see |
 | `- item`, `1. item`, `- [ ] task`, `- [x] done` | Bulleted, numbered and check lists; indent two spaces to nest |
 | `> quote` then `> — Author` | Quotation with attribution |
@@ -33,7 +39,7 @@ Players never see the switch, the editor, or the Markdown source. The save actio
 | `text[^1]` and, anywhere, `[^1]: The note` | Footnote, numbered and listed after the text |
 | `{center} Paragraph`, `## {right} Heading` (or at the end of the line) | Alignment: left, center, right, justify |
 | `---` | Divider |
-| Image button | Uploads a picture: `![Alt](file.webp "Caption"){wide}` (`left`, `right` float beside the text) |
+| Image button | Uploads a picture: `![Alt](file.webp "Caption"){wide}` (`left`, `right` float beside the text). Pasting or dropping image files into the text does the same, several at a time. Also on the New entry form. |
 | `\` at the end of a line | Line break inside a paragraph |
 | `\*` | A literal character that would otherwise format text |
 

@@ -1,4 +1,5 @@
 import { error } from '@sveltejs/kit';
+import { visibleRulebooks } from '#lib/server/rulebooks';
 import { realRoleIn, roleIn, visibleEntries, visibleRelationCount } from '#lib/server/access';
 import { sidebarTree } from '#lib/server/directory';
 import { readMode } from '#lib/server/view-mode';
@@ -65,6 +66,8 @@ export const load = ({ params, locals, cookies, url }) => {
 		nav: navFor(data, viewer, campaign),
 		bookmarks: bookmarksFor(data, viewer, campaign),
 		relationCount: visibleRelationCount(data, viewer, campaign),
+		// the Rules link shows once there is a rulebook to read, and always for Game Masters
+		rulebookCount: visibleRulebooks(viewer, campaign).length,
 		navCollapsed: cookies.get('ledger_nav') === 'collapsed',
 		theme: { css, banner: theme.banner, preview, plain },
 		// the 404 Page Builder's design for this campaign's 404s (+error.svelte); null = the default design

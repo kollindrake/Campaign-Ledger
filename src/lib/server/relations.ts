@@ -4,6 +4,7 @@ import { DESCRIPTION_MAX, detailsOf, kindAllowed, labelsOf, readMetadata, typesO
 import { toRef } from './views';
 import { DEFAULT_ORDER } from './directories';
 import { generation } from './store';
+import { folderPaths } from './identifiers';
 
 // Relations between entries: what each viewer may see, and the checks every
 // write goes through. Reads are filtered by canViewRelation (access.ts).
@@ -69,11 +70,22 @@ function byName(data: LedgerData): Entry[] {
 	return sorted.entries;
 }
 
-/** The entries a GM can pick as either end: everything they can see in the campaign, by name. */
-export function pickableEntries(data: LedgerData, viewer: User, campaign: Campaign, kind?: Entry['kind']) {
+/**
+ * The entries a GM can pick as either end: everything they can see in the
+ * campaign, by name, with their unique identifiers. withPaths adds where each
+ * is filed ("Places / Harbours"), for the link menu that tells same-named
+ * entries apart.
+ */
+export function pickableEntries(data: LedgerData, viewer: User, campaign: Campaign, kind?: Entry['kind'], opts: { withPaths?: boolean } = {}) {
+	const paths = opts.withPaths ? folderPaths(data) : null;
 	return byName(data)
 		.filter((e) => (!kind || e.kind === kind) && canView(viewer, campaign, e))
-		.map((e) => ({ id: e.id, name: e.name, kind: e.kind, gmOnly: e.visibility === 'gm' }));
+		.map((e) => {
+			const row: { id: string; slug: string; name: string; kind: Entry['kind']; gmOnly: boolean; path?: string } = { id: e.id, slug: e.slug, name: e.name, kind: e.kind, gmOnly: e.visibility === 'gm' };
+			const path = paths?.(e.directoryId);
+			if (path) row.path = path;
+			return row;
+		});
 }
 
 export interface RelationInput {

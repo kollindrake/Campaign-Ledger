@@ -14,6 +14,8 @@ import { rollbackImport, rollbackPreview } from './rollback';
 import { readRunFile } from './files';
 import { deletePreset, presetsOf, savePreset } from './presets';
 import { CURRENT_VERSION, migrate } from '../migrations';
+import { Checker } from '#lib/import/validate';
+import { defaultOptions, type DraftRecord } from '#lib/import/records';
 
 // Data import on the seed campaign (never production data): staging in
 // batches, one-transaction commits, retries, permissions, duplicates,
@@ -344,8 +346,8 @@ describe('data version 17', () => {
 		delete raw.imports;
 		delete raw.importPresets;
 		const up = migrate(raw)!.data;
-		expect(CURRENT_VERSION).toBe(17);
-		expect(up.version).toBe(17);
+		expect(CURRENT_VERSION).toBeGreaterThanOrEqual(17);
+		expect(up.version).toBe(CURRENT_VERSION);
 		expect(up.imports).toEqual([]);
 		expect(up.importPresets).toEqual([]);
 		expect(up.entries).toEqual(data.entries);
@@ -376,5 +378,44 @@ describe('large imports', () => {
 		expect(body).toContain('[[Nobody 3]]');
 		// was about 60 s when every body rebuilt the title index
 		expect(ms).toBeLessThan(15_000);
+	});
+});
+
+describe('unique identifiers and ((Name)) links', () => {
+	const checker = () => {
+		const ctx = importContext(store.db(), user(GM), tide(), true);
+		return new Checker(ctx, ctx.destinations.find((d) => d.key === 'kind:location')!, defaultOptions());
+	};
+	const draft = (values: Record<string, string>, i = 0) => ({ rid: `r${i + 1}`, row: i + 1, values, original: values, excluded: false }) as unknown as DraftRecord;
+
+	it('takes a record’s identifier, or makes one from the name, and links ((Name)) to new and existing entries', () => {
+		const { result } = run(user(GM), 'kind:location', [{ values: { name: 'The Red Olive Grove', identifier: 'Red-Olive Grove', body: 'Near ((Cinder Harbor)) and ((The Lamplit Quay)).' } }, { values: { name: 'Cinder Harbor', body: 'Old [[The Red Olive Grove]] link.' } }]);
+		expect(result).toHaveProperty('run');
+		const d = store.db();
+		const grove = d.entries.find((e) => e.name === 'The Red Olive Grove')!;
+		const harbor = d.entries.find((e) => e.name === 'Cinder Harbor')!;
+		expect(grove.slug).toBe('red_olive_grove');
+		expect(harbor.slug).toBe('cinder_harbor');
+		expect(JSON.stringify(grove.body)).toContain(harbor.id);
+		expect(JSON.stringify(grove.body)).toContain('nt-quay');
+		expect(JSON.stringify(harbor.body)).toContain(grove.id);
+	});
+
+	it('reports duplicate identifiers and ambiguous or unknown links when checking', () => {
+		const c = checker();
+		const records = [draft({ name: 'One', identifier: 'lamplit_quay' }, 0), draft({ name: 'Two', identifier: 'twin' }, 1), draft({ name: 'Three', identifier: 'twin', body: 'See ((Two)), ((Same)) and ((Nobody Here)).' }, 2), draft({ name: 'Same', identifier: 'same_1' }, 3), draft({ name: 'Same', identifier: 'same_2' }, 4)];
+		c.setRecords(records);
+		// an existing entry's identifier: a duplicate to decide on, with a warning
+		expect(c.duplicates(records[0])?.existing[0]).toMatchObject({ reason: 'identifier', record: { id: 'nt-quay' } });
+		expect(c.issues(records[0]).map((i) => i.code)).toContain('identifier.duplicate');
+		// the same identifier twice in the file: the later row is an error
+		expect(c.issues(records[1]).map((i) => i.code)).not.toContain('identifier.duplicate-file');
+		const three = c.issues(records[2]);
+		expect(three.find((i) => i.code === 'identifier.duplicate-file')?.message).toBe("An entry with the unique identifier 'twin' is already in this file (row 2). Please choose a different identifier.");
+		expect(three.find((i) => i.code === 'link.ambiguous')?.message).toContain('same_1');
+		expect(three.find((i) => i.code === 'link.missing')?.message).toContain('Nobody Here');
+		// identifiers are tidied, with a fix
+		const tidy = c.issues(draft({ name: 'Four', identifier: 'Four Winds' }, 5)).find((i) => i.code === 'identifier.tidied');
+		expect(tidy?.fix?.value).toBe('four_winds');
 	});
 });
