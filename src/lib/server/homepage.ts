@@ -5,12 +5,12 @@ import type { BlockView, CardData, CardPage, HomepageView, ResolvedBlock, Resolv
 import { KINDS } from '#lib/nav';
 import { doc, refIds } from '#lib/richtext';
 import type { Campaign, CardVariant, DocNode, Entry, EntryKind, HomeBlock, HomepageLayout, LedgerData, User } from '#lib/types';
-import { roleIn, visibleEntries, visibleRelationCount } from './access';
+import { isPublicViewer, may, visibleEntries, visibleRelationCount } from './access';
 import { categoryEntries, findFolder, folderEntries, legacyCategory, worldTree } from './directory';
 import { presentDay } from './calendars';
 import { relationsFor } from './relations';
 import { mutate } from './store';
-import { lastSession, renderDoc, segmentsOf, sessionRows, toRef, userName } from './views';
+import { assetBase, lastSession, renderDoc, segmentsOf, sessionRows, toRef, userName } from './views';
 import { timelineView } from './timelines';
 import { entryKey } from '#lib/entry-url';
 
@@ -102,6 +102,8 @@ interface Ctx {
 	viewer: User;
 	campaign: Campaign;
 	isGm: boolean;
+	/** the public site's visitor: links and images use the public addresses */
+	isPublic: boolean;
 	visible: Entry[];
 	byId: Map<string, Entry>;
 	today: string;
@@ -110,11 +112,12 @@ interface Ctx {
 
 export function homeContext(data: LedgerData, viewer: User, campaign: Campaign, today = new Date().toISOString().slice(0, 10)): Ctx {
 	const visible = visibleEntries(data, viewer, campaign);
-	return { data, viewer, campaign, isGm: roleIn(campaign, viewer) === 'gm', visible, byId: new Map(visible.map((e) => [e.id, e])), today, base: `/c/${campaign.slug}` };
+	const isPublic = isPublicViewer(viewer);
+	return { data, viewer, campaign, isGm: may(viewer, campaign, 'view_hidden'), isPublic, visible, byId: new Map(visible.map((e) => [e.id, e])), today, base: isPublic ? '' : `/c/${campaign.slug}` };
 }
 
 export function card(ctx: Ctx, e: Entry, subtitle: string | null = null): CardData {
-	const player = userName(ctx.data, e.character?.playerId);
+	const player = ctx.isPublic ? null : userName(ctx.data, e.character?.playerId);
 	return {
 		ref: toRef(e),
 		summary: e.summary,
@@ -199,11 +202,13 @@ export function collectionEntries(ctx: Ctx, block: HomeBlock): Entry[] {
 
 export function pageOf(ctx: Ctx, list: Entry[], page: number, size: number, sub?: (e: Entry) => string | null): CardPage {
 	const start = Math.max(0, page) * size;
-	return { cards: list.slice(start, start + size).map((e) => card(ctx, e, sub?.(e) ?? null)), total: list.length, pageSize: size };
+	const cards = list.slice(start, start + size).map((e) => card(ctx, e, sub?.(e) ?? null));
+	// "Show more" asks the campaign for the next page, which visitors can't; they browse by kind instead
+	return { cards, total: ctx.isPublic ? cards.length : list.length, pageSize: size };
 }
 
 function playerLine(ctx: Ctx, e: Entry, show: boolean): string | null {
-	if (!show || e.character?.role !== 'pc') return null;
+	if (ctx.isPublic || !show || e.character?.role !== 'pc') return null;
 	const p = userName(ctx.data, e.character?.playerId);
 	return p ? `Played by ${p}` : 'Unassigned';
 }
@@ -218,12 +223,15 @@ function link(ctx: Ctx, l: LinkItem): ResolvedLink | null {
 		case 'kind':
 			return { label: l.label || KINDS[t.kind].label, href: `${ctx.base}/k/${t.kind}`, icon: KINDS[t.kind].icon, style: l.style, external: false };
 		case 'category': {
+			// directories are how members organise the campaign; the public site doesn't name them
+			if (ctx.isPublic) return null;
 			const f = findFolder(ctx.data, ctx.viewer, ctx.campaign, t.id);
 			if (f && !f.archivedAt) return { label: l.label || f.name, href: `${ctx.base}/w/${f.slug}`, icon: f.icon, style: l.style, external: false };
 			const c = legacyCategory(ctx.campaign, ctx.viewer, t.id);
 			return c ? { label: l.label || c.name, href: `${ctx.base}/w/${c.id}`, icon: c.icon, style: l.style, external: false } : null;
 		}
 		case 'page': {
+			if (ctx.isPublic && t.page !== 'search') return null;
 			const pages = {
 				directory: ['World', '/w', 'globe'],
 				relations: ['Relations', '/relations', 'web'],
@@ -257,7 +265,7 @@ function eventsIn(ctx: Ctx, calId: string | null): Entry[] {
 	return ctx.visible.filter((e) => e.kind === 'event' && e.event && (!calId || e.event.calendarIds.includes(calId)));
 }
 
-const asset = (ctx: Ctx, file: string) => (file ? `${ctx.base}/theme-assets/${file}` : null);
+const asset = (ctx: Ctx, file: string) => (file ? `${assetBase(ctx.viewer, ctx.campaign)}/${file}` : null);
 
 /** Pick a stable-for-today random entry from a pool (the preview card); the button picks a fresh one each time. */
 function dailyPick<T>(pool: T[], seed: string): T | null {
@@ -541,7 +549,7 @@ function resolveBlock(ctx: Ctx, b: HomeBlock): BlockView {
 		case 'statistics': {
 			const kinds = asList<EntryKind>(s.kinds);
 			const stats = kinds.map((k) => ({ label: KINDS[k].label, count: ctx.visible.filter((e) => e.kind === k).length, icon: KINDS[k].icon as string, href: `${ctx.base}/k/${k}` as string | null }));
-			if (s.relations) stats.push({ label: 'Relations', count: visibleRelationCount(ctx.data, ctx.viewer, c), icon: 'web', href: `${ctx.base}/relations` });
+			if (s.relations && !ctx.isPublic) stats.push({ label: 'Relations', count: visibleRelationCount(ctx.data, ctx.viewer, c), icon: 'web', href: `${ctx.base}/relations` });
 			return { type: 'statistics', stats, style: asStr(s.style) };
 		}
 		case 'quickLinks':
@@ -564,10 +572,14 @@ function resolveBlock(ctx: Ctx, b: HomeBlock): BlockView {
 	}
 }
 
-/** Resolve a column's blocks for this viewer: GM-only blocks are dropped for players. */
+/** Blocks the public site leaves out: they show the campaign's own calendar, directories or member pages. */
+const MEMBER_BLOCKS = new Set<HomeBlock['type']>(['calendar', 'upcomingEvents', 'worldDirectory', 'randomEntry']);
+const onPublicSite = (b: HomeBlock) => !MEMBER_BLOCKS.has(b.type) && !(b.type === 'timeline' && b.settings.source !== 'timeline');
+
+/** Resolve a column's blocks for this viewer: GM-only blocks are dropped for players, member-only ones for visitors. */
 function resolveBlocks(ctx: Ctx, blocks: HomeBlock[]): ResolvedBlock[] {
 	return blocks
-		.filter((b) => b.visibility === 'members' || ctx.isGm)
+		.filter((b) => (b.visibility === 'members' || ctx.isGm) && (!ctx.isPublic || onPublicSite(b)))
 		.map(
 			(b): ResolvedBlock => ({
 				id: b.id,
@@ -596,11 +608,11 @@ function flatResolved(rows: ResolvedRow[]): ResolvedBlock[] {
 	return out;
 }
 
-/** Resolve a layout for one viewer. GM-only rows and blocks are dropped for players. */
+/** Resolve a layout for one viewer. GM-only rows and blocks are dropped for players; visitors get only the rows marked for the public site. */
 export function resolveHomepage(data: LedgerData, viewer: User, campaign: Campaign, layout: HomepageLayout, today?: string): HomepageView {
 	const ctx = homeContext(data, viewer, campaign, today);
 	const rows: ResolvedRow[] = layout.rows
-		.filter((r) => r.visibility === 'members' || ctx.isGm)
+		.filter((r) => (ctx.isPublic ? r.public === true && r.visibility === 'members' : r.visibility === 'members' || ctx.isGm))
 		.map((r) => ({
 			...r,
 			gmOnly: r.visibility === 'gm',

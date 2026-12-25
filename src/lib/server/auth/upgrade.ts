@@ -1,6 +1,9 @@
-import type { SystemRole, User } from '#lib/types';
+import type { LegacyRole as SystemRole, User as CurrentUser } from '#lib/types';
 
 // No imports from the rest of the server: the data migrations load this.
+
+/** Accounts as they were up to version 18 (see ./roles-upgrade for 19). */
+type User = Omit<CurrentUser, 'accountType' | 'roleIds'> & { systemRole?: SystemRole };
 
 // ---------- data version 10 ----------
 

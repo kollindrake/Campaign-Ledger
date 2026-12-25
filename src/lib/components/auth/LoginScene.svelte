@@ -6,7 +6,7 @@
 	// The sign-in page: the shared page scene (background artwork cropped
 	// around the focal point, the overlay, the card) with the campaign branding
 	// and the "Sign in" heading. /login and the Login Page Builder's previews both draw
-	// it, so what the Game Master sees is what visitors get. `children` is the
+	// it, so what the builder shows is what visitors get. `children` is the
 	// form: the real one on /login, an inert copy in the previews.
 	let { look, children, preview = false }: { look: LoginLook; children: Snippet; preview?: boolean } = $props();
 
@@ -78,7 +78,7 @@
 	}
 	/* a focus ring that reads on the cream and the dark panels alike */
 	:global(.login-scene) :global(input:focus-visible) {
-		outline: 3px solid var(--focus);
+		outline: 2px solid var(--focus);
 		outline-offset: 2px;
 	}
 	:global(.login-scene) :global(.error) {
@@ -96,7 +96,7 @@
 		font-size: 1rem;
 	}
 	:global(.login-scene) :global(.submit:focus-visible) {
-		outline: 3px solid var(--focus);
+		outline: 2px solid var(--focus);
 		outline-offset: 2px;
 	}
 	:global(.login-scene) :global(.submit:disabled) {

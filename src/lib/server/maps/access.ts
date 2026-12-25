@@ -1,36 +1,34 @@
 import type { Campaign, CampaignMapSettings, Entry, LedgerData, LedgerMap, MapMarker, MapMarkerCategory, User } from '#lib/types';
-import { canView, inScope, roleIn } from '../access';
-import { systemRoleOf } from '../auth/permissions';
+import { canView, inScope, isMember, may } from '../access';
 
 // Who may see and change world maps. Every map read goes through these
 // functions on the server; nothing is filtered in the browser.
 //
-// - Game Masters manage maps. Assistant Game Masters do too while the
-//   campaign allows it (Maps → Settings, on by default). Players never do,
-//   and a GM previewing as a player is treated as a player.
-// - Players see a map only when it is shared (visibility "members") and not
-//   archived; they see a marker only when its map is visible to them and the
-//   marker itself is shared.
+// - Manage Maps creates, edits, archives and deletes them, and sees them all;
+//   View GM-only Content (server-wide) sees them all.
+// - Everyone else, and staff previewing as a player, see a map only when it
+//   is shared (visibility "members") and not archived, and a marker only when
+//   its map is visible to them and the marker itself is shared.
 // - A marker's linked entry is a separate check (canView): a player can see
 //   a shared marker without learning anything about a GM-only entry behind
 //   it. Its name then shows only the marker's own name.
 
 export function mapSettings(campaign: Campaign): CampaignMapSettings {
-	return { defaultMapId: campaign.maps?.defaultMapId ?? null, assistantsManage: campaign.maps?.assistantsManage ?? true };
+	return { defaultMapId: campaign.maps?.defaultMapId ?? null };
 }
 
 /** May this viewer create, edit, archive and delete maps and markers in this campaign? */
 export function canManageMaps(viewer: User, campaign: Campaign): boolean {
-	if (roleIn(campaign, viewer) !== 'gm') return false;
-	if (systemRoleOf(viewer) === 'assistant_game_master') return mapSettings(campaign).assistantsManage;
-	return true;
+	return may(viewer, campaign, 'manage_maps');
 }
+
+/** GM-only and archived maps, and GM-only markers. */
+const seesHiddenMaps = (viewer: User, campaign: Campaign) => may(viewer, campaign, 'manage_maps') || may(viewer, campaign, 'view_hidden');
 
 export function canViewMap(viewer: User, campaign: Campaign, map: LedgerMap): boolean {
 	if (!inScope(map, campaign)) return false;
-	const role = roleIn(campaign, viewer);
-	if (!role) return false;
-	if (role === 'gm') return true;
+	if (!isMember(campaign, viewer)) return false;
+	if (seesHiddenMaps(viewer, campaign)) return true;
 	return map.visibility === 'members' && !map.archivedAt;
 }
 
@@ -43,7 +41,7 @@ export function canViewMarker(data: LedgerData, viewer: User, campaign: Campaign
 	const m = map ?? (data.maps ?? []).find((x) => x.id === marker.mapId);
 	if (!m || m.id !== marker.mapId || !canViewMap(viewer, campaign, m)) return false;
 	if (!inScope(marker, campaign)) return false;
-	return roleIn(campaign, viewer) === 'gm' || marker.visibility === 'members';
+	return seesHiddenMaps(viewer, campaign) || marker.visibility === 'members';
 }
 
 export function visibleMarkers(data: LedgerData, viewer: User, campaign: Campaign, map: LedgerMap): MapMarker[] {

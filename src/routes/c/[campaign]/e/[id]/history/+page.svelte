@@ -175,7 +175,7 @@
 	}
 	.l.add,
 	.key.add {
-		background: color-mix(in srgb, var(--tone-ally, #2e7d4f) 16%, transparent);
+		background: color-mix(in srgb, var(--tone-ally) 16%, transparent);
 	}
 	.l.del,
 	.key.del {

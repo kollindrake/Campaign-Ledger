@@ -19,7 +19,7 @@
 </nav>
 <h1>Edit {KINDS[data.entry.kind].singular.toLowerCase()}</h1>
 
-<EntryForm values={data.values} creating={false} options={data.options} eventDates={data.eventDates} kinds={[data.entry.kind]} error={form?.error ?? null} uploadAction="?/upload" selfId={data.entry.id} />
+<EntryForm values={data.values} creating={false} options={data.options} eventDates={data.eventDates} kinds={[data.entry.kind]} error={form?.error ?? null} uploadAction="?/upload" selfId={data.entry.id} canHide={data.can.hidden} />
 
 <EntryImageEditor
 	slug={data.campaign.slug}
@@ -32,6 +32,7 @@
 	saved={(form as { imageSaved?: string } | null)?.imageSaved ?? null}
 />
 
+{#if data.can.delete}
 <section class="danger panel" aria-labelledby="del-h">
 	<h2 id="del-h">Delete this entry</h2>
 	<p>It disappears for everyone. Links to it stay in other entries and show as “Unknown”; its properties, reminders and timeline elements are kept and come back if it is restored from the {KINDS[data.entry.kind].label} list.</p>
@@ -44,6 +45,7 @@
 		<button class="btn danger" onclick={() => (confirming = true)}><Icon name="trash-2" size="md" /> Delete…</button>
 	{/if}
 </section>
+{/if}
 
 <style>
 	.crumbs {

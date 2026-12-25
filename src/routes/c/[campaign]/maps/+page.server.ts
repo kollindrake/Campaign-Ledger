@@ -1,19 +1,19 @@
 import { error, fail } from '@sveltejs/kit';
-import { can } from '#lib/server/auth/permissions';
+import { may } from '#lib/server/access';
 import { mapSettings } from '#lib/server/maps/access';
 import { manageContext, mapsContext } from '#lib/server/maps/context';
 import { createFolder, deleteFolder, setDefaultMap, updateFolder } from '#lib/server/maps/maps';
 import { folderViews, mapSummaries } from '#lib/server/maps/views';
 
 export const load = ({ params, locals }) => {
-	const { data, campaign, viewer, canManage, role } = mapsContext(params.campaign, locals.viewer);
+	const { data, campaign, viewer, canManage } = mapsContext(params.campaign, locals.viewer);
 	const maps = mapSummaries(data, viewer, campaign);
 	return {
 		maps,
 		folders: folderViews(data, campaign, canManage ? null : maps),
 		canManage,
-		// Game Masters get a link to the map permission in Campaign Settings
-		canConfigure: role === 'gm' && can(viewer, 'users.manage'),
+		// whoever manages roles gets a link to who may manage maps
+		canConfigure: may(viewer, campaign, 'manage_roles'),
 		settings: mapSettings(campaign)
 	};
 };

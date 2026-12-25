@@ -8,8 +8,8 @@ import { configMemory, configNavFor } from '#lib/server/config';
 // page. The last tab opened is remembered (cookie ledger_config) so the
 // sidebar's Campaign Settings link and each category tab return to it.
 export const load = ({ params, locals, cookies, url }) => {
-	const { data, campaign, role, viewer } = campaignContext(params.campaign, locals.viewer);
-	const nav = configNavFor(data, viewer, campaign, role);
+	const { data, campaign, viewer } = campaignContext(params.campaign, locals.viewer);
+	const nav = configNavFor(data, viewer, campaign);
 	if (!nav.length) error(404, 'Not found');
 
 	const memory = configMemory(cookies);

@@ -1,3 +1,5 @@
+import { canViewDirectory, everyoneSeesDirectory } from '../access';
+import { canImportInto, canImportOver } from './access';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Campaign, EntryKind, LedgerData, PageTemplate, TemplateField, User } from '#lib/types';
@@ -58,7 +60,7 @@ function coreFields(kind: EntryKind | null): ImportField[] {
 		f('tags', 'Tags', 'tags', `Separated by commas, up to ${TAG_MAX}.`, ['keywords', 'labels', 'tag', 'categories'], 'Settlement, Trade'),
 		f('visibility', 'Visibility', 'visibility', 'GM (hidden from players) or Players. Empty uses the import default (GM).', ['access', 'visible to', 'audience', 'permissions', 'privacy', 'shared', 'gm only'], 'Players', { accepted: VISIBILITY_VALUES }),
 		f('image', 'Image', 'image', 'File name of an image already uploaded to this campaign; it is placed at the top of the text.', ['picture', 'img', 'photo', 'portrait', 'cover', 'thumbnail', 'image file'], ''),
-		f('gmNotes', 'GM Notes', 'markdown', 'Private notes only Game Masters see.', ['notes', 'gm notes', 'private notes', 'secret notes', 'dm notes', 'secrets', 'gm'], 'Example location', { max: 20_000 }),
+		f('gmNotes', 'GM Notes', 'markdown', 'Private notes only members with View GM-only Content see.', ['notes', 'gm notes', 'private notes', 'secret notes', 'dm notes', 'secrets', 'gm'], 'Example location', { max: 20_000 }),
 		f('parent', 'Parent Page', 'reference', 'Name, Source ID or ID of the page this one sits under.', ['parent', 'parent page', 'parent entry', 'part of', 'belongs to'], ''),
 		f('related', 'Related', 'references', 'Links to other entries: “Type: Name; Name”. Names can be records in this file.', ['relations', 'relationships', 'links', 'related to', 'connections', 'see also'], 'Member of: Brotherhood of Steel'),
 		f('scope', 'Scope', 'scope', 'World (shared) or Campaign (this campaign only). Empty uses the default for the kind.', ['shared', 'world or campaign'], '', { accepted: ['World', 'Campaign'] }),
@@ -202,14 +204,17 @@ export function importContext(data: LedgerData, viewer: User, campaign: Campaign
 	const live = new Map<string | null, number>();
 	for (const d of dirs) if (!d.archivedAt) live.set(d.parentId, (live.get(d.parentId) ?? 0) + 1);
 	const tags = new Map<string, string>();
-	const entries = data.entries.filter((e) => e.worldId === worldId && !e.deletedAt && (e.campaignId === null || e.campaignId === campaign.id));
+	const entries = data.entries.filter((e) => e.worldId === worldId && !e.deletedAt && canImportOver(viewer, campaign, e));
 	for (const e of entries) for (const t of e.tags ?? []) if (!tags.has(t.toLocaleLowerCase())) tags.set(t.toLocaleLowerCase(), t);
 	const users = new Map(data.users.map((u) => [u.id, u]));
 	return {
 		campaign: { id: campaign.id, slug: campaign.slug, name: campaign.name },
 		destinations: destinationsFor(data, campaign),
-		directories: dirs.map((d) => {
-			const trail = directoryPath(data, d.id);
+		directories: dirs
+			.filter((d) => canImportInto(viewer, campaign, d.id))
+			.map((d) => {
+			// a directory above that this viewer can't open is left out of the path
+			const trail = directoryPath(data, d.id).filter((x) => canViewDirectory(viewer, campaign, x.id));
 			return {
 				id: d.id,
 				name: d.name,
@@ -217,7 +222,7 @@ export function importContext(data: LedgerData, viewer: User, campaign: Campaign
 				path: trail.map((x) => x.name).join(' / '),
 				depth: trail.length - 1,
 				archived: !!d.archivedAt,
-				gmOnly: trail.some((x) => x.visibility === 'gm'),
+				gmOnly: !everyoneSeesDirectory(d.id),
 				children: live.get(d.id) ?? 0
 			};
 		}),

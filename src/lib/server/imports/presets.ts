@@ -1,6 +1,7 @@
 import type { Campaign, ImportPreset, ImportRun, LedgerData, User } from '#lib/types';
 import { readMapping } from '#lib/import/mapping';
 import { actorLabel } from '../auth/permissions';
+import { canOpenRun } from './access';
 import { changed, mutate } from '../store';
 import { newId } from '../relations';
 
@@ -49,9 +50,9 @@ export function deletePreset(campaign: Campaign, id: string): boolean {
 	});
 }
 
-export function historyRows(data: LedgerData, campaign: Campaign) {
+export function historyRows(data: LedgerData, viewer: User, campaign: Campaign) {
 	return (data.imports ?? [])
-		.filter((r) => r.campaignId === campaign.id)
+		.filter((r) => canOpenRun(data, viewer, campaign, r))
 		.slice()
 		.reverse()
 		.map((r) => summary(r));

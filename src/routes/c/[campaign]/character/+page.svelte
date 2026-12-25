@@ -52,7 +52,7 @@
 
 	{#if data.role === 'gm'}
 		<h1>My Character</h1>
-		<p class="lead">Game masters don't link a character. Player links and sync status are under <a href="{base}/configuration/integrations/players">Campaign Settings → Players</a>.</p>
+		<p class="lead">Members who can see GM-only content don't link a character. Player links and sync status are under <a href="{base}/configuration/integrations/players">Campaign Settings → Players</a>.</p>
 	{:else if !data.connected}
 		<h1>My Character</h1>
 		<p class="lead">This campaign isn't connected to a Foundry world yet. Once your GM connects it, you can link your character here.</p>
@@ -236,8 +236,8 @@
 		gap: 0.6rem;
 		padding: 0.75rem 0.9rem;
 		border-radius: var(--radius);
-		border: var(--border-w, 1px) solid color-mix(in srgb, #b7791f 45%, var(--rule));
-		background: color-mix(in srgb, #b7791f 10%, var(--surface));
+		border: var(--border-w, 1px) solid color-mix(in srgb, var(--warn) 45%, var(--rule));
+		background: color-mix(in srgb, var(--warn) 10%, var(--surface));
 	}
 	.status-note.missing,
 	.status-note.forbidden {
@@ -338,7 +338,7 @@
 		color: var(--ink-3);
 	}
 	.field:focus-within {
-		outline: 3px solid var(--focus);
+		outline: 2px solid var(--focus);
 		outline-offset: 1px;
 	}
 	.field input {
@@ -357,7 +357,7 @@
 		padding: 0.35rem 0.5rem;
 		border: var(--border-w, 1px) solid var(--rule-strong);
 		border-radius: var(--radius-sm);
-		background: var(--paper);
+		background: var(--field);
 	}
 	.check {
 		display: flex;

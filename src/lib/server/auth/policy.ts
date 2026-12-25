@@ -1,14 +1,14 @@
-import type { LedgerData, MfaRequirement, SecuritySettings, SystemRole, User } from '#lib/types';
+import type { LedgerData, MfaRequirement, SecuritySettings, User, AccountType } from '#lib/types';
 import { inviteExpiryHours, sessionDays } from './config';
-import { systemRoleOf } from './permissions';
+import { accountType, assignedRoles } from './roles';
 
-// Security settings (Campaign Settings → User Management → Security). Stored as
+// Security settings (Campaign Settings → Accounts & Roles → Security). Stored as
 // one row in `securitySettings`; anything not set there falls back to the
 // defaults below, and the environment variables (INVITE_EXPIRY_HOURS,
 // SESSION_DAYS, SESSION_IDLE_HOURS) give the defaults for their settings.
 
 export interface SecurityPolicy {
-	mfa: Record<SystemRole, MfaRequirement>;
+	mfa: Record<AccountType, MfaRequirement>;
 	/** sign out after this many hours without a request */
 	sessionIdleHours: number;
 	/** sign out this many days after signing in, however active */
@@ -37,8 +37,8 @@ const num = (v: string | undefined, fallback: number, min: number, max: number) 
 export function defaultPolicy(env: Record<string, string | undefined> = process.env): SecurityPolicy {
 	const invite = inviteExpiryHours(env);
 	return {
-		// the Campaign Owner always; the others may, unless a Game Master requires it
-		mfa: { campaign_owner: 'required', game_master: 'optional', assistant_game_master: 'optional', player: 'optional' },
+		// the Master User always; the others may, unless their type, a role or their own account requires it
+		mfa: { master_user: 'required', operator_user: 'optional', standard_user: 'optional' },
 		sessionIdleHours: num(env.SESSION_IDLE_HOURS, 24 * 7, LIMITS.sessionIdleHours.min, LIMITS.sessionIdleHours.max),
 		sessionDays: sessionDays(env),
 		inviteHours: invite,
@@ -56,9 +56,9 @@ export function securityPolicy(data: LedgerData, env: Record<string, string | un
 	const d = defaultPolicy(env);
 	const s = (data.securitySettings ?? []).find((x) => x.id === 'security');
 	if (!s) return d;
-	const req = (r: SystemRole): MfaRequirement => (s.mfa?.[r] === 'required' || s.mfa?.[r] === 'optional' ? s.mfa[r]! : d.mfa[r]);
+	const req = (r: AccountType): MfaRequirement => (s.mfa?.[r] === 'required' || s.mfa?.[r] === 'optional' ? s.mfa[r]! : d.mfa[r]);
 	return {
-		mfa: { campaign_owner: 'required', game_master: req('game_master'), assistant_game_master: req('assistant_game_master'), player: req('player') },
+		mfa: { master_user: 'required', operator_user: req('operator_user'), standard_user: req('standard_user') },
 		sessionIdleHours: clamp(s.sessionIdleHours, 'sessionIdleHours', d.sessionIdleHours),
 		sessionDays: clamp(s.sessionDays, 'sessionDays', d.sessionDays),
 		inviteHours: clamp(s.inviteHours, 'inviteHours', d.inviteHours),
@@ -77,13 +77,16 @@ export function saveSecuritySettings(data: LedgerData, next: Omit<SecuritySettin
 }
 
 /** Why this account must use two-factor sign-in, or null when it's optional. */
-export function mfaRequirementOf(data: LedgerData, user: User): 'owner' | 'role' | 'account' | null {
-	const role = systemRoleOf(user);
-	if (role === 'campaign_owner') return 'owner';
-	if (securityPolicy(data).mfa[role] === 'required') return 'role';
+export function mfaRequirementOf(data: LedgerData, user: User): 'master' | 'type' | 'role' | 'account' | null {
+	const type = accountType(data, user);
+	if (type === 'master_user') return 'master';
+	const policy = securityPolicy(data).mfa;
+	// "Standard User" covers everyone: someone who becomes an Operator User doesn't get out of it
+	if (policy[type] === 'required' || policy.standard_user === 'required') return 'type';
+	if (assignedRoles(data, user).some((r) => r.requireMfa)) return 'role';
 	if (user.mfaRequired) return 'account';
 	return null;
 }
 
-/** Must this account use two-factor sign-in? The Campaign Owner always; others by their role's setting or their own Require 2FA switch. */
+/** Must this account use two-factor sign-in? The Master User always; others by account type, by a role they hold, or by their own Require 2FA switch. */
 export const mfaRequiredFor = (data: LedgerData, user: User) => mfaRequirementOf(data, user) !== null;

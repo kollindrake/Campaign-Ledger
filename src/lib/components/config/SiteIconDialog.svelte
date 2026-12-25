@@ -348,7 +348,7 @@
 		border-left: 1px solid var(--rule-strong);
 	}
 	.seg button.on {
-		background: var(--button-bg, var(--accent));
+		background: var(--button-bg, var(--accent-fill));
 		color: var(--on-button, var(--on-accent, #fff));
 	}
 	.zoom {

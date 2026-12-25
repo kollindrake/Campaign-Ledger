@@ -11,8 +11,8 @@ import { hashToken, newId, newToken, sameHash, tokenShape } from './tokens';
 // - Single use: redeeming sets usedAt; a used link never works again.
 // - Revocable: revokedAt. Regenerating revokes every open link of the account
 //   first, so only the newest link works.
-// - Expiring: expiresAt, from INVITE_EXPIRY_HOURS or the Game Master's choice.
-// The link is shown to the Game Master once, when it's made. It can't be
+// - Expiring: expiresAt, from INVITE_EXPIRY_HOURS or the choice of whoever makes it.
+// The link is shown to whoever made it once, when it's made. It can't be
 // shown again because it isn't stored; regenerate to get a new one.
 
 export const isOpen = (i: Invitation, now = Date.now()) => !i.usedAt && !i.revokedAt && Date.parse(i.expiresAt) > now;
@@ -86,9 +86,9 @@ export function lookupInvitation(token: string, now = Date.now(), data: LedgerDa
 }
 
 export const INVITE_PROBLEM: Record<Exclude<InviteLookup, { ok: true }>['reason'], string> = {
-	invalid: "This link isn't valid. Check that you copied all of it, or ask your Game Master for a new one.",
-	expired: 'This link has expired. Ask your Game Master for a new one.',
-	used: 'This link has already been used. Sign in, or ask your Game Master for a new link.',
-	revoked: 'This link was withdrawn. Ask your Game Master for a new one.',
-	disabled: 'This account is disabled. Contact your Game Master.'
+	invalid: "This link isn't valid. Check that you copied all of it, or ask a campaign administrator for a new one.",
+	expired: 'This link has expired. Ask a campaign administrator for a new one.',
+	used: 'This link has already been used. Sign in, or ask a campaign administrator for a new link.',
+	revoked: 'This link was withdrawn. Ask a campaign administrator for a new one.',
+	disabled: 'This account is disabled. Contact a campaign administrator.'
 };

@@ -50,7 +50,7 @@
 	<p class="alt">
 		<button type="button" class="linkish" onclick={() => (recovery = !recovery)}>{recovery ? 'Use my authenticator app instead' : 'Use a recovery code'}</button>
 	</p>
-	<p class="hint">Lost your phone and your recovery codes? Ask your Game Master to reset two-factor sign-in for your account.</p>
+	<p class="hint">Lost your phone and your recovery codes? Ask a campaign administrator to reset two-factor sign-in for your account.</p>
 	<p class="alt"><a href="/login">Start again</a></p>
 </AuthPage>
 
@@ -59,7 +59,7 @@
 		background: none;
 		border: 0;
 		padding: 0;
-		color: var(--accent-l, #2a6f97);
+		color: var(--accent);
 		text-decoration: underline;
 		font: inherit;
 		cursor: pointer;

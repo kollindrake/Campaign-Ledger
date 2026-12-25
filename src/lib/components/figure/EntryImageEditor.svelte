@@ -350,7 +350,7 @@
 		padding: 0.45rem 0.55rem;
 		border: var(--border-w, 1px) solid var(--rule-strong);
 		border-radius: var(--radius-sm);
-		background: var(--paper);
+		background: var(--field);
 		color: var(--ink);
 		font: inherit;
 		font-weight: 400;

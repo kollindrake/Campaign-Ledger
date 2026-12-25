@@ -1,7 +1,16 @@
 /* Campaign Ledger — shared visual identity.
-   Paper-and-ink reference look: warm paper, ruled lists, a serif for lore,
-   a highly legible sans for the interface, and one accent colour per campaign. */
+   The Digital Rust look (https://digitalrust.katsuricata.com/spec/): a
+   green phosphor display set in dark hardware, the same in the reader's light
+   and dark mode; machined panels with visible walls, recessed inputs, solid offset shadows, buttons that move
+   when pressed. A serif for lore keeps long notes easy to read, and each
+   campaign can still set its own accent, colours, fonts and shape.
 
+   Every colour comes from the tokens below. Change one here and it changes
+   everywhere; campaign themes override them per scope (see #lib/theme). */
+
+@import '@fontsource/chakra-petch/600.css';
+@import '@fontsource/chakra-petch/700.css';
+@import '@fontsource/chakra-petch/500.css';
 @import '@fontsource/fraunces/500.css';
 @import '@fontsource/fraunces/600.css';
 @import '@fontsource/fraunces/600-italic.css';
@@ -36,31 +45,55 @@
 @import '@fontsource/source-sans-3/700.css';
 
 :root {
-	--font-display: 'Fraunces', 'Iowan Old Style', Georgia, serif;
+	--font-display: 'Chakra Petch', 'Atkinson Hyperlegible', system-ui, sans-serif;
 	--font-lore: 'Literata', 'Iowan Old Style', Georgia, serif;
 	--font-ui: 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-	--paper: #f4efe5;
-	--surface: #fcfaf5;
-	--surface-2: #ece5d8;
-	--surface-3: #e2d8c7;
-	--ink: #27231e;
-	--ink-2: #51483e;
-	--ink-3: #6e6458;
-	--rule: #dcd1bf;
-	--rule-strong: #bcae97;
-	--shadow: 0 1px 0 rgb(44 32 17 / 0.04), 0 10px 24px -18px rgb(60 40 10 / 0.38);
-	--focus: #285f73;
-	--hidden: #8a3a2a;
-	--accent-l: #286578;
-	--tone-ally: #2e7a4c;
-	--tone-neutral: #7d7466;
-	--tone-rival: #b0382a;
-	--accent-d: #91c2d1;
+	/* surfaces: the page, panels, raised or hovered, recessed; fields sit in a recess */
+	--paper: #091106;
+	--surface: #132710;
+	--surface-2: #1b3616;
+	--surface-3: #0d1b0a;
+	--field: var(--surface-3);
+	--ink: #dbebd3;
+	--ink-2: #bdd9b1;
+	--ink-3: #a0c791;
+	/* lines: quiet divider, control wall (buttons, inputs), container wall (panels) */
+	--rule: #2d5423;
+	--rule-strong: #4f943c;
+	--wall: #2d5423;
+	/* solid offset shadows, never blurred */
+	--shade: #1b3616;
+	--shadow: 4px 4px 0 var(--shade);
+	--btn-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1), 3px 3px 0 var(--shade);
+	--btn-shadow-hover: inset 0 1px 0 rgb(255 255 255 / 0.1), 5px 5px 0 var(--shade);
+	--well: inset 2px 2px 0 #091106;
+	/* how strongly a small indicator (a status dot, a ticked box) glows */
+	--glow: 55%;
+	/* how far a button lifts on hover and sinks when pressed */
+	--press: 2px;
+	--focus: #92d879;
+	/* red: errors, destructive actions and GM-only markers. amber: warnings. Always beside a word or an icon. */
+	--hidden: #ff7f6e;
+	--warn: #e9b54a;
+	--info: #7fbdb4;
+	/* accent as text on light (-l) and dark (-d) surfaces, as a fill, and lit up on hover */
+	--accent-l: #2c6623;
+	--accent-d: #65be47;
+	--accent-fill: #65be47;
+	--accent-hover: #92d879;
+	--on-accent: #0b1808;
+	--tone-ally: #92d879;
+	--tone-neutral: #a0c791;
+	--tone-rival: #ff7f6e;
+	/* the custom CSS editor */
+	--code-bg: #0d1b0a;
 
-	--radius: 10px;
-	--radius-sm: 6px;
+	--radius: 4px;
+	--radius-sm: 2px;
+	/* dividers; walls around panels and controls are a pixel thicker, page chrome twice that */
 	--border-w: 1px;
+	--wall-w: 2px;
 	--space: 1;
 	--row-pad: 0.6rem;
 	--heading-scale: 1;
@@ -72,43 +105,18 @@
 	--sidebar-w: 17.5rem;
 	--rail-w: 4.25rem;
 	--measure: 68ch;
-	color-scheme: light;
-}
-
-@media (prefers-color-scheme: dark) {
-	:root {
-		--paper: #16181c;
-		--surface: #1e2126;
-		--surface-2: #262a30;
-		--surface-3: #30353c;
-		--ink: #eee8dc;
-		--ink-2: #c9c1b3;
-		--ink-3: #a59d90;
-		--rule: #343941;
-		--rule-strong: #48505a;
-		--shadow: 0 1px 0 rgb(0 0 0 / 0.3), 0 8px 24px -14px rgb(0 0 0 / 0.8);
-		--focus: #8ab4ff;
-		--hidden: #e59a86;
-		--tone-ally: #6cc28f;
-		--tone-neutral: #8f877b;
-		--tone-rival: #f08a76;
-		color-scheme: dark;
-	}
+	color-scheme: dark;
 }
 
 /* Declared on every element that sets campaign colours, so the per-campaign
    --accent-l / --accent-d values (see #lib/color) resolve in the right place. */
 :root,
 .themed {
-	--accent: var(--accent-l);
+	--accent: var(--accent-d);
+	/* links and control walls under the pointer; a light palette darkens instead (see #lib/theme) */
+	--hover: var(--hover-l, var(--accent-hover));
 	--accent-soft: color-mix(in srgb, var(--accent) 12%, var(--surface));
 	--accent-rule: color-mix(in srgb, var(--accent) 35%, var(--rule));
-}
-@media (prefers-color-scheme: dark) {
-	:root,
-	.themed {
-		--accent: var(--accent-d);
-	}
 }
 
 *,
@@ -153,6 +161,7 @@ a {
 }
 
 a:hover {
+	color: var(--link, var(--hover));
 	text-decoration-thickness: 2px;
 }
 
@@ -164,9 +173,8 @@ select {
 }
 
 :focus-visible {
-	outline: 3px solid var(--focus);
+	outline: 2px solid var(--focus);
 	outline-offset: 2px;
-	border-radius: 4px;
 }
 
 svg {
@@ -226,7 +234,7 @@ svg {
 
 .panel {
 	background: var(--surface);
-	border: var(--border-w, 1px) solid var(--rule);
+	border: var(--wall-w) solid var(--wall);
 	border-radius: var(--radius);
 	box-shadow: var(--shadow);
 }
@@ -257,31 +265,81 @@ svg {
 	min-height: 2.5rem;
 	padding: 0.45rem 0.9rem;
 	border-radius: var(--radius-sm);
-	border: var(--border-w, 1px) solid var(--rule-strong);
+	border: var(--wall-w) solid var(--rule-strong);
 	background: var(--surface);
 	color: var(--ink);
 	font-weight: 700;
 	font-size: 0.9375rem;
 	cursor: pointer;
 	text-decoration: none;
+	box-shadow: var(--btn-shadow);
 }
 .btn:hover {
 	background: var(--surface-2);
+	border-color: var(--hover);
+	color: var(--ink);
+	transform: translate(calc(var(--press) * -1), calc(var(--press) * -1));
+	box-shadow: var(--btn-shadow-hover);
 }
 .btn.primary {
-	background: var(--button-bg, var(--accent));
-	border-color: var(--button-bg, var(--accent));
+	background: var(--button-bg, var(--accent-fill));
 	color: var(--on-button, var(--on-accent, #fff));
 }
 .btn.primary:hover {
-	filter: brightness(1.08);
+	background: var(--button-hover, var(--accent-hover));
 }
 .btn.ghost {
 	border-color: transparent;
 	background: transparent;
+	box-shadow: none;
 }
 .btn.ghost:hover {
 	background: var(--surface-2);
+	border-color: var(--rule);
+	transform: none;
+}
+.btn:active,
+.btn.ghost:active,
+.btn[aria-pressed='true']:active {
+	transform: translate(var(--press), var(--press));
+	box-shadow: var(--well);
+}
+/* a switched-on toggle stays pushed in */
+.btn[aria-pressed='true']:not(.primary) {
+	background: var(--surface-2);
+	box-shadow: var(--well);
+}
+.btn:disabled,
+.btn[aria-disabled='true'] {
+	background: transparent;
+	color: var(--ink-3);
+	border-color: var(--rule);
+	border-style: dashed;
+	box-shadow: none;
+	transform: none;
+	cursor: not-allowed;
+}
+
+/* A short message set apart from the text: a coloured edge, never colour alone (say what it is in words). */
+.callout {
+	padding: 0.7rem 0.95rem;
+	background: var(--surface-2);
+	color: var(--ink);
+	border-left: 3px solid var(--info);
+	border-radius: var(--radius-sm);
+}
+.callout svg {
+	display: inline-block;
+	vertical-align: -0.15em;
+}
+.callout.ok {
+	border-left-color: var(--tone-ally);
+}
+.callout.warn {
+	border-left-color: var(--warn);
+}
+.callout.bad {
+	border-left-color: var(--hidden);
 }
 
 .chip {
@@ -290,18 +348,21 @@ svg {
 	gap: 0.3rem;
 	padding: 0.1rem 0.5rem;
 	border-radius: 999px;
+	border: 1px solid var(--rule);
 	font-size: 0.75rem;
 	font-weight: 700;
-	background: var(--surface-2);
+	background: var(--surface-3);
 	color: var(--ink-2);
 	white-space: nowrap;
 }
 .chip.accent {
 	background: var(--accent-soft);
+	border-color: var(--accent-rule);
 	color: var(--accent);
 }
 .chip.gm {
-	background: color-mix(in srgb, var(--hidden) 14%, var(--surface));
+	background: var(--surface-3);
+	border-color: var(--hidden);
 	color: var(--hidden);
 }
 
@@ -316,7 +377,7 @@ kbd {
 	font-size: 0.75rem;
 	font-weight: 700;
 	padding: 0.05rem 0.4rem;
-	border-radius: 4px;
+	border-radius: 2px;
 	border: var(--border-w, 1px) solid var(--rule-strong);
 	border-bottom-width: 2px;
 	background: var(--surface);
@@ -324,6 +385,9 @@ kbd {
 }
 
 @media (prefers-reduced-motion: reduce) {
+	:root {
+		--press: 0px;
+	}
 	*,
 	*::before,
 	*::after {
@@ -360,9 +424,9 @@ kbd {
 .ledger-form textarea {
 	width: 100%;
 	padding: 0.5rem 0.6rem;
-	border: var(--border-w, 1px) solid var(--rule-strong);
+	border: var(--wall-w) solid var(--rule-strong);
 	border-radius: var(--radius-sm);
-	background: var(--paper);
+	background: var(--field);
 	color: var(--ink);
 	font: inherit;
 }
@@ -383,7 +447,7 @@ kbd {
 	padding: 0.15rem;
 	border: var(--border-w, 1px) solid var(--rule-strong);
 	border-radius: var(--radius-sm);
-	background: var(--paper);
+	background: var(--field);
 }
 .ledger-form fieldset {
 	border: var(--border-w, 1px) solid var(--rule);
@@ -420,6 +484,10 @@ kbd {
 	color: var(--hidden);
 	border-color: color-mix(in srgb, var(--hidden) 45%, var(--rule-strong));
 }
+.btn.danger:hover {
+	background: color-mix(in srgb, var(--hidden) 14%, var(--surface));
+	border-color: var(--hidden);
+}
 .btn.small {
 	min-height: 2rem;
 	padding: 0.2rem 0.6rem;
@@ -445,18 +513,73 @@ kbd {
 	cursor: default;
 }
 
-/* Shared control finish (from the Replit release-candidate pass). */
+/* ---------- shared control finish ---------- */
+
 a {
-	transition: color 140ms ease, text-decoration-thickness 140ms ease;
+	transition: color 150ms ease, text-decoration-thickness 150ms ease;
 }
 button {
 	-webkit-tap-highlight-color: transparent;
 }
-input:not([type='checkbox']):not([type='radio']):not([type='color']),
+/* inputs are wells cut into the panel: no lift, a sunken edge */
+input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']),
 select,
 textarea {
 	accent-color: var(--accent);
 	border-radius: var(--radius-sm);
+}
+.ledger-form :where(input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']):not([type='file']), textarea):not(:disabled, [aria-invalid='true']) {
+	box-shadow: var(--well);
+}
+:where(input, select, textarea):disabled {
+	background: transparent;
+	color: var(--ink-3);
+	border-style: dashed;
+	box-shadow: none;
+	cursor: not-allowed;
+}
+/* square checkboxes with a visible wall; the mark shows without colour */
+:where(input[type='checkbox']) {
+	appearance: none;
+	flex: none;
+	display: inline-grid;
+	place-content: center;
+	width: 1.2rem;
+	height: 1.2rem;
+	margin: 0;
+	border: 2px solid var(--rule-strong);
+	border-radius: 2px;
+	background: var(--field);
+	cursor: pointer;
+}
+:where(input[type='checkbox'])::before {
+	content: '';
+	width: 0.7rem;
+	height: 0.7rem;
+	background: var(--on-accent, #fff);
+	clip-path: polygon(14% 44%, 0 60%, 40% 100%, 100% 18%, 84% 4%, 38% 66%);
+	transform: scale(0);
+}
+:where(input[type='checkbox']:checked, input[type='checkbox']:indeterminate) {
+	background: var(--accent-fill);
+	border-color: var(--accent-hover);
+	box-shadow: 0 0 6px color-mix(in srgb, var(--accent-fill) var(--glow), transparent);
+}
+:where(input[type='checkbox']:checked)::before {
+	transform: none;
+}
+:where(input[type='checkbox']:indeterminate)::before {
+	transform: none;
+	clip-path: inset(38% 0);
+}
+:where(input[type='checkbox']:disabled) {
+	box-shadow: none;
+	border-style: dashed;
+	border-color: var(--rule);
+	cursor: not-allowed;
+}
+:where(input[type='radio'], input[type='range']) {
+	accent-color: var(--accent-fill);
 }
 .panel,
 .btn,
@@ -464,13 +587,15 @@ input,
 select,
 textarea {
 	transition-property: background-color, border-color, color, box-shadow, transform;
-	transition-duration: 140ms;
+	transition-duration: 150ms;
 	transition-timing-function: ease;
 }
-.btn.primary:hover {
-	transform: translateY(-1px);
-}
 ::selection {
-	background: var(--accent-soft);
-	color: var(--ink);
+	background: var(--accent-fill);
+	color: var(--on-accent, #fff);
+}
+@media (forced-colors: active) {
+	:where(input[type='checkbox']) {
+		appearance: auto;
+	}
 }

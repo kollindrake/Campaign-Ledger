@@ -9,14 +9,9 @@ Data version 17 and PostgreSQL schema `0009_data_import` add two tables, `import
 
 ## Who can import
 
-| Role | Import Data and Import History |
-| --- | --- |
-| Campaign Owner | Always |
-| Game Master | Always |
-| Assistant Game Master | Only when an Owner or Game Master turns on **Import History → Who can import** (off by default) |
-| Player | Never (the pages and endpoints answer 404) |
+Members with the **Import Data** permission ([accounts-and-roles.md](accounts-and-roles.md)). In each directory an import adds to or changes, they also need Create Entries, Edit Entries and View GM-only Content. Everyone else gets 404.
 
-Every load, action and endpoint checks this on the server (`src/lib/server/imports/access.ts`); a Game Master previewing as a player has no access. Imports are recorded in the Audit Log as "Data imported", "Import rolled back" and "Import permission changed", with the person as Name (Role).
+Every load, action and endpoint checks this on the server (`src/lib/server/imports/access.ts`); someone previewing as a player has no access. Imports are recorded in the Audit Log as "Data imported", and "Import rolled back", with the person as Name (Account Type).
 
 ## Formats
 

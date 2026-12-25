@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { linkBase } from '#lib/site-links';
 	import { entryKey } from '#lib/entry-url';
 	import { page } from '$app/state';
 	import Art from '#lib/components/Art.svelte';
@@ -18,7 +19,7 @@
 		eager = false
 	}: { card: CardData; variant?: CardVariant; excerpt?: RichBlock[]; headingLevel?: 2 | 3 | 4; eager?: boolean } = $props();
 
-	const href = $derived(`/c/${page.params.campaign}/e/${entryKey(card.ref)}`);
+	const href = $derived(`${linkBase(page) ?? ''}/e/${entryKey(card.ref)}`);
 	const kind = $derived(KINDS[card.ref.kind]);
 	const crop = $derived(variant === 'compact' || (card.ref.kind === 'character' && variant !== 'overlay' && variant !== 'featured') ? 'face' : 'full');
 	const hasImage = $derived(variant !== 'text');
@@ -69,10 +70,10 @@
 	.card:hover {
 		transform: translateY(-2px);
 		border-color: var(--accent-rule);
-		box-shadow: var(--shadow), 0 10px 26px -18px rgb(0 0 0 / 0.6);
+		box-shadow: var(--shadow);
 	}
 	.card:focus-within {
-		outline: 3px solid var(--focus);
+		outline: 2px solid var(--focus);
 		outline-offset: 2px;
 	}
 	.media {

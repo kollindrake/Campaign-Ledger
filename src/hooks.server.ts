@@ -1,7 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { db, flushWrites, initStore } from '#lib/server/store';
-import { realRoleIn } from '#lib/server/access';
+import { isStaff } from '#lib/server/access';
 import { readMode, withPlayerPreview } from '#lib/server/view-mode';
 import { autoAdvanceTick } from '#lib/server/calendars';
 import { startWebhookWorker } from '#lib/server/webhooks';
@@ -42,24 +42,28 @@ export const init: ServerInit = async () => {
 	startWebhookWorker();
 	const data = db();
 	const setupVar = setupVarName();
-	if (gmSetupEnabled() && ownerExists(data)) console.log(`[auth] The Campaign Owner account exists, so setup is closed (you may set ${setupVar} to false).`);
+	if (gmSetupEnabled() && ownerExists(data)) console.log(`[auth] The Master User exists, so setup is closed (you may set ${setupVar} to false).`);
 	else if (gmSetupEnabled()) {
 		const code = setupCode();
 		console.log(
 			[
 				'[setup] ============================================================',
-				'[setup] No Campaign Owner yet. Open /setup in the browser and enter',
+				'[setup] No Master User yet. Open /setup in the browser and enter',
 				`[setup] this one-time setup code:  ${code}`,
-				'[setup] It changes on every restart and stops working once the Owner exists.',
+				'[setup] It changes on every restart and stops working once the Master User exists.',
 				'[setup] ============================================================'
 			].join('\n')
 		);
-	} else if (!ownerExists(data)) console.warn('[auth] No Campaign Owner account yet. Set INITIAL_SETUP_ENABLED=true, restart, and open /setup to create one.');
+	} else if (!ownerExists(data)) console.warn('[auth] No Master User yet. Set INITIAL_SETUP_ENABLED=true, restart, and open /setup to create one.');
 	console.log('[startup] ready');
 };
 
+// The public site (see #lib/server/public-site): the front page, published
+// entries by address, by kind and by search, and the images those pages show.
+const PUBLIC_SITE = [/^\/$/, /^\/e\/[^/]+\/?$/, /^\/k\/[a-z]+\/?$/, /^\/search\/?$/, /^\/media\/[a-f0-9]{16,64}\.(ico|png|jpe?g|webp|gif)$/];
+
 // Pages anyone may open without signing in. Everything else needs a session.
-const PUBLIC = [/^\/login\/?$/, /^\/login\/mfa\/?$/, /^\/login\/art\/[a-f0-9]{16,64}\.(png|jpe?g|webp|gif)$/, /^\/logout\/?$/, /^\/setup\/?$/, /^\/invite\/[^/]+\/?$/, /^\/healthz\/?$/, /^\/api\/(health|ready)\/?$/, /^\/(favicon\.(ico|svg|png)|apple-touch-icon\.png)$/, /^\/site-icon\/[a-f0-9]{16,64}\.(ico|png|jpe?g|webp|gif)$/, /^\/robots\.txt$/];
+const PUBLIC = [/^\/login\/?$/, /^\/login\/mfa\/?$/, /^\/login\/art\/[a-f0-9]{16,64}\.(png|jpe?g|webp|gif)$/, /^\/logout\/?$/, /^\/setup\/?$/, /^\/invite\/[^/]+\/?$/, /^\/healthz\/?$/, /^\/api\/(health|ready)\/?$/, /^\/(favicon\.(ico|svg|png)|apple-touch-icon\.png)$/, /^\/site-icon\/[a-f0-9]{16,64}\.(ico|png|jpe?g|webp|gif)$/, /^\/robots\.txt$/, ...PUBLIC_SITE];
 
 // What an account that must still set up two-factor may open.
 const ENROLL_OK = [/^\/account\/two-factor\/?$/, /^\/logout\/?$/, /^\/avatars\//, /^\/healthz\/?$/, /^\/api\/(health|ready)\/?$/, /^\/(favicon\.(ico|svg|png)|apple-touch-icon\.png)$/, /^\/site-icon\/[a-f0-9]{16,64}\.(ico|png|jpe?g|webp|gif)$/, /^\/robots\.txt$/];
@@ -103,25 +107,22 @@ const handleRequest: Handle = async ({ event, resolve }) => {
 	}
 	if (!signedIn && !PUBLIC.some((re) => re.test(path))) {
 		const wantsPage = event.request.method === 'GET' && (event.request.headers.get('accept') ?? '').includes('text/html');
-		if (wantsPage || path === '/') {
-			const next = path === '/' ? '' : `?next=${encodeURIComponent(path + event.url.search)}`;
-			redirect(303, `/login${next}`);
-		}
+		if (wantsPage) redirect(303, `/login?next=${encodeURIComponent(path + event.url.search)}`);
 		return new Response('Sign in required', { status: 401, headers: { 'content-type': 'text/plain', 'cache-control': 'no-store' } });
 	}
 
 	// Two-factor required for this role but not set up yet: nothing opens
 	// except the setup page (and signing out) until it is.
-	if (signedIn && mfaRequiredFor(data, signedIn.user) && !mfaEnabled(data, signedIn.user.id) && !ENROLL_OK.some((re) => re.test(path))) {
+	if (signedIn && mfaRequiredFor(data, signedIn.user) && !mfaEnabled(data, signedIn.user.id) && ![...ENROLL_OK, ...PUBLIC_SITE].some((re) => re.test(path))) {
 		const wantsPage = event.request.method === 'GET' && (event.isDataRequest || (event.request.headers.get('accept') ?? '').includes('text/html'));
-		if (wantsPage) redirect(303, `/account/two-factor${path === '/' ? '' : `?next=${encodeURIComponent(path + event.url.search)}`}`);
+		if (wantsPage) redirect(303, `/account/two-factor?next=${encodeURIComponent(path + event.url.search)}`);
 		return new Response('Two-factor sign-in must be set up first', { status: 403, headers: { 'content-type': 'text/plain', 'cache-control': 'no-store' } });
 	}
 
-	// Player preview: GMs who switched a campaign to "Player preview" are
-	// treated as players there for this whole request (see #lib/server/view-mode).
+	// Player preview: staff who switched a campaign to "Player preview" are
+	// treated as members with no roles for this whole request (see #lib/server/view-mode).
 	const viewer = event.locals.viewer;
-	const asPlayer = signedIn ? data.campaigns.filter((c) => readMode(event.cookies, c.id) === 'player' && realRoleIn(c, viewer) === 'gm').map((c) => c.id) : [];
+	const asPlayer = signedIn ? data.campaigns.filter((c) => readMode(event.cookies, c.id) === 'player' && isStaff(data, viewer)).map((c) => c.id) : [];
 	const response = await (asPlayer.length ? withPlayerPreview(asPlayer, () => resolve(event)) : resolve(event));
 	// Nothing is reported as saved until PostgreSQL has committed it.
 	try {

@@ -4,7 +4,7 @@ import { canManageRulebooks, CHUNK_BYTES, receiveChunk } from '#lib/server/ruleb
 
 // One piece of a rulebook PDF (see #lib/server/rulebooks). The body is the raw
 // bytes; the headers say which upload it belongs to, where it starts and how
-// big the whole file is. Only Game Masters may upload; anyone else gets the
+// big the whole file is. Uploading needs Manage Rules Library; anyone else gets the
 // same 404 as a page that doesn't exist. A raw (non-form) body with custom
 // headers can't be sent cross-site without a CORS preflight, which this
 // route never answers.

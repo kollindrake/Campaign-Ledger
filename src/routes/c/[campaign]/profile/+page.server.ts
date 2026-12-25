@@ -3,7 +3,7 @@ import type { RequestEvent } from '@sveltejs/kit';
 import { campaignContext } from '#lib/server/context';
 import { mutate } from '#lib/server/store';
 import { audit, normName } from '#lib/server/auth/accounts';
-import { ROLE_LABEL, systemRoleOf } from '#lib/server/auth/permissions';
+import { accountLabel } from '#lib/server/auth/permissions';
 import { clientIp } from '#lib/server/auth/request';
 import { avatarSrc, MAX_AVATAR_BYTES, newAvatarSeed, releaseAvatarImage, identiconSrc, saveAvatarImage } from '#lib/server/avatars';
 
@@ -13,10 +13,10 @@ import { avatarSrc, MAX_AVATAR_BYTES, newAvatarSeed, releaseAvatarImage, identic
 // new seed, and you can upload your own picture instead (or remove it again).
 // Only ever the viewer's own account: there is no user id
 // in the URL or the form to point it anywhere else. Uploading an image is
-// written to the audit log (Game Masters can see who uploaded what, and when).
+// written to the audit log (whoever has View Audit Log can see who uploaded what, and when).
 
 export const load = ({ params, locals }) => {
-	const { campaign } = campaignContext(params.campaign, locals.viewer);
+	const { data, campaign } = campaignContext(params.campaign, locals.viewer);
 	const u = locals.viewer;
 	return {
 		campaign: { name: campaign.name },
@@ -24,7 +24,7 @@ export const load = ({ params, locals }) => {
 			id: u.id,
 			name: u.name?.trim() || u.handle,
 			username: u.handle,
-			roleLabel: ROLE_LABEL[systemRoleOf(u)],
+			roleLabel: accountLabel(data, u),
 			src: avatarSrc(u),
 			identicon: identiconSrc(u),
 			image: u.avatar?.image ? `/avatars/img/${u.avatar.image}` : null

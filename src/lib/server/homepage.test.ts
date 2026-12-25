@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { doc, normalizeDoc, plainText, toShorthand } from '#lib/richtext';
 import { newBlock, normalizeSettings, safeUrl, videoEmbed, visibleFields } from '#lib/home/registry';
 import { PRESETS, cloneBlock, normalizeLayout, presetLayout, setNestedColumns, setRowColumns } from '#lib/home/layout';
@@ -6,10 +6,11 @@ import { normalizeDirectory, starterDirectory } from '#lib/home/directory';
 import { applyPreset, exportTheme, importTheme, THEME_PRESETS } from '#lib/theme-presets';
 import { defaultTheme, normalizeTheme, themeStylesheet } from '#lib/theme';
 import { tokenizeCss } from '#lib/css-highlight';
-import { inScope, realRoleIn, roleIn } from './access';
+import { inScope, may } from './access';
 import { categoryEntries, directoryTree, visibleCategories } from './directory';
 import { findVisibleBlock, publishedHomepage, randomPool, homeContext, resolveHomepage } from './homepage';
 import { createSeed } from './seed';
+import * as store from './store';
 import { renderDoc } from './views';
 import { withPlayerPreview } from './view-mode';
 import type { HomepageLayout, LedgerData } from '#lib/types';
@@ -20,7 +21,9 @@ const camp = (slug: string) => data.campaigns.find((c) => c.slug === slug)!;
 const NOW = Date.parse('2026-12-01T00:00:00Z');
 beforeEach(() => {
 	data = createSeed(NOW);
+	store.__setData(data);
 });
+afterEach(() => store.__setData(null));
 
 const blocksOf = (layout: { rows: { columns: { blocks: { type: string }[] }[] }[] }) => layout.rows.flatMap((r) => r.columns.flatMap((c) => c.blocks));
 
@@ -327,17 +330,15 @@ describe('world directory', () => {
 });
 
 describe('player preview', () => {
-	it('makes a GM a player only inside the preview, for that campaign', () => {
+	it('makes a GM a member without roles, only inside the preview', () => {
 		const c = camp('cinder-atlas');
-		const other = camp('long-spring');
 		const ines = user('u-ines');
-		expect(roleIn(c, ines)).toBe('gm');
+		expect(may(ines, c, 'view_hidden')).toBe(true);
 		withPlayerPreview([c.id], () => {
-			expect(roleIn(c, ines)).toBe('player');
-			expect(realRoleIn(c, ines)).toBe('gm');
-			expect(roleIn(other, ines)).toBe('gm');
+			expect(may(ines, c, 'view_hidden')).toBe(false);
+			expect(may(ines, c, 'view_directory')).toBe(true);
 		});
-		expect(roleIn(c, ines)).toBe('gm');
+		expect(may(ines, c, 'view_hidden')).toBe(true);
 	});
 });
 

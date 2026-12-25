@@ -1,24 +1,28 @@
 import { error, fail } from '@sveltejs/kit';
-import type { MfaRequirement, SystemRole } from '#lib/types';
+import { EVERYONE_ID } from '#lib/permissions';
+import type { AccountType, LedgerData, MfaRequirement } from '#lib/types';
 import { campaignContext } from '#lib/server/context';
 import { db, mutate } from '#lib/server/store';
 import { audit } from '#lib/server/auth/accounts';
-import { can, ROLE_LABEL, ROLES, systemRoleOf, statusOf } from '#lib/server/auth/permissions';
-import { defaultPolicy, LIMITS, saveSecuritySettings, securityPolicy, type SecurityPolicy } from '#lib/server/auth/policy';
+import { canManageSecurity, statusOf, TYPE_LABEL } from '#lib/server/auth/permissions';
+import { ACCOUNT_TYPES, accountType, sortedRoles } from '#lib/server/auth/roles';
+import { isPreviewing } from '#lib/server/view-mode';
+import { defaultPolicy, LIMITS, mfaRequiredFor, saveSecuritySettings, securityPolicy, type SecurityPolicy } from '#lib/server/auth/policy';
 import { mfaEnabled } from '#lib/server/auth/mfa';
 import { clientIp } from '#lib/server/auth/request';
 import { revokeSessions } from '#lib/server/auth/sessions';
 import { RULES } from '#lib/server/auth/throttle';
 import { confirmIdentity, needsPassword } from '#lib/server/auth/signin';
 
-// Campaign Settings → User Management → Security. Campaign Owner only
-// (security.manage): only the Campaign Owner. Two-factor requirements by role, session limits, link
-// lifetimes and audit retention. Saving asks for the Game Master's password
-// (unless confirmed in the last ten minutes) and is written to the audit log.
+// Campaign Settings → Accounts & Roles → Security: an ownership control, so
+// the Master User only. Two-factor requirements by account type and by role,
+// session limits, link lifetimes and audit retention. Saving asks for the
+// Master User's password (unless confirmed in the last ten minutes) and is
+// written to the audit log.
 
 function guard(slug: string, viewer: App.Locals['viewer']) {
 	const ctx = campaignContext(slug, viewer);
-	if (ctx.role !== 'gm' || !can(viewer, 'security.manage')) error(404, 'Not found');
+	if (!canManageSecurity(viewer) || isPreviewing()) error(404, 'Not found');
 	return ctx;
 }
 
@@ -29,10 +33,16 @@ export const load = ({ params, locals }) => {
 		policy: securityPolicy(data),
 		defaults: defaultPolicy(),
 		limits: LIMITS,
-		roles: ROLES.map((r) => {
-			const of = active.filter((u) => systemRoleOf(u) === r);
-			return { id: r, label: ROLE_LABEL[r], active: of.length, enrolled: of.filter((u) => mfaEnabled(data, u.id)).length };
+		types: ACCOUNT_TYPES.map((t) => {
+			const of = active.filter((u) => accountType(data, u) === t);
+			return { id: t, label: TYPE_LABEL[t], active: of.length, enrolled: of.filter((u) => mfaEnabled(data, u.id)).length };
 		}),
+		roles: sortedRoles(data)
+			.filter((r) => r.id !== EVERYONE_ID)
+			.map((r) => {
+				const of = active.filter((u) => u.roleIds?.includes(r.id));
+				return { id: r.id, label: r.name, required: !!r.requireMfa, active: of.length, enrolled: of.filter((u) => mfaEnabled(data, u.id)).length };
+			}),
 		rules: RULES,
 		needPassword: needsPassword(locals)
 	};
@@ -40,13 +50,16 @@ export const load = ({ params, locals }) => {
 
 const describe = (p: SecurityPolicy) =>
 	[
-		...ROLES.map((r) => `${ROLE_LABEL[r]} two-factor ${p.mfa[r]}`),
+		...ACCOUNT_TYPES.map((t) => `${TYPE_LABEL[t]} two-factor ${p.mfa[t]}`),
 		`idle ${p.sessionIdleHours} h`,
 		`lifetime ${p.sessionDays} d`,
 		`invitations ${p.inviteHours} h`,
 		`resets ${p.resetHours} h`,
 		`audit ${p.auditRetentionDays} d`
 	];
+
+/** Active accounts that must use two-factor and haven't set it up. */
+const mustEnrol = (d: LedgerData) => d.users.filter((u) => statusOf(u) === 'active' && mfaRequiredFor(d, u) && !mfaEnabled(d, u.id)).map((u) => u.id);
 
 export const actions = {
 	default: async (event) => {
@@ -61,9 +74,9 @@ export const actions = {
 			if (!Number.isFinite(v) || v < min || v > max) errors[k] = `Use a number from ${min / scale} to ${max / scale}.`;
 			return Math.round(v);
 		};
-		const req = (r: SystemRole): MfaRequirement => (form.get(`mfa-${r}`) === 'required' ? 'required' : 'optional');
+		const req = (r: AccountType): MfaRequirement => (form.get(`mfa-${r}`) === 'required' ? 'required' : 'optional');
 		const next: SecurityPolicy = {
-			mfa: { campaign_owner: 'required', game_master: req('game_master'), assistant_game_master: req('assistant_game_master'), player: req('player') },
+			mfa: { master_user: 'required', operator_user: req('operator_user'), standard_user: req('standard_user') },
 			sessionIdleHours: n('sessionIdleHours'),
 			sessionDays: n('sessionDays'),
 			inviteHours: n('inviteHours'),
@@ -74,19 +87,21 @@ export const actions = {
 		const actor = event.locals.user!;
 		mutate((d) => {
 			const prev = securityPolicy(d);
+			const without = new Set(mustEnrol(d));
 			const before = describe(prev);
 			saveSecuritySettings(d, { ...next, updatedAt: new Date().toISOString(), updatedBy: actor.id });
 			const changed = describe(next).filter((x, i) => x !== before[i]);
-			if (changed.length) audit(d, { actor, action: 'security.settings-changed', detail: changed.join(', '), ip: clientIp(event) });
-			// a role that now requires two-factor: its accounts without it are signed out, and enrol at their next sign-in
-			for (const r of ROLES) {
-				if (next.mfa[r] !== 'required' || prev.mfa[r] === 'required') continue;
-				for (const u of d.users) if (systemRoleOf(u) === r && !mfaEnabled(d, u.id)) revokeSessions(d, u.id);
+			for (const r of d.roles) {
+				const on = r.id !== EVERYONE_ID && form.get(`role-${r.id}`) === 'required';
+				if (!!r.requireMfa === on) continue;
+				r.requireMfa = on;
+				changed.push(`${r.name} two-factor ${on ? 'required' : 'optional'}`);
 			}
+			if (changed.length) audit(d, { actor, action: 'security.settings-changed', detail: changed.join(', '), ip: clientIp(event) });
+			// accounts that must now use two-factor and don't: signed out, and they enrol at their next sign-in
+			for (const id of mustEnrol(d)) if (!without.has(id)) revokeSessions(d, id);
 		});
-		const unenrolled = ROLES.filter((r) => next.mfa[r] === 'required').flatMap((r) =>
-			db().users.filter((u) => statusOf(u) === 'active' && systemRoleOf(u) === r && !mfaEnabled(db(), u.id))
-		).length;
+		const unenrolled = mustEnrol(db()).length;
 		return { saved: `Security settings saved.${unenrolled ? ` ${unenrolled} account${unenrolled === 1 ? '' : 's'} will be asked to set up two-factor sign-in on their next visit.` : ''}` };
 	}
 };

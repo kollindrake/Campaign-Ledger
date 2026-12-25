@@ -1006,7 +1006,7 @@
 		border: 2px solid var(--accent);
 		resize: both;
 		white-space: pre-wrap;
-		box-shadow: 0 6px 20px rgb(0 0 0 / 0.2);
+		box-shadow: var(--shadow);
 	}
 	tr.spacer td {
 		padding: 0;

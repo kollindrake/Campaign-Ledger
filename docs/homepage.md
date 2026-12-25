@@ -6,11 +6,13 @@ The demo campaign **The Cinder Atlas** (`/c/cinder-atlas`) uses it, with a publi
 
 ## Turning it on
 
-1. Open **Campaign Settings → Homepage builder** (`/c/:slug/configuration/appearance/homepage`, GM only).
+1. Open **Campaign Settings → Homepage builder** (`/c/:slug/configuration/appearance/homepage`, needs Manage Campaign).
 2. Build the page. Changes autosave as your private draft and the preview on the right refreshes.
 3. Press **Publish**. With "switch this campaign's dashboard to the World presentation layout" ticked, the dashboard layout changes at the same time. You can also pick the layout in **Dashboard settings**.
 
 Until a GM publishes, the World presentation layout shows the World Encyclopedia preset.
+
+Each row also has **Show on the public site too** (off by default), for visitors without an account: see [public-site.md](public-site.md).
 
 ## The builder
 

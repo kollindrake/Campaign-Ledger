@@ -1,10 +1,11 @@
 <script lang="ts">
+	import { linkBase } from '#lib/site-links';
 	import { entryKey } from '#lib/entry-url';
 	import { page } from '$app/state';
 	import type { TimelineItem } from '#lib/home/view';
 
 	let { era, calendarName, items, orientation, href }: { era: string; calendarName: string | null; items: TimelineItem[]; orientation: string; href: string } = $props();
-	const base = $derived(`/c/${page.params.campaign}`);
+	const base = $derived(linkBase(page) ?? '');
 	// The era often shares the calendar's name; say it once.
 	const kicker = $derived([era, calendarName && calendarName !== era ? `Dates in ${calendarName}` : ''].filter(Boolean).join(' · '));
 </script>

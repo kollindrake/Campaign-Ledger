@@ -31,7 +31,7 @@
 			<label><input type="radio" name="surface" value="translucent" checked={a.surface === 'translucent'} onchange={() => (a.surface = 'translucent')} /> Translucent</label>
 			<label><input type="radio" name="surface" value="paper" checked={a.surface === 'paper'} onchange={() => (a.surface = 'paper')} /> Paper</label>
 		</fieldset>
-		<p class="hint">Colours come from the Ledger theme and follow light and dark mode.</p>
+		<p class="hint">Colours come from the Ledger theme.</p>
 	{/snippet}
 	{#snippet after(a)}
 		<section class="panel-body" aria-labelledby="brand-h">

@@ -6,7 +6,8 @@ Start with the [README](../README.md) to run the app, [CONTRIBUTING](../CONTRIBU
 - [Hosting](../DEPLOYMENT.md): GitHub Codespaces, WSL or Linux, settings, backups, import and export.
 - [Production architecture](production/architecture.md): storage, data versions and schema migrations.
 - [Gap analysis](production/gap-analysis.md)
-- [Accounts and sign-in](authentication.md): Game Master setup, roles, invitations, User Management.
+- [Accounts and sign-in](authentication.md): Master User setup, invitations, passwords, two-factor.
+- [Accounts and roles](accounts-and-roles.md): account types, roles, directory permissions, the upgrade mapping.
 - [One campaign per deployment](single-campaign.md)
 
 ## Features
@@ -16,6 +17,7 @@ Start with the [README](../README.md) to run the app, [CONTRIBUTING](../CONTRIBU
 - [World maps](maps.md): interactive maps, markers, marker categories, permissions.
 - [Rules library](rules-library.md): PDF rulebooks players read in the app, who sees which, upload limits.
 - [Worldbuilding](worldbuilding.md): timelines, calendars, properties and kits, webhooks.
+- [Public site](public-site.md): what visitors see, publishing entries.
 - [Homepage builder](homepage.md)
 - [Login Page Builder](login-page.md)
 - [404 Page Builder](not-found-page.md)

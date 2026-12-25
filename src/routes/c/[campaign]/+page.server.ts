@@ -2,7 +2,7 @@ import { error } from '@sveltejs/kit';
 import { db } from '#lib/server/store';
 import { dashboardCalendar } from '#lib/server/calendars';
 import { activity, calendarViews, characterRows, entryDetail, lastSession, rosterRows, sessionRows } from '#lib/server/views';
-import { roleIn } from '#lib/server/access';
+import { isMember, isStaff, may, mayAnywhere } from '#lib/server/access';
 import { timeAgo } from '#lib/time';
 import { mockCharacterFor } from '#lib/server/foundry-mock';
 import { homepageDraft, publishedHomepage, resolveHomepage } from '#lib/server/homepage';
@@ -14,14 +14,14 @@ export const load = ({ params, locals, url }) => {
 	const data = db();
 	const viewer = locals.viewer;
 	const campaign = servedCampaign(data, params.campaign);
-	if (!campaign || !roleIn(campaign, viewer)) error(404, 'Not found');
+	if (!campaign || !isMember(campaign, viewer)) error(404, 'Not found');
 
 	// World Presentation: the homepage builder's layout. The editing GM's
 	// builder previews ask for their draft with ?homepage=draft.
-	const draftPreview = roleIn(campaign, viewer) === 'gm' && url.searchParams.get('homepage') === 'draft';
+	const draftPreview = may(viewer, campaign, 'manage_campaign') && url.searchParams.get('homepage') === 'draft';
 	if (campaign.layout === 'world' || draftPreview) {
 		const layout = (draftPreview && homepageDraft(campaign, viewer.id)) || publishedHomepage(campaign);
-		const character = roleIn(campaign, viewer) === 'player' ? summaryOf(mockCharacterFor(data, campaign, viewer)) : null;
+		const character = !isStaff(data, viewer) ? summaryOf(mockCharacterFor(data, campaign, viewer)) : null;
 		return { sections: [], character, home: resolveHomepage(data, viewer, campaign, layout), homeDraft: draftPreview };
 	}
 
@@ -40,7 +40,7 @@ export const load = ({ params, locals, url }) => {
 				case 'roster':
 					return { ...s, roster: rosterRows(data, viewer, campaign, s.entryIds) };
 				case 'calendars':
-					return { ...s, calendars: calendarViews(data, viewer, campaign).map((c) => ({ ...c, widget: dashboardCalendar(data, viewer, campaign, c.ref.id) })), gm: roleIn(campaign, viewer) === 'gm', base: `/c/${campaign.slug}` };
+					return { ...s, calendars: calendarViews(data, viewer, campaign).map((c) => ({ ...c, widget: dashboardCalendar(data, viewer, campaign, c.ref.id) })), gm: mayAnywhere(viewer, campaign, 'create_entries'), base: `/c/${campaign.slug}` };
 				case 'directory-characters':
 					return { ...s, characters: characterRows(data, viewer, campaign, s.characterRole) };
 				case 'directory-sessions':
@@ -51,7 +51,7 @@ export const load = ({ params, locals, url }) => {
 		});
 
 	// Players see a compact summary of their own linked character (sample data for now).
-	const character = roleIn(campaign, viewer) === 'player' ? summaryOf(mockCharacterFor(data, campaign, viewer)) : null;
+	const character = !isStaff(data, viewer) ? summaryOf(mockCharacterFor(data, campaign, viewer)) : null;
 
 	return { sections, character, home: null, homeDraft: false };
 };

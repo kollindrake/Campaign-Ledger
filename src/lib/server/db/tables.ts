@@ -62,8 +62,10 @@ export const TABLES: TableSpec[] = [
 		handle: o.handle ?? '',
 		email: str(o.email),
 		status: o.status ?? 'pending',
-		system_role: o.systemRole ?? 'player'
+		account_type: o.accountType ?? 'standard_user'
 	})),
+	// ---- roles (schema 0010, data version 19) ----
+	primary('roles', 'roles', ['id'], (o) => ({ id: o.id, name: o.name ?? '', rank: o.position })),
 	// ---- accounts (schema 0004, data version 10) ----
 	primary('user_credentials', 'credentials', ['user_id'], (o) => ({ user_id: o.userId })),
 	primary('invitations', 'invitations', ['id'], (o) => ({
@@ -104,7 +106,6 @@ export const TABLES: TableSpec[] = [
 		world_id: o.worldId,
 		parent_id: str(o.parentId),
 		slug: o.slug,
-		visibility: o.visibility,
 		archived_at: str(o.archivedAt)
 	})),
 	primary('page_templates', 'templates', ['id'], (o) => ({ id: o.id, world_id: o.worldId, kind: o.kind, name: o.name ?? '', archived_at: str(o.archivedAt) })),

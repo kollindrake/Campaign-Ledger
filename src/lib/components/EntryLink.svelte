@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { entryKey } from '#lib/entry-url';
+	import { linkBase } from '#lib/site-links';
 	import { page } from '$app/state';
 	import type { EntryRef } from '#lib/types';
 	import Art from './Art.svelte';
@@ -15,9 +16,10 @@
 		showGm = true
 	}: { ref: EntryRef; label?: string; thumb?: boolean; thumbSize?: 'sm' | 'md'; class?: string; showGm?: boolean } = $props();
 
-	// Inside a campaign the campaign app's entry page; on the world pages the page's world address.
+	// Inside a campaign the campaign app's entry page; on the public site its public page; on the world pages the page's world address.
+	const base = $derived(linkBase(page));
 	const href = $derived(
-		page.params.campaign ? `/c/${page.params.campaign}/e/${entryKey(ref)}` : page.params.world ? `/worlds/${page.params.world}/pages/${ref.slug ?? ref.id}` : `#${ref.id}`
+		base !== null ? `${base}/e/${entryKey(ref)}` : page.params.world ? `/worlds/${page.params.world}/pages/${ref.slug ?? ref.id}` : `#${ref.id}`
 	);
 </script>
 

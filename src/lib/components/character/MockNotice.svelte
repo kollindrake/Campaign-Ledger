@@ -17,10 +17,10 @@
 		gap: 0.3rem 0.6rem;
 		align-items: baseline;
 		padding: 0.5rem 0.8rem;
-		border-radius: 8px;
-		border: 1px dashed #8a6d1f;
-		background: #fbf3d6;
-		color: #3d3210;
+		border-radius: var(--radius-sm);
+		border: 1px dashed var(--warn);
+		background: color-mix(in srgb, var(--warn) 12%, var(--surface));
+		color: var(--ink);
 		font: 400 0.8125rem/1.45 'Atkinson Hyperlegible', system-ui, sans-serif;
 	}
 	.mock strong {
@@ -29,6 +29,6 @@
 		font-size: 0.7rem;
 	}
 	.mock :global(a) {
-		color: #5a3e00;
+		color: inherit;
 	}
 </style>

@@ -1,3 +1,4 @@
+import { rolesUpgrade } from './auth/roles-upgrade';
 import { doc } from '#lib/richtext';
 import type {
 	Art,
@@ -588,5 +589,7 @@ export function createSeed(now = Date.now()): LedgerData {
 		webhooks: [],
 		webhookDeliveries: []
 	}, new Date(now).toISOString()), new Date(now).toISOString()) as never, new Date(now).toISOString()))), new Date(now).toISOString())))) as unknown as LedgerData;
-	return identifiersUpgrade(importsUpgrade(seeded as unknown as Record<string, unknown>), new Date(now).toISOString(), { redirects: false }) as unknown as LedgerData;
+	const named = identifiersUpgrade(importsUpgrade(seeded as unknown as Record<string, unknown>), new Date(now).toISOString(), { redirects: false });
+	// new demo content has no history to migrate
+	return { ...(rolesUpgrade(named as never, new Date(now).toISOString()) as unknown as LedgerData), auditLog: [] };
 }

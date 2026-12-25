@@ -8,7 +8,7 @@ This page covers phases 1 and 2 of the map plan (map management, uploads and the
 
 ## Maps
 
-Game Masters (and Assistant Game Masters, see [Permissions](#permissions)) can:
+Members with **Manage Maps** (see [Permissions](#permissions)) can:
 
 - **Create** a map: **Maps → New map**. Give it a name, choose its type (World, Regional, Settlement, Interior, Dungeon or Hex map) and upload the image (PNG, JPEG, WebP or GIF, up to 24 MB; anything larger is scaled down in the browser before it is sent, to at most 8192 pixels on its longest side). The first map becomes the **default map**.
 - **Edit** it: **Settings** in the map's toolbar, or on its card. Rename it, change its type, category, summary and who can see it, or **replace the image**. Markers keep their places on a replacement image, because marker positions are stored as fractions of the image's width and height, not pixels.
@@ -51,14 +51,11 @@ A marker needs a name or a linked entry. Without a name of its own it shows the 
 
 ## Permissions
 
-| | Game Master | Assistant GM | Player |
-|---|---|---|---|
-| Create, edit, archive and delete maps | Yes | If permitted | No |
-| Manage markers and marker categories | Yes | If permitted | No |
-| View shared maps and markers | Yes | Yes | Yes |
-| View GM-only and archived maps, GM-only markers | Yes | Yes | No |
+- **Manage Maps**: create, edit, archive and delete maps, markers and marker categories.
+- **View GM-only Content**: also see GM-only and archived maps, and GM-only markers.
+- Every member sees shared maps and markers.
 
-"If permitted": **Maps → Map permissions** (Game Masters only) switches Assistant Game Masters' map editing on or off. It is on by default.
+Both are role permissions: **Campaign Settings → Accounts & Roles → Roles** ([accounts-and-roles.md](accounts-and-roles.md)). "Players" below means members without View GM-only Content.
 
 Everything is decided on the server for each request; the browser never receives what the viewer may not see:
 
@@ -66,7 +63,7 @@ Everything is decided on the server for each request; the browser never receives
 - Players see a marker only when its map is visible to them and the marker is shared.
 - A **linked entry** is checked separately, with the same rule as everywhere else in the ledger (the entry's visibility, its directory and parent pages). A shared marker can point at a GM-only entry: players see the marker's own name and description, but not the entry, its name, its summary, its link or even its id. A marker with no name of its own then shows as *Unnamed place*.
 - **Map and marker images** are served from `/c/<campaign>/map-assets/<file>` only when a map or marker the viewer can see uses that file. A GM-only map's image is not served to players even if they learn its address.
-- A Game Master previewing as a player is treated as a player.
+- Someone previewing as a player is treated as a member without roles.
 - Map categories a player can't reach any map through are not shown to them.
 
 ## Storage

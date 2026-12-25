@@ -31,10 +31,10 @@
 				{#if data.category.gmOnly}<span class="chip gm gm-marker">GM only</span>{/if}
 				{#if data.category.archived}<span class="chip gm-marker">Archived</span>{/if}
 				{#if data.category.description}<p class="desc">{data.category.description}</p>{/if}
-				{#if data.gm && !data.legacy}
+				{#if data.can.create || data.can.manage}
 					<p class="gm-tools" data-admin>
-						<a class="btn" href="/c/{data.campaign.slug}/new?directory={data.category.id}"><Icon name="plus" size="sm" /> New entry here</a>
-						<a class="btn ghost" href="/c/{data.campaign.slug}/configuration/structure/directories/{data.category.id}"><Icon name="settings" size="sm" /> Directory settings</a>
+						{#if data.can.create}<a class="btn" href="/c/{data.campaign.slug}/new?directory={data.category.id}"><Icon name="plus" size="sm" /> New entry here</a>{/if}
+						{#if data.can.manage}<a class="btn ghost" href="/c/{data.campaign.slug}/configuration/structure/directories/{data.category.id}"><Icon name="settings" size="sm" /> Directory settings</a>{/if}
 					</p>
 				{/if}
 			</div>

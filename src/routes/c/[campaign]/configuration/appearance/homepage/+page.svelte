@@ -428,7 +428,7 @@
 							<div class="row-head">
 								<span class="handle" draggable="true" ondragstart={(e) => dragStart(e, 'row', row.id)} ondragend={dragEnd} title="Drag to reorder" aria-hidden="true">⠿</span>
 								<strong>{rowLabel(row, ri)}</strong>
-								<span class="muted">{templateLabel(row.widths)}{row.bleed ? ' · full width' : ''}{row.visibility === 'gm' ? ' · GM only' : ''}</span>
+								<span class="muted">{templateLabel(row.widths)}{row.bleed ? ' · full width' : ''}{row.visibility === 'gm' ? ' · GM only' : row.public ? ' · public' : ''}</span>
 								<span class="spacer"></span>
 								<button class="icon" onclick={() => moveRow(ri, -1)} disabled={ri === 0} aria-label="Move {rowLabel(row, ri)} up">↑</button>
 								<button class="icon" onclick={() => moveRow(ri, 1)} disabled={ri === layout.rows.length - 1} aria-label="Move {rowLabel(row, ri)} down">↓</button>
@@ -459,6 +459,7 @@
 										<label class="field"><span class="label">Gap between columns</span><select bind:value={row.gap}><option value="none">None</option><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
 										<label class="field"><span class="label">Vertical alignment</span><select bind:value={row.align}><option value="start">Top</option><option value="stretch">Equal height</option><option value="center">Centre</option></select></label>
 									</div>
+									<label class="check"><input type="checkbox" checked={!!row.public && row.visibility !== 'gm'} disabled={row.visibility === 'gm'} onchange={(e) => (row.public = e.currentTarget.checked)} /> Show on the public site too</label>
 									<label class="check"><input type="checkbox" bind:checked={row.bleed} /> Edge to edge (outside the content width)</label>
 								</div>
 							{/if}
@@ -1014,7 +1015,7 @@
 	}
 	.dev[aria-pressed='true'] {
 		background: var(--surface);
-		box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
+		box-shadow: var(--shadow);
 	}
 	.small {
 		min-height: 2rem;
@@ -1043,7 +1044,7 @@
 		border-radius: var(--radius);
 		background: var(--surface);
 		color: var(--ink);
-		box-shadow: 0 20px 60px rgb(0 0 0 / 0.4);
+		box-shadow: var(--shadow);
 	}
 	.palette::backdrop {
 		background: rgb(20 16 10 / 0.5);

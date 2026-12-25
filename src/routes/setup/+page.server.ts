@@ -13,19 +13,19 @@ import { completeSignIn } from '#lib/server/auth/signin';
 import { ensureAvatar } from '#lib/server/avatars';
 import { retireSetupCode, setupCodeMatches } from '#lib/server/auth/setup-code';
 
-// Campaign Owner setup (the first account). Exists only while
+// Master User setup (the first account). Exists only while
 // INITIAL_SETUP_ENABLED=true (or the older GM_SETUP_ENABLED/ADMIN_SETUP_ENABLED); otherwise
 // both the page and its form answer 404, exactly like a page that doesn't
-// exist. Even when enabled it closes for good once the Campaign Owner account
+// exist. Even when enabled it closes for good once the Master User account
 // exists (checked again inside the write, so two submissions can't both win).
-// Creating the Owner also needs the one-time setup code printed in the server
+// Creating the Master User also needs the one-time setup code printed in the server
 // log (or INITIAL_SETUP_TOKEN), so only someone who runs the server can claim
 // it (see #lib/server/auth/setup-code).
 //
 // A ledger from before accounts has a game master profile with no password;
 // setup takes it over, so their memberships, bookmarks and drafts carry on.
 
-const CLOSED = 'The Campaign Owner account already exists, so setup is closed. Sign in instead.';
+const CLOSED = 'The Master User account already exists, so setup is closed. Sign in instead.';
 
 function guard() {
 	if (!gmSetupEnabled()) error(404, 'Not found');
@@ -77,21 +77,21 @@ export const actions = {
 			const target = setupClaim(d);
 			let user: User;
 			if (target) {
-				Object.assign(target, { handle: values.username, email: values.email, systemRole: 'campaign_owner', status: 'active' });
+				Object.assign(target, { handle: values.username, email: values.email, accountType: 'master_user', roleIds: [], status: 'active' });
 				user = ensureAvatar(target);
 			} else {
-				user = { id: newId('u'), name, handle: values.username, email: values.email, systemRole: 'campaign_owner', status: 'active', createdAt: now, lastLoginAt: null };
+				user = { id: newId('u'), name, handle: values.username, email: values.email, accountType: 'master_user', roleIds: [], status: 'active', createdAt: now, lastLoginAt: null };
 				d.users.push(ensureAvatar(user));
 			}
 			d.credentials = d.credentials.filter((c) => c.userId !== user.id);
 			d.credentials.push({ userId: user.id, passwordHash, updatedAt: now });
-			syncMembership(d, user, { worldOwner: true });
-			audit(d, { actor: user, action: 'owner.setup', target: user, detail: target ? `took over the game master profile "${user.name}"` : 'Campaign Owner', ip });
+			syncMembership(d, user);
+			audit(d, { actor: user, action: 'owner.setup', target: user, detail: target ? `took over the game master profile "${user.name}"` : 'Master User', ip });
 			return user;
 		});
 		if (result === 'closed') return fail(409, { values, errors: {} as Record<string, string>, error: CLOSED });
 		retireSetupCode();
-		// signed straight in, then on to two-factor setup: the Campaign Owner
+		// signed straight in, then on to two-factor setup: the Master User
 		// can open nothing else until it's done (see hooks.server.ts)
 		endSession(event.cookies.get(SESSION_COOKIE));
 		completeSignIn(event, result, 'password');

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { defaultTheme, normalizeTheme, themeStylesheet } from '#lib/theme';
 import { scopeCustomCss } from '#lib/theme-css';
-import type { CampaignTheme, LedgerData, SavedTheme, Theme, User } from '#lib/types';
+import type { Campaign, CampaignTheme, LedgerData, SavedTheme, Theme, User } from '#lib/types';
 import { mutate, uploadsDir } from './store';
 import { readIcoDirectory } from './images/ico';
 
@@ -188,6 +188,15 @@ export function saveBannerUpload(campaignId: string, bytes: Buffer, maxBytes = M
 	fs.mkdirSync(dir, { recursive: true });
 	fs.writeFileSync(path.join(dir, file), bytes);
 	return { file };
+}
+
+/** An uploaded image of the campaign, or of another campaign of its world (world pages are shared; names are content hashes, so they never clash). */
+export function readWorldUpload(data: LedgerData, campaign: Campaign, file: string): { bytes: Buffer; type: string; owner: string } | null {
+	for (const c of [campaign, ...data.campaigns.filter((x) => x.worldId === campaign.worldId && x.id !== campaign.id)]) {
+		const found = readBannerUpload(c.id, file);
+		if (found) return { ...found, owner: c.id };
+	}
+	return null;
 }
 
 export function readBannerUpload(campaignId: string, file: string): { bytes: Buffer; type: string } | null {

@@ -227,7 +227,7 @@
 		align-items: center;
 		font-size: 0.8125rem;
 		font-weight: 700;
-		color: color-mix(in srgb, #1f7a4a 80%, var(--ink));
+		color: color-mix(in srgb, var(--tone-ally) 80%, var(--ink));
 	}
 	.facts {
 		margin: 0;
@@ -265,7 +265,7 @@
 		font-size: 0.9rem;
 	}
 	.result.good {
-		background: color-mix(in srgb, #1f7a4a 10%, var(--surface));
+		background: color-mix(in srgb, var(--tone-ally) 10%, var(--surface));
 	}
 	.result.bad {
 		background: color-mix(in srgb, var(--hidden) 10%, var(--surface));
@@ -342,7 +342,7 @@
 		padding: 0.5rem 0.6rem;
 		border: 1px solid var(--rule-strong);
 		border-radius: 6px;
-		background: var(--paper);
+		background: var(--field);
 		font-weight: 400;
 	}
 	.mono {

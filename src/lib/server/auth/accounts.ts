@@ -1,7 +1,9 @@
 import type { AuditEvent, LedgerData, User } from '#lib/types';
 import { primaryCampaign } from '../instance';
-import { campaignRoleFor, runsCampaign, statusOf, systemRoleOf } from './permissions';
+import { statusOf } from './permissions';
+import { accountType, isMaster } from './roles';
 import { securityPolicy } from './policy';
+import { GM_ROLE_ID } from './roles-upgrade';
 
 /** Display name, falling back to the username. */
 export const displayName = (u: User) => u.name?.trim() || u.handle;
@@ -9,12 +11,12 @@ import { newId } from './tokens';
 import { changed } from '../store';
 
 // Accounts: validation, campaign membership, the audit log and the rules
-// that keep an installation manageable (never zero active Game Masters).
+// that keep an installation manageable (there is always the Master User).
 // Everything here runs inside mutate(), synchronously, so a
 // check and the write that depends on it can't interleave with another request.
 
 /** The viewer for requests without a sign-in: a member of nothing, so every campaign answers 404. */
-export const ANONYMOUS: User = Object.freeze({ id: 'u-anonymous', name: 'Signed out', handle: '', status: 'disabled', systemRole: 'player' }) as User;
+export const ANONYMOUS: User = Object.freeze({ id: 'u-anonymous', name: 'Signed out', handle: '', status: 'disabled', accountType: 'standard_user' }) as User;
 
 export function ensureAuthTables(data: LedgerData): LedgerData {
 	data.credentials ??= [];
@@ -24,6 +26,7 @@ export function ensureAuthTables(data: LedgerData): LedgerData {
 	data.mfa ??= [];
 	data.authThrottles ??= [];
 	data.securitySettings ??= [];
+	data.roles ??= [];
 	return data;
 }
 
@@ -61,59 +64,37 @@ export function accountProblems(data: LedgerData, f: AccountFields, self?: strin
 	return errors;
 }
 
-// ---------- the Campaign Owner ----------
+// ---------- the Master User ----------
 
 export const hasPassword = (data: LedgerData, userId: string) => (data.credentials ?? []).some((c) => c.userId === userId);
 
-/** The installation's Campaign Owner (there is at most one), or null before setup. */
-export const ownerOf = (data: LedgerData): User | null => data.users.find((u) => systemRoleOf(u) === 'campaign_owner') ?? null;
+/** The installation's Master User (there is at most one), or null before setup. */
+export const ownerOf = (data: LedgerData): User | null => data.users.find(isMaster) ?? null;
 
 /**
- * Setup has been done once the Campaign Owner has a password. A game master
+ * Setup has been done once the Master User has a password. A game master
  * profile carried over from before accounts existed has none, so it doesn't
  * count: setup takes it over (see setupClaim).
  */
-export const ownerExists = (data: LedgerData) => data.users.some((u) => systemRoleOf(u) === 'campaign_owner' && hasPassword(data, u.id));
-/** @deprecated the old name: setup is done once the Campaign Owner exists */
-export const gameMasterExists = ownerExists;
+export const ownerExists = (data: LedgerData) => data.users.some((u) => isMaster(u) && hasPassword(data, u.id));
 
-/** The pre-accounts game master profile that setup takes over, if any. */
+/** The pre-accounts game master profile that setup takes over, if any: a pending account with no password that ran the campaign. */
 export function setupClaim(data: LedgerData): User | null {
 	const c = primaryCampaign(data);
 	const gmIds = new Set(c?.members.filter((m) => m.role === 'gm').map((m) => m.userId) ?? []);
-	const candidates = data.users.filter((u) => ['campaign_owner', 'game_master'].includes(systemRoleOf(u)) && statusOf(u) === 'pending' && !hasPassword(data, u.id));
-	return candidates.find((u) => systemRoleOf(u) === 'campaign_owner') ?? candidates.find((u) => gmIds.has(u.id)) ?? candidates[0] ?? null;
+	const candidates = data.users.filter((u) => statusOf(u) === 'pending' && !hasPassword(data, u.id));
+	return candidates.find(isMaster) ?? candidates.find((u) => gmIds.has(u.id) && u.roleIds?.includes(GM_ROLE_ID)) ?? candidates.find((u) => u.roleIds?.includes(GM_ROLE_ID)) ?? null;
 }
 
-/** Why the account can't be suspended, disabled, deleted or given another role, or null. */
-export const protectedAccount = (u: User) => (systemRoleOf(u) === 'campaign_owner' ? "The Campaign Owner can't be suspended, disabled, deleted or given another role." : null);
+/** Why the account can't be suspended, disabled, deleted or given another type, or null. */
+export const protectedAccount = (u: User) => (isMaster(u) ? "The Master User can't be suspended, disabled, deleted or given another type." : null);
 
 // ---------- membership ----------
 
-/**
- * Give the account the campaign role that matches its system role in the
- * deployment's campaign (Game Master and Assistant Game Master = gm, player = player), and keep an
- * explicit world role from outranking it.
- */
-export function syncMembership(data: LedgerData, user: User, opts: { worldOwner?: boolean } = {}) {
+/** Every account is a member of the installation's campaign. What it may do there comes from its type and roles. */
+export function syncMembership(data: LedgerData, user: User) {
 	const campaign = primaryCampaign(data);
-	if (!campaign) return;
-	const role = campaignRoleFor(systemRoleOf(user));
-	const m = campaign.members.find((x) => x.userId === user.id);
-	if (m) m.role = role;
-	else campaign.members.push({ userId: user.id, role });
-	const world = data.worlds.find((w) => w.id === campaign.worldId);
-	if (!world) return;
-	const wm = world.members.find((x) => x.userId === user.id);
-	if (role === 'player') {
-		if (wm && wm.role !== 'member') world.members = world.members.filter((x) => x.userId !== user.id);
-	} else if (!runsCampaign(systemRoleOf(user))) {
-		// an Assistant Game Master never owns the world
-		if (wm?.role === 'owner') wm.role = 'gm';
-	} else if (opts.worldOwner) {
-		if (wm) wm.role = 'owner';
-		else world.members.push({ userId: user.id, role: 'owner' });
-	}
+	if (campaign && !campaign.members.some((x) => x.userId === user.id)) campaign.members.push({ userId: user.id, role: 'player' });
 }
 
 /** Remove an account and everything that only belongs to it. Authored content keeps its (now unknown) author id. */
@@ -121,6 +102,9 @@ export function removeAccount(data: LedgerData, userId: string) {
 	data.users = data.users.filter((u) => u.id !== userId);
 	for (const c of data.campaigns) c.members = c.members.filter((m) => m.userId !== userId);
 	for (const w of data.worlds) w.members = w.members.filter((m) => m.userId !== userId);
+	// directory permissions set for this member
+	for (const d of data.directories)
+		if (d.permissions?.overrides.some((o) => o.type === 'member' && o.id === userId)) d.permissions = { ...d.permissions, overrides: d.permissions.overrides.filter((o) => !(o.type === 'member' && o.id === userId)) };
 	data.bookmarks = data.bookmarks.filter((b) => b.userId !== userId);
 	data.credentials = data.credentials.filter((c) => c.userId !== userId);
 	data.invitations = data.invitations.filter((i) => i.userId !== userId);
@@ -138,13 +122,13 @@ export function audit(data: LedgerData, e: { actor: User | null; action: string;
 	ensureAuthTables(data);
 	const target = typeof e.target === 'string' ? data.users.find((u) => u.id === e.target) : e.target;
 	const targetId = typeof e.target === 'string' ? e.target : (e.target?.id ?? null);
-	// who did it and in what role, as they were at that moment
+	// who did it and with what account type, as it was at that moment
 	const row: AuditEvent = {
 		id: newId('a'),
 		at: new Date().toISOString(),
 		actorId: e.actor?.id ?? null,
 		actorName: e.actor ? displayName(e.actor) : null,
-		actorRole: e.actor ? systemRoleOf(e.actor) : null,
+		actorRole: e.actor ? accountType(data, e.actor) : null,
 		action: e.action,
 		targetId,
 		targetName: target ? displayName(target) : (e.targetName ?? null),
@@ -154,7 +138,7 @@ export function audit(data: LedgerData, e: { actor: User | null; action: string;
 	data.auditLog.push(row);
 	changed('auditLog', row);
 	if (data.auditLog.length > AUDIT_KEEP) data.auditLog.splice(0, data.auditLog.length - AUDIT_KEEP);
-	// retention (Campaign Settings → User Management → Security): events are in time order
+	// retention (Campaign Settings → Accounts & Roles → Security): events are in time order
 	const cutoff = new Date(Date.now() - securityPolicy(data).auditRetentionDays * 86_400_000).toISOString();
 	if (data.auditLog[0] && data.auditLog[0].at < cutoff) {
 		const keepFrom = data.auditLog.findIndex((a) => a.at >= cutoff);

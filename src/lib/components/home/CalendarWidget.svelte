@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { linkBase } from '#lib/site-links';
 	import { entryKey } from '#lib/entry-url';
 	import { page } from '$app/state';
 	import EntryLink from '#lib/components/EntryLink.svelte';
@@ -18,7 +19,7 @@
 	});
 	const isThisMonth = $derived(JSON.stringify(cursor) === JSON.stringify(monthOf(cal.calendar, cal.today)));
 	const go = (d: number) => (cursor = stepMonth(cal.calendar, cursor.year, cursor.monthIndex, d));
-	const base = $derived(`/c/${page.params.campaign}`);
+	const base = $derived(linkBase(page) ?? '');
 </script>
 
 <div class="ledger-widget calendar-widget">

@@ -1,15 +1,12 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { KINDS } from '#lib/nav';
-import { campaignContext } from '#lib/server/context';
-import { isGm } from '#lib/server/entries';
+import { permissionContext } from '#lib/server/context';
 import { applyKitToEntries, deleteKit, entriesUsingKit, readKitForm, saveKit } from '#lib/server/properties';
 import { pickableEntries } from '#lib/server/relations';
 import type { PropertyConfig } from '#lib/types';
 
 function gmContext(slug: string, viewer: App.Locals['viewer']) {
-	const ctx = campaignContext(slug, viewer);
-	if (!isGm(ctx.campaign, ctx.viewer)) error(404, 'Not found');
-	return ctx;
+	return permissionContext(slug, viewer, 'manage_structure');
 }
 
 const str = (v: string | number | null) => (v === null ? '' : String(v));

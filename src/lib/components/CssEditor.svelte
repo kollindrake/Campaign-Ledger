@@ -46,7 +46,7 @@
 		tab-size: 2;
 		border: 1px solid var(--rule-strong);
 		border-radius: var(--radius-sm);
-		background: #1b1d22;
+		background: var(--code-bg, #1b1d22);
 		overflow: hidden;
 	}
 	.layer,
@@ -76,11 +76,11 @@
 		color: #7d8590;
 	}
 	textarea::selection {
-		background: rgb(120 160 255 / 0.35);
+		background: color-mix(in srgb, var(--accent) 35%, transparent);
 		color: transparent;
 	}
 	textarea:focus-visible {
-		outline: 3px solid var(--focus);
+		outline: 2px solid var(--focus);
 		outline-offset: -3px;
 	}
 	.tk-comment {

@@ -243,6 +243,6 @@ export function iconSvg(name: string, size = 16, strokeWidth = 1.75): string {
 
 /** A map pin: a coloured teardrop with the icon inside. Size follows --marker-scale on the map. */
 export function markerIconSvg(icon: string, color: string): string {
-	const c = /^#[0-9a-f]{3,8}$/i.test(color) ? color : '#8a3a2a';
+	const c = /^#[0-9a-f]{3,8}$/i.test(color) ? color : '#2c6623';
 	return `<svg class="pin-shape" viewBox="0 0 32 42" aria-hidden="true" focusable="false"><path d="M16 41s13-14.2 13-24.5A13 13 0 0 0 3 16.5C3 26.8 16 41 16 41z" fill="${c}" stroke="#fff" stroke-width="2"/></svg><span class="pin-glyph">${iconSvg(icon, 16, 2.2)}</span>`;
 }

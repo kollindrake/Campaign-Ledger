@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Add a rulebook: pick or drop a PDF, and it starts uploading at once in
 	// small pieces (so any size up to the limit fits under the server's request
-	// limit) while the Game Master fills in the title. PDF.js reads the file in
+	// limit) while you fill in the title. PDF.js reads the file in
 	// the browser first: that checks it opens, counts its pages, suggests a
 	// title from its metadata and draws the first page for the library card.
 	import { enhance } from '$app/forms';
@@ -284,7 +284,7 @@
 		object-fit: cover;
 		object-position: top;
 		border-radius: var(--radius-sm);
-		box-shadow: 0 2px 10px rgb(0 0 0 / 0.25);
+		box-shadow: var(--shadow);
 		background: #fff;
 	}
 	.no-cover {

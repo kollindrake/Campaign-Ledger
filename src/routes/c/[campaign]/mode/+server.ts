@@ -1,5 +1,5 @@
 import { error, redirect } from '@sveltejs/kit';
-import { realRoleIn } from '#lib/server/access';
+import { isMember, isStaff } from '#lib/server/access';
 import { db } from '#lib/server/store';
 import { modeCookie } from '#lib/server/view-mode';
 import { servedCampaign } from '#lib/server/instance';
@@ -8,11 +8,10 @@ import { servedCampaign } from '#lib/server/instance';
 // A form post, so it works without JavaScript and can't be triggered by a link.
 export const POST = async ({ params, locals, request, cookies }) => {
 	const campaign = servedCampaign(db(), params.campaign);
-	const role = campaign && realRoleIn(campaign, locals.viewer);
-	if (!campaign || !role) error(404, 'Not found');
+	if (!campaign || !isMember(campaign, locals.viewer)) error(404, 'Not found');
 	const form = await request.formData();
 	const mode = String(form.get('mode'));
-	if (!['manage', 'player'].includes(mode) || (mode === 'player' && role !== 'gm')) error(400, 'Unknown mode');
+	if (!['manage', 'player'].includes(mode) || (mode === 'player' && !isStaff(db(), locals.viewer))) error(400, 'Unknown mode');
 	const name = modeCookie(campaign.id);
 	if (mode === 'manage') cookies.delete(name, { path: '/' });
 	else cookies.set(name, mode, { path: '/', httpOnly: true, sameSite: 'lax', secure: false, maxAge: 60 * 60 * 24 * 30 });

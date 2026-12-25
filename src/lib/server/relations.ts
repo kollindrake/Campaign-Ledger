@@ -1,5 +1,5 @@
 import type { Campaign, Entry, LedgerData, Relation, RelationFieldValue, RelationTone, RelationView, User, Visibility } from '#lib/types';
-import { canView, canViewRelation, roleIn, rowScope } from './access';
+import { canView, canViewRelation, everyoneSeesEntry, mayEdit, rowScope, seesHidden } from './access';
 import { DESCRIPTION_MAX, detailsOf, kindAllowed, labelsOf, readMetadata, typesOf } from './relationship-types';
 import { toRef } from './views';
 import { DEFAULT_ORDER } from './directories';
@@ -35,7 +35,7 @@ function viewsOf(data: LedgerData, viewer: User, campaign: Campaign, relations: 
 			details: detailsOf(r.typeId ? types.get(r.typeId) : undefined, r.metadata ?? {}),
 			metadata: r.metadata ?? {},
 			gmOnly: r.visibility === 'gm',
-			playersSee: r.visibility === 'members' && byId.get(r.fromId)!.visibility === 'members' && byId.get(r.toId)!.visibility === 'members',
+			playersSee: r.visibility === 'members' && everyoneSeesEntry(byId.get(r.fromId)!) && everyoneSeesEntry(byId.get(r.toId)!),
 			updatedAt: r.updatedAt
 		}))
 		.sort((a, b) => DEFAULT_ORDER.compare(a.from.name, b.from.name) || DEFAULT_ORDER.compare(a.to.name, b.to.name));
@@ -76,10 +76,10 @@ function byName(data: LedgerData): Entry[] {
  * is filed ("Places / Harbours"), for the link menu that tells same-named
  * entries apart.
  */
-export function pickableEntries(data: LedgerData, viewer: User, campaign: Campaign, kind?: Entry['kind'], opts: { withPaths?: boolean } = {}) {
+export function pickableEntries(data: LedgerData, viewer: User, campaign: Campaign, kind?: Entry['kind'], opts: { withPaths?: boolean; editable?: boolean } = {}) {
 	const paths = opts.withPaths ? folderPaths(data) : null;
 	return byName(data)
-		.filter((e) => (!kind || e.kind === kind) && canView(viewer, campaign, e))
+		.filter((e) => (!kind || e.kind === kind) && canView(viewer, campaign, e) && (!opts.editable || mayEdit(viewer, campaign, e)))
 		.map((e) => {
 			const row: { id: string; slug: string; name: string; kind: Entry['kind']; gmOnly: boolean; path?: string } = { id: e.id, slug: e.slug, name: e.name, kind: e.kind, gmOnly: e.visibility === 'gm' };
 			const path = paths?.(e.directoryId);
@@ -106,7 +106,7 @@ const clean = (v: FormDataEntryValue | null) => String(v ?? '').trim().replace(/
 export function readRelationForm(data: LedgerData, viewer: User, campaign: Campaign, form: FormData): RelationInput | { error: string } {
 	const endpoint = (id: string): Entry | undefined => {
 		const e = data.entries.find((x) => x.id === id);
-		return e && canView(viewer, campaign, e) ? e : undefined;
+		return e && mayEdit(viewer, campaign, e) ? e : undefined;
 	};
 	const from = endpoint(clean(form.get('fromId')));
 	const to = endpoint(clean(form.get('toId')));
@@ -115,6 +115,7 @@ export function readRelationForm(data: LedgerData, viewer: User, campaign: Campa
 	const toneRaw = clean(form.get('tone'));
 	const tone: RelationTone = (TONES as string[]).includes(toneRaw) ? (toneRaw as RelationTone) : 'neutral';
 	const visibility: Visibility = form.get('shared') === 'on' ? 'members' : 'gm';
+	if (visibility === 'gm' && !(seesHidden(viewer, campaign, from) && seesHidden(viewer, campaign, to))) return { error: 'You need View GM-only Content to keep a relation from players. Share it, or ask someone who has it.' };
 	const description = String(form.get('description') ?? '').trim();
 	if (description.length > DESCRIPTION_MAX) return { error: `Keep the note under ${DESCRIPTION_MAX} characters.` };
 
@@ -145,8 +146,12 @@ function kindList(kinds: string[]) {
 	return w.length === 1 ? w[0] : `${w.slice(0, -1).join(', ')} or ${w[w.length - 1]}`;
 }
 
-export function isGm(campaign: Campaign, viewer: User) {
-	return roleIn(campaign, viewer) === 'gm';
+/** A relation shows on both entries, so changing one needs Edit Entries on both. */
+export function mayEditRelation(data: LedgerData, viewer: User, campaign: Campaign, r: Relation): boolean {
+	const end = (id: string) => data.entries.find((e) => e.id === id);
+	const from = end(r.fromId);
+	const to = end(r.toId);
+	return !!from && !!to && canViewRelation(data, viewer, campaign, r) && mayEdit(viewer, campaign, from) && mayEdit(viewer, campaign, to);
 }
 
 export function newId(prefix: string) {

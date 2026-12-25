@@ -131,7 +131,7 @@
 	}
 	.error {
 		margin: 0.3rem 0 0;
-		color: var(--danger, #b3261e);
+		color: var(--hidden);
 		font-weight: 600;
 	}
 	.hint code {

@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { campaignContext } from '#lib/server/context';
 import { canLoadUpload } from '#lib/server/entry-images';
-import { readBannerUpload } from '#lib/server/themes';
+import { readWorldUpload } from '#lib/server/themes';
 import { allowedWidth, thumbnail } from '#lib/server/thumbnails';
 
 // Uploaded images, served only to members of the campaign. World-level pages
@@ -14,21 +14,10 @@ import { allowedWidth, thumbnail } from '#lib/server/thumbnails';
 export const GET = async ({ params, locals, url }) => {
 	const { data, campaign, viewer } = campaignContext(params.campaign, locals.viewer);
 	if (!canLoadUpload(data, viewer, campaign, params.file)) error(404, 'Not found');
-	let owner = campaign.id;
-	let file = readBannerUpload(campaign.id, params.file);
-	if (!file) {
-		for (const c of data.campaigns) {
-			if (c.worldId !== campaign.worldId || c.id === campaign.id) continue;
-			file = readBannerUpload(c.id, params.file);
-			if (file) {
-				owner = c.id;
-				break;
-			}
-		}
-	}
+	const file = readWorldUpload(data, campaign, params.file);
 	if (!file) error(404, 'Not found');
 	const width = allowedWidth(url.searchParams.get('w'));
-	const small = width && file.type !== 'image/x-icon' ? await thumbnail(owner, params.file, file.bytes, width) : null;
+	const small = width && file.type !== 'image/x-icon' ? await thumbnail(file.owner, params.file, file.bytes, width) : null;
 	return new Response(new Uint8Array(small ?? file.bytes), {
 		headers: {
 			'content-type': small ? 'image/webp' : file.type,

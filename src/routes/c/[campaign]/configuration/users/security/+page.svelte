@@ -9,7 +9,7 @@
 <svelte:head><title>Security · Campaign Settings · {data.campaign.name}</title></svelte:head>
 
 <div class="page">
-	<p class="kicker">User Management</p>
+	<p class="kicker">Accounts & Roles</p>
 	<h1>Security</h1>
 	<p class="lede">Sign-in rules for every account. Changes apply on each account's next request; nobody is signed out by saving.</p>
 
@@ -19,16 +19,16 @@
 	<form method="POST" class="ledger-form" use:enhance={() => async ({ update }) => update({ reset: false })}>
 		<section class="block" aria-labelledby="mfa-h">
 			<h2 id="mfa-h">Two-factor sign-in</h2>
-			<p class="muted">Required: accounts with this role set up an authenticator app at their next sign-in and can't turn it off. Optional: each person decides in Your account → Security, unless their account's Require 2FA switch (Accounts) is on. The Campaign Owner always uses two-factor.</p>
+			<p class="muted">Required: these accounts set up an authenticator app at their next sign-in and can't turn it off. Optional: each person decides in Your account → Security, unless their account type, one of their roles, or their own Require 2FA switch (Members) says otherwise. The Master User always uses two-factor.</p>
 			<div class="table-wrap">
 				<table>
-					<thead><tr><th scope="col">Role</th><th scope="col">Two-factor</th><th scope="col">Set up</th></tr></thead>
+					<thead><tr><th scope="col">Accounts</th><th scope="col">Two-factor</th><th scope="col">Set up</th></tr></thead>
 					<tbody>
-						{#each data.roles as r (r.id)}
+						{#each data.types as r (r.id)}
 							<tr>
 								<th scope="row">{r.label}</th>
 								<td>
-									{#if r.id === 'campaign_owner'}
+									{#if r.id === 'master_user'}
 										<span class="locked">Required (always)</span>
 									{:else}
 										<select name="mfa-{r.id}" aria-label="Two-factor for {r.label}">
@@ -36,6 +36,18 @@
 											<option value="optional" selected={data.policy.mfa[r.id] === 'optional'}>Optional</option>
 										</select>
 									{/if}
+								</td>
+								<td>{r.enrolled} of {r.active} active</td>
+							</tr>
+						{/each}
+						{#each data.roles as r (r.id)}
+							<tr>
+								<th scope="row">{r.label} <span class="muted">role</span></th>
+								<td>
+									<select name="role-{r.id}" aria-label="Two-factor for the {r.label} role">
+										<option value="required" selected={r.required}>Required</option>
+										<option value="optional" selected={!r.required}>Optional</option>
+									</select>
 								</td>
 								<td>{r.enrolled} of {r.active} active</td>
 							</tr>
@@ -94,7 +106,7 @@
 				<li>Wrong passwords or codes pause sign-in for an account: after {data.rules.account.every} failures for {lock(data.rules.account.locks[0])}, then {data.rules.account.locks.slice(1).map(lock).join(', ')} for each further {data.rules.account.every}. Pauses end on their own; there are no permanent lockouts.</li>
 				<li>From one address: after {data.rules.ip.every} failures for {lock(data.rules.ip.locks[0])}, growing to {lock(data.rules.ip.locks.at(-1)!)}.</li>
 				<li>Every failure, pause and sign-in is in the Audit Log. The message is always the same, so it doesn't reveal which accounts exist.</li>
-				<li>Recovery: each person's 10 single-use recovery codes, password reset links from Accounts, and Reset two-factor sign-in (also in Accounts).</li>
+				<li>Recovery: each person's 10 single-use recovery codes, password reset links from Members, and Reset two-factor sign-in (also in Members).</li>
 			</ul>
 		</section>
 
@@ -166,6 +178,6 @@
 	.flash {
 		padding: 0.55rem 0.8rem;
 		border-radius: 8px;
-		background: color-mix(in srgb, var(--accent, #2a9d8f) 12%, transparent);
+		background: color-mix(in srgb, var(--accent) 12%, transparent);
 	}
 </style>

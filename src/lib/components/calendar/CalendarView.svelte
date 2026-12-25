@@ -361,7 +361,7 @@
 		padding: 0.3rem 0.4rem;
 		border: var(--border-w, 1px) solid var(--rule-strong);
 		border-radius: var(--radius-sm);
-		background: var(--paper);
+		background: var(--field);
 		color: var(--ink);
 		max-width: 9rem;
 	}
@@ -524,7 +524,7 @@
 		font-weight: 700;
 	}
 	.mini td.today {
-		background: var(--accent);
+		background: var(--accent-fill);
 		color: var(--on-accent, #fff);
 		border-radius: 3px;
 	}

@@ -2,15 +2,15 @@ import { error, json } from '@sveltejs/kit';
 import { duplicateIdentifierMessage, readIdentifier, suggestIdentifier, uniqueIdentifier } from '#lib/identifier';
 import { campaignContext } from '#lib/server/context';
 import { identifierTaken } from '#lib/server/identifiers';
-import { isGm } from '#lib/server/relations';
+import { mayAnywhere } from '#lib/server/access';
 
-// The entry editor's live check of a unique identifier (GMs only; saving
+// The entry editor's live check of a unique identifier (whoever can write entries; saving
 // checks again). ?i= the identifier typed: tidied, and whether another entry
 // in the world uses it. ?name= with no ?i=: the free identifier suggested for
 // that name. ?except= the entry being edited.
 export const GET = ({ params, locals, url }) => {
 	const { data, campaign, viewer } = campaignContext(params.campaign, locals.viewer);
-	if (!isGm(campaign, viewer)) error(404, 'Not found');
+	if (!mayAnywhere(viewer, campaign, 'edit_entries') && !mayAnywhere(viewer, campaign, 'create_entries')) error(404, 'Not found');
 	const except = url.searchParams.get('except') || undefined;
 	const raw = (url.searchParams.get('i') ?? '').slice(0, 200);
 	const taken = (x: string) => identifierTaken(data, campaign.worldId, x, except);

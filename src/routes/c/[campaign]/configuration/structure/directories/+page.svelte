@@ -83,6 +83,7 @@
 		const d = dragging;
 		if (!d) return 'Nothing is being moved.';
 		const targetParent = s.id === '__root__' ? null : s.where === 'into' ? s.id : (index.parent.get(s.id) ?? null);
+		if (targetParent ? !index.node.get(targetParent)?.manage : !data.can.top) return 'You can’t manage directories there.';
 		if (s.id !== '__root__' && (s.id === d.id || isInside(s.id, d.id))) return 'A directory cannot go inside itself.';
 		const from = index.parent.get(d.id) ?? null;
 		const moving = index.node.get(d.id);
@@ -151,6 +152,7 @@
 	<p class="intro">
 		The directories you make here are the World in the sidebar, in this order. Up to {limit} at the top level and {limit} inside each directory. Drag a directory
 		to reorder it or drop it onto another to move it inside. Entries are always listed A to Z, and any entry can go in any directory: pick it in the entry’s editor.
+		Open a directory to set who can see and change it: one inside another follows its parent until you customize it.
 	</p>
 
 	<p class="status" class:error={statusError} role="status" aria-live="polite">{status}</p>
@@ -161,11 +163,13 @@
 			<label class="visually-hidden" for="add-{parentId ?? 'root'}">{label}</label>
 			<input id="add-{parentId ?? 'root'}" name="name" required maxlength={data.nameMax} placeholder="Directory name" autocomplete="off" />
 			<IconPicker id="add-icon-{parentId ?? 'root'}" label="Icon for the new directory" />
+			{#if data.can.hidden}<label class="check" title="Only roles that can read GM-only content see it"><input type="checkbox" name="private" /> Private</label>{/if}
 			<button class="btn primary">Create</button>
 			{#if parentId}<button type="button" class="btn ghost" onclick={() => (adding = null)}>Cancel</button>{/if}
 		</form>
 	{/snippet}
 
+	{#if data.can.top}
 	<section class="panel top" aria-labelledby="new-h">
 		<h2 id="new-h">New top-level directory <span class="n">{live(data.tree).length} of {limit}</span></h2>
 		{#if rootFull}
@@ -174,6 +178,7 @@
 			{@render addForm(null, 'Name of the new top-level directory')}
 		{/if}
 	</section>
+	{/if}
 
 	{#snippet row(n: DirNode, depth: number)}
 		{@const sibs = visibleKids(siblingsOf(n.id))}
@@ -194,7 +199,7 @@
 				ondragleave={() => spot?.id === n.id && (spot = null)}
 				ondrop={drop}
 			>
-				<span class="grip" draggable="true" ondragstart={(e) => start(e, n)} ondragend={end} data-tip="Drag to reorder directory" aria-hidden="true"><Icon name="grip-vertical" size="md" /></span>
+				<span class="grip" class:off={!n.manage} draggable={n.manage} ondragstart={(e) => start(e, n)} ondragend={end} data-tip="Drag to reorder directory" aria-hidden="true"><Icon name="grip-vertical" size="md" /></span>
 				<span class="icon"><Icon name={n.icon} size="nav" /></span>
 				<div class="main">
 					{#if renaming === n.id}
@@ -210,11 +215,13 @@
 						<a class="name" href="{base}/{n.id}">{n.name}</a>
 					{/if}
 					<span class="meta">{countLabel(n)}</span>
-					{#if n.gmOnly}<span class="chip gm">GM only</span>{:else if n.inherited}<span class="chip gm" title="A directory above it is GM only or archived">Hidden above</span>{/if}
+					{#if n.gmOnly && !n.archived}<span class="chip gm" title="Members without a role that lets them in don’t see it">Private</span>{/if}
+					{#if depth}<span class="chip sync" title={n.synced ? 'Uses its parent’s permissions, and follows them when they change' : 'Has its own permissions; changes to its parent’s don’t affect it'}><Icon name={n.synced ? 'link' : 'sliders-horizontal'} size="sm" /> {n.synced ? 'Synced' : 'Custom'}</span>{/if}
 					{#if n.archived}<span class="chip">Archived</span>{/if}
 					{#if kidsLive > limit}<span class="chip warn" title="From before the limit: reorganise before adding more">{kidsLive} inside, over {limit}</span>{/if}
 				</div>
 				<div class="tools">
+					{#if n.manage}
 					<button class="btn ghost small" id="nudge-{n.id}-up" disabled={i <= 0} onclick={() => nudge(n, -1)} aria-label="Move {n.name} up" data-tip={i <= 0 ? 'Already first: can’t move up' : 'Move directory up'}><Icon name="chevron-up" size="sm" /></button>
 					<button class="btn ghost small" id="nudge-{n.id}-down" disabled={i < 0 || i >= sibs.length - 1} onclick={() => nudge(n, 1)} aria-label="Move {n.name} down" data-tip={i < 0 || i >= sibs.length - 1 ? 'Already last: can’t move down' : 'Move directory down'}><Icon name="chevron-down" size="sm" /></button>
 					<button
@@ -225,7 +232,9 @@
 						data-tip={n.archived ? 'Restore the directory to add inside it' : full ? `Already ${limit} directories inside` : 'Add child directory'}><Icon name="folder-plus" size="sm" /></button
 					>
 					<button class="btn ghost small" onclick={() => (renaming = n.id)} aria-label="Rename {n.name}" data-tip="Rename directory"><Icon name="pencil" size="sm" /></button>
+					{/if}
 					<a class="btn ghost small" href="{base}/{n.id}" aria-label="{n.name}: settings, landing page and permissions" data-tip="Directory settings"><Icon name="settings" size="sm" /></a>
+					{#if n.manage}
 					<form method="POST" action="?/archive" use:enhance={keep}>
 						<input type="hidden" name="id" value={n.id} />
 						{#if n.archived}
@@ -239,6 +248,7 @@
 							<input type="hidden" name="id" value={n.id} />
 							<button class="btn ghost small danger" aria-label="Delete {n.name}" data-tip="Delete directory (it is empty)"><Icon name="trash-2" size="sm" /></button>
 						</form>
+					{/if}
 					{/if}
 				</div>
 			</div>
@@ -304,7 +314,7 @@
 		font-weight: 700;
 	}
 	.status.error {
-		color: var(--danger, #a3352b);
+		color: var(--hidden);
 	}
 	.panel {
 		padding: 1rem 1.2rem;
@@ -392,6 +402,14 @@
 		color: var(--ink-3);
 		display: inline-flex;
 	}
+	.grip.off {
+		visibility: hidden;
+	}
+	.chip.sync {
+		background: transparent;
+		border: 1px solid var(--rule);
+		color: var(--ink-3);
+	}
 	.icon {
 		display: inline-flex;
 		color: var(--dir-color, var(--ink-2));
@@ -425,10 +443,10 @@
 		opacity: 0.75;
 	}
 	.chip.warn {
-		background: color-mix(in srgb, var(--danger, #a3352b) 14%, transparent);
+		background: color-mix(in srgb, var(--hidden) 14%, transparent);
 	}
 	.danger {
-		color: var(--danger, #a3352b);
+		color: var(--hidden);
 	}
 	.root-drop {
 		margin-top: 0.6rem;

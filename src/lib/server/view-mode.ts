@@ -4,12 +4,12 @@ import type { Campaign } from '#lib/types';
 
 // View modes for one campaign, per browser (a cookie):
 //   manage   — the normal Ledger: sidebar, settings, edit controls
-//   player   — Player preview: a GM sees the campaign with player permissions
+//   player   — Player preview: staff see the campaign as a member with no roles
 //
 // Player preview is enforced on the server, not just hidden in the page: for
-// the length of the request the GM's role in that campaign reads as 'player'
-// (see roleIn in ./access), so every visibility check, page and action
-// behaves exactly as it does for a player. The real role is only used to show
+// the length of the request the viewer holds only what @everyone holds (see
+// grantsOf in ./access), so every visibility check, page and action behaves
+// exactly as it does for a player. The real permissions are only used to show
 // the "Exit player preview" control.
 
 export type ViewMode = 'manage' | 'player';
@@ -32,3 +32,6 @@ export function withPlayerPreview<T>(campaignIds: string[], fn: () => T): T {
 export function previewingAsPlayer(campaign: Campaign): boolean {
 	return store.getStore()?.asPlayer.has(campaign.id) ?? false;
 }
+
+/** Player preview is on for this request (an installation serves one campaign). */
+export const isPreviewing = () => (store.getStore()?.asPlayer.size ?? 0) > 0;

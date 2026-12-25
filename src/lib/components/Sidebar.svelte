@@ -20,10 +20,9 @@
 		bookmarks,
 		relationCount = 0,
 		rulebookCount = 0,
-		role,
+		can,
 		worldTree = null,
 		mode = 'manage',
-		isGm = false,
 		hasConfig = false,
 		hasCharacter = false,
 		collapsed = false,
@@ -39,11 +38,11 @@
 		relationCount?: number;
 		/** rulebooks this viewer can read (Rules library) */
 		rulebookCount?: number;
-		role: 'gm' | 'player';
+		/** what to offer this viewer; pages and actions check again */
+		can: { create: boolean; edit: boolean; directories: boolean; rules: boolean };
 		/** the World section (directories from Directory Manager); null when switched off */
 		worldTree?: { folders: SidebarFolder[]; loose: SidebarEntry[] } | null;
 		mode?: 'manage' | 'player';
-		isGm?: boolean;
 		/** the viewer can open at least one Campaign Settings tab (see #lib/config-nav) */
 		hasConfig?: boolean;
 		hasCharacter?: boolean;
@@ -129,7 +128,7 @@
 					<Icon name="map" size="nav" /><span class="label">Maps</span>
 				</a>
 			</li>
-			{#if rulebookCount || isGm}
+			{#if rulebookCount || can.rules}
 				<li>
 					<a class="ledger-nav-link" href="{base}/rules" aria-current={path.startsWith(`${base}/rules`) ? 'page' : undefined} title={rail ? 'Rules' : undefined}>
 						<Icon name="library" size="nav" /><span class="label">Rules</span>
@@ -171,9 +170,9 @@
 			<div class="group" role="group" aria-labelledby="{inDrawer ? 'd' : 's'}-grp-world">
 				<div class="group-head">
 					<p class="group-label kicker" id="{inDrawer ? 'd' : 's'}-grp-world"><span class="label">World</span></p>
-					{#if role === 'gm' && !rail}
-						<a class="mini label" href="{base}/new" title="New entry" aria-label="New entry"><Icon name="file-plus" size="sm" /></a>
-						<a class="mini label" href="{base}/configuration/structure/directories" title="Directory Manager" aria-label="Directory Manager"><Icon name="settings" size="sm" /></a>
+					{#if !rail}
+						{#if can.create}<a class="mini label" href="{base}/new" title="New entry" aria-label="New entry"><Icon name="file-plus" size="sm" /></a>{/if}
+						{#if can.directories}<a class="mini label" href="{base}/configuration/structure/directories" title="Directory Manager" aria-label="Directory Manager"><Icon name="settings" size="sm" /></a>{/if}
 					{/if}
 				</div>
 				{#if rail}
@@ -185,7 +184,7 @@
 						</li>
 					</ul>
 				{:else}
-					<WorldTree tree={worldTree} {base} storageKey="ledger.world.{campaign.id}" idPrefix={inDrawer ? 'd' : 's'} gm={role === 'gm'}>
+					<WorldTree tree={worldTree} {base} storageKey="ledger.world.{campaign.id}" idPrefix={inDrawer ? 'd' : 's'} {can}>
 						{#snippet tools()}
 							<div class="big-buttons">
 								<a class="big" href="{base}/w" aria-current={path === `${base}/w` ? 'page' : undefined} aria-label="World index" data-tip="World index"><Icon name="library" size="lg" /></a>
@@ -195,7 +194,7 @@
 					</WorldTree>
 					{#if !worldTree.folders.length && !worldTree.loose.length}
 						<p class="world-empty">
-							{#if role === 'gm'}Nothing here yet. Make your first directory in <a href="{base}/configuration/structure/directories">Directory Manager</a>, or <a href="{base}/new">write an entry</a>.{:else}Nothing shared yet.{/if}
+							{#if can.directories && can.create}Nothing here yet. Make your first directory in <a href="{base}/configuration/structure/directories">Directory Manager</a>, or <a href="{base}/new">write an entry</a>.{:else}Nothing shared yet.{/if}
 						</p>
 					{/if}
 				{/if}
@@ -217,7 +216,7 @@
 	</nav>
 
 	{#if inDrawer}
-		<!-- phone drawer footer: quick links and, for the GM, a full-width Create -->
+		<!-- phone drawer footer: quick links and, for those who can write, a full-width Create -->
 		<div class="drawer-foot">
 			<div class="foot-icons">
 				<a class="foot-btn" href="{base}/profile/preferences" aria-label="Your preferences" data-tip="Your preferences"><Icon name="sliders-horizontal" size="md" /></a>
@@ -225,7 +224,7 @@
 					<a class="foot-btn" href="{base}/configuration" aria-label="Campaign Settings" data-tip="Campaign Settings"><Icon name="settings" size="md" /></a>
 				{/if}
 			</div>
-			{#if role === 'gm'}
+			{#if can.create}
 				<a class="create" href="{base}/new"><Icon name="plus" size="md" /><span>Create</span></a>
 			{/if}
 		</div>

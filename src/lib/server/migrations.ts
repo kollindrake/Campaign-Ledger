@@ -1,3 +1,4 @@
+import { rolesUpgrade } from './auth/roles-upgrade';
 import type { Campaign, Entry, LedgerData } from '#lib/types';
 import { seedRelations } from './seed-relations';
 import { seedWorldbuilding } from './seed-worldbuilding';
@@ -16,7 +17,7 @@ import { identifiersUpgrade } from './identifiers-upgrade';
 // (themes: campaign_themes with a jsonb column), so the steps can be replayed
 // as SQL when the store moves to Postgres.
 
-export const CURRENT_VERSION = 18;
+export const CURRENT_VERSION = 19;
 
 type Raw = Record<string, unknown> & { version: number };
 
@@ -112,8 +113,33 @@ const steps: Record<number, (d: Raw) => Raw> = {
 	// v17 -> v18: entry unique identifiers. Every entry's address becomes a
 	// readable identifier (red_olive_grove); the old address redirects. See
 	// ./identifiers-upgrade.
-	17: (d) => identifiersUpgrade(d)
+	17: (d) => identifiersUpgrade(d),
+	// v18 -> v19: account types (Master, Operator, Standard User), assignable
+	// roles and per-directory permissions; nothing is published to the public
+	// site. See ./auth/roles-upgrade and docs/accounts-and-roles.md. Saved
+	// themes that never touched the old default shape take the new one.
+	18: (d) => rolesUpgrade({ ...d, themes: themesUpgrade(d.themes) })
 };
+
+/**
+ * Themes store every setting, so one saved only for its banner also froze the
+ * old default corners, shadow and heading font. Where all three shape values
+ * are still the old defaults they follow the new ones; anything a Game Master
+ * changed, and earlier published versions, stay as they are.
+ */
+export function themesUpgrade(rows: unknown): unknown[] {
+	type T = { shape?: Record<string, unknown>; type?: Record<string, unknown> };
+	const next = (theme: T): T => {
+		const s = theme?.shape;
+		if (!s || s.radius !== 10 || s.borderWidth !== 1 || s.shadow !== 'subtle') return theme;
+		return { ...theme, shape: { ...s, radius: 4, shadow: 'hard' }, type: theme.type?.headingFont === 'fraunces' ? { ...theme.type, headingFont: 'chakra-petch' } : theme.type };
+	};
+	return ((rows as { published?: { theme: T } | null; drafts?: { theme: T }[] }[]) ?? []).map((r) => ({
+		...r,
+		published: r.published ? { ...r.published, theme: next(r.published.theme) } : r.published,
+		drafts: (r.drafts ?? []).map((x) => ({ ...x, theme: next(x.theme) }))
+	}));
+}
 
 /** v16 -> v17 (also used for the demo seed): empty import history and mapping presets. */
 export function importsUpgrade<T extends Record<string, unknown>>(d: T): T & { version: number } {

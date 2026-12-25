@@ -6,6 +6,7 @@ import type { Campaign, LedgerData, User } from '#lib/types';
 import { createBlank } from '../instance';
 import { createSeed } from '../seed';
 import { migrate, CURRENT_VERSION } from '../migrations';
+import { AGM_ROLE_ID, GM_ROLE_ID } from '../auth/roles-upgrade';
 import * as store from '../store';
 import { withPlayerPreview } from '../view-mode';
 import { validateLedger } from '../db/validate';
@@ -25,7 +26,6 @@ import {
 	moveMarker,
 	readMapForm,
 	readMarkerInput,
-	setAssistantsManage,
 	setDefaultMap,
 	setMapArchived,
 	updateFolder,
@@ -44,10 +44,10 @@ afterAll(() => fs.rmSync(uploads, { recursive: true, force: true }));
 
 let data: LedgerData;
 let campaign: Campaign;
-const gm: User = { id: 'u-gm', name: 'Game Master', handle: 'gm', systemRole: 'game_master', status: 'active' };
-const agm: User = { id: 'u-agm', name: 'Assistant', handle: 'agm', systemRole: 'assistant_game_master', status: 'active' };
-const player: User = { id: 'u-pat', name: 'Pat', handle: 'pat', systemRole: 'player', status: 'active' };
-const stranger: User = { id: 'u-x', name: 'Stranger', handle: 'x', systemRole: 'player', status: 'active' };
+const gm: User = { id: 'u-gm', name: 'Game Master', handle: 'gm', accountType: 'standard_user', roleIds: [GM_ROLE_ID], status: 'active' };
+const agm: User = { id: 'u-agm', name: 'Assistant', handle: 'agm', accountType: 'standard_user', roleIds: [AGM_ROLE_ID], status: 'active' };
+const player: User = { id: 'u-pat', name: 'Pat', handle: 'pat', accountType: 'standard_user', status: 'active' };
+const stranger: User = { id: 'u-x', name: 'Stranger', handle: 'x', accountType: 'standard_user', status: 'active' };
 
 const input = (o: Partial<MapInput> = {}): MapInput => ({
 	name: 'The Reach',
@@ -85,7 +85,7 @@ beforeEach(() => {
 	data = createBlank({ campaignName: 'The Hollow Coast', now: Date.parse('2026-12-04T00:00:00Z') });
 	campaign = data.campaigns[0];
 	data.users.push(gm, agm, player, stranger);
-	campaign.members.push({ userId: gm.id, role: 'gm' }, { userId: agm.id, role: 'gm' }, { userId: player.id, role: 'player' });
+	campaign.members.push({ userId: gm.id, role: 'player' }, { userId: agm.id, role: 'player' }, { userId: player.id, role: 'player' });
 	store.__setData(data);
 });
 
@@ -155,12 +155,12 @@ describe('map images', () => {
 });
 
 describe('who may manage maps', () => {
-	it('Game Masters always; Assistant Game Masters while the campaign allows it; players never', () => {
+	it('whoever has Manage Maps, and no one else', () => {
 		expect(canManageMaps(gm, campaign)).toBe(true);
 		expect(canManageMaps(agm, campaign)).toBe(true);
 		expect(canManageMaps(player, campaign)).toBe(false);
 		expect(canManageMaps(stranger, campaign)).toBe(false);
-		setAssistantsManage(campaign, false);
+		store.mutate((d) => (d.roles.find((r) => r.id === AGM_ROLE_ID)!.permissions = ['view_directory', 'view_hidden']));
 		expect(canManageMaps(agm, campaign)).toBe(false);
 		expect(canManageMaps(gm, campaign)).toBe(true);
 	});

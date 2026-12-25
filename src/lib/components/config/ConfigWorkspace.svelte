@@ -192,7 +192,7 @@
 		color: var(--ink);
 	}
 	.subs a[aria-current] {
-		background: var(--accent);
+		background: var(--accent-fill);
 		color: var(--on-accent, #fff);
 	}
 	.config-page {

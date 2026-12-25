@@ -6,9 +6,10 @@ import { KINDS, NAV_GROUPS } from '#lib/nav';
 import { refIds } from '#lib/richtext';
 import { renderRich } from '#lib/render-doc';
 import type { BlockNode, Campaign, DocNode, Entry, EntryKind, EntryRef, InlineNode, LeftOpenLink, LeftOpenView, LedgerData, RichBlock, Segment, User } from '#lib/types';
-import { canView, gmNoteFor, inScope, roleIn, visibleEntries } from './access';
+import { canView, gmNoteFor, inScope, isPublicViewer, may, mayAnywhere, mayEdit, seesHidden, visibleEntries } from './access';
 import { presentDay } from './calendars';
-import { propertyBacklinkIds } from './properties';
+import { propertyBacklinkIds, propertyViews } from './properties';
+import { generation } from './store';
 import { timelineBacklinkIds } from './timelines';
 
 // Builders that turn stored rows into what a page needs. Each one takes the
@@ -23,19 +24,26 @@ export function toRef(e: Entry): EntryRef {
 /**
  * Resolve a whole document for this viewer: references checked (hidden targets
  * lose their id), images turned into campaign asset URLs, GM secrets kept only
- * for the GM.
+ * when `gm` is set: pass whether the viewer may read GM-only content where the
+ * document lives (an entry, a directory); the default is server-wide. On the
+ * public site a hidden reference loses its text too, since that is usually
+ * the private entry's name.
  */
-export function renderDoc(data: LedgerData, viewer: User, campaign: Campaign, d: DocNode): RichBlock[] {
+export function renderDoc(data: LedgerData, viewer: User, campaign: Campaign, d: DocNode, gm = may(viewer, campaign, 'view_hidden')): RichBlock[] {
 	return renderRich(d, {
+		hideLabels: isPublicViewer(viewer),
 		resolve: (id) => {
 			const target = data.entries.find((e) => e.id === id);
 			return target && canView(viewer, campaign, target) ? toRef(target) : null;
 		},
-		asset: (file) => `/c/${campaign.slug}/theme-assets/${file}`,
-		gm: roleIn(campaign, viewer) === 'gm',
+		asset: (file) => `${assetBase(viewer, campaign)}/${file}`,
+		gm,
 		summary: (id) => data.entries.find((e) => e.id === id)?.summary ?? ''
 	});
 }
+
+/** Where this viewer loads uploaded images from: members, and visitors of the public site (published entries' images only). */
+export const assetBase = (viewer: User, campaign: Campaign) => (isPublicViewer(viewer) ? '/media' : `/c/${campaign.slug}/theme-assets`);
 
 /** Inline segments of a rich document, flattened (tests and plain previews). */
 export function segmentsOf(blocks: RichBlock[]): Segment[] {
@@ -53,6 +61,12 @@ export function segmentsOf(blocks: RichBlock[]): Segment[] {
 	walk(blocks);
 	return out;
 }
+
+/** Rendered blocks as plain words: what the viewer they were rendered for can read. */
+export const plainOf = (blocks: RichBlock[]): string =>
+	segmentsOf(blocks)
+		.map((s) => (s.t === 'text' ? s.text : s.t === 'link' ? s.label : s.t === 'hidden' ? (s.label ?? ' ') : ' '))
+		.join('');
 
 /** A character's player, as an account avatar; null when no (existing) account plays it. */
 export function playerAvatar(data: LedgerData, id: string | undefined): AvatarRef | null {
@@ -73,14 +87,14 @@ export interface NavItem {
 
 export function navFor(data: LedgerData, viewer: User, campaign: Campaign) {
 	const visible = visibleEntries(data, viewer, campaign);
-	const isGm = roleIn(campaign, viewer) === 'gm';
+	const isGm = mayAnywhere(viewer, campaign, 'create_entries');
 	const base = `/c/${campaign.slug}`;
 	// 'world' is the directory tree; 'config' became the Campaign Settings workspace (its own sidebar entry)
 	return NAV_GROUPS.filter((g) => campaign.navGroups.includes(g.id) && g.id !== 'world' && g.id !== 'config')
 		.map((g) => {
 			const items: NavItem[] = g.kinds
 				.map((k) => ({ kind: k as string, label: KINDS[k].label, icon: KINDS[k].icon as string, count: visible.filter((e) => e.kind === k).length, href: `${base}/k/${k}` }))
-				// players see only destinations with something in them; GMs also see empty ones, to create the first entry
+				// readers see only destinations with something in them; whoever can write also sees empty ones, to create the first entry
 				.filter((i) => i.count > 0 || isGm);
 			return { id: g.id, label: g.label, icon: g.icon, items };
 		})
@@ -186,20 +200,35 @@ export interface SearchHit {
 	matched: 'name' | 'player' | 'text';
 }
 
+/** What a visitor of the public site can read of an entry's text and fields, for search: rendered first, so a match never gives away a secret or a private entry's name. */
+const publicText = new WeakMap<LedgerData, { gen: number; byId: Map<string, string> }>();
+function publicTextOf(data: LedgerData, viewer: User, campaign: Campaign, e: Entry): string {
+	let c = publicText.get(data);
+	if (!c || c.gen !== generation()) publicText.set(data, (c = { gen: generation(), byId: new Map() }));
+	const known = c.byId.get(e.id);
+	if (known !== undefined) return known;
+	const props = propertyViews(data, viewer, campaign, e).groups.flatMap((g) => (g.section ? [g.section, ...g.items] : g.items));
+	const text = [plainOf(renderDoc(data, viewer, campaign, e.body, false)), ...props.map((p) => p.display)].join(' ').toLocaleLowerCase();
+	c.byId.set(e.id, text);
+	return text;
+}
+
 /** Campaign-scoped search. Only entries this viewer can see are considered, and GM notes are never searched. */
 export function search(data: LedgerData, viewer: User, campaign: Campaign, q: string, limit = 20): SearchHit[] {
 	const needle = q.trim().toLocaleLowerCase();
 	if (!needle) return [];
 	const scored: { score: number; hit: SearchHit }[] = [];
-	const isGm = roleIn(campaign, viewer) === 'gm';
+	const visible = visibleEntries(data, viewer, campaign);
+	const hides = new Set(visible.filter((e) => seesHidden(viewer, campaign, e)).map((e) => e.id));
 	const propText = new Map<string, string>();
-	for (const p of data.properties) {
-		if (!inScope(p, campaign) || (!isGm && p.visibility !== 'members') || typeof p.value !== 'string' || p.type === 'entry') continue;
+	const visitor = isPublicViewer(viewer);
+	if (!visitor) for (const p of data.properties) {
+		if (!inScope(p, campaign) || (p.visibility !== 'members' && !hides.has(p.entryId)) || typeof p.value !== 'string' || p.type === 'entry') continue;
 		propText.set(p.entryId, (propText.get(p.entryId) ?? '') + ' ' + p.value);
 	}
-	for (const e of visibleEntries(data, viewer, campaign)) {
+	for (const e of visible) {
 		const name = e.name.toLocaleLowerCase();
-		const player = userName(data, e.character?.playerId);
+		const player = visitor ? null : userName(data, e.character?.playerId);
 		let score = 0;
 		let matched: SearchHit['matched'] = 'text';
 		if (name.startsWith(needle)) (score = 100), (matched = 'name');
@@ -207,6 +236,7 @@ export function search(data: LedgerData, viewer: User, campaign: Campaign, q: st
 		else if (name.includes(needle)) (score = 60), (matched = 'name');
 		else if (player?.toLocaleLowerCase().split(' ').some((w) => w.startsWith(needle)) || player?.toLocaleLowerCase().includes(needle)) (score = 70), (matched = 'player');
 		else if ((e.summary + ' ' + (e.tags ?? []).join(' ') + ' ' + (e.character?.title ?? '') + ' ' + (e.timeline?.type ?? '')).toLocaleLowerCase().includes(needle)) score = 20;
+		else if (visitor) score = publicTextOf(data, viewer, campaign, e).includes(needle) ? 10 : 0;
 		else if (propText.get(e.id)?.toLocaleLowerCase().includes(needle)) score = 15;
 		else if (bodyText(e).toLocaleLowerCase().includes(needle)) score = 10;
 		if (score) scored.push({ score, hit: { ref: toRef(e), summary: e.summary, player, matched } });
@@ -230,6 +260,8 @@ export function bookmarksFor(data: LedgerData, viewer: User, campaign: Campaign)
 export function entryDetail(data: LedgerData, viewer: User, campaign: Campaign, id: string) {
 	const entry = data.entries.find((e) => e.id === id);
 	if (!entry || !canView(viewer, campaign, entry)) return null;
+	// visitors of the public site get no account names and nothing about where the campaign is now
+	const visitor = isPublicViewer(viewer);
 	const visible = visibleEntries(data, viewer, campaign);
 	const find = (eid?: string) => (eid ? visible.find((e) => e.id === eid) : undefined);
 
@@ -243,8 +275,7 @@ export function entryDetail(data: LedgerData, viewer: User, campaign: Campaign, 
 			const loc = find(p.locationId);
 			if (loc) facts.push({ label: 'Location', value: null, ref: toRef(loc) });
 		}
-		const player = userName(data, c.playerId);
-		facts.push({ label: 'Player', value: player ?? (c.role === 'pc' ? 'Unassigned' : 'None (GM character)') });
+		if (!visitor) facts.push({ label: 'Player', value: userName(data, c.playerId) ?? (c.role === 'pc' ? 'Unassigned' : 'None (GM character)') });
 	}
 	if (entry.session) {
 		facts.push({ label: 'Session', value: `#${entry.session.number}` });
@@ -259,7 +290,7 @@ export function entryDetail(data: LedgerData, viewer: User, campaign: Campaign, 
 				eventDates.push({ calendar: toRef(cal), date: d.label, weekday: d.weekday });
 			}
 		}
-		facts.push({ label: 'When', value: relativeDays(entry.event.day - (campaign.currentDay ?? 0)) });
+		if (!visitor) facts.push({ label: 'When', value: relativeDays(entry.event.day - (campaign.currentDay ?? 0)) });
 	}
 
 	const people =
@@ -289,7 +320,7 @@ export function entryDetail(data: LedgerData, viewer: User, campaign: Campaign, 
 		/** the picture's description and display settings (null without a picture) */
 		figure: entry.picture ? normalizeFigure(entry.figure, entry.kind) : null,
 		summary: entry.summary,
-		body: renderDoc(data, viewer, campaign, entry.body),
+		body: renderDoc(data, viewer, campaign, entry.body, seesHidden(viewer, campaign, entry)),
 		facts,
 		eventDates,
 		people,
@@ -297,10 +328,11 @@ export function entryDetail(data: LedgerData, viewer: User, campaign: Campaign, 
 		sessionTrail,
 		leftOpen: leftOpenView(data, viewer, campaign, entry),
 		updatedAt: entry.updatedAt,
-		editor: userName(data, entry.updatedBy),
+		editor: visitor ? null : userName(data, entry.updatedBy),
 		gmNote: gmNoteFor(data, viewer, campaign, entry),
 		bookmarked: data.bookmarks.some((b) => b.userId === viewer.id && b.entryId === entry.id),
-		isGm: roleIn(campaign, viewer) === 'gm'
+		/** may this viewer edit it? */
+		isGm: mayEdit(viewer, campaign, entry)
 	};
 }
 
@@ -308,7 +340,7 @@ export function listByKind(data: LedgerData, viewer: User, campaign: Campaign, k
 	return visibleEntries(data, viewer, campaign)
 		.filter((e) => e.kind === kind)
 		.sort((a, b) => (kind === 'session' ? (b.session?.number ?? 0) - (a.session?.number ?? 0) : a.name.localeCompare(b.name)))
-		.map((e) => ({ ref: toRef(e), summary: e.summary, player: userName(data, e.character?.playerId), title: e.character?.title ?? null }));
+		.map((e) => ({ ref: toRef(e), summary: e.summary, player: isPublicViewer(viewer) ? null : userName(data, e.character?.playerId), title: e.character?.title ?? null }));
 }
 
 // ---------- sessions: trail, "Left open", "Previously on" ----------
@@ -320,7 +352,7 @@ function newestSessionFirst(a: Entry, b: Entry): number {
 /** Whether this viewer may read the session's Left open line (players only when it is shared). */
 function canSeeLeftOpen(viewer: User, campaign: Campaign, entry: Entry): boolean {
 	const lo = entry.session?.leftOpen;
-	return !!lo && canView(viewer, campaign, entry) && (lo.visibility === 'members' || roleIn(campaign, viewer) === 'gm');
+	return !!lo && !isPublicViewer(viewer) && canView(viewer, campaign, entry) && (lo.visibility === 'members' || seesHidden(viewer, campaign, entry));
 }
 
 /**
@@ -338,7 +370,7 @@ function bodyRefIds(e: Entry, gm: boolean): readonly string[] {
 
 /** Ids an entry links to that this viewer can know about: its text, plus a Left open line they may read. */
 function mentionIds(viewer: User, campaign: Campaign, e: Entry): readonly string[] {
-	const ids = bodyRefIds(e, roleIn(campaign, viewer) === 'gm');
+	const ids = bodyRefIds(e, seesHidden(viewer, campaign, e));
 	const lo = e.session?.leftOpen;
 	if (lo && canSeeLeftOpen(viewer, campaign, e)) {
 		const more = [lo.knownById, lo.followUpAtId].filter((x): x is string => !!x);

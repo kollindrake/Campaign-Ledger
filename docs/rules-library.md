@@ -1,6 +1,6 @@
 # Rules library
 
-The rules library (`/c/<campaign>/rules`, **Rules** in the sidebar) holds the PDF rulebooks for the game system a campaign uses. Game Masters upload them; players read them in the app.
+The rules library (`/c/<campaign>/rules`, **Rules** in the sidebar) holds the PDF rulebooks for the game system a campaign uses. Members with **Manage Rules Library** upload them; everyone else reads them in the app.
 
 ## Reading
 
@@ -15,7 +15,7 @@ Open a rulebook from the library to read it in the built-in reader, which uses [
 
 Pages are drawn as they scroll into view, and the server answers byte-range requests, so the first pages of a large rulebook show before the whole file has arrived. PDFs run no scripts and their forms are not editable. Password-protected PDFs can't be opened; the upload refuses them.
 
-## Managing (Game Masters)
+## Managing
 
 **Add rulebook** takes a PDF (pick or drop it). It starts uploading at once while the browser reads the file with PDF.js: it suggests a title from the PDF's metadata, counts the pages and draws the first page for the library card. Then set:
 
@@ -29,8 +29,8 @@ Pages are drawn as they scroll into view, and the server answers byte-range requ
 
 Decided on the server in `src/lib/server/rulebooks.ts`:
 
-- Game Masters and Assistant Game Masters (anyone with the GM role in the campaign) upload, edit, delete and see every rulebook.
-- Players, and a Game Master previewing as a player, see only rulebooks shared with players.
+- Members with **Manage Rules Library** upload, edit and delete rulebooks ([accounts-and-roles.md](accounts-and-roles.md)).
+- Members without View GM-only Content, and anyone previewing as a player, see only rulebooks shared with players.
 - The PDF and cover files are served (`/c/<campaign>/rules/file/<hash>.pdf|.jpg`) only to viewers who can see a rulebook that uses them. Hidden, missing and unknown rulebooks and files are all a plain 404, as are upload and change requests from players.
 
 ## Storage and limits

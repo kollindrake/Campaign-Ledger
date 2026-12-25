@@ -25,7 +25,7 @@ export const load = ({ params, locals }) => {
 	};
 };
 
-/** Rulebook changes: Game Masters only; anyone else gets a 404 like a missing page. */
+/** Rulebook changes need Manage Rules Library; anyone else gets a 404 like a missing page. */
 function manage(slug: string, viewer: App.Locals['viewer']) {
 	const ctx = campaignContext(slug, viewer);
 	if (!canManageRulebooks(viewer, ctx.campaign)) error(404, 'Not found');

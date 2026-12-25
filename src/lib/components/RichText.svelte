@@ -287,10 +287,10 @@
 		background: color-mix(in srgb, var(--tone, var(--accent)) 9%, var(--surface));
 	}
 	.tone-lore {
-		--tone: var(--secondary, #8a6d3b);
+		--tone: var(--secondary, var(--info));
 	}
 	.tone-warning {
-		--tone: #b7791f;
+		--tone: var(--warn);
 	}
 	.tone-danger {
 		--tone: var(--tone-rival);
@@ -390,8 +390,8 @@
 		font-family: var(--font-ui);
 	}
 	.rt-tasks > li.done > .rt-check {
-		background: var(--accent);
-		border-color: var(--accent);
+		background: var(--accent-fill);
+		border-color: var(--accent-fill);
 		color: var(--on-accent, #fff);
 	}
 	.rt-tasks > li.done > .rt-task-body {
@@ -433,7 +433,7 @@
 		color: var(--tone-rival, #a33);
 	}
 	mark {
-		background: color-mix(in srgb, var(--highlight, #f2d257) 55%, transparent);
+		background: color-mix(in srgb, var(--highlight, #f2d257) 32%, transparent);
 		color: inherit;
 		padding: 0 0.1em;
 		border-radius: 2px;

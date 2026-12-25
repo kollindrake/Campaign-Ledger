@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Campaign, LedgerData, User } from '#lib/types';
-import { canView, canViewRelation, inScope, visibleEntries } from './access';
+import { canView, canViewDirectory, canViewRelation, inScope, visibleEntries } from './access';
 import { createDirectory, deleteDirectory, directoryBySlug, directoryTreeOf, moveDirectory, readDirectoryForm, setArchived, updateDirectory } from './directories';
 import { createEntry, readEntryForm } from './entries';
 import { createWorldPage, pageBySlug, readWorldPageForm, updatePagePlacement } from './pages';
@@ -12,7 +12,7 @@ import { withPlayerPreview } from './view-mode';
 import { migrate } from './migrations';
 import { toV7 } from './legacy.test-helper';
 import { validateLedger } from './db/validate';
-import { canViewInWorld, realWorldRole, visibleInWorld, worldRole, worldsFor } from './worlds';
+import { canViewInWorld, visibleInWorld, worldRole, worldsFor } from './worlds';
 
 // Worlds (data version 8): the upgrade, world/campaign scope, isolation
 // between worlds and between campaigns of one world, directories, slugs.
@@ -166,10 +166,11 @@ describe('isolation between worlds', () => {
 	it('derives world roles from campaigns and hides worlds from outsiders', () => {
 		const gp = world(camp('glass-prairie').worldId);
 		const dana = user('u-dana'); // a Glass Prairie player
-		expect(realWorldRole(data, gp, dana)).toBe('member');
-		expect(realWorldRole(data, gp, user('u-ines'))).toBe('owner');
+		expect(worldRole(data, gp, dana)).toBe('member');
+		expect(worldRole(data, gp, user('u-ines'))).toBe('gm');
+		expect(worldRole(data, gp, { ...user('u-ines'), accountType: 'master_user' })).toBe('owner');
 		const outsider = data.users.find((u) => !data.campaigns.some((c) => c.worldId === gp.id && c.members.some((m) => m.userId === u.id)))!;
-		expect(realWorldRole(data, gp, outsider)).toBeNull();
+		expect(worldRole(data, gp, outsider)).toBeNull();
 		expect(worldsFor(data, outsider).some((w) => w.id === gp.id)).toBe(false);
 		expect(visibleInWorld(data, outsider, gp)).toEqual([]);
 	});
@@ -198,8 +199,8 @@ describe('directories', () => {
 	beforeEach(() => {
 		for (const d of data.directories) if (d.worldId === W && !d.parentId && ['Calendars', 'Events', 'Timelines'].includes(d.name)) d.archivedAt = '2026-12-01T00:00:00Z';
 	});
-	const dir = (name: string, parentId: string | null = null, o: Record<string, string> = {}) => {
-		const r = createDirectory(data, W, 'u-ines', parentId, input({ name, ...o }));
+	const dir = (name: string, parentId: string | null = null, o: Record<string, string> = {}, isPrivate = false) => {
+		const r = createDirectory(data, W, 'u-ines', parentId, input({ name, ...o }), { private: isPrivate });
 		if ('error' in r) throw new Error(r.error);
 		return r;
 	};
@@ -208,11 +209,11 @@ describe('directories', () => {
 		const a = dir('Archipelago');
 		const b = dir('Islands', a.id);
 		const c = dir('Reefs', b.id);
-		expect(moveDirectory(data, a.id, 'u-ines', c.id)).toHaveProperty('error');
-		expect(moveDirectory(data, a.id, 'u-ines', a.id)).toHaveProperty('error');
+		expect(moveDirectory(data, a.id, user('u-ines'), c.id)).toHaveProperty('error');
+		expect(moveDirectory(data, a.id, user('u-ines'), a.id)).toHaveProperty('error');
 		const other = data.directories.find((d) => d.worldId !== W)!;
-		expect(moveDirectory(data, c.id, 'u-ines', other.id)).toHaveProperty('error');
-		expect('error' in moveDirectory(data, c.id, 'u-ines', null)).toBe(false);
+		expect(moveDirectory(data, c.id, user('u-ines'), other.id)).toHaveProperty('error');
+		expect('error' in moveDirectory(data, c.id, user('u-ines'), null)).toBe(false);
 		expect(data.directories.find((d) => d.id === c.id)!.parentId).toBeNull();
 	});
 
@@ -222,7 +223,7 @@ describe('directories', () => {
 		const d = data.directories.find((x) => x.id === quay.directoryId)!;
 		const parent = dir('Places');
 		updateDirectory(data, d.id, 'u-ines', { ...input({ name: 'Harbours', slug: 'harbours' }) });
-		moveDirectory(data, d.id, 'u-ines', parent.id);
+		moveDirectory(data, d.id, user('u-ines'), parent.id);
 		expect([quay.id, quay.slug]).toEqual([before.id, before.slug]);
 		expect(data.relations.filter((r) => r.fromId === quay.id || r.toId === quay.id).length).toBe(before.relations);
 		// the old directory address still resolves
@@ -230,20 +231,20 @@ describe('directories', () => {
 		expect(directoryBySlug(data, W, 'harbours')).toMatchObject({ redirected: false });
 	});
 
-	it('hide everything below a GM-only or archived directory from players', () => {
+	it('hide everything below a private or archived directory from players', () => {
 		const tide = camp('ninefold-tide');
 		const player = user(tide.members.find((m) => m.role === 'player')!.userId);
 		const quay = entry('nt-quay');
 		expect(quay.visibility).toBe('members');
-		const secret = dir('Restricted', null, { visibility: 'gm' });
+		const secret = dir('Restricted', null, {}, true);
 		const inner = dir('Inner', secret.id);
 		updatePagePlacement(data, 'u-ines', quay.id, { directoryId: inner.id });
 		expect(canView(player, tide, quay)).toBe(false);
 		expect(canView(user('u-ines'), tide, quay)).toBe(true);
-		const tree = directoryTreeOf(data, W, visibleEntries(data, player, tide), { gm: false }).tree;
+		const tree = directoryTreeOf(data, W, visibleEntries(data, player, tide), { open: new Set(data.directories.filter((d) => canViewDirectory(player, tide, d.id)).map((d) => d.id)) }).tree;
 		expect(tree.some((n) => n.id === secret.id)).toBe(false);
 
-		// archive instead of GM only: same effect, undone by restoring
+		// archive instead of private: same effect, undone by restoring
 		const open = dir('Open shelf');
 		updatePagePlacement(data, 'u-ines', quay.id, { directoryId: open.id });
 		expect(canView(player, tide, quay)).toBe(true);

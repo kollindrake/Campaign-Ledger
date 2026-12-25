@@ -477,7 +477,7 @@
 		font-family: Georgia, serif;
 	}
 	.hl {
-		background: color-mix(in srgb, var(--highlight, #f2d257) 60%, transparent);
+		background: color-mix(in srgb, var(--highlight, #f2d257) 32%, transparent);
 		padding: 0 0.2em;
 	}
 	.md-bar code {
@@ -505,10 +505,10 @@
 		--tc: var(--accent);
 	}
 	.tone-lore {
-		--tc: var(--secondary, #8a6d3b);
+		--tc: var(--secondary, var(--info));
 	}
 	.tone-warning {
-		--tc: #b7791f;
+		--tc: var(--warn);
 	}
 	.tone-danger {
 		--tc: var(--tone-rival);
@@ -527,7 +527,7 @@
 		border-radius: 0;
 	}
 	.md-views button[aria-pressed='true'] {
-		background: var(--accent);
+		background: var(--accent-fill);
 		color: var(--on-accent, #fff);
 	}
 	.md-panes {

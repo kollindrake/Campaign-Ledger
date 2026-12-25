@@ -1,4 +1,4 @@
-// End-to-end check of account security: Campaign Owner setup with mandatory
+// End-to-end check of account security: Master User setup with mandatory
 // two-factor, sign-in with a code and a recovery code, the account tabs,
 // password rules (8 characters, no silent truncation), sessions, replacing the
 // authenticator, the Security settings tab, invitations for each role,
@@ -108,11 +108,11 @@ const refused = (r) => r.type !== 'success' && r.type !== 'redirect';
 
 const PW = 'a long owner passphrase';
 
-// ---- Campaign Owner setup with the password rules ----
+// ---- Master User setup with the password rules ----
 const gm = await newPage();
 await gm.goto(`${BASE}/setup?code=${SETUP_CODE}`);
 await ready(gm);
-await check('setup is for the Campaign Owner', async () => (await gm.locator('h1').innerText()).includes('Campaign Owner'));
+await check('setup is for the Master User', async () => (await gm.locator('h1').innerText()).includes('Master User'));
 await gm.fill('#username', 'ada');
 await gm.fill('#email', 'ada@example.test');
 await gm.fill('#password', 'password123');
@@ -144,10 +144,10 @@ await gm.click('text=Type a key instead');
 secrets.set('ada', (await gm.locator('code.key').innerText()).replace(/\s/g, ''));
 await check('the manual key is a base32 secret', () => /^[A-Z2-7]{32}$/.test(secrets.get('ada')));
 await shot(gm, '1-two-factor-setup', true);
-await gm.goto(`${BASE}/`);
+await gm.goto(`${BASE}/c/anything`);
 await check('nothing else opens until two-factor is set up', () => path(gm) === '/account/two-factor');
 await check('there is no way to skip it', async () => !(await gm.getByText(/skip|later/i).count()));
-const bypass = await gm.request.get(`${BASE}/`, { maxRedirects: 0, headers: { accept: 'application/json' } });
+const bypass = await gm.request.get(`${BASE}/c/anything`, { maxRedirects: 0, headers: { accept: 'application/json' } });
 await check('a direct request without two-factor set up is refused', () => bypass.status() === 403);
 await ready(gm);
 await gm.click('text=Type a key instead');
@@ -165,7 +165,7 @@ await Promise.all([gm.waitForURL((u) => u.pathname.startsWith('/c/')), gm.click(
 const base = path(gm).match(/^\/c\/[^/]+/)[0];
 await gm.goto(`${BASE}${base}/profile/security`);
 await ready(gm);
-await check('the Security tab says the Owner always uses two-factor', async () => (await gm.getByText('The Campaign Owner always uses two-factor sign-in').count()) === 1 && !(await gm.getByText('Turn off two-factor sign-in').count()));
+await check('the Security tab says the Owner always uses two-factor', async () => (await gm.getByText('The Master User always uses two-factor sign-in').count()) === 1 && !(await gm.getByText('Turn off two-factor sign-in').count()));
 await check('the account page has four tabs', async () => (await gm.locator('nav.tabs a').allInnerTexts()).join('|') === 'Profile|Security|Sessions|Preferences');
 await check('turning it off directly is refused for the Owner', async () => {
 	const r = await act(gm, `${BASE}${base}/profile/security?/disableMfa`, { current: PW, code: '000000' });
@@ -293,7 +293,7 @@ await second.goto(`${BASE}${base}/configuration/users/security`);
 await ready(second);
 await check('the Security settings lock two-factor on for the Owner', async () => (await second.locator('text=Required (always)').count()) === 1 && !(await second.locator('select[name="mfa-campaign_owner"]').count()));
 await check('two-factor is optional for the other roles by default', async () => {
-	for (const r of ['game_master', 'assistant_game_master', 'player']) if ((await second.locator(`select[name="mfa-${r}"]`).inputValue()) !== 'optional') return false;
+	for (const s of await second.locator('select[name^="mfa-"], select[name^="role-"]').all()) if ((await s.inputValue()) !== 'optional') return false;
 	return true;
 });
 await second.fill('#sessionIdleHours', '48');
@@ -312,29 +312,32 @@ await shot(second, '7-security-settings', true);
 const owner = second;
 await owner.goto(`${BASE}${base}/configuration/users/accounts`);
 await ready(owner);
+// roles are picked by name; Player means a Standard User without a role
 const createAccount = async (username, name, role) => {
 	await owner.click('text=New account');
 	await owner.fill('#new-username', username);
 	await owner.fill('#new-name', name);
 	await owner.fill('#new-email', `${username}@example.test`);
-	await owner.selectOption('#new-role', role);
+	if (role) await owner.locator('.panel, form', { has: owner.locator('#new-username') }).last().getByLabel(role, { exact: true }).check();
 	await owner.click('text=Create and get invitation link');
 	await owner.locator('.panel.link', { hasText: `Created ${name}` }).waitFor();
 	return owner.locator('.panel.link input.value').inputValue();
 };
-await check('the Owner can grant Game Master, Assistant Game Master and Player, never Owner', async () => {
+const roleIds = {};
+await check('the Master User can choose Operator User or Standard User, never Master User, and any role', async () => {
 	await owner.click('text=New account');
-	const opts = (await owner.locator('#new-role option').evaluateAll((os) => os.map((o) => o.value))).join('|');
+	const opts = (await owner.locator('#new-type option').evaluateAll((os) => os.map((o) => o.value))).join('|');
+	for (const r of ['Game Master', 'Assistant Game Master']) roleIds[r] = await owner.getByLabel(r, { exact: true }).inputValue();
 	await owner.click('text=Cancel').catch(() => {});
-	return opts === 'game_master|assistant_game_master|player';
+	return opts.split('|').sort().join('|') === 'operator_user|standard_user' && !!roleIds['Game Master'];
 });
 await owner.reload();
 await ready(owner);
 const links = {
-	gwen: await createAccount('gwen', 'Gwen Hale', 'game_master'),
-	gil: await createAccount('gil', 'Gil Ashby', 'assistant_game_master'),
-	pip: await createAccount('pip', 'Pip Tallow', 'player'),
-	bea: await createAccount('bea', 'Bea Marsh', 'player')
+	gwen: await createAccount('gwen', 'Gwen Hale', 'Game Master'),
+	gil: await createAccount('gil', 'Gil Ashby', 'Assistant Game Master'),
+	pip: await createAccount('pip', 'Pip Tallow'),
+	bea: await createAccount('bea', 'Bea Marsh')
 };
 const PWS = { gwen: 'gwens game master words', gil: 'gils assistant words', pip: 'pips own secret words', bea: 'beas quiet marsh words' };
 const pages = {};
@@ -358,9 +361,9 @@ for (const who of Object.keys(links)) {
 }
 await owner.reload();
 await ready(owner);
-await check('User Management shows 2FA Required and 2FA Status for each account', async () => {
+await check('Accounts & Roles shows 2FA Required and 2FA Status for each account', async () => {
 	const t = await owner.locator('tr', { hasText: 'Gwen Hale' }).innerText();
-	return t.includes('GM') && t.includes('Active') && t.includes('Disabled') && t.includes('No');
+	return t.includes('Game Master') && t.includes('Active') && t.includes('Standard User') && t.includes('Disabled') && !t.includes('Required');
 });
 await shot(owner, '8-user-management', true);
 const idOf = async (page, name) => (await page.locator('tr', { hasText: name }).first().locator('button[aria-controls]').getAttribute('aria-controls')).replace(/^manage-/, '');
@@ -373,22 +376,22 @@ const gwen = pages.gwen;
 const URL_ACC = `${BASE}${base}/configuration/users/accounts`;
 await gwen.goto(URL_ACC);
 await ready(gwen);
-await check('a Game Master can grant only Assistant Game Master and Player', async () => {
+await check('a Game Master can grant only the Assistant Game Master role, and no account type', async () => {
 	await gwen.click('text=New account');
-	return (await gwen.locator('#new-role option').evaluateAll((os) => os.map((o) => o.value))).join('|') === 'assistant_game_master|player';
+	return !(await gwen.locator('#new-type').count()) && (await gwen.getByLabel('Assistant Game Master', { exact: true }).isEnabled()) && !(await gwen.locator('input[name=roles][value="' + roleIds['Game Master'] + '"]:enabled').count());
 });
 await check("a Game Master can't open the Owner's account", async () => gwen.locator('tr', { hasText: 'ada' }).first().locator('button[aria-controls]').isDisabled());
-await check('a Game Master cannot create another Game Master through the API', async () => refused(await act(gwen, `${URL_ACC}?/create`, { username: 'evil', name: 'Evil', email: 'evil@example.test', role: 'game_master' })));
-await check('nor a second Campaign Owner', async () => refused(await act(gwen, `${URL_ACC}?/create`, { username: 'evil2', name: 'Evil', email: 'evil2@example.test', role: 'campaign_owner' })));
-await check('nor promote a Player to Game Master', async () => refused(await act(gwen, `${URL_ACC}?/update`, { id: ids.pip, username: 'pip', name: 'Pip Tallow', email: 'pip@example.test', role: 'game_master' })));
-await check('nor promote themselves', async () => refused(await act(gwen, `${URL_ACC}?/update`, { id: ids.gwen, username: 'gwen', name: 'Gwen Hale', email: 'gwen@example.test', role: 'campaign_owner' })));
-for (const a of ['update', 'suspend', 'disable', 'delete', 'resetMfa', 'requireMfa', 'reset']) {
-	await check(`nor ${a} the Owner`, async () => refused(await act(gwen, `${URL_ACC}?/${a}`, { id: ids.ada, username: 'ada', name: 'x', email: 'x@example.test', role: 'player', confirm: 'ada', current: PWS.gwen })));
+await check('a Game Master cannot create another Game Master through the API', async () => refused(await act(gwen, `${URL_ACC}?/create`, { username: 'evil', name: 'Evil', email: 'evil@example.test', roles: roleIds['Game Master'] })));
+await check('nor an Operator User or a second Master User', async () => refused(await act(gwen, `${URL_ACC}?/create`, { username: 'evil2', name: 'Evil', email: 'evil2@example.test', type: 'operator_user', confirmOperator: 'on' })) && refused(await act(gwen, `${URL_ACC}?/create`, { username: 'evil3', name: 'Evil', email: 'evil3@example.test', type: 'master_user' })));
+await check('nor promote a Player to Game Master', async () => refused(await act(gwen, `${URL_ACC}?/roles`, { id: ids.pip, roles: roleIds['Game Master'] })));
+await check('nor promote themselves', async () => refused(await act(gwen, `${URL_ACC}?/type`, { id: ids.gwen, type: 'operator_user', confirmOperator: 'on' })));
+for (const a of ['update', 'roles', 'type', 'suspend', 'disable', 'delete', 'resetMfa', 'requireMfa', 'reset']) {
+	await check(`nor ${a} the Owner`, async () => refused(await act(gwen, `${URL_ACC}?/${a}`, { id: ids.ada, username: 'ada', name: 'x', email: 'x@example.test', type: 'standard_user', confirm: 'ada', current: PWS.gwen })));
 }
 await check('nor manage another Game Master', async () => refused(await act(gwen, `${URL_ACC}?/suspend`, { id: ids.gwen })));
 const secPage = await gwen.goto(`${BASE}${base}/configuration/users/security`);
 await check('the Security settings answer 404 to a Game Master', () => secPage.status() === 404);
-await check('nor can a Game Master save them through the API', async () => refused(await act(gwen, `${BASE}${base}/configuration/users/security`, { 'mfa-game_master': 'optional' })));
+await check('nor can a Game Master save them through the API', async () => refused(await act(gwen, `${BASE}${base}/configuration/users/security`, { 'mfa-standard_user': 'optional' })));
 const pipEsc = await act(pages.pip, `${URL_ACC}?/requireMfa`, { id: ids.pip });
 await check('a Player posting to the account actions is refused', () => refused(pipEsc));
 
@@ -416,9 +419,9 @@ await check("they can't turn it off", async () => (await pip.getByText("can't be
 // ---- an admin two-factor reset ----
 await gwen.goto(URL_ACC);
 await ready(gwen);
-await check('User Management shows it as required and enabled', async () => {
+await check('Accounts & Roles shows it as required and enabled', async () => {
 	const t = await gwen.locator('tr', { hasText: 'Pip Tallow' }).innerText();
-	return t.includes('Yes') && t.includes('Enabled');
+	return t.includes('Required') && t.includes('Enabled');
 });
 await gwen.locator('tr', { hasText: 'Pip Tallow' }).getByRole('button', { name: 'Manage' }).click();
 const gmpw = gwen.locator('.manage-row input[name=current]');
@@ -443,7 +446,7 @@ await pipOld.close();
 // ---- the Owner requires two-factor for a role ----
 await owner.goto(`${BASE}${base}/configuration/users/security`);
 await ready(owner);
-await owner.selectOption('select[name="mfa-assistant_game_master"]', 'required');
+await owner.selectOption('select[name="role-' + roleIds['Assistant Game Master'] + '"]', 'required');
 await owner.click('text=Save security settings');
 await owner.locator('.flash').waitFor();
 const gil = pages.gil;
@@ -501,7 +504,7 @@ await owner.goto(`${BASE}${base}/configuration/users/audit-log`);
 await ready(owner);
 await check('the audit log names the security events', async () => {
 	const t = await owner.locator('ol.audit').innerText();
-	return ['Security settings changed', 'Two-factor turned on', 'Signed in', 'Campaign Owner account initialized', 'Account suspended', 'Two-factor reset', 'Two-factor made mandatory', 'Authenticator app replaced'].every((s) => {
+	return ['Security settings changed', 'Two-factor turned on', 'Signed in', 'Master User account initialized', 'Account suspended', 'Two-factor reset', 'Two-factor made mandatory', 'Authenticator app replaced'].every((s) => {
 		if (!t.includes(s)) console.log(`  missing: ${s}`);
 		return t.includes(s);
 	});

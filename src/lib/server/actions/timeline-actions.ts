@@ -2,10 +2,10 @@ import { fail } from '@sveltejs/kit';
 import { deleteElement, deleteEra, readElementForm, readEraForm, reorderElements, reorderEras, saveElement, saveEra, setEraSort } from '../timelines';
 import { entryContext, type EntryEvent } from './context';
 
-// Entry page actions for a timeline's eras and elements (GM only).
+// Entry page actions for a timeline's eras and elements (Edit Entries only).
 function timeline(ev: EntryEvent) {
 	const c = entryContext(ev);
-	return c?.gm && c.entry.kind === 'timeline' ? c : null;
+	return c?.mayEdit && c.entry.kind === 'timeline' ? c : null;
 }
 
 export const timelineActions = {

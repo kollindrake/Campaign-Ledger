@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { linkBase } from '#lib/site-links';
 	import { entryKey } from '#lib/entry-url';
 	import { page } from '$app/state';
 	import Icon from '#lib/components/Icon.svelte';
@@ -24,7 +25,7 @@
 		title: string;
 	} = $props();
 
-	const base = $derived(`/c/${page.params.campaign}`);
+	const base = $derived(linkBase(page) ?? '');
 	let dialog = $state<HTMLDialogElement>();
 	let zoom = $state(1);
 	let active = $state<string | null>(null);

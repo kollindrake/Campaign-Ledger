@@ -1,10 +1,12 @@
 import { fail, redirect } from '@sveltejs/kit';
+import type { User } from '#lib/types';
 import { db, mutate } from '#lib/server/store';
 import { campaignBase, primaryCampaign } from '#lib/server/instance';
 import { audit } from '#lib/server/auth/accounts';
 import { confirmEnrollment, mfaEnabled, mfaOf, removeMfa, resumeEnrollment, startEnrollment } from '#lib/server/auth/mfa';
 import { mfaRequiredFor } from '#lib/server/auth/policy';
-import { clientIp, safeNext } from '#lib/server/auth/request';
+import { landingFor } from '#lib/server/auth/landing';
+import { clientIp } from '#lib/server/auth/request';
 import { markAuthenticated, revokeSessions } from '#lib/server/auth/sessions';
 import { confirmIdentity, needsPassword, noteFailure } from '#lib/server/auth/signin';
 
@@ -19,11 +21,14 @@ const profileUrl = () => {
 	return base === '/' ? '/' : `${base}/profile/security`;
 };
 
+/** On to the page they were trying to reach, when they may open it; else to Your account → Security. */
+const afterSetup = (user: User, next: unknown) => (typeof next === 'string' && next ? landingFor(db(), user, next) : profileUrl());
+
 export const load = async ({ locals, url }) => {
 	const user = locals.user!;
 	const data = db();
 	const required = mfaRequiredFor(data, user);
-	const next = safeNext(url.searchParams.get('next'), profileUrl());
+	const next = afterSetup(user, url.searchParams.get('next'));
 	const replace = url.searchParams.get('replace') === '1' && mfaEnabled(data, user.id);
 	if (mfaEnabled(data, user.id) && !replace) return { campaign: issuer(), done: true as const, required, replace, next, enrollment: null, needPassword: false };
 	const enrollment = await startEnrollment(user, issuer());
@@ -71,6 +76,6 @@ export const actions = {
 				enrollment: res.error === 'expired' ? null : enrollment
 			});
 		}
-		return { recoveryCodes: res.recoveryCodes, next: safeNext(form.get('next'), profileUrl()) };
+		return { recoveryCodes: res.recoveryCodes, next: afterSetup(user, form.get('next')) };
 	}
 };

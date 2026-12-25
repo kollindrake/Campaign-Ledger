@@ -69,7 +69,7 @@
 		transform: translateY(-50%);
 		border: 0;
 		background: transparent;
-		color: var(--accent-l, #2a6f97);
+		color: var(--accent);
 		font: inherit;
 		font-size: 0.85rem;
 		font-weight: 600;
@@ -80,9 +80,9 @@
 	.live {
 		margin: 0.25rem 0 0;
 		font-size: 0.85rem;
-		color: var(--warn, #b45309);
+		color: var(--warn);
 	}
 	.toggle:focus-visible {
-		outline: 2px solid var(--accent-l, #2a6f97);
+		outline: 2px solid var(--focus);
 	}
 </style>

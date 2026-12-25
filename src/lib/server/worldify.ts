@@ -1,6 +1,9 @@
 import { KINDS } from '#lib/nav';
 import { uniqueSlug } from '#lib/slug';
-import type { Campaign, Directory, Entry, EntryKind, EntryProperty, Relation, Reminder, TimelineElement, TimelineEra, World, WorldMember } from '#lib/types';
+import type { Campaign, Directory as CurrentDirectory, Entry, EntryKind, EntryProperty, Relation, Reminder, TimelineElement, TimelineEra, World, WorldMember, Visibility } from '#lib/types';
+
+/** Directories as version 8 made them; version 19 replaced visibility with permissions. */
+type Directory = Omit<CurrentDirectory, 'permissions'> & { visibility: Visibility };
 
 // Data version 7 -> 8: worlds. See docs/architecture/world-architecture.md,
 // section 8. Nothing is renumbered and no field is removed:

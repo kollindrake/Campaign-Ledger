@@ -73,7 +73,7 @@ await gm.fill('#username', 'ada');
 await gm.fill('#email', 'ada@example.test');
 await gm.fill('#password', PW);
 await gm.fill('#confirm', PW);
-// setup signs the Campaign Owner in and goes straight to mandatory two-factor
+// setup signs the Master User in and goes straight to mandatory two-factor
 await Promise.all([gm.waitForURL('**/account/two-factor'), gm.click('button.primary')]);
 await ready(gm);
 await gm.click('text=Type a key instead');
@@ -84,7 +84,7 @@ await gm.waitForSelector('text=Save your recovery codes');
 await Promise.all([gm.waitForURL((u) => u.pathname !== '/account/two-factor'), gm.click("text=I've saved them, continue")]);
 await gm.waitForLoadState('networkidle');
 // it lands on Your account → Security: start from the dashboard
-await gm.goto(`${BASE}/`);
+await gm.goto(`${BASE}/login`);
 await gm.waitForLoadState('networkidle');
 const base = new URL(gm.url()).pathname.match(/^\/c\/[^/]+/)?.[0];
 
@@ -145,14 +145,14 @@ await gm.getByRole('button', { name: 'Remove picture and use my generated avatar
 await gm.waitForFunction(() => document.querySelector('.desktop-nav .account img.user-avatar')?.getAttribute('src')?.startsWith('/avatars/u/'));
 await check('removing the picture brings back the same identicon', async () => (await sidebarAvatar(gm)) === original);
 
-// ---- User Management and the audit log ----
+// ---- Accounts & Roles and the audit log ----
 await gm.goto(`${BASE}${base}/configuration/users/audit-log`);
 await ready(gm);
 await check('the audit log shows who did it with their avatar', async () => (await gm.locator('.audit li', { hasText: 'Profile image uploaded' }).locator('img.user-avatar').count()) === 1);
 await gm.goto(`${BASE}${base}/configuration/users/accounts`);
 await ready(gm);
-await check('every account in User Management has an avatar', async () => (await gm.locator('table.users tbody tr:not(.manage-row) img.user-avatar').count()) === (await gm.locator('table.users tbody tr:not(.manage-row)').count()));
-await check('every avatar in User Management loads', () => allLoaded(gm));
+await check('every account in Accounts & Roles has an avatar', async () => (await gm.locator('table.users tbody tr:not(.manage-row) img.user-avatar').count()) === (await gm.locator('table.users tbody tr:not(.manage-row)').count()));
+await check('every avatar in Accounts & Roles loads', () => allLoaded(gm));
 await gm.click('text=New account');
 await gm.fill('#new-username', 'pip');
 await gm.fill('#new-name', 'Pip Tallow');

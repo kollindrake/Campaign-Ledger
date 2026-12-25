@@ -199,7 +199,7 @@
 <style>
 	.importer {
 		--imp-error: var(--tone-rival);
-		--imp-warn: color-mix(in srgb, #c98a00 78%, var(--ink));
+		--imp-warn: var(--warn);
 		--imp-valid: var(--tone-ally);
 		--imp-dup: var(--accent);
 		--imp-excluded: var(--ink-3);
@@ -283,7 +283,7 @@
 		flex: none;
 	}
 	.current .n {
-		background: var(--accent);
+		background: var(--accent-fill);
 		color: var(--on-accent, #fff);
 	}
 	.done .n {

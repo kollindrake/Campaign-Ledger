@@ -86,11 +86,11 @@
 		padding: 0 0.75rem;
 		border: var(--border-w, 1px) solid var(--rule-strong);
 		border-radius: var(--radius-sm);
-		background: var(--paper);
+		background: var(--field);
 		color: var(--ink-3);
 	}
 	.input-wrap:focus-within {
-		outline: 3px solid var(--focus);
+		outline: 2px solid var(--focus);
 		outline-offset: 1px;
 		background: var(--surface);
 	}
