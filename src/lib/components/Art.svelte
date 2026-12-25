@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { artSvg } from '#lib/art';
+	import { sizedSources } from '#lib/entry-figure';
 	import type { Art } from '#lib/types';
 
 	let {
@@ -7,9 +9,25 @@
 		label = '',
 		crop = 'full',
 		class: cls = '',
-		fallback = ''
-	}: { art?: Art; label?: string; crop?: 'full' | 'face'; class?: string; fallback?: string } = $props();
+		fallback = '',
+		picture = undefined,
+		width = undefined
+	}: {
+		art?: Art;
+		label?: string;
+		crop?: 'full' | 'face';
+		class?: string;
+		fallback?: string;
+		/** an uploaded picture (file name in the campaign's uploads); shown instead of the art */
+		picture?: string | null;
+		/** about how wide the picture is shown, in CSS pixels: a WebP copy that size (and one twice it for sharp screens) loads instead of the original */
+		width?: number;
+	} = $props();
 
+	// Uploads are served per campaign; outside a campaign page the art is shown.
+	const sources = $derived(picture && page.params.campaign ? sizedSources(page.params.campaign, picture, width ?? (crop === 'face' ? 64 : 400)) : null);
+	const src = $derived(sources?.src ?? '');
+	let broken = $state<string | null>(null);
 	const svg = $derived(art ? artSvg(art, label, crop) : '');
 	const initials = $derived(
 		fallback
@@ -21,7 +39,9 @@
 	);
 </script>
 
-{#if art}
+{#if src && broken !== src}
+	<span class="art art-picture crop-{crop} {cls}"><img {src} srcset={sources?.srcset || undefined} alt={label} loading="lazy" decoding="async" onerror={() => (broken = src)} /></span>
+{:else if art}
 	<span class="art {cls}">{@html svg}</span>
 {:else}
 	<span class="art art-fallback {cls}" aria-hidden="true">{initials}</span>
@@ -36,6 +56,16 @@
 	.art :global(svg) {
 		width: 100%;
 		height: 100%;
+	}
+	.art-picture img {
+		display: block;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		object-position: center 30%;
+	}
+	.art-picture.crop-face img {
+		object-position: center 20%;
 	}
 	.art-fallback {
 		display: grid;

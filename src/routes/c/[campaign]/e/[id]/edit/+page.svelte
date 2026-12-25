@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import EntryForm from '#lib/components/EntryForm.svelte';
+	import EntryImageEditor from '#lib/components/figure/EntryImageEditor.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { KINDS } from '#lib/nav';
 
@@ -18,6 +19,17 @@
 <h1>Edit {KINDS[data.entry.kind].singular.toLowerCase()}</h1>
 
 <EntryForm values={data.values} creating={false} options={data.options} eventDates={data.eventDates} kinds={[data.entry.kind]} error={form?.error ?? null} uploadAction="?/upload" />
+
+<EntryImageEditor
+	slug={data.campaign.slug}
+	name={data.entry.name}
+	summary={data.entry.summary}
+	picture={data.image.picture}
+	figure={data.image.figure}
+	uploads={data.image.uploads}
+	error={(form as { imageError?: string } | null)?.imageError ?? null}
+	saved={(form as { imageSaved?: string } | null)?.imageSaved ?? null}
+/>
 
 <section class="danger panel" aria-labelledby="del-h">
 	<h2 id="del-h">Delete this entry</h2>

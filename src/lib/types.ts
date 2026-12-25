@@ -511,6 +511,10 @@ export interface Entry {
 	visibility: Visibility;
 	deletedAt?: string | null;
 	image?: Art;
+	/** an uploaded picture (file name in the campaign's uploads), shown instead of the generated art */
+	picture?: string | null;
+	/** how the picture is described and shown on the entry page (optional; see #lib/entry-figure) */
+	figure?: EntryFigure | null;
 	tags?: string[];
 	character?: CharacterDetail;
 	calendar?: CalendarDetail;
@@ -522,6 +526,29 @@ export interface Entry {
 	createdAt: string;
 	updatedAt: string;
 	updatedBy: string;
+}
+
+export type FigureLayout = 'left' | 'right' | 'center' | 'full' | 'hidden';
+export type FigureSize = 'small' | 'medium' | 'large';
+export type FigureAspect = 'original' | 'square' | 'portrait' | 'landscape';
+export type FigureFocus = 'top' | 'center' | 'bottom';
+
+/** An entry picture's description and display settings. Every field is optional in stored data; normalizeFigure fills defaults. */
+export interface EntryFigure {
+	layout: FigureLayout;
+	size: FigureSize;
+	aspect: FigureAspect;
+	fit: 'contain' | 'cover';
+	/** which part stays in view when cropped, and where a contained image sits in its frame */
+	focus: FigureFocus;
+	border: boolean;
+	radius: 'none' | 'theme' | 'round';
+	alt: string;
+	caption: string;
+	credit: string;
+	sourceUrl: string;
+	showCaption: boolean;
+	showCredit: boolean;
 }
 
 // ---------- campaign & dashboard configuration ----------
@@ -902,6 +929,8 @@ export interface EntryRef {
 	name: string;
 	kind: EntryKind;
 	image?: Art;
+	/** uploaded picture file name (served by /c/:slug/theme-assets/:file), shown instead of image */
+	picture?: string;
 	visibility: Visibility;
 }
 

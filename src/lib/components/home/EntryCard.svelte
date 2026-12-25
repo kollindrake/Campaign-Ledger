@@ -26,7 +26,7 @@
 <article class="ledger-entry-card card v-{variant}" data-variant={variant} data-kind={card.ref.kind}>
 	{#if hasImage}
 		<div class="media" aria-hidden="true">
-			<Art art={card.ref.image} crop={variant === 'portrait' ? 'full' : crop} class="art" fallback={card.ref.name} />
+			<Art art={card.ref.image} picture={card.ref.picture} width={variant === 'compact' ? 64 : variant === 'featured' || variant === 'overlay' ? 720 : 360} crop={variant === 'portrait' ? 'full' : crop} class="art" fallback={card.ref.name} />
 			{#if variant === 'overlay' || variant === 'featured'}<span class="shade"></span>{/if}
 		</div>
 	{/if}

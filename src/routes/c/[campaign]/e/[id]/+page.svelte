@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import Art from '#lib/components/Art.svelte';
+	import EntryFigure from '#lib/components/figure/EntryFigure.svelte';
 	import EntryLink from '#lib/components/EntryLink.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import RichText from '#lib/components/RichText.svelte';
@@ -16,7 +17,8 @@
 	import MarkdownEditor from '#lib/components/markdown/MarkdownEditor.svelte';
 	import { KINDS } from '#lib/nav';
 	import { formatDate } from '#lib/time';
-	import { beforeNavigate, replaceState } from '$app/navigation';
+	import { beforeNavigate, invalidateAll, replaceState } from '$app/navigation';
+	import { uploadImage } from '#lib/components/builder/upload';
 	import { tick } from 'svelte';
 	import type { PickEntry } from '#lib/components/properties/types';
 
@@ -24,7 +26,38 @@
 	const e = $derived(data.entry);
 	const kind = $derived(KINDS[e.ref.kind]);
 	const big = $derived(e.ref.kind === 'character' || e.ref.kind === 'location');
-	const isPortrait = $derived(e.ref.image?.type === 'portrait');
+	// An uploaded picture replaces the generated art in the header. It is shown
+	// as the GM set it up (#lib/entry-figure): beside the summary and details
+	// (left/right), above the text (center/full width), or not at all (hidden;
+	// cards, search and links still use it).
+	const hasPicture = $derived(!!e.ref.picture);
+	const fig = $derived(e.figure);
+	const showFigure = $derived(!!(e.ref.picture && fig && fig.layout !== 'hidden'));
+	const beside = $derived(showFigure && (fig?.layout === 'left' || fig?.layout === 'right'));
+	const isPortrait = $derived(!hasPicture && e.ref.image?.type === 'portrait');
+	const heroClass = $derived(isPortrait ? 'hero-portrait' : big ? 'hero-scene' : 'hero-emblem');
+	const glance = $derived(beside && (e.facts.length > 0 || e.eventDates.length > 0 || data.properties.pinned.length > 0 || !!e.summary));
+
+	// ----- the entry's picture (GMs) -----
+	let pictureInput = $state<HTMLInputElement>();
+	let picturePending = $state(false);
+	let pictureStatus = $state('');
+	async function pickPicture(ev: Event) {
+		const input = ev.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		input.value = '';
+		if (!file) return;
+		picturePending = true;
+		pictureStatus = 'Uploading picture…';
+		const r = await uploadImage(file, '?/picture', 'file', { keepOriginal: true });
+		picturePending = false;
+		if ('error' in r) {
+			pictureStatus = r.error;
+			return;
+		}
+		await invalidateAll();
+		pictureStatus = 'Picture saved.';
+	}
 	let status = $state('');
 	let pending = $state(false);
 
@@ -135,10 +168,10 @@
 	{/if}
 </nav>
 
-<article class="entry" class:big class:portrait={isPortrait} onpointerdown={e.isGm ? needPicks : undefined} onfocusin={e.isGm ? needPicks : undefined}>
+<article class="entry" class:big={big && !hasPicture} class:portrait={isPortrait} onpointerdown={e.isGm ? needPicks : undefined} onfocusin={e.isGm ? needPicks : undefined}>
 	<header class="head">
-		{#if e.ref.image}
-			<Art art={e.ref.image} label={isPortrait ? `Portrait of ${e.ref.name}` : ''} class="hero {isPortrait ? 'hero-portrait' : big ? 'hero-scene' : 'hero-emblem'}" />
+		{#if e.ref.image && !hasPicture}
+			<Art art={e.ref.image} label={isPortrait ? `Portrait of ${e.ref.name}` : ''} class="hero {heroClass}" />
 		{/if}
 		<div class="head-text">
 			<p class="kicker">
@@ -146,7 +179,7 @@
 				{#if e.ref.visibility === 'gm'}<span class="chip gm">GM only</span>{/if}
 			</p>
 			<h1>{e.ref.name}</h1>
-			<p class="summary">{e.summary}</p>
+			{#if !beside}<p class="summary">{e.summary}</p>{/if}
 			<div class="tools">
 				<form
 					method="POST"
@@ -171,19 +204,80 @@
 						<button type="button" aria-pressed={!writing} onclick={() => stopWriting()}>Read</button>
 						<button type="button" aria-pressed={writing} onclick={startWriting}><Icon name="pencil" size="sm" /> Edit</button>
 					</div>
+					<span class="picture-tools">
+						<button type="button" class="details-link linkish" disabled={picturePending} onclick={() => pictureInput?.click()}>
+							<Icon name="image" size="sm" />
+							{e.ref.picture ? 'Change picture' : 'Add picture'}
+						</button>
+						<input bind:this={pictureInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onchange={pickPicture} aria-label="Picture for {e.ref.name}" />
+						{#if e.ref.picture}
+							<a class="details-link" href="/c/{data.campaign.slug}/e/{e.ref.id}/edit#entry-image">Picture settings</a>
+							<form
+								method="POST"
+								action="?/picture"
+								use:enhance={() => {
+									picturePending = true;
+									return async ({ result, update }) => {
+										await update({ reset: false });
+										picturePending = false;
+										pictureStatus = result.type === 'success' ? 'Picture removed.' : 'Could not remove the picture. Try again.';
+									};
+								}}
+							>
+								<button class="details-link linkish" name="clear" value="1" disabled={picturePending}>Remove picture</button>
+							</form>
+						{/if}
+					</span>
 					<a class="details-link" href="/c/{data.campaign.slug}/e/{e.ref.id}/edit">Name, summary and settings</a>
 					<a class="details-link" href="/c/{data.campaign.slug}/e/{e.ref.id}/history">History</a>
 				{/if}
 				<span class="edited">Edited {e.updatedLabel}{e.editor ? ` by ${e.editor}` : ''}</span>
 			</div>
 			{#if notice && !status}<p class="status" role="status">{notice}</p>{/if}
+			{#if pictureStatus}<p class="status" role="status">{pictureStatus}</p>{/if}
 			<p class="status" role="status">{status || (form?.bookmarked !== undefined && !status ? (form.bookmarked ? 'Bookmarked.' : 'Bookmark removed.') : '')}</p>
 		</div>
 	</header>
 
+	{#if showFigure && fig && e.ref.picture}
+		{#if beside}
+			<section class="ledger-entry-infobox infobox side-{fig.layout} size-{fig.size}" class:alone={!glance} aria-label="{e.ref.name} at a glance">
+				<div class="infobox-figure"><EntryFigure slug={data.campaign.slug} file={e.ref.picture} figure={fig} name={e.ref.name} eager /></div>
+				{#if glance}
+					<div class="infobox-info">
+						{#if e.summary}<p class="summary">{e.summary}</p>{/if}
+						{#if e.facts.length || e.eventDates.length}
+							<dl class="facts in-box">
+								{#each e.facts as f}
+									<div>
+										<dt>{f.label}</dt>
+										<dd>{#if f.ref}<EntryLink ref={f.ref} thumb />{:else}{f.value}{/if}</dd>
+									</div>
+								{/each}
+								{#each e.eventDates as d}
+									<div>
+										<dt><EntryLink ref={d.calendar} /></dt>
+										<dd>{d.date} · {d.weekday}</dd>
+									</div>
+								{/each}
+							</dl>
+						{/if}
+						{#if data.properties.pinned.length}
+							<PinnedProperties pinned={data.properties.pinned} editable={data.properties.canEditValues} gm={e.isGm} />
+						{/if}
+					</div>
+				{/if}
+			</section>
+		{:else}
+			<div class="wide-figure layout-{fig.layout} size-{fig.size}">
+				<EntryFigure slug={data.campaign.slug} file={e.ref.picture} figure={fig} name={e.ref.name} eager />
+			</div>
+		{/if}
+	{/if}
+
 	<div class="cols" class:writing>
 		<div class="main">
-			{#if e.facts.length || e.eventDates.length}
+			{#if !beside && (e.facts.length || e.eventDates.length)}
 				<dl class="facts">
 					{#each e.facts as f}
 						<div>
@@ -325,7 +419,7 @@
 		</div>
 
 		<div class="side">
-			{#if data.properties.pinned.length}
+			{#if data.properties.pinned.length && !beside}
 				<PinnedProperties pinned={data.properties.pinned} editable={data.properties.canEditValues} gm={e.isGm} />
 			{/if}
 			{#if data.reminders.length || (e.isGm && data.editing?.calendars.length && e.ref.kind !== 'calendar')}
@@ -579,6 +673,25 @@
 	.details-link {
 		font-size: 0.875rem;
 	}
+	.picture-tools {
+		display: inline-flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.75rem;
+	}
+	.picture-tools form {
+		display: contents;
+	}
+	.picture-tools .linkish {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
+		font-size: 0.875rem;
+	}
+	.picture-tools .linkish:disabled {
+		opacity: 0.6;
+		cursor: progress;
+	}
 	.text-editor {
 		display: flex;
 		flex-direction: column;
@@ -764,6 +877,99 @@
 		}
 		.head :global(.hero-portrait) {
 			width: 9rem;
+		}
+	}
+	/* ----- the featured picture ----- */
+	.infobox {
+		--fig-w: 19rem;
+		display: grid;
+		grid-template-columns: var(--fig-w) minmax(0, 1fr);
+		gap: 1.25rem 2rem;
+		align-items: start;
+		margin-top: 1.5rem;
+		padding-bottom: 1.5rem;
+		border-bottom: var(--border-w, 1px) solid var(--rule);
+	}
+	.infobox.size-small {
+		--fig-w: 14rem;
+	}
+	.infobox.size-large {
+		--fig-w: 25rem;
+	}
+	.infobox.side-right {
+		grid-template-columns: minmax(0, 1fr) var(--fig-w);
+	}
+	.infobox.side-right .infobox-figure {
+		order: 2;
+	}
+	.infobox.alone {
+		grid-template-columns: var(--fig-w);
+	}
+	.infobox.alone.side-right {
+		justify-content: end;
+	}
+	.infobox-info {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+		min-width: 0;
+		padding: 1rem 1.1rem;
+		background: color-mix(in srgb, var(--surface) var(--card-opacity, 100%), transparent);
+		border: var(--border-w, 1px) solid var(--rule);
+		border-radius: var(--radius);
+	}
+	.infobox-info .summary {
+		max-width: none;
+	}
+	.facts.in-box {
+		max-width: none;
+		padding: 0;
+		background: none;
+		border: 0;
+		border-radius: 0;
+		grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+	}
+	.wide-figure {
+		margin: 1.5rem auto 0;
+	}
+	.wide-figure.layout-center {
+		width: min(100%, 32rem);
+	}
+	.wide-figure.layout-center.size-small {
+		width: min(100%, 22rem);
+	}
+	.wide-figure.layout-center.size-large {
+		width: min(100%, 45rem);
+	}
+	.wide-figure.layout-full {
+		width: 100%;
+	}
+	@media (max-width: 1100px) {
+		.infobox.size-large {
+			--fig-w: 20rem;
+		}
+	}
+	@media (max-width: 900px) {
+		.infobox {
+			--fig-w: 15rem;
+		}
+		.infobox.size-small {
+			--fig-w: 12rem;
+		}
+	}
+	/* phones: the picture above, then the summary and details */
+	@media (max-width: 640px) {
+		.infobox,
+		.infobox.side-right,
+		.infobox.alone {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.infobox.side-right .infobox-figure {
+			order: 0;
+		}
+		.infobox-figure {
+			width: min(100%, 22rem);
+			justify-self: center;
 		}
 	}
 	.rel-more {
