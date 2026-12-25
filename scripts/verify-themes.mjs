@@ -99,7 +99,7 @@ const gm = await session('u-ines');
 	}
 	await check('readability checks pass for the dark palette', async () => (await page.locator('.checks li.bad').count()) === 0);
 
-	await page.getByRole('tab', { name: /Advanced CSS/ }).click();
+	await page.getByRole('tab', { name: /Custom CSS/ }).click();
 	await page.locator('#css').fill(
 		'.ledger-banner-title { letter-spacing: 0.04em; }\n.ledger-card { border-style: dashed; }\n.ledger-roster-card { background: url(https://example.com/x.png); }\n.viewer, .account { display: none; }'
 	);

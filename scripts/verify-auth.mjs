@@ -130,7 +130,7 @@ await check('the Owner cannot skip two-factor setup', () => new URL(admin.url())
 await enroll(admin, 'ada');
 await check('after two-factor setup the Owner opens the campaign', () => /^\/c\//.test(new URL(admin.url()).pathname));
 await admin.getByRole('button', { name: 'Sign out' }).first().click();
-await admin.waitForURL('**/login?done=signedout');
+await admin.waitForURL(`${BASE}/`);
 await ready(admin);
 await check('the setup link is gone once the Owner exists', async () => !(await admin.getByRole('link', { name: 'Create Master User Account' }).count()));
 await admin.goto(`${BASE}/setup?code=${SETUP_CODE}`);
@@ -290,7 +290,7 @@ await admin.goto(`${BASE}${base}`);
 await admin.getByRole('button', { name: 'Exit player preview' }).first().click();
 await admin.waitForLoadState('networkidle');
 await admin.getByRole('button', { name: 'Sign out' }).first().click();
-await admin.waitForURL('**/login?done=signedout');
+await admin.waitForURL(`${BASE}/`);
 await check('signing out ends the session', async () => {
 	await admin.goto(`${BASE}${base}`);
 	return new URL(admin.url()).pathname === '/login';

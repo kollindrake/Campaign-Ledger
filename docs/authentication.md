@@ -67,6 +67,8 @@ Everyone opens **Your account** from the account box in the sidebar. It has four
 
 Changing your password, turning two-factor off, replacing your authenticator and making new recovery codes always ask for your current password and, when two-factor is on, a code from your app (or a recovery code). Turning two-factor on, saving the Security settings and resetting someone else's two-factor ask for your password unless you confirmed it in the last ten minutes.
 
+Signing out (from the account box in the sidebar, or while setting up two-factor sign-in) ends the session on the server, clears its cookie and opens the public site (`/`), which has the Log in button.
+
 ## Two-factor sign-in
 
 An authenticator app (Microsoft Authenticator, Google Authenticator, Bitwarden, Aegis, 2FAS, 1Password and the like) makes a 6-digit code every 30 seconds (TOTP, RFC 6238).

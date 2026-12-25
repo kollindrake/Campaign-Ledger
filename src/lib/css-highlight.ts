@@ -1,4 +1,4 @@
-// A small CSS tokenizer for the Advanced CSS editor's syntax highlighting.
+// A small CSS tokenizer for the Custom CSS editor's syntax highlighting.
 // It only colours text; the server's parser (theme-css.ts) decides what is valid.
 
 export type TokenKind = 'comment' | 'string' | 'at' | 'selector' | 'property' | 'value' | 'number' | 'punct' | 'space';
