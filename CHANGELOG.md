@@ -4,6 +4,13 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Changed: logging out opens the public site; theme presets removed
+**Data version 20, no PostgreSQL schema migration. Back up before updating: older versions can't open the upgraded data.** The upgrade runs by itself at the first start.
+- **Signing out** ends the session as before and then opens the public site (`/`), which has the Log in button. It respects a configured base path. Signed-in pages are no longer kept by the browser, so Back after signing out asks you to sign in.
+- **Appearance** no longer has theme presets: Digital Rust is the built-in look. Custom CSS (the tab was called Advanced CSS), saved themes, import and export, and every other setting stay.
+- **Themes saved from a preset** go back to the built-in look and keep their custom CSS, images and settings changed on top. The version that was live is in the history under Restore. Themes with your own colours are not changed.
+- The Cinder Atlas demo campaign uses the built-in look.
+
 ### Changed: account types, roles, a public site and the Digital Rust look
 **Data version 19 and PostgreSQL schema `0010_accounts_and_roles`. Back up before updating: older versions can't open the upgraded database.** The upgrade runs by itself at the first start.
 - **Account types**: Campaign Owner is now **Master User** (still exactly one, still always two-factor). **Operator User** is a member with `Administrator`. Everyone else is a **Standard User**.

@@ -10,7 +10,7 @@
 	import { onMount } from 'svelte';
 	import CssEditor from '#lib/components/CssEditor.svelte';
 	import CoverPicker from '#lib/components/config/CoverPicker.svelte';
-	import { THEME_PRESETS, applyPreset, exportTheme, importTheme } from '#lib/theme-presets';
+	import { exportTheme, importTheme } from '#lib/theme-file';
 	import SiteIconDialog from '#lib/components/config/SiteIconDialog.svelte';
 	import { MAX_SOURCE_BYTES, SITE_ICON_ACCEPT, SITE_ICON_FORMATS, type IconLayout } from '#lib/site-icon';
 
@@ -25,7 +25,7 @@
 	let status = $state('');
 	let busy = $state<string | null>(null);
 	let serverProblems = $state<{ line: number | null; message: string }[]>([]);
-	let tab = $state<'presets' | 'banner' | 'type' | 'colors' | 'background' | 'shape' | 'css'>('presets');
+	let tab = $state<'banner' | 'type' | 'colors' | 'background' | 'shape' | 'saved' | 'css'>('banner');
 	let previewPath = $state('');
 
 	const dirty = $derived(JSON.stringify(theme) !== saved);
@@ -136,11 +136,7 @@
 		theme.banner.image = keepImage;
 		status = 'Ledger defaults loaded into the editor. Preview or publish to use them.';
 	}
-	// ---------- presets, saved themes, import and export ----------
-	function usePreset(id: string) {
-		theme = applyPreset($state.snapshot(theme) as Theme, id);
-		status = `${THEME_PRESETS.find((p) => p.id === id)?.label} applied. Your banner, background and custom CSS were kept. Preview or publish to use it.`;
-	}
+	// ---------- saved themes, import and export ----------
 	let saveName = $state('');
 	async function saveToLibrary() {
 		const fd = new FormData();
@@ -335,7 +331,7 @@
 				{#if data.editor.publishedAt && data.editor.publishedBy !== 'Ledger default'}
 					Published {timeAgo(data.editor.publishedAt)} by {data.editor.publishedBy}.
 				{:else}
-					Using the Ledger default theme.
+					Using the built-in Digital Rust look.
 				{/if}
 				Only this campaign changes{#if data.otherCampaigns.length}; {data.otherCampaigns.join(' and ')} keep their own themes{/if}.
 			</p>
@@ -361,28 +357,15 @@
 	<div class="grid">
 		<div class="controls">
 			<div class="tabs" role="tablist" aria-label="Theme settings">
-				{#each [['presets', 'Presets'], ['banner', 'Branding'], ['type', 'Fonts'], ['colors', 'Colours'], ['background', 'Background'], ['shape', 'Components'], ['css', 'Advanced CSS']] as [id, label] (id)}
+				{#each [['banner', 'Branding'], ['type', 'Fonts'], ['colors', 'Colours'], ['background', 'Background'], ['shape', 'Components'], ['saved', 'Saved themes'], ['css', 'Custom CSS']] as [id, label] (id)}
 					<button role="tab" id="tab-{id}" aria-selected={tab === id} aria-controls="panel-{id}" class:on={tab === id} onclick={() => (tab = id as typeof tab)}>
 						{label}{#if id === 'colors' && failing.length}<span class="dot" aria-label="{failing.length} readability warnings">{failing.length}</span>{/if}{#if id === 'css' && scoped.problems.length}<span class="dot">{scoped.problems.length}</span>{/if}
 					</button>
 				{/each}
 			</div>
 
-			{#if tab === 'presets'}
-				<div class="panel-body" role="tabpanel" id="panel-presets" aria-labelledby="tab-presets">
-					<h2>Start from a preset</h2>
-					<p class="hint">Applies colours, fonts and component styles. Your banner image, logo, background image and custom CSS are kept.</p>
-					<ul class="presets">
-						{#each THEME_PRESETS as p (p.id)}
-							<li>
-								<button class="preset" onclick={() => usePreset(p.id)}>
-									<span class="sw" aria-hidden="true">{#each p.swatch as c, i (i)}<span style="background:{c}"></span>{/each}</span>
-									<strong>{p.label}</strong>
-									<span class="hint">{p.description}</span>
-								</button>
-							</li>
-						{/each}
-					</ul>
+			{#if tab === 'saved'}
+				<div class="panel-body" role="tabpanel" id="panel-saved" aria-labelledby="tab-saved">
 					<h2>Saved themes</h2>
 					<p class="hint">Named copies kept with this campaign. Saving under an existing name replaces it.</p>
 					<div class="inline">
@@ -850,42 +833,6 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.4rem;
-	}
-	.presets {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
-		gap: 0.5rem;
-	}
-	.preset {
-		width: 100%;
-		height: 100%;
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: 0.3rem;
-		padding: 0.6rem;
-		text-align: left;
-		border: 1px solid var(--rule);
-		border-radius: var(--radius-sm);
-		background: var(--surface);
-		cursor: pointer;
-	}
-	.preset:hover {
-		border-color: var(--accent);
-	}
-	.sw {
-		display: flex;
-		width: 100%;
-		height: 1.6rem;
-		border-radius: 4px;
-		overflow: hidden;
-		box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
-	}
-	.sw span {
-		flex: 1;
 	}
 	.saved {
 		list-style: none;

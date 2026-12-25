@@ -15,12 +15,14 @@ import definition from '@dicebear/styles/identicon.json' with { type: 'json' };
 
 /** The chosen look (Kollin's options). Change it here and bump IDENTICON_STYLE_VERSION so cached avatars refresh. */
 export const IDENTICON_OPTIONS = {
-	backgroundColor: ['101216'],
-	rowColor: ['ff2e88', '00e5ff', 'ffe600', '7cff00', 'ff6a00', 'b400ff']
+	backgroundColor: ['242119', '302a20', '3b3025', '40382b', '353b2b', '292f25', '303638', '382b27', '292c35', '40342a'],
+	backgroundColorFill: 'solid',
+	rowColor: ['d4c5a5', 'c5ae82', 'c49a6c', 'd18c59', 'bfa15b', 'a8b477', '92a67b', '9cabb0', 'c18c80', 'a3a9c0'],
+	rowColorFill: 'solid'
 };
 
 /** Part of every avatar URL: bump when IDENTICON_OPTIONS or a DiceBear upgrade changes the art. */
-export const IDENTICON_STYLE_VERSION = 'identicon-2';
+export const IDENTICON_STYLE_VERSION = 'identicon-3';
 
 let style: Style<typeof definition> | null = null;
 const cache = new Map<string, string>();

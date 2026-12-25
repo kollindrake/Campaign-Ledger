@@ -6,9 +6,10 @@ Members with **Manage Campaign** open **Campaign Settings → Appearance**. Ever
 
 - Each campaign stores one **published** theme, up to 10 earlier published versions, and one private **draft** per GM (`themes` in the data file, added by the v3 → v4 migration).
 - A campaign without a stored theme uses the **Ledger default**, the Digital Rust look: recessed panels, solid borders and edges, deep olive surfaces and phosphor-green accents, like a green CRT set in dark hardware, with Chakra Petch headings and Literata for long text. Its tokens are at the top of `src/app.css` (surfaces, `--field`, borders, `--well`, `--wall-w`, `--glow`, `--accent-fill`, `--accent-hover`, `--on-accent`, status colours) and its defaults in `src/lib/theme.ts` and `src/lib/color.ts`; change them there and every page follows. The upgrade to data version 19 moves saved themes that still had the old untouched defaults to the new ones; customized settings are kept.
+- There are no theme presets. Data version 20 returns published themes and drafts that came from one of the old presets (recognised by its page, panel and text colours) to the built-in look. It keeps their custom CSS, images, page background, content width and settings changed on top; heading, link and accent colours too dark for the built-in panels are cleared. The version that was live goes to the top of the history, so **Restore → previous published version** brings it back. Themes with your own palette and named copies under Saved themes are not changed.
 - Every standard setting becomes a CSS custom property on `[data-ledger-theme="<campaign id>"]` (see `src/lib/theme.ts`). The topbar, sidebar and main content of all three layouts (Exploration, Session, Directory) carry that attribute and read the same properties.
 - Campaign Settings (every tab, Appearance included), the profile page and the sidebar's account box use the theme too: colours, fonts, component styles, background and custom CSS. `.ledger-settings` targets only the settings and profile area. The sign-in, setup, invitation and `/account` pages stay outside the themed scope.
-- **Plain view.** Add `?appearance=plain` to any campaign address (Appearance → Advanced CSS links to it) to see that page and the pages you open from it without the published theme, so a theme that hides or breaks something can always be fixed. A banner at the top turns the theme back on.
+- **Plain view.** Add `?appearance=plain` to any campaign address (Appearance → Custom CSS links to it) to see that page and the pages you open from it without the published theme, so a theme that hides or breaks something can always be fixed. A banner at the top turns the theme back on.
 
 ### The default palette
 
@@ -42,11 +43,10 @@ A campaign's own accent replaces the greens of links, buttons and selection. On 
 | **Restore → Ledger defaults** | Loads the default theme into the editor (keeps any uploaded banner file). Preview or publish to use it. |
 | **Restore → previous published version** | Makes the last published version live straight away. The current one moves into the history, so restoring again switches back. The first publish can be undone back to the Ledger default. |
 
-## Presets, saved themes and files
+## Saved themes and files
 
-The **Presets** tab is the starting point:
+The **Saved themes** tab holds your own copies:
 
-- **Start from a preset**: Medieval Parchment, Dark Fantasy, Gothic, Post-Apocalyptic, Science Fiction, Industrial, Modern, Minimal Light and Minimal Dark. A preset sets colours, fonts and component styles; your uploaded banner, logo, background image, custom CSS and content width are kept. Like every change, it only reaches players when you publish.
 - **Saved themes**: save the theme in the editor under a name (up to 24 per campaign, stored with the campaign's themes; saving with an existing name replaces it). Load, duplicate or delete saved themes.
 - **Export theme** downloads a `.json` file; **Import theme** reads one back. Files never carry uploaded images, which belong to the campaign, so importing keeps the current images.
 
@@ -61,7 +61,7 @@ The **Presets** tab is the starting point:
 - **Background**: an image behind every campaign page, Campaign Settings included, with position, repeat, size, fixed while scrolling, and an overlay colour and opacity.
 - **Components**: card radius, border width, shadow, card opacity (so a background shows through), navigation style (plain, pill, underline, solid), button style (solid, outline, soft) and shape (rounded, square, pill), content width, spacing and list density.
 
-## Advanced CSS
+## Custom CSS
 
 The editor highlights CSS as you type and the previews update live. **Export .css** and **Import .css** move the stylesheet in and out; **Reset** empties it. Tab inserts a tab; press Escape, then Tab, to leave the editor by keyboard. Errors are listed with line numbers before you publish.
 

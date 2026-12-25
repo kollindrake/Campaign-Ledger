@@ -124,6 +124,8 @@ const handleRequest: Handle = async ({ event, resolve }) => {
 	const viewer = event.locals.viewer;
 	const asPlayer = signedIn ? data.campaigns.filter((c) => readMode(event.cookies, c.id) === 'player' && isStaff(data, viewer)).map((c) => c.id) : [];
 	const response = await (asPlayer.length ? withPlayerPreview(asPlayer, () => resolve(event)) : resolve(event));
+	// A signed-in page is never kept by the browser: Back after signing out asks the server again.
+	if (signedIn && !response.headers.has('cache-control') && response.headers.get('content-type')?.startsWith('text/html')) response.headers.set('cache-control', 'private, no-store');
 	// Nothing is reported as saved until PostgreSQL has committed it.
 	try {
 		await flushWrites();
