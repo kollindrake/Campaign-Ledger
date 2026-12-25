@@ -329,7 +329,7 @@
 		// the marker being placed
 		if (d && !d.id) {
 			const ghost = L.marker(toLatLng(d.x, d.y, W, H), {
-				icon: L.divIcon({ className: 'ledger-pin draft', html: `<span class="pin-inner">${markerIconSvg(d.icon ?? categories.find((c) => c.id === d.categoryId)?.icon ?? 'pin', d.color ?? categories.find((c) => c.id === d.categoryId)?.color ?? '#8a3a2a')}</span>`, iconSize: [32, 42], iconAnchor: [16, 42] }),
+				icon: L.divIcon({ className: 'ledger-pin draft', html: `<span class="pin-inner">${markerIconSvg(d.icon ?? categories.find((c) => c.id === d.categoryId)?.icon ?? 'pin', d.color ?? categories.find((c) => c.id === d.categoryId)?.color ?? '#2c6623')}</span>`, iconSize: [32, 42], iconAnchor: [16, 42] }),
 				draggable: true,
 				title: 'New marker'
 			});
@@ -708,7 +708,7 @@
 		padding: 0.45rem 0.6rem 0.45rem 2rem;
 		border: 1px solid var(--rule-strong);
 		border-radius: var(--radius-sm);
-		background: var(--paper);
+		background: var(--field);
 		color: var(--ink);
 		font: inherit;
 	}
@@ -939,8 +939,8 @@
 	}
 	.mini-view {
 		position: absolute;
-		border: 2px solid var(--accent, #1f6a85);
-		background: color-mix(in srgb, var(--accent, #1f6a85) 15%, transparent);
+		border: 2px solid var(--accent);
+		background: color-mix(in srgb, var(--accent) 15%, transparent);
 		pointer-events: none;
 	}
 	.mini-close {
@@ -1184,10 +1184,10 @@
 		}
 	}
 	:global(.ledger-pin-label) {
-		background: rgb(255 253 248 / 0.92);
-		border: 1px solid #c4b79f;
+		background: color-mix(in srgb, var(--surface) 94%, transparent);
+		border: 1px solid var(--rule-strong);
 		box-shadow: none;
-		color: #1d1a16;
+		color: var(--ink);
 		font: 700 0.75rem/1.2 var(--font-ui);
 		padding: 0.1rem 0.4rem;
 	}

@@ -433,7 +433,7 @@
 		color: var(--tone-rival, #a33);
 	}
 	mark {
-		background: color-mix(in srgb, var(--highlight, #f2d257) 55%, transparent);
+		background: color-mix(in srgb, var(--highlight, #f2d257) 32%, transparent);
 		color: inherit;
 		padding: 0 0.1em;
 		border-radius: 2px;

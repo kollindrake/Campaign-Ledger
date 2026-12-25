@@ -903,7 +903,7 @@ export interface ThemeType {
 	bodyTracking: number; // em, -0.02..0.1
 }
 
-/** Every colour is optional: null keeps the Ledger default, which follows light/dark mode. */
+/** Every colour is optional: null keeps the Ledger default. */
 export interface ThemeColors {
 	background: string | null;
 	panel: string | null;

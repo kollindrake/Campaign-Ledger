@@ -225,7 +225,7 @@
 		padding: 0 0.7rem;
 		border: var(--border-w, 1px) solid var(--rule-strong);
 		border-radius: var(--radius-sm);
-		background: var(--paper);
+		background: var(--field);
 		color: var(--ink-3);
 	}
 	.filter-field:focus-within {

@@ -314,7 +314,7 @@
 		font-weight: 700;
 	}
 	.status.error {
-		color: var(--danger, #a3352b);
+		color: var(--hidden);
 	}
 	.panel {
 		padding: 1rem 1.2rem;
@@ -443,10 +443,10 @@
 		opacity: 0.75;
 	}
 	.chip.warn {
-		background: color-mix(in srgb, var(--danger, #a3352b) 14%, transparent);
+		background: color-mix(in srgb, var(--hidden) 14%, transparent);
 	}
 	.danger {
-		color: var(--danger, #a3352b);
+		color: var(--hidden);
 	}
 	.root-drop {
 		margin-top: 0.6rem;

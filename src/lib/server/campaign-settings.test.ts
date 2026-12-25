@@ -73,7 +73,7 @@ describe('accent colour', () => {
 		expect(effectiveAccent(t, '#2f6a85')).toBe('#2f6a85');
 		expect(effectiveAccent(null, '#2f6a85')).toBe('#2f6a85');
 		// the old built-in blue was a default nobody chose, so it follows the new default
-		expect(effectiveAccent(null, '#1f6a85')).toBe('#af2e1a');
+		expect(effectiveAccent(null, '#1f6a85')).toBe('#65be47');
 		t.colors.accent = '#aa3300';
 		expect(effectiveAccent(t, '#1f6a85')).toBe('#aa3300');
 	});

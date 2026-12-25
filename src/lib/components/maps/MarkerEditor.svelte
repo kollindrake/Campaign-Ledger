@@ -51,7 +51,7 @@
 	let confirmDelete = $state(false);
 	const cat = $derived(categories.find((c) => c.id === d.categoryId) ?? null);
 	const shownIcon = $derived(d.icon ?? cat?.icon ?? 'pin');
-	const shownColor = $derived(d.color ?? cat?.color ?? '#8a3a2a');
+	const shownColor = $derived(d.color ?? cat?.color ?? '#2c6623');
 	const linked = $derived(entries.find((e) => e.id === d.entryId) ?? null);
 
 	async function upload(e: Event) {
@@ -137,7 +137,7 @@
 			{/each}
 		</div>
 		<label class="check">
-			<input type="checkbox" checked={d.color !== null} onchange={(e) => (d.color = e.currentTarget.checked ? (cat?.color ?? '#8a3a2a') : null)} /> Own colour
+			<input type="checkbox" checked={d.color !== null} onchange={(e) => (d.color = e.currentTarget.checked ? (cat?.color ?? '#2c6623') : null)} /> Own colour
 			{#if d.color !== null}<input type="color" bind:value={d.color} aria-label="Marker colour" />{/if}
 		</label>
 	</fieldset>

@@ -178,6 +178,6 @@
 	.flash {
 		padding: 0.55rem 0.8rem;
 		border-radius: 8px;
-		background: color-mix(in srgb, var(--accent, #2a9d8f) 12%, transparent);
+		background: color-mix(in srgb, var(--accent) 12%, transparent);
 	}
 </style>

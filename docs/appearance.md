@@ -5,10 +5,31 @@ Members with **Manage Campaign** open **Campaign Settings → Appearance**. Ever
 ## How it works
 
 - Each campaign stores one **published** theme, up to 10 earlier published versions, and one private **draft** per GM (`themes` in the data file, added by the v3 → v4 migration).
-- A campaign without a stored theme uses the **Ledger default**, the Digital Rust look: recessed panels, solid borders and edges, muted surfaces and rust-red accents, with Chakra Petch headings and Literata for long text. Its tokens are at the top of `src/app.css` (surfaces, borders, `--well`, `--wall-w`, `--accent-fill`, `--on-accent`, status colours) and its defaults in `src/lib/theme.ts`; change them there and every page follows. The upgrade to data version 19 moves saved themes that still had the old untouched defaults to the new ones; customized settings are kept.
+- A campaign without a stored theme uses the **Ledger default**, the Digital Rust look: recessed panels, solid borders and edges, deep olive surfaces and phosphor-green accents, like a green CRT set in dark hardware, with Chakra Petch headings and Literata for long text. Its tokens are at the top of `src/app.css` (surfaces, `--field`, borders, `--well`, `--wall-w`, `--glow`, `--accent-fill`, `--accent-hover`, `--on-accent`, status colours) and its defaults in `src/lib/theme.ts` and `src/lib/color.ts`; change them there and every page follows. The upgrade to data version 19 moves saved themes that still had the old untouched defaults to the new ones; customized settings are kept.
 - Every standard setting becomes a CSS custom property on `[data-ledger-theme="<campaign id>"]` (see `src/lib/theme.ts`). The topbar, sidebar and main content of all three layouts (Exploration, Session, Directory) carry that attribute and read the same properties.
 - Campaign Settings (every tab, Appearance included), the profile page and the sidebar's account box use the theme too: colours, fonts, component styles, background and custom CSS. `.ledger-settings` targets only the settings and profile area. The sign-in, setup, invitation and `/account` pages stay outside the themed scope.
 - **Plain view.** Add `?appearance=plain` to any campaign address (Appearance → Advanced CSS links to it) to see that page and the pages you open from it without the published theme, so a theme that hides or breaks something can always be fixed. A banner at the top turns the theme back on.
+
+### The default palette
+
+| Role | Colour | Token |
+| --- | --- | --- |
+| Page background | `#091106` | `--paper` |
+| Recessed surface, fields | `#0d1b0a` | `--surface-3`, `--field` |
+| Panel | `#132710` | `--surface` |
+| Raised or hovered surface | `#1b3616` | `--surface-2` |
+| Panel borders, dividers | `#2d5423` | `--wall`, `--rule` |
+| Walls of buttons and fields | `#4f943c` | `--rule-strong` |
+| Accent, selection, main buttons | `#65be47` | `--accent-fill`, `--accent-d` |
+| Hover, focus ring | `#92d879` | `--accent-hover`, `--focus` |
+| Body text | `#dbebd3` | `--ink` |
+| Secondary text | `#bdd9b1`, `#a0c791` | `--ink-2`, `--ink-3` |
+| Text on bright green | `#0b1808` | `--on-accent` |
+| Warning | `#e9b54a` | `--warn` |
+| Error, destructive, GM only | `#ff7f6e` | `--hidden` |
+| Information | `#7fbdb4` | `--info` |
+
+A campaign's own accent replaces the greens of links, buttons and selection. On the default surfaces a dark accent, link, heading or muted colour is lightened as text until it can be read; buttons keep the exact colour. A palette with its own page, panel, sidebar or text colour is used as chosen.
 
 ## Editor actions
 
@@ -33,7 +54,7 @@ The **Presets** tab is the starting point:
 
 - **Branding** (the banner, logo and site icon; called Banner before): the **campaign banner** is none, the campaign's cover art, or an uploaded image (PNG, JPEG, WebP or GIF, up to 5 MB; checked by its bytes, SVG refused). Focal point, crop (zoom 1–3×), separate desktop and mobile heights, overlay colour and opacity, title position. Uploaded files are stored in `data/uploads/<campaign id>/` and served only to campaign members.
 - **Fonts**: heading and body font, each with size, weight and line height. Choices are self-hosted through Fontsource (no CDN): Fraunces, Literata, EB Garamond, Lora, Merriweather, Cinzel, Atkinson Hyperlegible, Inter, Source Sans 3, plus system serif and system sans. Each has a named local fallback.
-- **Colours**: page background, panels, sidebar, headings, body text, muted text, links, accent, buttons, button text, borders, keyboard focus. Unset colours follow the reader's light/dark setting. Setting any surface or text colour fixes the palette and fills the rest to match, so a half-set palette can't put light text on a light page. A readability panel shows contrast ratios.
+- **Colours**: page background, panels, sidebar, headings, body text, muted text, links, accent, buttons, button text, borders, keyboard focus. Unset colours use the Ledger default, which is dark for every reader. Setting any surface or text colour fixes the palette and fills the rest to match, so a half-set palette can't put light text on a light page. A readability panel shows contrast ratios.
 - **Branding** also has the campaign logo, right-aligned title, a gradient (top, bottom, left, right or radial, with colour and strength) and a decorative border, and the **site icon** (browser tab and bookmark icon: any common image is converted to a multi-size ICO, see [site-icon.md](site-icon.md)).
 - **Fonts** also has heading and body letter spacing, and the interface font (buttons, navigation, labels).
 - **Colours** also has primary and secondary colours; buttons use the primary colour unless a button colour is set.

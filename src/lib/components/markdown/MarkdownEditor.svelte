@@ -477,7 +477,7 @@
 		font-family: Georgia, serif;
 	}
 	.hl {
-		background: color-mix(in srgb, var(--highlight, #f2d257) 60%, transparent);
+		background: color-mix(in srgb, var(--highlight, #f2d257) 32%, transparent);
 		padding: 0 0.2em;
 	}
 	.md-bar code {

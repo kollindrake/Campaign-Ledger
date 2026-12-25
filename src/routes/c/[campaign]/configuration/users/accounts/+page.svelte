@@ -432,7 +432,7 @@
 </div>
 
 <style>
-	/* a role's colour, moved towards the text colour so any choice stays readable in light and dark */
+	/* a role's colour, moved towards the text colour so any choice stays readable on any theme */
 	.tint {
 		color: color-mix(in srgb, var(--role, var(--ink)) 50%, var(--ink));
 	}
@@ -499,7 +499,7 @@
 		padding: 0.4rem 0.55rem;
 		border: 1px solid var(--rule-strong);
 		border-radius: var(--radius-sm);
-		background: var(--paper);
+		background: var(--field);
 		color: var(--ink);
 	}
 	.hint {
@@ -520,7 +520,7 @@
 		padding: 0.35rem 0.5rem;
 		border: 1px solid var(--rule-strong);
 		border-radius: var(--radius-sm);
-		background: var(--paper);
+		background: var(--field);
 		color: var(--ink);
 		font: inherit;
 		font-weight: 400;
@@ -540,7 +540,7 @@
 		padding: 0 0.6rem;
 		border: 1px solid var(--rule-strong);
 		border-radius: var(--radius-sm);
-		background: var(--paper);
+		background: var(--field);
 		color: var(--ink-3);
 	}
 	.search input {
@@ -630,6 +630,7 @@
 	}
 	.status.active::before {
 		background: var(--tone-ally);
+		box-shadow: 0 0 6px color-mix(in srgb, var(--tone-ally) var(--glow), transparent);
 	}
 	.status.pending::before {
 		background: var(--warn);
@@ -642,7 +643,7 @@
 		white-space: nowrap;
 	}
 	.mfa.on {
-		color: var(--ok, #2a7d4f);
+		color: var(--tone-ally);
 		font-weight: 600;
 	}
 	.mfa.pending {
@@ -731,7 +732,7 @@
 		padding: 0.35rem 0.5rem;
 		border: 1px solid var(--rule-strong);
 		border-radius: var(--radius-sm);
-		background: var(--paper);
+		background: var(--field);
 		color: var(--ink);
 		font: inherit;
 		width: 12rem;

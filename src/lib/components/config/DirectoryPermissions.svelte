@@ -287,7 +287,7 @@
 		padding: 0.45rem 0.5rem;
 		border: var(--border-w, 1px) solid var(--rule-strong);
 		border-radius: var(--radius-sm);
-		background: var(--paper);
+		background: var(--field);
 		color: var(--ink);
 	}
 	.what {
@@ -331,7 +331,7 @@
 		display: inline-flex;
 		border: var(--border-w, 1px) solid var(--rule-strong);
 		border-radius: var(--radius-sm);
-		background: var(--paper);
+		background: var(--field);
 	}
 	.tri label {
 		position: relative;

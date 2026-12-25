@@ -342,7 +342,7 @@
 		padding: 0.5rem 0.6rem;
 		border: 1px solid var(--rule-strong);
 		border-radius: 6px;
-		background: var(--paper);
+		background: var(--field);
 		font-weight: 400;
 	}
 	.mono {

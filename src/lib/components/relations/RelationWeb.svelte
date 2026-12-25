@@ -46,19 +46,19 @@
 	// ---------- colours from the campaign theme ----------
 	const TOKENS = ['paper', 'surface', 'surface-2', 'ink', 'ink-2', 'ink-3', 'rule', 'rule-strong', 'accent', 'hidden', 'tone-ally', 'tone-neutral', 'tone-rival', 'font-ui'] as const;
 	let c = $state<Record<(typeof TOKENS)[number], string>>({
-		paper: '#f6f1e7',
-		surface: '#fffdf8',
-		'surface-2': '#efe8da',
-		ink: '#1d1a16',
-		'ink-2': '#4a433a',
-		'ink-3': '#655d52',
-		rule: '#ddd2bf',
-		'rule-strong': '#c4b79f',
-		accent: '#1f6a85',
-		hidden: '#8a3a2a',
-		'tone-ally': '#2e7a4c',
-		'tone-neutral': '#7d7466',
-		'tone-rival': '#b0382a',
+		paper: '#091106',
+		surface: '#132710',
+		'surface-2': '#1b3616',
+		ink: '#dbebd3',
+		'ink-2': '#bdd9b1',
+		'ink-3': '#a0c791',
+		rule: '#2d5423',
+		'rule-strong': '#4f943c',
+		accent: '#65be47',
+		hidden: '#ff7f6e',
+		'tone-ally': '#92d879',
+		'tone-neutral': '#a0c791',
+		'tone-rival': '#ff7f6e',
 		'font-ui': "'Atkinson Hyperlegible', system-ui, sans-serif"
 	});
 	function readColors() {
@@ -265,9 +265,6 @@
 
 	onMount(() => {
 		readColors();
-		const mq = matchMedia('(prefers-color-scheme: dark)');
-		const onScheme = () => readColors();
-		mq.addEventListener('change', onScheme);
 		const onWheel = (ev: WheelEvent) => {
 			ev.preventDefault();
 			const p = local(ev);
@@ -275,7 +272,6 @@
 		};
 		svgEl.addEventListener('wheel', onWheel, { passive: false });
 		return () => {
-			mq.removeEventListener('change', onScheme);
 			svgEl.removeEventListener('wheel', onWheel);
 		};
 	});

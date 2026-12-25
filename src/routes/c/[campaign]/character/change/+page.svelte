@@ -104,7 +104,7 @@
 		padding: 0.55rem 0.65rem;
 		border: 1px solid var(--rule-strong);
 		border-radius: var(--radius-sm);
-		background: var(--paper);
+		background: var(--field);
 		font-family: ui-monospace, 'Cascadia Mono', Menlo, monospace;
 	}
 	input[aria-invalid='true'] {

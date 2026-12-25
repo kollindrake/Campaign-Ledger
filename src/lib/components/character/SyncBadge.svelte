@@ -39,7 +39,7 @@
 	}
 	.warn {
 		background: color-mix(in srgb, var(--warn) 18%, var(--surface));
-		color: color-mix(in srgb, #8a5a10 85%, var(--ink));
+		color: color-mix(in srgb, var(--warn) 85%, var(--ink));
 	}
 	.bad {
 		background: color-mix(in srgb, var(--hidden) 16%, var(--surface));

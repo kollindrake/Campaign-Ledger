@@ -264,11 +264,12 @@
 		flex-wrap: wrap;
 		gap: 0.4rem 1rem;
 		padding: 0.5rem 1rem;
-		background: #7a2012;
-		color: #f7eae8;
+		background: var(--surface-2);
+		color: var(--ink);
+		border-bottom: 2px solid var(--warn);
 	}
 	.signin-notice a {
-		color: #fff;
+		color: inherit;
 		font-weight: 600;
 	}
 	.player-preview {
@@ -282,16 +283,16 @@
 		flex-wrap: wrap;
 		gap: 0.4rem 1rem;
 		padding: 0.45rem 1rem;
-		background: #110402;
-		color: #f7eae8;
-		border-bottom: 4px solid #d4a759;
+		background: #050a03;
+		color: #dbebd3;
+		border-bottom: 4px solid #e9b54a;
 		font-size: 0.875rem;
 	}
 	.player-preview .exit,
 	.signin-notice .exit {
 		border: 1px solid currentColor;
 		background: transparent;
-		color: #fff;
+		color: inherit;
 		border-radius: 2px;
 		padding: 0.2rem 0.75rem;
 		font-weight: 700;
@@ -317,8 +318,8 @@
 		padding: 0.35rem 0.75rem;
 		width: fit-content;
 		border-radius: 999px;
-		background: #110402;
-		color: #f7eae8;
+		background: #050a03;
+		color: #dbebd3;
 		font: 700 0.75rem/1.4 'Atkinson Hyperlegible', system-ui, sans-serif;
 	}
 	.topbar {

@@ -163,7 +163,7 @@
 		margin: 0;
 	}
 	.warn {
-		background: color-mix(in srgb, #d97706 16%, transparent);
+		background: color-mix(in srgb, var(--warn) 16%, transparent);
 	}
 	.badge {
 		display: inline-block;
@@ -175,7 +175,7 @@
 		margin-right: 0.3rem;
 	}
 	.badge.on {
-		background: color-mix(in srgb, #2a9d8f 25%, transparent);
+		background: color-mix(in srgb, var(--tone-ally) 25%, transparent);
 	}
 	details.danger summary {
 		cursor: pointer;
@@ -196,7 +196,7 @@
 		border-bottom: 1px solid var(--rule);
 	}
 	.activity li.bad span:first-of-type {
-		color: var(--danger, #b42318);
+		color: var(--hidden);
 	}
 	.activity time {
 		color: var(--ink-3);

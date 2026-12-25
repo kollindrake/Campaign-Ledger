@@ -77,7 +77,7 @@
 		padding: 0.55rem 0.65rem;
 		border: var(--wall-w) solid var(--rule-strong);
 		border-radius: var(--radius-sm);
-		background: var(--paper);
+		background: var(--field);
 		color: var(--ink);
 		font: inherit;
 	}

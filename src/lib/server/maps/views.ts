@@ -89,7 +89,7 @@ function markerView(data: LedgerData, viewer: User, campaign: Campaign, mk: MapM
 		label: mk.name || e?.name || 'Unnamed place',
 		description: mk.description,
 		icon: mk.icon ?? cat?.icon ?? 'pin',
-		color: mk.color ?? cat?.color ?? '#8a3a2a',
+		color: mk.color ?? cat?.color ?? '#2c6623',
 		ownIcon: mk.icon,
 		ownColor: mk.color,
 		image: mk.image,

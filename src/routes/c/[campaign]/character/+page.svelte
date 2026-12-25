@@ -357,7 +357,7 @@
 		padding: 0.35rem 0.5rem;
 		border: var(--border-w, 1px) solid var(--rule-strong);
 		border-radius: var(--radius-sm);
-		background: var(--paper);
+		background: var(--field);
 	}
 	.check {
 		display: flex;

@@ -205,7 +205,7 @@ function inputProblem(data: LedgerData, input: RoleInput, self?: string): string
 	if (name.length > NAME_MAX) return `Keep the name under ${NAME_MAX} characters.`;
 	if (/^@?everyone$/i.test(name)) return '@everyone is built in. Pick another name.';
 	if (rolesOf(data).some((r) => r.id !== self && r.name.toLowerCase() === name.toLowerCase())) return 'Another role has that name.';
-	if (input.color && !HEX.test(input.color)) return 'Pick a colour like #af2e1a.';
+	if (input.color && !HEX.test(input.color)) return 'Pick a colour like #65be47.';
 	return null;
 }
 

@@ -651,7 +651,7 @@
 		font: inherit;
 		font-weight: 700;
 		color: var(--ink);
-		background: var(--paper);
+		background: var(--field);
 		border: 1px solid var(--rule);
 		border-radius: var(--radius-sm);
 	}
@@ -661,7 +661,7 @@
 		font: inherit;
 		font-size: 0.875rem;
 		color: var(--ink);
-		background: var(--paper);
+		background: var(--field);
 		border: 1px solid var(--rule);
 		border-radius: var(--radius-sm);
 		width: auto;
@@ -700,7 +700,7 @@
 		padding: 0.3rem 0.6rem 0.3rem 2rem;
 		font: inherit;
 		color: var(--ink);
-		background: var(--paper);
+		background: var(--field);
 		border: 1px solid var(--rule-strong, var(--rule));
 		border-radius: var(--radius-sm);
 	}
