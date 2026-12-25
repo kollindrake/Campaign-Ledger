@@ -32,6 +32,11 @@ Data version 18 (in-memory upgrade, no PostgreSQL schema migration: identifiers 
 - **Shared names**: a `((Name))` that matches several entries stays unlinked and the editor lists it with each candidate's directory path and identifier; picking one rewrites it as `((identifier|Name))`.
 - **Upgrade (v17 → v18)**: identifiers made from names are made again by the new rules (`the-lamplit-quay` → `lamplit_quay`); hand-chosen ones keep their words with underscores. Every old address is kept as a redirect. Links, relations, backlinks, directories, GM notes, revisions and permissions point at ids and are unchanged.
 - **Data Import** reads a Unique Identifier column and `((Name))` links, and step 5 reports duplicate identifiers and missing or ambiguous links.
+### Added: Rules library (PDF rulebooks)
+No data version or schema migration (rulebooks are stored on the campaign; files in the upload folder under `rulebooks/`).
+- **Rules** in the sidebar opens a library of the PDF rulebooks for the campaign's game system, grouped by shelf, with a cover drawn from each PDF's first page.
+- **Reader** built on Mozilla PDF.js (`pdfjs-dist`): table of contents and page thumbnails, page box and `?page=` links, zoom presets, buttons, keyboard, Ctrl/⌘ + wheel and pinch, full-text search with highlights, match case and whole words, working links, download and full screen. It remembers the last page per rulebook and works on phones.
+- **Game Masters and Assistant Game Masters** upload (up to 250 MB, sent in small pieces so `BODY_SIZE_LIMIT` needn't change), edit, set **Players and Game Masters** or **Game Masters only**, and delete. Players see only shared rulebooks; everything else is a 404, files included. See docs/rules-library.md.
 
 ### Removed: Campaign Ledger signature at the foot of every page
 No data version or schema migration.

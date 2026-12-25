@@ -134,6 +134,10 @@ import {
 	ListFilter,
 	SkipForward,
 	ArrowDownUp,
+	LayoutGrid,
+	ListTree,
+	ZoomIn,
+	ZoomOut,
 	type IconNode
 } from 'lucide';
 
@@ -202,7 +206,9 @@ export const ICONS = {
 	'layout-dashboard': LayoutDashboard,
 	'layout-template': LayoutTemplate,
 	link: Link,
+	'layout-grid': LayoutGrid,
 	list: List,
+	'list-tree': ListTree,
 	'list-checks': ListChecks,
 	lock: Lock,
 	'log-in': LogIn,
@@ -264,7 +270,9 @@ export const ICONS = {
 	'list-filter': ListFilter,
 	'skip-forward': SkipForward,
 	'arrow-down-up': ArrowDownUp,
-	x: X
+	x: X,
+	'zoom-in': ZoomIn,
+	'zoom-out': ZoomOut
 } satisfies Record<string, IconNode>;
 
 /**

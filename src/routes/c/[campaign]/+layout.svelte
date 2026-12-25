@@ -104,6 +104,7 @@
 		nav: data.nav,
 		bookmarks: data.bookmarks,
 		relationCount: data.relationCount,
+		rulebookCount: data.rulebookCount,
 		role: data.role,
 		worldTree: data.worldTree,
 		mode: data.mode,
