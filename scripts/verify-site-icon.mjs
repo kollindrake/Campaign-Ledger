@@ -87,7 +87,7 @@ const files = {
 };
 for (const [name, bytes] of Object.entries(files)) fs.writeFileSync(path.join(FIX, name), bytes);
 
-// ---- Campaign Owner setup (with mandatory two-factor) ----
+// ---- Master User setup (with mandatory two-factor) ----
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 950 }, deviceScaleFactor: 1 });
 const gm = await ctx.newPage();
@@ -111,7 +111,7 @@ await gm.fill('#code', totp.generate());
 await gm.click('button.primary');
 await gm.waitForSelector('text=Save your recovery codes');
 await Promise.all([gm.waitForURL((u) => u.pathname !== '/account/two-factor'), gm.click("text=I've saved them, continue")]);
-await gm.goto(`${BASE}/`);
+await gm.goto(`${BASE}/login`);
 await gm.waitForLoadState('networkidle');
 const base = new URL(gm.url()).pathname.match(/^\/c\/[^/]+/)?.[0];
 

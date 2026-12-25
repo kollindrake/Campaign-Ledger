@@ -47,20 +47,10 @@ This is the single development roadmap. Change it in a pull request when priorit
 
 ## Phase 2: permissions and account management
 
-The current model is Game Master, Assistant Game Master and Player, with Assistant GMs getting broad content access. Expand it to resource-level permissions.
+Done: account types, roles, and directory permissions with inheritance ([docs/accounts-and-roles.md](docs/accounts-and-roles.md)), and the public site ([docs/public-site.md](docs/public-site.md)).
 
-| Permission | Game Master | Assistant GM | Player |
-|---|---|---|---|
-| System configuration | Full | None | None |
-| User management | Full | None | None |
-| Manage world content | Full | Assigned | None |
-| View private content | Full | Assigned | Assigned |
-| Manage characters | Full | Assigned | Own |
-| Publish content | Full | Assigned | Optional |
-
-- Assignable to roles, individual users, characters, directories, pages and individual properties.
-- Directory permissions inherit down the hierarchy, with a clear indication of where each permission comes from.
-- A Game Master can preview the site as a specific player, not only as a generic Player.
+- [ ] Permissions on individual pages, characters and properties.
+- [ ] Preview the site as a specific player, not only as a generic Player.
 
 ## Phase 3: knowledge management (primary area of development)
 

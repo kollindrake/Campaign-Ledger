@@ -95,11 +95,11 @@ let p = await signedOut();
 let s = await sceneOf(p);
 await check('/login with no saved settings: theme background, centred card, Ledger mark', () => s.image === null && s.logo === '/apple-touch-icon.png' && Math.abs(s.door.x + s.door.w / 2 - 640) < 2);
 await check('/login says "Sign in" and not "Accounts are created by your Game Master"', async () => s.heading === 'Sign in' && !(await p.content()).includes('Accounts are created by your Game Master'));
-await check('/login shows the Campaign Owner setup link while setup is open', async () => (await p.locator('.setup a').count()) === 1);
+await check('/login shows the Master User setup link while setup is open', async () => (await p.locator('.setup a').count()) === 1);
 await shot(p, '01-builtin-desktop');
 await p.context().close();
 
-// ---- Campaign Owner setup (with mandatory two-factor) ----
+// ---- Master User setup (with mandatory two-factor) ----
 const gm = await newPage({ viewport: { width: 1440, height: 950 } });
 await gm.goto(`${BASE}/setup?code=${SETUP_CODE}`);
 await ready(gm);
@@ -116,7 +116,7 @@ await gm.fill('#code', totp.generate());
 await gm.click('button.primary');
 await gm.waitForSelector('text=Save your recovery codes');
 await Promise.all([gm.waitForURL((u) => u.pathname !== '/account/two-factor'), gm.click("text=I've saved them, continue")]);
-await gm.goto(`${BASE}/`);
+await gm.goto(`${BASE}/login`);
 await gm.waitForLoadState('networkidle');
 const base = new URL(gm.url()).pathname.match(/^\/c\/[^/]+/)?.[0];
 const slug = base.slice(3);

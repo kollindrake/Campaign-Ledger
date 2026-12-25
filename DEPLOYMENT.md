@@ -21,10 +21,10 @@ Everything the app keeps (database, uploads, encryption key, settings, backups, 
 
    ```text
    [ledger] App: ready at https://NAME-3000.app.github.dev
-   [ledger] No Campaign Owner yet: open https://NAME-3000.app.github.dev/setup and enter the setup code ABCD-EFGH-...
+   [ledger] No Master User yet: open https://NAME-3000.app.github.dev/setup and enter the setup code ABCD-EFGH-...
    ```
 
-4. Open that address (or the **Ports** tab → port 3000 → the globe icon), go to `/setup`, enter the code and create the Campaign Owner account.
+4. Open that address (or the **Ports** tab → port 3000 → the globe icon), go to `/setup`, enter the code and create the Master User account.
 
 Every time the codespace starts again, the database and the app start by themselves. After a `git pull`, run `npm run host:restart`: it installs changed packages, rebuilds, and starts the new version, which applies any database migrations as it starts.
 
@@ -81,7 +81,7 @@ The script makes its own database in `.ledger/postgres` on port **5433**, so it 
 | `npm run host:start` | Starts the database, installs packages and builds if the code changed, starts the app and waits until it's ready. |
 | `npm run host:stop` | Stops every running copy of the app, then the database. |
 | `npm run host:restart` | Stops every running copy of the app, leaves the database running, then starts the app like `host:start`. Use after `git pull`, a settings change, or when the app is stuck or "already running". |
-| `npm run host:status` | What's running, the address, and the setup code while no Owner exists. |
+| `npm run host:status` | What's running, the address, and the setup code while no Master User exists. |
 | `npm run host:logs` | Follows the app's log (`.ledger/logs/app.log`). |
 | `npm run host:share` | Makes port 3000 public in a codespace. |
 | `npm run host:backup` | Writes a backup to `.ledger/backups/`. |
@@ -102,7 +102,7 @@ All optional. Put them in `.ledger/settings.env` (made on the first start, one `
 | --- | --- | --- |
 | `LEDGER_CAMPAIGN_NAME` | `My Campaign` | Name of the empty campaign a new install starts with. |
 | `LEDGER_SHARE_PUBLIC` | `false` | Codespaces: make port 3000 public on every start. |
-| `INITIAL_SETUP_ENABLED` | `true` | Shows **Create Campaign Owner Account** until the Owner exists (then setup closes by itself). `false` hides it entirely. Older names `GM_SETUP_ENABLED` and `ADMIN_SETUP_ENABLED` still work. |
+| `INITIAL_SETUP_ENABLED` | `true` | Shows **Create Master User Account** until it exists (then setup closes by itself). `false` hides it entirely. Older names `GM_SETUP_ENABLED` and `ADMIN_SETUP_ENABLED` still work. |
 | `INITIAL_SETUP_TOKEN` | random | A fixed setup code (16+ letters or digits) instead of a new random one on each start. |
 | `ORIGIN` | worked out per request | The public address when you put the app behind your own HTTPS proxy or tunnel, e.g. `https://ledger.example.com` (no trailing slash). Not needed in Codespaces or on `localhost`. |
 | `PORT` | `3000` | The app's port. Give a second copy on the same machine its own. |
@@ -116,7 +116,7 @@ All optional. Put them in `.ledger/settings.env` (made on the first start, one `
 | `COMPRESS_RESPONSES` | `true` | Gzip pages and JSON for browsers that accept it. `false` when your own proxy already compresses. |
 | `LEDGER_VERIFY_WRITES`, `LEDGER_WRITE_STATS` | `false` | Troubleshooting saves: check each tracked save against a full comparison (slower); log how each save was prepared, its rows and time. |
 | `ADDRESS_HEADER`, `XFF_DEPTH` | none | Behind your own reverse proxy: where the visitor's address is. Set only when the proxy overwrites the header. |
-| `INVITE_EXPIRY_HOURS`, `SESSION_DAYS`, `SESSION_IDLE_HOURS` | `72`, `14`, `168` | Invitation link lifetime, sign-in lifetime (the Owner can change these in the app). |
+| `INVITE_EXPIRY_HOURS`, `SESSION_DAYS`, `SESSION_IDLE_HOURS` | `72`, `14`, `168` | Invitation link lifetime, sign-in lifetime (the Master User can change these in the app). |
 | `DATABASE_URL` or `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_SSLMODE` | the script's own database | Use another PostgreSQL server. `DATABASE_URL` wins over the parts. |
 | `MIGRATE_ON_START` | `true` | Apply database migrations at start-up. |
 
@@ -157,7 +157,7 @@ Rolling forward again needs nothing: the newer build reads either numbering.
 
 From a ledger that ran without a database (`npm run dev`, data in `data/ledger.json`). The importer keeps every id and link, upgrades old data versions, checks every record before writing, writes everything in one transaction, reads it back to confirm it matches, and never changes your file. It replaces the empty starter campaign of a fresh install and refuses a database that already holds accounts or content.
 
-Copy `data/ledger.json` (and `data/secret.key`, `data/uploads/` if you have them) into the repository folder, start once with `npm run host:start` (don't create the Owner if your file has accounts), then:
+Copy `data/ledger.json` (and `data/secret.key`, `data/uploads/` if you have them) into the repository folder, start once with `npm run host:start` (don't create the Master User if your file has accounts), then:
 
 ```sh
 npm run host:stop
@@ -183,7 +183,7 @@ When the app starts it:
 5. verifies every table exists;
 6. upgrades stored records to this version, or starts an empty campaign in a new database (never overwriting existing data);
 7. checks the encryption key against the database (made once on the first start);
-8. logs whether Campaign Owner setup is open, with the setup code;
+8. logs whether Master User setup is open, with the setup code;
 9. starts the web server and reports ready.
 
 - `GET /api/health`: `200 {"status":"ok"}` while the process runs.
@@ -197,7 +197,7 @@ If the database goes away, a change waits and retries for about 30 seconds, then
 
 - The script's PostgreSQL listens on 127.0.0.1 only, with a random password in `.ledger/db-password`; in a codespace its port is never forwarded.
 - No secrets in the repository, no default accounts or passwords. Generated secrets stay in `.ledger/` (mode 700) and are never regenerated once in use (the app refuses to start instead).
-- The Campaign Owner is created once, through the app, with a one-time setup code from the server log, and must use two-factor sign-in. Demo data only when `DEMO_MODE` is on, only into an empty database.
+- The Master User is created once, through the app, with a one-time setup code from the server log, and must use two-factor sign-in. Demo data only when `DEMO_MODE` is on, only into an empty database.
 - A public codespace port is reachable by anyone with the address, like any website: everything still needs a sign-in. Keep it private while you're the only one using it.
 - Start-up never drops or recreates data; migrations only add. Restores happen only through `restore`, which asks first.
 

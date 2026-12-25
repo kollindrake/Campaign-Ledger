@@ -1,6 +1,6 @@
 # Login Page Builder
 
-Game Masters style the sign-in page in **Campaign Settings → Appearance → Login Page Builder** (`/c/:slug/configuration/appearance/login`), next to the Homepage Builder and with the same access (Game Masters who can configure the campaign; everyone else gets a 404).
+Members with **Manage Campaign** style the sign-in page in **Campaign Settings → Appearance → Login Page Builder** (`/c/:slug/configuration/appearance/login`), next to the Homepage Builder and with the same access (everyone else gets a 404).
 
 ## Controls
 

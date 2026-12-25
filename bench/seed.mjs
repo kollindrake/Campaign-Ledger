@@ -1,4 +1,4 @@
-// Create the throwaway Campaign Owner on a fresh demo stack and enrol TOTP,
+// Create the throwaway Master User on a fresh demo stack and enrol TOTP,
 // all over HTTP. Writes the authenticator secret to OUT (the fixtures carry
 // the sealed copy, which opens with the harness's fixed ENCRYPTION_KEY).
 // Usage: node bench/seed.mjs http://127.0.0.1:PORT OUT.json

@@ -4,6 +4,16 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Changed: account types, roles, a public site and the Digital Rust look
+**Data version 19 and PostgreSQL schema `0010_accounts_and_roles`. Back up before updating: older versions can't open the upgraded database.** The upgrade runs by itself at the first start.
+- **Account types**: Campaign Owner is now **Master User** (still exactly one, still always two-factor). **Operator User** is a member with `Administrator`. Everyone else is a **Standard User**.
+- **Accounts & Roles** (Campaign Settings, was User Management): a member list, any number of roles per member, and a role list you can reorder, with permissions, colour and separate listing. You can only manage members and roles ranked below you. `docs/accounts-and-roles.md` has every rule.
+- **Directory permissions** in the Directory Manager: Allow, Inherit or Deny per role or member. A directory inside another is synced with its parent until you customize it.
+- **Existing accounts keep their access**: Game Masters and Assistant Game Masters become Standard Users with a role of that name; nobody becomes an Operator User. Ids, passwords, two-factor, sessions, invitations and the audit log are unchanged. Import and map rights for assistants are now role permissions.
+- **Public site**: `/` is open to visitors. It shows only the campaign's name and artwork until you use **Publish to public site** on an entry or turn on more under Campaign Settings → General → Public Site. Private entries, their names and their images are never sent. After signing in you go to the page you were trying to open, if you may open it.
+- **Digital Rust look** for every page, and Lucide's Orbit as the default icon. Themes you customized, uploaded logos and icons are kept; themes still on the old defaults move to the new ones. The new heading font is `@fontsource/chakra-petch`.
+- **Fixed**: paragraph fields sent their raw text to the browser, which could name hidden linked entries and include secrets. Readers now get only what they may see.
+
 ### Added: more Lucide icons for map pins
 No data version or schema migration.
 - **Map markers and marker categories can use 83 icons** (was 26), including **Building complex** and **Bridge**, plus church, shop, warehouse, lighthouse, grave, wall, signpost, route, trail, ship, sailboat, forest, palm, farmland, spring, fishery, tavern, inn, market, mine, smithy, battle, haunting, magic and more. The pickers group them under Settlements & buildings, Roads & travel, Nature, Inns & trade and Danger & mystery, with a name on hover.

@@ -1,11 +1,11 @@
 # Campaign appearance (themes)
 
-GMs open **Appearance** in a campaign's sidebar (`/c/:slug/appearance`). Players get a 404 there.
+Members with **Manage Campaign** open **Campaign Settings → Appearance**. Everyone else gets a 404 there.
 
 ## How it works
 
 - Each campaign stores one **published** theme, up to 10 earlier published versions, and one private **draft** per GM (`themes` in the data file, added by the v3 → v4 migration).
-- A campaign without a stored theme uses the **Ledger default**, which renders exactly like the dashboard did before themes existed. Existing campaigns need no action.
+- A campaign without a stored theme uses the **Ledger default**, the Digital Rust look: recessed panels, solid borders and edges, muted surfaces and rust-red accents, with Chakra Petch headings and Literata for long text. Its tokens are at the top of `src/app.css` (surfaces, borders, `--well`, `--wall-w`, `--accent-fill`, `--on-accent`, status colours) and its defaults in `src/lib/theme.ts`; change them there and every page follows. The upgrade to data version 19 moves saved themes that still had the old untouched defaults to the new ones; customized settings are kept.
 - Every standard setting becomes a CSS custom property on `[data-ledger-theme="<campaign id>"]` (see `src/lib/theme.ts`). The topbar, sidebar and main content of all three layouts (Exploration, Session, Directory) carry that attribute and read the same properties.
 - Campaign Settings (every tab, Appearance included), the profile page and the sidebar's account box use the theme too: colours, fonts, component styles, background and custom CSS. `.ledger-settings` targets only the settings and profile area. The sign-in, setup, invitation and `/account` pages stay outside the themed scope.
 - **Plain view.** Add `?appearance=plain` to any campaign address (Appearance → Advanced CSS links to it) to see that page and the pages you open from it without the published theme, so a theme that hides or breaks something can always be fixed. A banner at the top turns the theme back on.
