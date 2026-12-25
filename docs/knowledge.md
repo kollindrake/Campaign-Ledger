@@ -25,12 +25,13 @@ These work in page text, directory landing text and the homepage builder's text 
 
 | Type | Get |
 | --- | --- |
-| `[[The Lamplit Quay]]` | A link by title (or by page address). Saved as a link to the page's id, so renaming the page never breaks it. |
-| `[[The Lamplit Quay\|the quay]]` | The same link, with your own words. |
-| `![[The Rope Market]]` on its own line | The page shown as a card with its summary. |
+| `((The Lamplit Quay))` | A link by display name. Saved as a link to the entry's id, so renaming the entry never breaks it. |
+| `((The Lamplit Quay\|the quay))` | The same link, with your own words. |
+| `((lamplit_quay\|The Lamplit Quay))` | A link by unique identifier, when two entries share a name. |
+| `!((The Rope Market))` on its own line | The entry shown as a card with its summary. |
 | `[TOC]` on its own line | A table of contents built from the headings. |
 
-A title that matches no page you can see stays exactly as typed, brackets included, so nothing is lost. An embed of a page a reader can't see is left out for that reader. The contents list only has the headings that reader receives, so a heading inside a GM secret never reaches a player. Embeds count as mentions in "Mentioned in".
+The older `[[The Lamplit Quay]]` form still works. A name that matches no entry you can see stays exactly as typed, parentheses included, so nothing is lost, and links once an entry has that name; a name several entries share stays as typed until you pick one by its identifier. An embed of a page a reader can't see is left out for that reader. The contents list only has the headings that reader receives, so a heading inside a GM secret never reaches a player. Embeds count as mentions in "Mentioned in".
 
 ## Page history
 

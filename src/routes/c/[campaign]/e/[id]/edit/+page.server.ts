@@ -2,19 +2,25 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { partsFor } from '#lib/calendar';
 import { canView } from '#lib/server/access';
 import { campaignContext } from '#lib/server/context';
-import { deleteEntry, entryFormOptions, entryFormValues, isGm, readEntryForm, updateEntry } from '#lib/server/entries';
+import { deleteEntry, entryFormOptions, entryFormValues, isGm, readEntryForm, updateEntry, withNameLinks } from '#lib/server/entries';
+import { canonicalEntryUrl, entryByKey, entryHref } from '#lib/server/identifiers';
 import type { CalendarDateParts } from '#lib/types';
 import { saveBannerUpload } from '#lib/server/themes';
+import { setEntryFigure } from '#lib/server/entries';
+import { figureFromForm, normalizeFigure } from '#lib/entry-figure';
+import { hasUpload, listUploads, savePicture } from '#lib/server/thumbnails';
 
-function editable(slug: string, viewer: App.Locals['viewer'], id: string) {
+function editable(slug: string, viewer: App.Locals['viewer'], key: string) {
 	const ctx = campaignContext(slug, viewer);
-	const entry = ctx.data.entries.find((e) => e.id === id);
+	const entry = entryByKey(ctx.data, ctx.campaign, key);
 	if (!isGm(ctx.campaign, ctx.viewer) || !entry || !canView(ctx.viewer, ctx.campaign, entry)) error(404, 'Not found');
 	return { ...ctx, entry };
 }
 
-export const load = ({ params, locals }) => {
+export const load = ({ params, locals, url }) => {
 	const { data, campaign, viewer, entry } = editable(params.campaign, locals.viewer, params.id);
+	const moved = canonicalEntryUrl(url, params.id, entry);
+	if (moved) redirect(308, moved);
 	const options = entryFormOptions(data, viewer, campaign, entry.kind, entry.id);
 	const eventDates: Record<string, CalendarDateParts> = {};
 	if (entry.event)
@@ -22,7 +28,19 @@ export const load = ({ params, locals }) => {
 			const c = data.entries.find((e) => e.id === cid)?.calendar;
 			if (c) eventDates[cid] = partsFor(c, entry.event.day);
 		}
-	return { entry: { id: entry.id, name: entry.name, kind: entry.kind }, values: entryFormValues(campaign, entry), options, eventDates };
+	return {
+		entry: { id: entry.id, slug: entry.slug, name: entry.name, kind: entry.kind, summary: entry.summary },
+		values: entryFormValues(campaign, entry, (md) => withNameLinks(data, viewer, campaign, md)),
+		options,
+		eventDates,
+		// the Entry image section
+		image: {
+			picture: entry.picture ?? null,
+			figure: normalizeFigure(entry.figure, entry.kind),
+			// images already uploaded to the campaign, to pick from (loaded with the page; GMs only)
+			uploads: listUploads(campaign.id).map((u) => u.file)
+		}
+	};
 };
 
 export const actions = {
@@ -30,8 +48,8 @@ export const actions = {
 		const { data, campaign, viewer, entry } = editable(params.campaign, locals.viewer, params.id);
 		const input = readEntryForm(data, viewer, campaign, await request.formData(), entry);
 		if ('error' in input) return fail(400, { error: input.error });
-		updateEntry(campaign, viewer, entry.id, input);
-		redirect(303, `/c/${campaign.slug}/e/${entry.id}?saved=1`);
+		const saved = updateEntry(campaign, viewer, entry.id, input);
+		redirect(303, `${entryHref(campaign, saved)}?saved=1`);
 	},
 	/** An image for the entry's text, stored with the campaign's other uploads. */
 	upload: async ({ params, locals, request }) => {
@@ -41,6 +59,37 @@ export const actions = {
 		const saved = saveBannerUpload(campaign.id, Buffer.from(await file.arrayBuffer()), 8 * 1024 * 1024);
 		if ('error' in saved) return fail(400, { message: saved.error });
 		return { file: saved.file };
+	},
+	/**
+	 * The Entry image section: a new upload (`file`), a campaign image picked
+	 * from the uploads (`existing`), or `clear` to remove it; plus its
+	 * description and display settings.
+	 */
+	image: async ({ params, locals, request }) => {
+		const { campaign, viewer, entry } = editable(params.campaign, locals.viewer, params.id);
+		const form = await request.formData();
+		if (form.get('clear') !== null) {
+			const err = setEntryFigure(campaign, viewer, entry.id, { picture: null });
+			if (err) return fail(400, { imageError: err });
+			return { imageSaved: 'removed' };
+		}
+		let picture: string | undefined;
+		const file = form.get('file');
+		const existing = String(form.get('existing') ?? '');
+		if (file instanceof File && file.size > 0) {
+			const saved = await savePicture(campaign.id, Buffer.from(await file.arrayBuffer()));
+			if ('error' in saved) return fail(400, { imageError: saved.error });
+			picture = saved.file;
+		} else if (existing && existing !== entry.picture) {
+			if (!hasUpload(campaign.id, existing)) return fail(400, { imageError: 'That image is no longer in the campaign’s uploads.' });
+			picture = existing;
+		}
+		if (!picture && !entry.picture) return fail(400, { imageError: 'Choose an image first.' });
+		const figure = figureFromForm(form, entry.kind);
+		if ('error' in figure) return fail(400, { imageError: figure.error });
+		const err = setEntryFigure(campaign, viewer, entry.id, { picture, figure });
+		if (err) return fail(400, { imageError: err });
+		return { imageSaved: 'saved' };
 	},
 	delete: async ({ params, locals }) => {
 		const { campaign, viewer, entry } = editable(params.campaign, locals.viewer, params.id);

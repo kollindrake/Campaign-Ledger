@@ -22,6 +22,8 @@ import {
 	SIMILAR
 } from './values';
 import { validateDate } from '#lib/calendar';
+import { readIdentifier } from '#lib/identifier';
+import { resolveTitleLinks, titleIndex, type LinkTarget } from '#lib/wikilinks';
 
 // Checks for imported records, shared by the wizard and the server. The
 // Checker indexes the campaign (directories, existing records, calendars)
@@ -42,11 +44,12 @@ export interface Issue {
 	fix?: { value: string; label: string };
 }
 
-export type MatchReason = 'id' | 'source' | 'exact' | 'directory' | 'normalized' | 'similar';
+export type MatchReason = 'id' | 'source' | 'identifier' | 'exact' | 'directory' | 'normalized' | 'similar';
 
 export const MATCH_LABEL: Record<MatchReason, string> = {
 	id: 'Same record ID',
 	source: 'Same source ID',
+	identifier: 'Same unique identifier',
 	exact: 'Same name',
 	directory: 'Same name in the same directory',
 	normalized: 'Same name, ignoring case and punctuation',
@@ -85,6 +88,9 @@ export class Checker {
 	private dirById: Map<string, DirectoryRef>;
 	private existingById: Map<string, ExistingRecord>;
 	private existingBySource = new Map<string, ExistingRecord>();
+	private existingByIdent = new Map<string, ExistingRecord>();
+	private byIdent = new Map<string, DraftRecord>();
+	private links: ReturnType<typeof titleIndex> | null = null;
 	private existingByNorm = new Map<string, ExistingRecord[]>();
 	private existingNames = new NameIndex<ExistingRecord>();
 	private calendars: Map<string, ImportContext['calendars'][number]>;
@@ -114,6 +120,7 @@ export class Checker {
 		this.existingById = new Map(ctx.existing.map((e) => [e.id, e]));
 		for (const e of ctx.existing) {
 			if (e.externalId) this.existingBySource.set(e.externalId.toLocaleLowerCase(), e);
+			if (e.identifier) this.existingByIdent.set(e.identifier, e);
 			const n = normName(e.name);
 			const list = this.existingByNorm.get(n);
 			if (list) list.push(e);
@@ -138,14 +145,45 @@ export class Checker {
 		this.records = records;
 		this.bySource.clear();
 		this.byNorm.clear();
+		this.byIdent.clear();
+		this.links = null;
 		for (const r of records) {
 			if (r.excluded) continue;
 			const src = r.values.externalId?.trim().toLocaleLowerCase();
 			if (src && !this.bySource.has(src)) this.bySource.set(src, r);
+			const ident = this.identifierOf(r);
+			if (ident && !this.byIdent.has(ident)) this.byIdent.set(ident, r);
 			const n = this.normKey(r);
 			if (n && !this.byNorm.has(n)) this.byNorm.set(n, r);
 		}
 		this.planDirectories();
+	}
+
+	/** The identifier a record asks for, tidied (null: none, or one that can't be used). */
+	identifierOf(r: DraftRecord): string | null {
+		const raw = r.values.identifier?.trim();
+		if (!raw) return null;
+		const s = readIdentifier(raw);
+		return typeof s === 'string' ? s : null;
+	}
+
+	/** Every entry a ((Name)) link in this import may reach: existing entries and the records in the file. */
+	private linkIndex() {
+		if (this.links) return this.links;
+		const targets: LinkTarget[] = this.ctx.existing.map((e) => ({ id: e.id, name: e.name, slug: e.identifier, path: e.directoryId ? (this.dirById.get(e.directoryId)?.path ?? '') : '' }));
+		for (const r of this.records) {
+			if (r.excluded || !r.values.name?.trim()) continue;
+			targets.push({
+				id: `row:${r.rid}`,
+				name: r.values.name.trim(),
+				slug: this.identifierOf(r) ?? undefined,
+				path: this.pathOf(r)
+					.filter((s) => normName(s) !== 'world')
+					.join(' / ')
+			});
+		}
+		this.links = titleIndex(targets);
+		return this.links;
 	}
 
 	private normKey(r: DraftRecord) {
@@ -379,6 +417,8 @@ export class Checker {
 		if (id && this.existingById.has(id)) push(this.existingById.get(id)!, 'id', 1);
 		const src = r.values.externalId?.trim().toLocaleLowerCase();
 		if (src && this.existingBySource.has(src)) push(this.existingBySource.get(src)!, 'source', 1);
+		const ident = this.identifierOf(r);
+		if (ident && this.existingByIdent.has(ident)) push(this.existingByIdent.get(ident)!, 'identifier', 1);
 		const name = (r.values.name ?? '').trim();
 		const n = normName(name);
 		if (n) {
@@ -500,6 +540,19 @@ export class Checker {
 				case 'scope':
 					if (!/^(world|campaign)$/i.test(val)) err(f.key, 'scope.invalid', `“${val}” is not a scope. Use World or Campaign.`);
 					break;
+				case 'identifier': {
+					const s = readIdentifier(val);
+					if (typeof s !== 'string') {
+						err(f.key, 'identifier.invalid', `“${val}” can’t be a unique identifier: use lowercase letters, numbers and underscores.`, { value: '', label: 'Make one from the name' });
+						break;
+					}
+					if (s !== val) warn(f.key, 'identifier.tidied', `Unique identifiers use lowercase letters, numbers and underscores: this one becomes “${s}”.`, { value: s, label: `Use ${s}` });
+					const first = this.byIdent.get(s);
+					if (first && first !== r) err(f.key, 'identifier.duplicate-file', `An entry with the unique identifier '${s}' is already in this file (row ${first.row}). Please choose a different identifier.`);
+					const taken = this.existingByIdent.get(s);
+					if (taken && taken.id !== v('id')) warn(f.key, 'identifier.duplicate', `An entry with the unique identifier '${s}' already exists (“${taken.name}”). Update that entry, or choose a different identifier; a new entry would get “${s}_2”.`);
+					break;
+				}
 				case 'id':
 					if (f.key === 'id' && !this.existingById.has(val)) err(f.key, 'id.unknown', `No record has the ID “${val}”. Clear it to create a new record.`, { value: '', label: 'Clear the ID' });
 					break;
@@ -530,6 +583,32 @@ export class Checker {
 		if (dir.status === 'blocked') err(dirField, 'directory.unresolved', dir.reason, dir.suggestion ? { value: `World / ${dir.suggestion.path}`, label: `Use ${dir.suggestion.path}` } : undefined);
 		else if (dir.status === 'archived') err(dirField, 'directory.archived', `“${dir.path}” is archived. Restore it in Directory Manager first, or pick another directory.`);
 		else if (dir.status === 'create') warn(dirField, 'directory.new', `“${dir.missing.join(' / ')}” will be created${dir.parentId ? ` in ${this.dirById.get(dir.parentId)?.path}` : ''}.`);
+
+		// ((Name)) links in the text: each must name one entry
+		for (const key of ['body']) {
+			const text = r.values[key];
+			if (!text || (!text.includes('((') && !text.includes('[['))) continue;
+			const links = resolveTitleLinks(text, this.linkIndex());
+			for (const a of links.ambiguous.slice(0, 3))
+				warn(
+					key,
+					'link.ambiguous',
+					`“${a.name}” is the name of ${a.candidates.length} entries: ${a.candidates
+						.slice(0, 4)
+						.map((c) => `${c.path || 'World'} (${c.slug ?? 'no identifier yet'})`)
+						.join(', ')}. Write ((identifier|${a.name})) to pick one; until then it stays plain text.`
+				);
+			const missing = [...new Set(links.unresolved)];
+			if (missing.length)
+				warn(
+					key,
+					'link.missing',
+					`No entry is called ${missing
+						.slice(0, 4)
+						.map((m) => `“${m}”`)
+						.join(', ')}${missing.length > 4 ? ` and ${missing.length - 4} more` : ''}. ${missing.length === 1 ? 'That link stays' : 'Those links stay'} plain text.`
+				);
+		}
 
 		// references
 		for (const ref of this.refsOf(r)) {

@@ -14,6 +14,7 @@ Start with the [README](../README.md) to run the app, [CONTRIBUTING](../CONTRIBU
 - [Knowledge management](knowledge.md): relationship types, wikilinks and embeds, page history, templates, search.
 - [Markdown editing](markdown.md)
 - [World maps](maps.md): interactive maps, markers, marker categories, permissions.
+- [Rules library](rules-library.md): PDF rulebooks players read in the app, who sees which, upload limits.
 - [Worldbuilding](worldbuilding.md): timelines, calendars, properties and kits, webhooks.
 - [Homepage builder](homepage.md)
 - [Login Page Builder](login-page.md)

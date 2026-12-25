@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { entryKey } from '#lib/entry-url';
 	import Art from '#lib/components/Art.svelte';
 	import RichText from '#lib/components/RichText.svelte';
 	import { page } from '$app/state';
@@ -8,13 +9,13 @@
 
 	let expanded = $state(false);
 	const PREVIEW = 2;
-	const href = $derived(feature ? `/c/${page.params.campaign}/e/${feature.ref.id}` : '');
+	const href = $derived(feature ? `/c/${page.params.campaign}/e/${entryKey(feature.ref)}` : '');
 </script>
 
 <section class="feature panel ledger-card" aria-labelledby="{id}-h">
 	{#if feature}
 		<a class="image-link" {href} tabindex="-1" aria-hidden="true">
-			<Art art={feature.ref.image} class="feature-art" />
+			<Art art={feature.ref.image} picture={feature.ref.picture} width={720} class="feature-art" />
 		</a>
 		<div class="content">
 			<p class="kicker">{title}</p>

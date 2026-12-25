@@ -8,6 +8,7 @@ import { directoryRestricted } from './access';
 import { propertiesOf } from './properties';
 import { toRef } from './views';
 import { campaignFor, canViewInWorld, isWorldGm, visibleInWorld } from './worlds';
+import { entryKey } from '#lib/entry-url';
 
 // View models for the world pages (/worlds/...), built for one viewer.
 // Everything goes through canViewInWorld, so a reader never receives a page,
@@ -149,7 +150,7 @@ export function pageView(ctx: WorldCtx, page: Entry) {
 		tags: page.tags ?? [],
 		scope,
 		updatedAt: page.updatedAt,
-		openInCampaign: campaign && campaign.members.some((m) => m.userId === viewer.id) ? `/c/${campaign.slug}/e/${page.id}` : null
+		openInCampaign: campaign && campaign.members.some((m) => m.userId === viewer.id) ? `/c/${campaign.slug}/e/${entryKey(page)}` : null
 	};
 }
 

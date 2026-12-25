@@ -511,6 +511,10 @@ export interface Entry {
 	visibility: Visibility;
 	deletedAt?: string | null;
 	image?: Art;
+	/** an uploaded picture (file name in the campaign's uploads), shown instead of the generated art */
+	picture?: string | null;
+	/** how the picture is described and shown on the entry page (optional; see #lib/entry-figure) */
+	figure?: EntryFigure | null;
 	tags?: string[];
 	character?: CharacterDetail;
 	calendar?: CalendarDetail;
@@ -522,6 +526,29 @@ export interface Entry {
 	createdAt: string;
 	updatedAt: string;
 	updatedBy: string;
+}
+
+export type FigureLayout = 'left' | 'right' | 'center' | 'full' | 'hidden';
+export type FigureSize = 'small' | 'medium' | 'large';
+export type FigureAspect = 'original' | 'square' | 'portrait' | 'landscape';
+export type FigureFocus = 'top' | 'center' | 'bottom';
+
+/** An entry picture's description and display settings. Every field is optional in stored data; normalizeFigure fills defaults. */
+export interface EntryFigure {
+	layout: FigureLayout;
+	size: FigureSize;
+	aspect: FigureAspect;
+	fit: 'contain' | 'cover';
+	/** which part stays in view when cropped, and where a contained image sits in its frame */
+	focus: FigureFocus;
+	border: boolean;
+	radius: 'none' | 'theme' | 'round';
+	alt: string;
+	caption: string;
+	credit: string;
+	sourceUrl: string;
+	showCaption: boolean;
+	showCredit: boolean;
 }
 
 // ---------- campaign & dashboard configuration ----------
@@ -578,6 +605,34 @@ export interface Campaign {
 	notFound?: CampaignNotFoundPage;
 	/** Data Management settings (optional; missing = the defaults in #lib/server/imports/access) */
 	imports?: CampaignImportSettings;
+	/** Rules library: PDF rulebooks players read in the app (optional; missing = none). See #lib/server/rulebooks. */
+	rulebooks?: Rulebook[];
+}
+
+/**
+ * A PDF in the campaign's rules library. The file itself lives in the upload
+ * store (uploads/rulebooks/<campaign id>/<content hash>.pdf) and is served
+ * only to viewers who may see a rulebook that uses it.
+ */
+export interface Rulebook {
+	id: string;
+	title: string;
+	/** a line or two shown on the library card */
+	description: string;
+	/** free-text shelf, such as "Core rules" or "Supplements"; '' = no shelf */
+	shelf: string;
+	/** content-hash file name of the PDF */
+	file: string;
+	bytes: number;
+	/** page count, read in the browser at upload; null when unknown */
+	pages: number | null;
+	/** content-hash file name of a JPEG of the first page, or null */
+	cover: string | null;
+	/** members = players can read it; gm = Game Masters only */
+	visibility: Visibility;
+	createdAt: string;
+	updatedAt: string;
+	updatedBy: string;
 }
 
 /** Campaign Settings → Data Management. */
@@ -902,6 +957,8 @@ export interface EntryRef {
 	name: string;
 	kind: EntryKind;
 	image?: Art;
+	/** uploaded picture file name (served by /c/:slug/theme-assets/:file), shown instead of image */
+	picture?: string;
 	visibility: Visibility;
 }
 

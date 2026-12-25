@@ -19,6 +19,7 @@
 		nav,
 		bookmarks,
 		relationCount = 0,
+		rulebookCount = 0,
 		role,
 		worldTree = null,
 		mode = 'manage',
@@ -36,6 +37,8 @@
 		nav: NavGroup[];
 		bookmarks: EntryRef[];
 		relationCount?: number;
+		/** rulebooks this viewer can read (Rules library) */
+		rulebookCount?: number;
 		role: 'gm' | 'player';
 		/** the World section (directories from Directory Manager); null when switched off */
 		worldTree?: { folders: SidebarFolder[]; loose: SidebarEntry[] } | null;
@@ -126,6 +129,14 @@
 					<Icon name="map" size="nav" /><span class="label">Maps</span>
 				</a>
 			</li>
+			{#if rulebookCount || isGm}
+				<li>
+					<a class="ledger-nav-link" href="{base}/rules" aria-current={path.startsWith(`${base}/rules`) ? 'page' : undefined} title={rail ? 'Rules' : undefined}>
+						<Icon name="library" size="nav" /><span class="label">Rules</span>
+						{#if rulebookCount}<span class="count label">{rulebookCount}</span>{/if}
+					</a>
+				</li>
+			{/if}
 			<!-- Session logs sit with the main links, no heading of their own -->
 			{#each nav.filter((g) => g.id === 'sessions').flatMap((g) => g.items) as item (item.kind)}
 				<li>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { entryKey } from '#lib/entry-url';
 	import { goto } from '$app/navigation';
 	import { KINDS } from '#lib/nav';
 	import type { EntryRef } from '#lib/types';
@@ -71,7 +72,7 @@
 
 	function choose(h: Hit) {
 		close();
-		goto(`/c/${slug}/e/${h.ref.id}`);
+		goto(`/c/${slug}/e/${entryKey(h.ref)}`);
 	}
 
 	function onKeydown(e: KeyboardEvent) {
@@ -140,7 +141,7 @@
 					onmousemove={() => (active = i)}
 					onkeydown={() => {}}
 				>
-					<Art art={h.ref.image} crop="face" class="thumb" fallback={h.ref.name} />
+					<Art art={h.ref.image} picture={h.ref.picture} crop="face" class="thumb" fallback={h.ref.name} />
 					<span class="text">
 						<span class="name">{h.ref.name}</span>
 						<span class="meta">

@@ -50,7 +50,8 @@ function coreFields(kind: EntryKind | null): ImportField[] {
 		f('name', 'Name', 'text', 'The entry title, one line.', ['title', 'entry', 'entry name', 'page', 'page name', 'heading', 'subject', 'character name', 'location name'], 'New Vegas', { required: true, max: NAME_MAX }),
 		...(kind ? [] : [f('kind', 'Kind', 'kind', 'Character, Location, Organization, Article, Event or Session.', ['type', 'entry type', 'category type', 'record type'], 'Location', { required: true, accepted: ['Character', 'Location', 'Organization', 'Article', 'Event', 'Session'] })]),
 		f('summary', 'Summary', 'text', 'One or two sentences shown in lists and cards.', ['short description', 'blurb', 'tagline', 'excerpt', 'abstract', 'synopsis', 'one liner'], 'Independent settlement on the Mojave trade routes', { max: SUMMARY_MAX }),
-		f('body', 'Description', 'markdown', 'The full text, in Markdown. HTML is converted. [[Name]] links to another entry.', ['description', 'body', 'content', 'text', 'details', 'markdown', 'article', 'entry text', 'contents', 'notes text'], 'A walled city built around the old Strip.', { max: BODY_MAX }),
+		f('identifier', 'Unique Identifier', 'identifier', 'The entry’s address, e.g. red_olive_grove: lowercase letters, numbers and underscores. Empty: made from the name.', ['identifier', 'unique identifier', 'unique id', 'slug', 'url slug', 'permalink', 'handle'], 'new_vegas', { max: 80 }),
+		f('body', 'Description', 'markdown', 'The full text, in Markdown. HTML is converted. ((Name)) links to another entry (the older [[Name]] works too).', ['description', 'body', 'content', 'text', 'details', 'markdown', 'article', 'entry text', 'contents', 'notes text'], 'A walled city built around the old Strip.', { max: BODY_MAX }),
 		f('directory', 'Directory', 'directory', 'Full path in Directory Manager, e.g. World / Locations / Cities. Leave empty to use the default.', ['folder', 'path', 'category', 'section', 'directory path', 'location path'], 'World / Locations'),
 		f('parentDirectory', 'Parent Directory', 'directory', 'Top part of the path (World or a top-level directory), when the path is split in two columns.', ['parent folder', 'parent category'], 'World'),
 		f('childDirectory', 'Child Directory', 'directory', 'The directory inside the parent directory.', ['child folder', 'subdirectory', 'subfolder', 'subcategory', 'sub category'], 'Locations'),
@@ -61,7 +62,7 @@ function coreFields(kind: EntryKind | null): ImportField[] {
 		f('parent', 'Parent Page', 'reference', 'Name, Source ID or ID of the page this one sits under.', ['parent', 'parent page', 'parent entry', 'part of', 'belongs to'], ''),
 		f('related', 'Related', 'references', 'Links to other entries: “Type: Name; Name”. Names can be records in this file.', ['relations', 'relationships', 'links', 'related to', 'connections', 'see also'], 'Member of: Brotherhood of Steel'),
 		f('scope', 'Scope', 'scope', 'World (shared) or Campaign (this campaign only). Empty uses the default for the kind.', ['shared', 'world or campaign'], '', { accepted: ['World', 'Campaign'] }),
-		f('externalId', 'Source ID', 'id', 'The record’s ID in the file or app it came from. Other rows can point at it, and later imports recognise it.', ['external id', 'source id', 'uid', 'uuid', 'key', '_key', 'record id', 'obsidian id', 'import id', 'slug'], 'loc-001'),
+		f('externalId', 'Source ID', 'id', 'The record’s ID in the file or app it came from. Other rows can point at it, and later imports recognise it.', ['external id', 'source id', 'uid', 'uuid', 'key', '_key', 'record id', 'obsidian id', 'import id'], 'loc-001'),
 		f('id', 'Campaign Ledger ID', 'id', 'Only to update an existing entry: its ID in Campaign Ledger.', ['ledger id', 'entry id', 'campaign ledger id', 'cl id'], '')
 	];
 }
@@ -228,6 +229,7 @@ export function importContext(data: LedgerData, viewer: User, campaign: Campaign
 				kind: e.kind,
 				directoryId: e.directoryId,
 				externalId: e.source?.externalId ?? null,
+				identifier: e.slug,
 				summary: e.summary,
 				tags: e.tags ?? [],
 				visibility: e.visibility,

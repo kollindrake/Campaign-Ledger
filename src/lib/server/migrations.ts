@@ -6,6 +6,7 @@ import { worldify, type Pre8 } from './worldify';
 import { accountsUpgrade, gmRolesUpgrade, ownerUpgrade, securityUpgrade } from './auth/upgrade';
 import { avatarsUpgrade, avatarSeedsUpgrade } from './avatars';
 import { mapsUpgrade } from './maps/defaults';
+import { identifiersUpgrade } from './identifiers-upgrade';
 
 // Versioned migrations for the ledger store. Each step takes the data at
 // version N and returns it at N + 1, keeping every existing campaign, entry,
@@ -15,7 +16,7 @@ import { mapsUpgrade } from './maps/defaults';
 // (themes: campaign_themes with a jsonb column), so the steps can be replayed
 // as SQL when the store moves to Postgres.
 
-export const CURRENT_VERSION = 17;
+export const CURRENT_VERSION = 18;
 
 type Raw = Record<string, unknown> & { version: number };
 
@@ -107,7 +108,11 @@ const steps: Record<number, (d: Raw) => Raw> = {
 	// v16 -> v17: data import (Campaign Settings → Data Management). Two new
 	// tables, empty: import runs (history and rollback) and saved mapping
 	// presets. Nothing existing changes.
-	16: (d) => importsUpgrade(d)
+	16: (d) => importsUpgrade(d),
+	// v17 -> v18: entry unique identifiers. Every entry's address becomes a
+	// readable identifier (red_olive_grove); the old address redirects. See
+	// ./identifiers-upgrade.
+	17: (d) => identifiersUpgrade(d)
 };
 
 /** v16 -> v17 (also used for the demo seed): empty import history and mapping presets. */

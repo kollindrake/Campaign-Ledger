@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { entryKey } from '#lib/entry-url';
 	import Icon from '#lib/components/Icon.svelte';
 	import LeftOpenLine from '#lib/components/session/LeftOpenLine.svelte';
 	import { page } from '$app/state';
@@ -15,7 +16,7 @@
 		title: string;
 		session: { ref: EntryRef; number: number; playedOn: string; summary: string; leftOpen: LeftOpenView | null } | null;
 	} = $props();
-	const href = $derived(session ? `/c/${page.params.campaign}/e/${session.ref.id}` : '');
+	const href = $derived(session ? `/c/${page.params.campaign}/e/${entryKey(session.ref)}` : '');
 </script>
 
 <section class="last panel ledger-card" aria-labelledby="{id}-h">

@@ -10,6 +10,7 @@ import { newId } from './relations';
 import { db, mutate } from './store';
 import { emit } from './webhooks';
 import { renderDoc, toRef } from './views';
+import { editorLookup, withIdLinks, withNameLinks } from './identifiers';
 
 // Properties and property kits: visibility, views and mutation services.
 
@@ -61,6 +62,8 @@ export function propertyViews(data: LedgerData, viewer: User, campaign: Campaign
 	const isGm = roleIn(campaign, viewer) === 'gm';
 	const see = (p: EntryProperty) => canSeeProperty(viewer, campaign, entry, p);
 	const evaluated = evaluateProperties(all, { entryName: entry.name, canSee: see });
+	let lookup: ReturnType<typeof editorLookup> | undefined;
+	const editable = (md: string) => withNameLinks(data, viewer, campaign, md, (lookup ??= editorLookup(data, viewer, campaign)));
 	const views: PropertyView[] = all.filter(see).map((p) => {
 		const ev = evaluated.get(p.id) ?? { value: p.value, error: null, min: null, max: null };
 		let ref: PropertyView['ref'] = null;
@@ -78,7 +81,7 @@ export function propertyViews(data: LedgerData, viewer: User, campaign: Campaign
 			description: p.description,
 			display: p.type === 'entry' ? '' : displayValue(ev.value),
 			// players never receive raw entry ids they can't see or paragraph source with hidden references
-			value: p.type === 'entry' ? (ref && ref !== 'unknown' ? ref.id : null) : p.type === 'paragraph' && !isGm ? null : p.value,
+			value: p.type === 'entry' ? (ref && ref !== 'unknown' ? ref.id : null) : p.type === 'paragraph' ? (isGm && typeof p.value === 'string' ? editable(p.value) : null) : p.value,
 			ref,
 			paragraph,
 			error: ev.error,
@@ -174,6 +177,8 @@ function readValue(data: LedgerData, viewer: User, campaign: Campaign, cfg: Prop
 		const t = data.entries.find((e) => e.id === id);
 		return t && canView(viewer, campaign, t) ? { value: id } : { error: 'Pick an entry from this campaign.' };
 	}
+	// ((Entry name)) links in a paragraph are stored by id, so they survive renames
+	if (cfg.type === 'paragraph' && raw) raw = withIdLinks(data, viewer, campaign, raw);
 	return coerceValue(cfg.type, raw, cfg.options);
 }
 
@@ -186,7 +191,7 @@ function emitProperty(campaign: Campaign, viewer: User, entry: Entry, p: Pick<En
 		campaignId: campaign.id,
 		event: 'property.updated',
 		actorId: viewer.id,
-		subject: { type: 'entry', id: entry.id, name: entry.name, kind: entry.kind, path: entryPath(campaign, entry.id), visibility: restrictive(entry.visibility, p.visibility), tags: entry.tags ?? [] },
+		subject: { type: 'entry', id: entry.id, name: entry.name, kind: entry.kind, path: entryPath(campaign, entry), visibility: restrictive(entry.visibility, p.visibility), tags: entry.tags ?? [] },
 		details: { property: p.name, ...details }
 	});
 }

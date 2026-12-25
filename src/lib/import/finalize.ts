@@ -18,6 +18,8 @@ export interface FinalRecord {
 	fields: string[];
 	kind: EntryKind;
 	externalId: string | null;
+	/** the unique identifier the record asks for (tidied); null makes one from the name */
+	identifier: string | null;
 	name: string;
 	summary: string;
 	body: string;
@@ -74,7 +76,7 @@ export function finalize(c: Checker, r: DraftRecord, decision: Decision | undefi
 	}
 	const role = v('role').toLocaleLowerCase();
 	const targetId = action === 'update' || action === 'merge' ? (decision?.targetId ?? null) : null;
-	const present = Object.keys(r.values).filter((k) => v(k) && c.fields.has(k) && k !== 'id' && k !== 'externalId');
+	const present = Object.keys(r.values).filter((k) => v(k) && c.fields.has(k) && k !== 'id' && k !== 'externalId' && k !== 'identifier');
 	return {
 		rid: r.rid,
 		row: r.row,
@@ -83,6 +85,7 @@ export function finalize(c: Checker, r: DraftRecord, decision: Decision | undefi
 		fields: action === 'merge' ? (decision?.fields ?? []).filter((k) => c.fields.has(k)) : present,
 		kind,
 		externalId: v('externalId').slice(0, 200) || null,
+		identifier: c.identifierOf(r),
 		name,
 		summary: oneLine(v('summary')).slice(0, L.summaryMax),
 		body,

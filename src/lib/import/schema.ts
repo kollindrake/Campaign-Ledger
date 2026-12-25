@@ -22,7 +22,8 @@ export type FieldType =
 	| 'choice'
 	| 'image'
 	| 'scope'
-	| 'kind';
+	| 'kind'
+	| 'identifier';
 
 export interface ImportField {
 	/** stable key: name, summary, body, … or prop:<template field key> */
@@ -82,6 +83,8 @@ export interface ExistingRecord {
 	directoryId: string | null;
 	/** Source ID this record was imported with, if any */
 	externalId: string | null;
+	/** the entry's unique identifier (its address) */
+	identifier?: string;
 	summary: string;
 	tags: string[];
 	visibility: 'members' | 'gm';
