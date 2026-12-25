@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { entryKey } from '#lib/entry-url';
 	import { page } from '$app/state';
 	import type { TimelineItem } from '#lib/home/view';
 
@@ -17,7 +18,7 @@
 				<li class:past={it.past !== false}>
 					<span class="dot" aria-hidden="true"></span>
 					{#if it.date || it.past === false}<p class="when">{it.date}{#if it.past === false}<span class="chip accent">To come</span>{/if}</p>{/if}
-					<p class="what">{#if it.ref}<a href="{base}/e/{it.ref.id}">{it.name}</a>{:else}{it.name}{/if}{#if it.gmOnly || it.ref?.visibility === 'gm'}<span class="chip gm gm-marker">GM only</span>{/if}</p>
+					<p class="what">{#if it.ref}<a href="{base}/e/{entryKey(it.ref)}">{it.name}</a>{:else}{it.name}{/if}{#if it.gmOnly || it.ref?.visibility === 'gm'}<span class="chip gm gm-marker">GM only</span>{/if}</p>
 					{#if it.summary}<p class="sum">{it.summary}</p>{/if}
 				</li>
 			{/each}

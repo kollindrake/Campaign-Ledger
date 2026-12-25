@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { entryKey } from '#lib/entry-url';
 	import Art from '#lib/components/Art.svelte';
 	import UserAvatar from '#lib/components/avatar/UserAvatar.svelte';
 	import SectionHeading from '#lib/components/SectionHeading.svelte';
@@ -14,7 +15,7 @@
 		<ul class="grid">
 			{#each roster as r (r.ref.id)}
 				<li>
-					<a class="card ledger-card ledger-roster-card" href="/c/{page.params.campaign}/e/{r.ref.id}">
+					<a class="card ledger-card ledger-roster-card" href="/c/{page.params.campaign}/e/{entryKey(r.ref)}">
 						<span class="portrait">
 							<Art art={r.ref.image} picture={r.ref.picture} crop="face" class="face" fallback={r.ref.name} />
 							<!-- the player's account avatar, kept apart from the character's portrait -->

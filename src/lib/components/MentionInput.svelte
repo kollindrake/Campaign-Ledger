@@ -1,15 +1,22 @@
 <script lang="ts">
 	import { KINDS } from '#lib/nav';
 	import type { EntryKind } from '#lib/types';
+	import { nameLink } from '#lib/wikilinks';
+	import Icon from './Icon.svelte';
 
-	// A textarea that understands the Ledger's reference syntax. Typing @ or [[
-	// opens a searchable list of entries; picking one inserts [[id|Name]],
-	// which the server turns into a reference node (and drops if the entry
-	// isn't in this campaign or the author can't see it).
+	// A textarea that understands the Ledger's entry links. Typing (( (or @, or
+	// the older [[) opens a searchable list of entries; picking one inserts
+	// ((Entry name)), or ((unique_identifier|Entry name)) when another entry
+	// has the same name. The server turns it into a reference by id (and drops
+	// it if the entry isn't in this campaign or the author can't see it).
 	export interface Mentionable {
 		id: string;
 		name: string;
 		kind: EntryKind;
+		/** the unique identifier */
+		slug?: string;
+		/** where it is filed, "Places / Harbours" */
+		path?: string;
 		gmOnly?: boolean;
 		/** shown on embedded page cards in previews */
 		summary?: string;
@@ -55,25 +62,57 @@
 	let active = $state(0);
 	const listId = $derived(`${id}-mentions`);
 
+	// names shared by more than one entry: those rows show the identifier, and a pick inserts it
+	const shared = $derived.by(() => {
+		const n = new Map<string, number>();
+		for (const e of entries) {
+			const k = e.name.toLocaleLowerCase();
+			n.set(k, (n.get(k) ?? 0) + 1);
+		}
+		return n;
+	});
+	const isShared = (e: Mentionable) => (shared.get(e.name.toLocaleLowerCase()) ?? 0) > 1;
+
 	const matches = $derived.by(() => {
 		if (query === null) return [];
-		const q = query.toLocaleLowerCase();
-		return entries.filter((e) => e.name.toLocaleLowerCase().includes(q)).slice(0, 8);
+		const q = query.trim().toLocaleLowerCase();
+		if (!q) return entries.slice(0, 8);
+		// names that start with the query first, then names and identifiers that contain it
+		const starts: Mentionable[] = [];
+		const has: Mentionable[] = [];
+		for (const e of entries) {
+			const n = e.name.toLocaleLowerCase();
+			if (n.startsWith(q)) starts.push(e);
+			else if (n.includes(q) || e.slug?.includes(q.replace(/\s+/g, '_'))) has.push(e);
+			if (starts.length >= 8) break;
+		}
+		return [...starts, ...has].slice(0, 8);
 	});
+
+	// what opened the list: (( or [[ is replaced along with a closing )) or ]] already typed
+	let opener: '((' | '[[' | '@' = '((';
 
 	function update() {
 		if (!ta) return;
 		const pos = ta.selectionStart;
 		const before = ta.value.slice(0, pos);
 		const at = /(^|[\s(])@([^\s@[\]]{0,30})$/.exec(before);
-		const br = /\[\[([^\]|\n[]{0,30})$/.exec(before);
-		if (at) {
+		const br = /\[\[([^\]|\n[]{0,40})$/.exec(before);
+		const pa = /(^|[^\\])\(\(((?:(?!\(\(|\)\))[^|\n]){0,40})$/.exec(before);
+		if (pa) {
+			query = pa[2];
+			start = pos - pa[2].length - 2;
+			opener = '((';
+			active = 0;
+		} else if (at) {
 			query = at[2];
 			start = pos - at[2].length - 1;
+			opener = '@';
 			active = 0;
 		} else if (br) {
 			query = br[1];
 			start = pos - br[1].length - 2;
+			opener = '[[';
 			active = 0;
 		} else query = null;
 		end = pos;
@@ -81,9 +120,10 @@
 
 	function pick(e: Mentionable) {
 		if (!ta) return;
-		const token = `[[${e.id}|${e.name.replace(/[\]|]/g, ' ')}]]`;
-		// a following ]] that the author already typed is replaced too
-		const tail = ta.value.slice(end, end + 2) === ']]' ? 2 : 0;
+		const token = nameLink(e, isShared(e));
+		// a closing )) or ]] that the author already typed is replaced too
+		const close = ta.value.slice(end, end + 2);
+		const tail = (opener === '((' && close === '))') || (opener === '[[' && close === ']]') ? 2 : 0;
 		ta.focus();
 		ta.setSelectionRange(start, end + tail);
 		// insertText keeps the browser's undo history; fall back where it isn't supported
@@ -108,6 +148,7 @@
 			pick(matches[active]);
 		} else if (ev.key === 'Escape') {
 			ev.preventDefault();
+			ev.stopPropagation();
 			query = null;
 		}
 	}
@@ -137,12 +178,18 @@
 		onblur={() => setTimeout(() => (query = null), 150)}
 	></textarea>
 	{#if query !== null && matches.length}
-		<ul class="list panel" id={listId} role="listbox" aria-label="Mention an entry">
+		<ul class="list panel" id={listId} role="listbox" aria-label="Link to an entry">
 			{#each matches as m, i (m.id)}
 				<li id="{listId}-{i}" role="option" aria-selected={i === active}>
-					<button type="button" tabindex="-1" onmousedown={(e) => (e.preventDefault(), pick(m))}>
-						<span class="n">{m.name}</span>
-						<span class="k">{KINDS[m.kind]?.singular ?? m.kind}{m.gmOnly ? ' · GM only' : ''}</span>
+					<button type="button" tabindex="-1" onmousedown={(e) => (e.preventDefault(), pick(m))} onmouseenter={() => (active = i)}>
+						<span class="ic"><Icon name={KINDS[m.kind]?.icon ?? 'file'} size="sm" /></span>
+						<span class="t">
+							<span class="n">{m.name}</span>
+							<span class="k"
+								>{m.path || 'World'}{isShared(m) && m.slug ? ' · ' : ''}{#if isShared(m) && m.slug}<code>{m.slug}</code>{/if}{m.gmOnly ? ' · GM only' : ''}</span
+							>
+						</span>
+						<span class="kind">{KINDS[m.kind]?.singular ?? m.kind}</span>
 					</button>
 				</li>
 			{/each}
@@ -169,9 +216,9 @@
 	}
 	button {
 		display: flex;
+		align-items: center;
 		width: 100%;
-		justify-content: space-between;
-		gap: 1rem;
+		gap: 0.55rem;
 		padding: 0.4rem 0.55rem;
 		border: 0;
 		border-radius: var(--radius-sm);
@@ -179,11 +226,38 @@
 		cursor: pointer;
 		text-align: left;
 	}
+	.ic {
+		flex: none;
+		display: grid;
+		place-items: center;
+		color: var(--ink-3);
+	}
+	.t {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+	}
 	.n {
 		font-weight: 700;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
-	.k {
+	.k,
+	.kind {
 		font-size: 0.8rem;
 		color: var(--ink-3);
+	}
+	.k {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.k code {
+		font-size: 0.78rem;
+	}
+	.kind {
+		flex: none;
 	}
 </style>

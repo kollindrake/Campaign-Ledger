@@ -21,6 +21,17 @@ No data version or schema migration (`Entry.picture` is optional).
 - **Entry pictures:** GMs upload a picture for any entry from its page (Add picture, Change picture, Remove picture). It replaces the generated portrait or scene in the header (wide banner for places) and shows in link thumbnails, cards, search and the relations web.
 - **Images in the text:** besides the Image button, GMs can paste or drop image files (several at once) into the Markdown editor; the New entry form can upload images too.
 - **Private images:** players only load images of entries they can read; images in GM-only entries or inside GM secrets are a 404 for them. Settings images (theme, banner, homepage, login, 404) are unchanged.
+### Changed: entry links by name, and readable entry addresses
+
+Data version 18 (in-memory upgrade, no PostgreSQL schema migration: identifiers live in the existing `slug` column, old addresses in `slug_redirects`).
+
+- **Link entries by name**: write `((The Red Olive Grove))`, `((The Red Olive Grove|other words))` or `!((The Red Olive Grove))` (embed). Stored text keeps the entry's id, so renaming an entry never breaks a link and every link shows the current name. Readers see the name as a link; the parentheses appear only in the editor. The older `[[…]]` form is still read everywhere and shows as `((…))` in the editor once saved.
+- **Typing `((` opens an entry menu** (name, icon, directory path, and the identifier where two entries share a name). ↑ ↓, Enter, Esc. Only entries the author may see are offered.
+- **Every entry has a unique identifier** shown in the entry editor: suggested from the name (lowercase, underscores, no leading "The"/"A"/"An"), editable, unique within the world. A duplicate is reported as you type, blocks the form, and is refused by the server: "An entry with the unique identifier 'red_olive_grove' already exists. Please choose a different identifier."
+- **Entry addresses use the identifier**: `/c/my-campaign/e/red_olive_grove`. Old `/e/<id>` addresses and old identifiers redirect (308) to the current one, after the visibility check, so an address never reveals a hidden entry.
+- **Shared names**: a `((Name))` that matches several entries stays unlinked and the editor lists it with each candidate's directory path and identifier; picking one rewrites it as `((identifier|Name))`.
+- **Upgrade (v17 → v18)**: identifiers made from names are made again by the new rules (`the-lamplit-quay` → `lamplit_quay`); hand-chosen ones keep their words with underscores. Every old address is kept as a redirect. Links, relations, backlinks, directories, GM notes, revisions and permissions point at ids and are unchanged.
+- **Data Import** reads a Unique Identifier column and `((Name))` links, and step 5 reports duplicate identifiers and missing or ambiguous links.
 
 ### Removed: Campaign Ledger signature at the foot of every page
 No data version or schema migration.

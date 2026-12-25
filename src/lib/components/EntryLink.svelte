@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { entryKey } from '#lib/entry-url';
 	import { page } from '$app/state';
 	import type { EntryRef } from '#lib/types';
 	import Art from './Art.svelte';
@@ -16,7 +17,7 @@
 
 	// Inside a campaign the campaign app's entry page; on the world pages the page's world address.
 	const href = $derived(
-		page.params.campaign ? `/c/${page.params.campaign}/e/${ref.id}` : page.params.world ? `/worlds/${page.params.world}/pages/${ref.slug ?? ref.id}` : `#${ref.id}`
+		page.params.campaign ? `/c/${page.params.campaign}/e/${entryKey(ref)}` : page.params.world ? `/worlds/${page.params.world}/pages/${ref.slug ?? ref.id}` : `#${ref.id}`
 	);
 </script>
 

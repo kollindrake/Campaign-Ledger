@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { entryKey } from '#lib/entry-url';
 	import { enhance } from '$app/forms';
 	import EntryForm from '#lib/components/EntryForm.svelte';
 	import EntryImageEditor from '#lib/components/figure/EntryImageEditor.svelte';
@@ -14,11 +15,11 @@
 <nav class="crumbs" aria-label="Breadcrumb">
 	<a href="/c/{data.campaign.slug}/k/{data.entry.kind}">{KINDS[data.entry.kind].label}</a>
 	<span aria-hidden="true">/</span>
-	<a href="/c/{data.campaign.slug}/e/{data.entry.id}">{data.entry.name}</a>
+	<a href="/c/{data.campaign.slug}/e/{entryKey(data.entry)}">{data.entry.name}</a>
 </nav>
 <h1>Edit {KINDS[data.entry.kind].singular.toLowerCase()}</h1>
 
-<EntryForm values={data.values} creating={false} options={data.options} eventDates={data.eventDates} kinds={[data.entry.kind]} error={form?.error ?? null} uploadAction="?/upload" />
+<EntryForm values={data.values} creating={false} options={data.options} eventDates={data.eventDates} kinds={[data.entry.kind]} error={form?.error ?? null} uploadAction="?/upload" selfId={data.entry.id} />
 
 <EntryImageEditor
 	slug={data.campaign.slug}

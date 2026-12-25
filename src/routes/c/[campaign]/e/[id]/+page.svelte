@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { entryKey } from '#lib/entry-url';
 	import { enhance } from '$app/forms';
 	import Art from '#lib/components/Art.svelte';
 	import EntryFigure from '#lib/components/figure/EntryFigure.svelte';
@@ -211,7 +212,7 @@
 						</button>
 						<input bind:this={pictureInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onchange={pickPicture} aria-label="Picture for {e.ref.name}" />
 						{#if e.ref.picture}
-							<a class="details-link" href="/c/{data.campaign.slug}/e/{e.ref.id}/edit#entry-image">Picture settings</a>
+							<a class="details-link" href="/c/{data.campaign.slug}/e/{entryKey(e.ref)}/edit#entry-image">Picture settings</a>
 							<form
 								method="POST"
 								action="?/picture"
@@ -228,8 +229,8 @@
 							</form>
 						{/if}
 					</span>
-					<a class="details-link" href="/c/{data.campaign.slug}/e/{e.ref.id}/edit">Name, summary and settings</a>
-					<a class="details-link" href="/c/{data.campaign.slug}/e/{e.ref.id}/history">History</a>
+					<a class="details-link" href="/c/{data.campaign.slug}/e/{entryKey(e.ref)}/edit">Name, summary and settings</a>
+					<a class="details-link" href="/c/{data.campaign.slug}/e/{entryKey(e.ref)}/history">History</a>
 				{/if}
 				<span class="edited">Edited {e.updatedLabel}{e.editor ? ` by ${e.editor}` : ''}</span>
 			</div>

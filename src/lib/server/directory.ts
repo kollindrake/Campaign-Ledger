@@ -118,6 +118,8 @@ export function worldTree(data: LedgerData, viewer: User, campaign: Campaign, ro
 
 export interface SidebarEntry {
 	id: string;
+	/** the unique identifier, the entry's address */
+	slug: string;
 	name: string;
 	icon: IconName;
 	gmOnly: boolean;
@@ -163,7 +165,7 @@ export function sidebarTree(
 	return { folders: tree.map(folder), loose: loose.filter((p) => !OWN_GROUP_KINDS.includes(p.kind)).map(sidebarEntry) };
 }
 
-const sidebarEntry = (p: DirNode['pages'][number]): SidebarEntry => ({ id: p.id, name: p.name, icon: KINDS[p.kind].icon, gmOnly: p.gmOnly });
+const sidebarEntry = (p: DirNode['pages'][number]): SidebarEntry => ({ id: p.id, slug: p.slug, name: p.name, icon: KINDS[p.kind].icon, gmOnly: p.gmOnly });
 
 /** At most this many folders' entries per request (the sidebar asks for the ones open). */
 export const SIDEBAR_FOLDERS_MAX = 64;

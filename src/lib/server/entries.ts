@@ -1,12 +1,12 @@
 import { blankTemplate, epochFor, gregorianTemplate, partsFor, toCampaignDay, validateCalendar, validateDate } from '#lib/calendar';
 import { KINDS } from '#lib/nav';
 import { docFromShorthand, toShorthand } from '#lib/richtext';
-import { resolveTitleLinks } from '#lib/wikilinks';
 import type { CalendarDetail, Campaign, Entry, EntryFigure, EntryKind, LedgerData, User, Visibility } from '#lib/types';
 import { compactFigure, normalizeFigure } from '#lib/entry-figure';
 import { canView, inScope, roleIn, visibleEntries } from './access';
 import { canSeeFolder, folderOptions } from './directory';
-import { placeNewPage, type PageScope } from './pages';
+import { placeNewPage, rememberSlug, type PageScope } from './pages';
+import { chooseIdentifier, entryHref, withIdLinks } from './identifiers';
 import { newId, pickableEntries } from './relations';
 import { kitsFor } from './properties';
 import { changed, db, mutate } from './store';
@@ -27,12 +27,12 @@ export function isGm(campaign: Campaign, viewer: User) {
 	return roleIn(campaign, viewer) === 'gm';
 }
 
-export function entryPath(campaign: Campaign, id: string) {
-	return `/c/${campaign.slug}/e/${id}`;
+export function entryPath(campaign: Campaign, e: Pick<Entry, 'id' | 'slug'>) {
+	return entryHref(campaign, e);
 }
 
 export function entryEvent(campaign: Campaign, e: Entry) {
-	return { type: 'entry', id: e.id, name: e.name, kind: e.kind, path: entryPath(campaign, e.id), visibility: e.visibility, tags: e.tags ?? [] };
+	return { type: 'entry', id: e.id, identifier: e.slug, name: e.name, kind: e.kind, path: entryPath(campaign, e), visibility: e.visibility, tags: e.tags ?? [] };
 }
 
 const str = (form: FormData, k: string) => String(form.get(k) ?? '').trim();
@@ -196,6 +196,8 @@ export interface EntryInput {
 	directoryId?: string | null;
 	/** new entries only: a template id, 'none', or unset for the directory's default */
 	templateId?: string | null;
+	/** the unique identifier (checked, free in the world); unset keeps the current one or suggests one from the name */
+	identifier?: string | null;
 }
 
 export function readEntryForm(data: LedgerData, viewer: User, campaign: Campaign, form: FormData, existing?: Entry): EntryInput | { error: string } {
@@ -276,14 +278,22 @@ export function readEntryForm(data: LedgerData, viewer: User, campaign: Campaign
 			if (dir.archivedAt) return { error: `“${dir.name}” is archived. Restore it in Directory Manager first, or pick another directory.` };
 		}
 	}
-	return { kind, name, summary, body, visibility, tags, detail, scope, directoryId, templateId: tpl || null };
+	// The unique identifier: blank on a new entry means "suggest one from the name"; an existing entry keeps its own.
+	let identifier: string | null = null;
+	const identRaw = str(form, 'identifier');
+	if (identRaw && identRaw !== existing?.slug) {
+		const r = chooseIdentifier(data, existing?.worldId ?? campaign.worldId, identRaw, name, existing?.id);
+		if (typeof r !== 'string') return r;
+		identifier = r;
+	}
+	return { kind, name, summary, body, visibility, tags, detail, scope, directoryId, templateId: tpl || null, identifier };
 }
 
 export function createEntry(campaign: Campaign, viewer: User, input: EntryInput, data: LedgerData = db()): Entry {
 	const now = new Date().toISOString();
 	const entry: Entry = {
 		id: newId(campaign.slug.slice(0, 2)),
-		...placeNewPage(data, campaign, { kind: input.kind, name: input.name, character: input.detail.character }, { scope: input.scope, directoryId: input.directoryId }),
+		...placeNewPage(data, campaign, { kind: input.kind, name: input.name, character: input.detail.character }, { scope: input.scope, directoryId: input.directoryId, identifier: input.identifier }),
 		kind: input.kind,
 		name: input.name,
 		summary: input.summary,
@@ -317,6 +327,11 @@ export function updateEntry(campaign: Campaign, viewer: User, id: string, input:
 		// calendar and Foundry references all still point at it. What players may see follows
 		// the new directory at once (see restrictedForPlayers in ./access).
 		if (input.directoryId !== undefined) e.directoryId = input.directoryId;
+		// A new identifier is the new address; the old one keeps working as a redirect.
+		if (input.identifier && input.identifier !== e.slug) {
+			rememberSlug(d, e.worldId, 'page', e.slug, input.identifier, e.id);
+			e.slug = input.identifier;
+		}
 		changed('entries', e);
 		recordRevision(d, before, e, viewer.id);
 		return structuredClone(e);
@@ -325,12 +340,7 @@ export function updateEntry(campaign: Campaign, viewer: User, id: string, input:
 	return updated;
 }
 
-/** `[[Page title]]` links become id links to the pages this author can see. */
-export function withIdLinks(data: LedgerData, viewer: User, campaign: Campaign, markdown: string): string {
-	if (!markdown.includes('[[')) return markdown;
-	const targets = visibleEntries(data, viewer, campaign).map((e) => ({ id: e.id, name: e.name, slug: e.slug }));
-	return resolveTitleLinks(markdown, targets).text;
-}
+export { withIdLinks, withNameLinks } from './identifiers';
 
 /**
  * Save only an entry's text, from Markdown (the in-page editor's Save). The
@@ -433,7 +443,7 @@ export function restoreEntry(campaign: Campaign, viewer: User, id: string): bool
 
 export function entryFormOptions(data: LedgerData, viewer: User, campaign: Campaign, kind: EntryKind, selfId?: string) {
 	const currentDir = selfId ? (data.entries.find((e) => e.id === selfId)?.directoryId ?? null) : null;
-	const entries = pickableEntries(data, viewer, campaign);
+	const entries = pickableEntries(data, viewer, campaign, undefined, { withPaths: kind === 'timeline' });
 	const byId = new Map(data.entries.map((e) => [e.id, e]));
 	const calendars = entries
 		.filter((e) => e.kind === 'calendar' && e.id !== selfId)
@@ -458,13 +468,14 @@ export function entryFormOptions(data: LedgerData, viewer: User, campaign: Campa
 }
 
 /** Current values of an entry, shaped for the editor. */
-export function entryFormValues(campaign: Campaign, e: Entry) {
+export function entryFormValues(campaign: Campaign, e: Entry, nameLinks?: (md: string) => string) {
 	const ev = e.event;
 	return {
 		kind: e.kind,
 		name: e.name,
+		identifier: e.slug,
 		summary: e.summary,
-		body: toShorthand(e.body),
+		body: nameLinks ? nameLinks(toShorthand(e.body)) : toShorthand(e.body),
 		visibility: e.visibility,
 		directoryId: e.directoryId ?? '',
 		tags: (e.tags ?? []).join(', '),

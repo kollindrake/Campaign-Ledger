@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { entryKey } from '#lib/entry-url';
 	import Art from '#lib/components/Art.svelte';
 	import RichText from '#lib/components/RichText.svelte';
 	import { page } from '$app/state';
@@ -8,7 +9,7 @@
 
 	let expanded = $state(false);
 	const PREVIEW = 2;
-	const href = $derived(feature ? `/c/${page.params.campaign}/e/${feature.ref.id}` : '');
+	const href = $derived(feature ? `/c/${page.params.campaign}/e/${entryKey(feature.ref)}` : '');
 </script>
 
 <section class="feature panel ledger-card" aria-labelledby="{id}-h">

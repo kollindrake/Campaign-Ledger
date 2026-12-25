@@ -4,6 +4,7 @@ import { directoryOptions } from '#lib/server/directories';
 import { parentLoop, updatePagePlacement, type PageMove } from '#lib/server/pages';
 import { setPageTemplate, templatesOf } from '#lib/server/templates';
 import { campaignsOfWorld, worldAdminContext } from '#lib/server/worlds';
+import { entryKey } from '#lib/entry-url';
 
 // Where a page lives: its address, directory, parent page and who shares it.
 // The text itself is edited in a campaign (the same editor everywhere).
@@ -40,7 +41,7 @@ export const load = ({ params, locals, url }) => {
 			.sort((a, b) => a.name.localeCompare(b.name))
 			.map((e) => ({ id: e.id, name: e.name })),
 		campaigns: campaigns.map((c) => ({ id: c.id, name: c.name })),
-		editIn: editIn.map((c) => ({ name: c.name, href: `/c/${c.slug}/e/${page.id}?mode=edit` })),
+		editIn: editIn.map((c) => ({ name: c.name, href: `/c/${c.slug}/e/${entryKey(page)}?mode=edit` })),
 		oldAddresses: data.slugRedirects.filter((r) => r.type === 'page' && r.targetId === page.id).map((r) => r.slug)
 	};
 };

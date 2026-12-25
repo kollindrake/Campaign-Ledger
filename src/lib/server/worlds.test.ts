@@ -76,7 +76,7 @@ describe('upgrade to version 8', () => {
 			const slugs = data.entries.filter((e) => e.worldId === w.id).map((e) => e.slug);
 			expect(new Set(slugs).size).toBe(slugs.length);
 		}
-		expect(entry('nt-sabine').slug).toBe('sabine-okoro-lisle');
+		expect(entry('nt-sabine').slug).toBe('sabine_okoro_lisle');
 		const dir = data.directories.find((d) => d.id === entry('nt-quay').directoryId)!;
 		expect([dir.name, dir.defaultKind]).toEqual(['Locations', 'location']);
 	});
@@ -269,9 +269,9 @@ describe('page addresses and parents', () => {
 	it('redirect old slugs, and give a reused slug to the new page', () => {
 		const quay = entry('nt-quay');
 		const old = quay.slug;
-		expect('error' in updatePagePlacement(data, 'u-ines', quay.id, { slug: 'the-quay' })).toBe(false);
+		expect('error' in updatePagePlacement(data, 'u-ines', quay.id, { slug: 'the-quay' })).toBe(false); // tidied to the_quay
 		expect(pageBySlug(data, W, old)).toMatchObject({ redirected: true, page: { id: quay.id } });
-		expect(pageBySlug(data, W, 'the-quay')).toMatchObject({ redirected: false });
+		expect(pageBySlug(data, W, 'the_quay')).toMatchObject({ redirected: false });
 		// another page takes the old slug: the live page wins and the redirect goes
 		const sabine = entry('nt-sabine');
 		updatePagePlacement(data, 'u-ines', sabine.id, { slug: old });
@@ -279,7 +279,7 @@ describe('page addresses and parents', () => {
 		expect(data.slugRedirects.some((r) => r.slug === old && r.targetId === quay.id)).toBe(false);
 		// taken and malformed slugs are refused
 		expect(updatePagePlacement(data, 'u-ines', quay.id, { slug: old })).toHaveProperty('error');
-		expect(updatePagePlacement(data, 'u-ines', quay.id, { slug: 'Not A Slug' })).toHaveProperty('error');
+		expect(updatePagePlacement(data, 'u-ines', quay.id, { slug: '!!!' })).toHaveProperty('error');
 	});
 
 	it('nest pages, refuse loops, and hide children of GM-only pages from players', () => {
@@ -300,7 +300,7 @@ describe('page addresses and parents', () => {
 		const input = readWorldPageForm(data, w, form({ name: 'The Drowned Bell', kind: 'location', scope: 'world', visibility: 'members' }));
 		if ('error' in input) throw new Error(input.error);
 		const p = createWorldPage(data, w, 'u-ines', input);
-		expect([p.worldId, p.campaignId, p.slug]).toEqual([W, null, 'the-drowned-bell']);
+		expect([p.worldId, p.campaignId, p.slug]).toEqual([W, null, 'drowned_bell']);
 		expect(data.directories.find((d) => d.id === p.directoryId)?.defaultKind).toBe('location');
 		expect(readWorldPageForm(data, w, form({ name: 'x', kind: 'article', scope: camp('long-spring').id }))).toHaveProperty('error');
 		expect(readWorldPageForm(data, w, form({ name: 'x', kind: 'session' }))).toHaveProperty('error');

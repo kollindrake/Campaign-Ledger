@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { entryKey } from '#lib/entry-url';
 	import { page } from '$app/state';
 	import EntryLink from '#lib/components/EntryLink.svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -24,7 +25,7 @@
 	<div class="today">
 		<Icon name="calendar-days" size="lg" />
 		<div>
-			<p class="kicker">Today in <a href="{base}/e/{cal.ref.id}">{cal.ref.name}</a></p>
+			<p class="kicker">Today in <a href="{base}/e/{entryKey(cal.ref)}">{cal.ref.name}</a></p>
 			<p class="date">{cal.todayWeekday}, {cal.todayLabel}</p>
 			<p class="era">{cal.calendar.era}</p>
 		</div>
@@ -50,7 +51,7 @@
 									<td class:today={cell.day === cal.today} class:has={evs.length > 0} class:past={cell.day < cal.today}>
 										<span class="n" aria-current={cell.day === cal.today ? 'date' : undefined}>{cell.date}</span>
 										{#each evs.slice(0, 2) as e (e.ref.id)}
-											<a class="ev" href="{base}/e/{e.ref.id}" title={e.ref.name}><span class="visually-hidden">{cell.date}: </span>{e.ref.name}</a>
+											<a class="ev" href="{base}/e/{entryKey(e.ref)}" title={e.ref.name}><span class="visually-hidden">{cell.date}: </span>{e.ref.name}</a>
 										{/each}
 									</td>
 								{:else}
