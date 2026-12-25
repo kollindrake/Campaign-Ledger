@@ -8,6 +8,7 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 No data version or schema migration.
 - **Map markers and marker categories can use 83 icons** (was 26), including **Building complex** and **Bridge**, plus church, shop, warehouse, lighthouse, grave, wall, signpost, route, trail, ship, sailboat, forest, palm, farmland, spring, fishery, tavern, inn, market, mine, smithy, battle, haunting, magic and more. The pickers group them under Settlements & buildings, Roads & travel, Nature, Inns & trade and Danger & mystery, with a name on hover.
 - Existing markers and categories keep their icons. The new icons ship only with map pages (`src/lib/map/icons.ts`), not every page.
+
 ### Added: featured entry images (Entry image section, infobox layouts)
 No data version or schema migration (`Entry.figure` is optional; entries without it use the defaults).
 - **Entry image section** on every entry's edit page (all kinds): upload an image or pick one already uploaded to the campaign, preview it before saving, replace or remove it, and add alt text, a caption, the artist and a source link.
@@ -21,6 +22,7 @@ No data version or schema migration (`Entry.picture` is optional).
 - **Entry pictures:** GMs upload a picture for any entry from its page (Add picture, Change picture, Remove picture). It replaces the generated portrait or scene in the header (wide banner for places) and shows in link thumbnails, cards, search and the relations web.
 - **Images in the text:** besides the Image button, GMs can paste or drop image files (several at once) into the Markdown editor; the New entry form can upload images too.
 - **Private images:** players only load images of entries they can read; images in GM-only entries or inside GM secrets are a 404 for them. Settings images (theme, banner, homepage, login, 404) are unchanged.
+
 ### Changed: entry links by name, and readable entry addresses
 
 Data version 18 (in-memory upgrade, no PostgreSQL schema migration: identifiers live in the existing `slug` column, old addresses in `slug_redirects`).
@@ -32,6 +34,7 @@ Data version 18 (in-memory upgrade, no PostgreSQL schema migration: identifiers 
 - **Shared names**: a `((Name))` that matches several entries stays unlinked and the editor lists it with each candidate's directory path and identifier; picking one rewrites it as `((identifier|Name))`.
 - **Upgrade (v17 → v18)**: identifiers made from names are made again by the new rules (`the-lamplit-quay` → `lamplit_quay`); hand-chosen ones keep their words with underscores. Every old address is kept as a redirect. Links, relations, backlinks, directories, GM notes, revisions and permissions point at ids and are unchanged.
 - **Data Import** reads a Unique Identifier column and `((Name))` links, and step 5 reports duplicate identifiers and missing or ambiguous links.
+
 ### Added: Rules library (PDF rulebooks)
 No data version or schema migration (rulebooks are stored on the campaign; files in the upload folder under `rulebooks/`).
 - **Rules** in the sidebar opens a library of the PDF rulebooks for the campaign's game system, grouped by shelf, with a cover drawn from each PDF's first page.
