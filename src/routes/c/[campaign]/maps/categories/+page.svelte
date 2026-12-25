@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import Icon from '#lib/components/Icon.svelte';
-	import { iconSvg, MARKER_ICON_NAMES } from '#lib/map/icons';
+	import { iconSvg, MARKER_ICON_GROUPS } from '#lib/map/icons';
 
 	let { data, form } = $props();
 	const base = $derived(`/c/${data.campaign.slug}`);
@@ -30,15 +30,18 @@
 		</div>
 		<fieldset>
 			<legend>Icon</legend>
-			<div class="icons">
-				{#each MARKER_ICON_NAMES as name (name)}
-					<label class="icon-choice" title={name}>
-						<input type="radio" name="icon" value={name} checked={(c?.icon ?? 'pin') === name} />
-						<span>{@html iconSvg(name, 18)}</span>
-						<span class="visually-hidden">{name}</span>
-					</label>
-				{/each}
-			</div>
+			{#each MARKER_ICON_GROUPS as g (g.label)}
+				<p class="group-label">{g.label}</p>
+				<div class="icons">
+					{#each g.icons as i (i.name)}
+						<label class="icon-choice" title={i.label}>
+							<input type="radio" name="icon" value={i.name} checked={(c?.icon ?? 'pin') === i.name} />
+							<span>{@html iconSvg(i.name, 18)}</span>
+							<span class="visually-hidden">{i.label}</span>
+						</label>
+					{/each}
+				</div>
+			{/each}
 		</fieldset>
 		<div class="actions">
 			<button class="btn small primary"><Icon name="check" size="sm" /> Save</button>
@@ -164,6 +167,17 @@
 	}
 	.cat-actions form {
 		display: flex;
+	}
+	.group-label {
+		margin: 0.6rem 0 0.25rem;
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		color: var(--ink-3);
+	}
+	.group-label:first-of-type {
+		margin-top: 0;
 	}
 	.icons {
 		display: grid;
