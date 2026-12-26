@@ -2,7 +2,9 @@
 // (one large enough to go up in several pieces, one for Game Masters only),
 // reads one in the PDF.js viewer (contents, page thumbnails, page box, zoom,
 // search), edits and deletes; a player sees only shared rulebooks and gets a
-// 404 for everything else, on desktop and on a phone.
+// 404 for everything else, on desktop and on a phone. Then the page layouts
+// (single page, two pages, two pages with cover) on PDFs made by
+// scripts/rules-fixture.mjs.
 // Usage: start the app on demo data where Game Master "ines" and player
 // "dana" can sign in with RULES_PASSWORD, then
 //   BASE_URL=http://localhost:5173 RULES_DIR=/path/to/pdfs RULES_PASSWORD=... node scripts/verify-rules.mjs
@@ -12,6 +14,7 @@
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
+import { rulebookPdf } from './rules-fixture.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require('playwright');
@@ -280,6 +283,235 @@ await gmPhone.click('button:has-text("Add rulebook")');
 await gmPhone.setInputFiles('.uploader input[type=file]', path.join(DIR, 'core.pdf'));
 await gmPhone.waitForSelector('button:has-text("Add to library"):not([disabled])', { timeout: 60000 });
 await shot(gmPhone, '10-phone-gm-upload');
+
+// ---------- Page layouts ----------
+const book = await newPage({ viewport: { width: 1440, height: 900 } });
+await signIn(book, 'ines');
+const settle = (page) => page.waitForTimeout(700);
+async function addFixture(pages, title) {
+	await book.goto(rules);
+	await ready(book);
+	await book.click('button:has-text("Add rulebook")');
+	await book.setInputFiles('.uploader input[type=file]', { name: `${pages}.pdf`, mimeType: 'application/pdf', buffer: rulebookPdf(pages, title) });
+	await book.waitForSelector('button:has-text("Add to library"):not([disabled])', { timeout: 60000 });
+	await book.click('button:has-text("Add to library")');
+	await book.waitForSelector(`.book h3:has-text("${title}")`);
+	return BASE + (await book.locator('.book h3 a', { hasText: title }).getAttribute('href'));
+}
+const evenBook = await addFixture(24, 'Layout Test Even');
+const oddBook = await addFixture(23, 'Layout Test Odd');
+
+const open = async (page, url) => {
+	await page.goto(url);
+	await page.waitForSelector('.pdfViewer .page canvas', { timeout: 20000 });
+	await page.waitForFunction(() => !document.querySelector('.reader .overlay'));
+	await settle(page);
+};
+/** Page boxes as they are on the screen, relative to the reader. */
+const onScreen = (page) =>
+	page.evaluate(() => {
+		const view = document.querySelector('.pdf-container');
+		const v = view.getBoundingClientRect();
+		const pages = [...document.querySelectorAll('.pdfViewer .page')]
+			.map((el) => {
+				const b = el.getBoundingClientRect();
+				const c = el.querySelector('canvas')?.getBoundingClientRect();
+				return { n: Number(el.dataset.pageNumber), left: b.left - v.left, right: b.right - v.left, top: b.top - v.top, bottom: b.bottom - v.top, canvas: !!c && c.width > 50 && Math.abs(c.left - b.left) < 2 };
+			})
+			.filter((b) => b.bottom > 1 && b.top < v.height - 1 && b.right > 1 && b.left < v.width - 1);
+		return { pages, width: view.clientWidth, height: view.clientHeight, sideways: view.scrollWidth > view.clientWidth };
+	});
+const boxPage = async (page) => Number(await page.inputValue('.page-box input'));
+const goPage = async (page, n) => {
+	await page.fill('.page-box input', String(n));
+	await page.press('.page-box input', 'Enter');
+	await settle(page);
+};
+const setLayout = async (page, v) => {
+	await page.selectOption('#reader-layout', v);
+	await settle(page);
+};
+/** The pages sharing a row with page `n`, which has to be on screen. */
+const rowOf = (s, n) => {
+	const at = s.pages.find((p) => p.n === n);
+	return at ? s.pages.filter((p) => Math.abs(p.top - at.top) < 2).map((p) => p.n) : [];
+};
+/** Pages a and b are drawn side by side, centered, with a small gutter, inside the reader. */
+const sideBySide = (s, a, b) => {
+	const [l, r] = [a, b].map((n) => s.pages.find((p) => p.n === n));
+	return (
+		!!l && !!r && l.canvas && r.canvas && Math.abs(l.top - r.top) < 2 && r.left - l.right >= 2 && r.left - l.right <= 16 && l.left >= 0 && r.right <= s.width && Math.abs(l.left - (s.width - r.right)) < 3 && !s.sideways
+	);
+};
+const alone = (s, n) => {
+	const p = s.pages.find((q) => q.n === n);
+	return !!p && rowOf(s, n).length === 1 && Math.abs(p.left - (s.width - p.right)) < 3;
+};
+
+await open(book, `${evenBook}?page=18`);
+await check('a rulebook opens in the single-page layout', async () => (await book.inputValue('#reader-layout')) === 'single' && alone(await onScreen(book), 18));
+await book.selectOption('#reader-zoom', '2');
+await setLayout(book, 'cover');
+await check('choosing two pages with cover shows 18 and 19 side by side', async () => sideBySide(await onScreen(book), 18, 19));
+await check('choosing two pages replaces a fixed zoom with Page width', async () => (await book.inputValue('#reader-zoom')) === 'page-width');
+await check('Page width fills the reader with the spread', async () => {
+	const s = await onScreen(book);
+	return s.pages.find((p) => p.n === 19).right - s.pages.find((p) => p.n === 18).left > s.width - 60;
+});
+await shot(book, '11-desktop-two-pages-cover');
+await book.selectOption('#reader-zoom', 'page-fit');
+await settle(book);
+await check('Whole page fits the spread in the viewport', async () => {
+	const s = await onScreen(book);
+	return sideBySide(s, 18, 19) && s.pages.filter((p) => p.n === 18 || p.n === 19).every((p) => p.top >= -1 && p.bottom <= s.height + 1);
+});
+await shot(book, '12-desktop-two-pages-whole-page');
+await goPage(book, 1);
+await check('with cover, page 1 stands alone', async () => alone(await onScreen(book), 1));
+await goPage(book, 2);
+await check('with cover, pages 2 and 3 pair up', async () => sideBySide(await onScreen(book), 2, 3));
+await goPage(book, 24);
+await check('with cover, an unpaired last page stands alone', async () => alone(await onScreen(book), 24) && (await boxPage(book)) === 24);
+await setLayout(book, 'spread');
+await check('two pages: 23 and 24 pair up, still on page 24', async () => sideBySide(await onScreen(book), 23, 24) && (await boxPage(book)) === 24);
+await goPage(book, 1);
+await check('two pages: 1 and 2 pair up', async () => sideBySide(await onScreen(book), 1, 2));
+
+// next and previous turn whole spreads
+await book.click('button[aria-label="Next page"]');
+await settle(book);
+await check('Next turns to pages 3 and 4', async () => (await boxPage(book)) === 3 && sideBySide(await onScreen(book), 3, 4));
+await book.locator('.pdf-container').focus();
+await book.keyboard.press('n');
+await settle(book);
+await check('N turns to pages 5 and 6', async () => (await boxPage(book)) === 5);
+await goPage(book, 6);
+await book.locator('.pdf-container').focus();
+await book.keyboard.press('p');
+await settle(book);
+await check('P turns back to pages 3 and 4 from the right page', async () => (await boxPage(book)) === 3);
+await book.locator('.pdf-container').hover();
+await book.mouse.wheel(0, 2500);
+await settle(book);
+await check('scrolling on moves the page box', async () => (await boxPage(book)) > 4);
+
+// either page of a spread keeps its place
+for (const n of [18, 19]) {
+	await setLayout(book, 'cover');
+	await open(book, `${evenBook}?page=${n}`);
+	await check(`?page=${n} opens the spread 18–19 on page ${n}`, async () => (await boxPage(book)) === n && sideBySide(await onScreen(book), 18, 19));
+	await setLayout(book, 'single');
+	await check(`back to single page stays on page ${n}`, async () => {
+		const p = (await onScreen(book)).pages.find((q) => q.n === n);
+		return (await boxPage(book)) === n && !!p && Math.abs(p.top) < 20;
+	});
+	await setLayout(book, 'spread');
+	await check(`page ${n} stays in view in the other pairing`, async () => (await boxPage(book)) === n && sideBySide(await onScreen(book), n % 2 ? n : n - 1, n % 2 ? n + 1 : n));
+}
+
+// Contents, full screen and the window size
+await setLayout(book, 'cover');
+await goPage(book, 19);
+await book.selectOption('#reader-zoom', 'page-width');
+await settle(book);
+const wide = (await onScreen(book)).width;
+await book.click('.reader-bar button:has-text("Contents")');
+await settle(book);
+await check('opening Contents fits the spread to the narrower reader', async () => {
+	const s = await onScreen(book);
+	return s.width < wide - 200 && sideBySide(s, 18, 19) && (await boxPage(book)) === 19;
+});
+await book.locator('.outline-link', { hasText: 'Section at page 11' }).click();
+await settle(book);
+await check('a contents link goes to the right page of its spread', async () => (await boxPage(book)) === 11 && rowOf(await onScreen(book), 11).join() === '10,11');
+await book.click('.side-tabs [role=tab]:has-text("Pages")');
+await book.locator('.thumb').nth(14).click();
+await settle(book);
+await check('a thumbnail goes to its page and is marked as current', async () => (await boxPage(book)) === 15 && rowOf(await onScreen(book), 15).join() === '14,15' && (await book.locator('.thumb.current').innerText()).trim() === '15');
+await shot(book, '13-desktop-two-pages-contents');
+await book.click('.reader-bar button:has-text("Contents")');
+await settle(book);
+await check('closing Contents fits the spread to the wider reader', async () => {
+	const s = await onScreen(book);
+	return s.width === wide && sideBySide(s, 14, 15) && s.pages.find((p) => p.n === 15).right - s.pages.find((p) => p.n === 14).left > wide - 60;
+});
+await book.click('.reader-bar button:has-text("Full screen")');
+await settle(book);
+await check('full screen fits the spread to the screen', async () => {
+	const s = await onScreen(book);
+	return s.width > wide + 100 && sideBySide(s, 14, 15) && s.pages.find((p) => p.n === 15).right - s.pages.find((p) => p.n === 14).left > s.width - 60;
+});
+await book.click('.reader-bar button:has-text("Exit")');
+await settle(book);
+await check('leaving full screen restores the fit and the page', async () => (await onScreen(book)).width === wide && sideBySide(await onScreen(book), 14, 15) && (await boxPage(book)) === 15);
+
+// search and links inside the PDF
+await book.keyboard.press('Control+f');
+await book.fill('#reader-find', 'griffin');
+await book.waitForSelector('.textLayer .highlight', { timeout: 15000 });
+await settle(book);
+await check('search lands on page 19 with the match highlighted on screen', async () => {
+	const inside = await book.locator('.textLayer .highlight').first().evaluate((el) => {
+		const b = el.getBoundingClientRect();
+		const v = document.querySelector('.pdf-container').getBoundingClientRect();
+		return b.width > 5 && b.top >= v.top && b.bottom <= v.bottom && b.left >= v.left && b.right <= v.right;
+	});
+	return inside && (await boxPage(book)) === 19 && rowOf(await onScreen(book), 19).join() === '18,19';
+});
+await shot(book, '14-desktop-two-pages-search');
+await book.keyboard.press('Escape');
+await goPage(book, 2);
+await book.locator('.page[data-page-number="2"] .annotationLayer a').click();
+await settle(book);
+await check('a link inside the PDF goes to page 19, the right page', async () => (await boxPage(book)) === 19 && rowOf(await onScreen(book), 19).join() === '18,19');
+
+// manual zoom pans sideways
+await book.selectOption('#reader-zoom', '2');
+await settle(book);
+await check('a manual zoom keeps the layout and pans sideways', async () => {
+	if ((await book.inputValue('#reader-layout')) !== 'cover' || !(await onScreen(book)).sideways) return false;
+	return book.locator('.pdf-container').evaluate((el) => {
+		el.scrollLeft = 0;
+		const v = el.getBoundingClientRect().left;
+		const left = document.querySelector('.page[data-page-number="18"]').getBoundingClientRect().left - v;
+		el.scrollLeft = el.scrollWidth;
+		const right = document.querySelector('.page[data-page-number="19"]').getBoundingClientRect().right - v;
+		return left >= 0 && right <= el.clientWidth;
+	});
+});
+await goPage(book, 18);
+await book.click('button[aria-label="Next page"]');
+await settle(book);
+await check('zoomed in, Next goes to the right page of the spread first', async () => (await boxPage(book)) === 19);
+await book.selectOption('#reader-zoom', 'page-width');
+await goPage(book, 19);
+
+// the preference: reopening, a phone-sized window and back
+await open(book, evenBook);
+await check('reopening keeps the layout, zoom and page', async () => (await book.inputValue('#reader-layout')) === 'cover' && (await book.inputValue('#reader-zoom')) === 'page-width' && (await boxPage(book)) === 19 && sideBySide(await onScreen(book), 18, 19));
+await book.setViewportSize({ width: 390, height: 800 });
+await settle(book);
+await check('at phone width the pages go to a single column on the same page', async () => {
+	const s = await onScreen(book);
+	return alone(s, 19) && (await boxPage(book)) === 19 && !s.sideways && (await book.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth + 1));
+});
+await shot(book, '15-phone-width-single-column');
+await open(book, evenBook);
+await check('reopening at phone width keeps the single column', async () => alone(await onScreen(book), 19));
+await book.setViewportSize({ width: 1440, height: 900 });
+await settle(book);
+await check('back at desktop width the chosen spread returns', async () => sideBySide(await onScreen(book), 18, 19) && (await boxPage(book)) === 19 && (await book.inputValue('#reader-layout')) === 'cover');
+
+// the layout belongs to one book, and older preferences still load
+await open(book, oddBook);
+await check('another rulebook keeps its own layout', async () => (await book.inputValue('#reader-layout')) === 'single');
+await setLayout(book, 'spread');
+await goPage(book, 23);
+await check('two pages: an unpaired last page stands alone', async () => alone(await onScreen(book), 23) && (await boxPage(book)) === 23);
+await book.goto(rules);
+await book.evaluate((key) => localStorage.setItem(key, JSON.stringify({ page: 7, scale: 'page-fit' })), `ledger-rules:${oddBook.split('/').pop()}`);
+await open(book, oddBook);
+await check('a preference saved before layouts existed still loads', async () => (await boxPage(book)) === 7 && (await book.inputValue('#reader-zoom')) === 'page-fit' && (await book.inputValue('#reader-layout')) === 'single');
 
 await browser.close();
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
