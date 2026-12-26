@@ -3,6 +3,7 @@
 	import { enhance } from '$app/forms';
 	import Art from '#lib/components/Art.svelte';
 	import EntryFigure from '#lib/components/figure/EntryFigure.svelte';
+	import Fold from '#lib/components/mobile/Fold.svelte';
 	import EntryLink from '#lib/components/EntryLink.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import RichText from '#lib/components/RichText.svelte';
@@ -169,7 +170,7 @@
 	{/if}
 </nav>
 
-<article class="entry" class:big={big && !hasPicture} class:portrait={isPortrait} onpointerdown={e.isGm ? needPicks : undefined} onfocusin={e.isGm ? needPicks : undefined}>
+<article class="entry" class:big={big && !hasPicture} class:portrait={isPortrait} class:is-writing={writing} onpointerdown={e.isGm ? needPicks : undefined} onfocusin={e.isGm ? needPicks : undefined}>
 	<header class="head">
 		{#if e.ref.image && !hasPicture}
 			<Art art={e.ref.image} label={isPortrait ? `Portrait of ${e.ref.name}` : ''} class="hero {heroClass}" />
@@ -205,6 +206,7 @@
 						<button type="button" aria-pressed={!writing} onclick={() => stopWriting()}>Read</button>
 						<button type="button" aria-pressed={writing} onclick={startWriting}><Icon name="pencil" size="sm" /> Edit</button>
 					</div>
+					<Fold label="Manage" icon="sliders-horizontal" class="manage">
 					<span class="picture-tools">
 						<button type="button" class="details-link linkish" disabled={picturePending} onclick={() => pictureInput?.click()}>
 							<Icon name="image" size="sm" />
@@ -231,11 +233,13 @@
 					</span>
 					<a class="details-link" href="/c/{data.campaign.slug}/e/{entryKey(e.ref)}/edit">Name, summary and settings</a>
 					{#if data.can.history}<a class="details-link" href="/c/{data.campaign.slug}/e/{entryKey(e.ref)}/history">History</a>{/if}
+					</Fold>
 				{/if}
 				<span class="edited">Edited {e.updatedLabel}{e.editor ? ` by ${e.editor}` : ''}</span>
 			</div>
 			{#if data.publishing}
 				{@const pub = data.publishing}
+				<Fold label={pub.live ? 'On the public site' : pub.on ? 'Published, not showing' : 'Members only'} icon={pub.on ? 'globe' : 'lock'} open={!!fm?.publishError}>
 				<form method="POST" action="?/publish" class="publish" class:live={pub.live} use:enhance>
 					<Icon name={pub.on ? 'globe' : 'lock'} size="sm" />
 					<span>
@@ -249,6 +253,7 @@
 					{/if}
 				</form>
 				{#if fm?.publishError}<p class="form-error" role="alert">{fm.publishError}</p>{/if}
+				</Fold>
 			{/if}
 			{#if notice && !status}<p class="status" role="status">{notice}</p>{/if}
 			{#if pictureStatus}<p class="status" role="status">{pictureStatus}</p>{/if}
@@ -264,6 +269,7 @@
 					<div class="infobox-info">
 						{#if e.summary}<p class="summary">{e.summary}</p>{/if}
 						{#if e.facts.length || e.eventDates.length}
+							<Fold label="Details" count={e.facts.length + e.eventDates.length} icon="info">
 							<dl class="facts in-box">
 								{#each e.facts as f}
 									<div>
@@ -278,9 +284,12 @@
 									</div>
 								{/each}
 							</dl>
+							</Fold>
 						{/if}
 						{#if data.properties.pinned.length}
-							<PinnedProperties pinned={data.properties.pinned} editable={data.properties.canEditValues} gm={e.isGm} />
+							<Fold label="At a glance" count={data.properties.pinned.length} icon="pin">
+								<PinnedProperties pinned={data.properties.pinned} editable={data.properties.canEditValues} gm={e.isGm} />
+							</Fold>
 						{/if}
 					</div>
 				{/if}
@@ -295,6 +304,7 @@
 	<div class="cols" class:writing>
 		<div class="main">
 			{#if !beside && (e.facts.length || e.eventDates.length)}
+				<Fold label="Details" count={e.facts.length + e.eventDates.length} icon="info">
 				<dl class="facts">
 					{#each e.facts as f}
 						<div>
@@ -309,6 +319,7 @@
 						</div>
 					{/each}
 				</dl>
+				</Fold>
 			{/if}
 
 			{#if e.leftOpen && !editing}
@@ -404,7 +415,7 @@
 							<button type="button" class="btn ghost small" onclick={() => (leaving = null)}>Keep editing</button>
 						</div>
 					{/if}
-					<div class="text-actions">
+					<div class="text-actions phone-savebar">
 						<button class="btn primary" disabled={textPending || !dirty} onclick={() => (afterSave = 'stay')}>Save</button>
 						<button type="button" class="btn" disabled={textPending} onclick={() => (dirty ? save('read') : stopWriting(true))}>{dirty ? 'Save and read' : 'Done'}</button>
 						<span class="status" role="status">{textPending ? 'Saving…' : dirty ? 'Unsaved changes' : textStatus}</span>
@@ -424,7 +435,9 @@
 			{/if}
 
 			{#if data.properties.count || data.properties.canConfigure || data.properties.groups.length}
-				<PropertiesPanel props={data.properties} entries={tools?.entries ?? []} kits={data.editing?.kits ?? []} formError={(fm?.propError as string) ?? null} />
+				<Fold label="Properties" count={data.properties.count} icon="list" class="folded-props" open={!!fm?.propError}>
+					<PropertiesPanel props={data.properties} entries={tools?.entries ?? []} kits={data.editing?.kits ?? []} formError={(fm?.propError as string) ?? null} />
+				</Fold>
 			{/if}
 
 			{#if e.gmNote}
@@ -437,9 +450,12 @@
 
 		<div class="side">
 			{#if data.properties.pinned.length && !beside}
-				<PinnedProperties pinned={data.properties.pinned} editable={data.properties.canEditValues} gm={e.isGm} />
+				<Fold label="At a glance" count={data.properties.pinned.length} icon="pin">
+					<PinnedProperties pinned={data.properties.pinned} editable={data.properties.canEditValues} gm={e.isGm} />
+				</Fold>
 			{/if}
 			{#if data.reminders.length || (e.isGm && data.editing?.calendars.length && e.ref.kind !== 'calendar')}
+				<Fold label="On the calendar" count={data.reminders.length} icon="calendar-days">
 				<section aria-labelledby="rem-h">
 					<SectionHeading id="rem-h" level={3} title="On the calendar" count={data.reminders.length} />
 					{#if data.reminders.length}
@@ -457,8 +473,10 @@
 						<button class="btn small" onclick={() => (addingReminder = true)}><Icon name="plus" size="sm" /> Add a reminder</button>
 					{/if}
 				</section>
+				</Fold>
 			{/if}
 			{#if data.onTimelines.length}
+				<Fold label="On timelines" count={data.onTimelines.length} icon="history">
 				<section aria-labelledby="tlm-h">
 					<SectionHeading id="tlm-h" level={3} title="On timelines" count={data.onTimelines.length} />
 					<ul class="mini trail">
@@ -467,8 +485,10 @@
 						{/each}
 					</ul>
 				</section>
+				</Fold>
 			{/if}
 			{#if data.relations.length}
+				<Fold label="Relations" count={data.relations.length} icon="network">
 				<section aria-labelledby="rel-h">
 					<SectionHeading id="rel-h" level={3} title="Relations" count={data.relations.length} />
 					<ul class="mini rels">
@@ -491,16 +511,20 @@
 					</ul>
 					<a class="web-link" href="/c/{data.campaign.slug}/relations/web?focus={e.ref.id}"><Icon name="network" size="sm" /> See in the relations web</a>
 				</section>
+				</Fold>
 			{/if}
 			{#if e.people.length}
+				<Fold label={e.ref.kind === 'faction' ? 'Members' : 'People here'} count={e.people.length} icon="users">
 				<section aria-labelledby="people-h">
 					<SectionHeading id="people-h" level={3} title={e.ref.kind === 'faction' ? 'Members' : 'People here'} count={e.people.length} />
 					<ul class="mini">
 						{#each e.people as p (p.id)}<li><EntryLink ref={p} thumb thumbSize="md" /></li>{/each}
 					</ul>
 				</section>
+				</Fold>
 			{/if}
 			{#if e.sessionTrail.length}
+				<Fold label="Session trail" count={e.sessionTrail.length} icon="book-open">
 				<section aria-labelledby="trail-h">
 					<SectionHeading id="trail-h" level={3} title="Session trail" count={e.sessionTrail.length} />
 					<ol class="mini trail">
@@ -512,8 +536,10 @@
 						{/each}
 					</ol>
 				</section>
+				</Fold>
 			{/if}
 			{#if e.backlinks.length || !e.sessionTrail.length}
+				<Fold label="Mentioned in" count={e.backlinks.length} icon="link">
 				<section aria-labelledby="back-h">
 					<SectionHeading id="back-h" level={3} title="Mentioned in" count={e.backlinks.length} />
 					{#if e.backlinks.length}
@@ -524,6 +550,7 @@
 						<p class="empty">No other entry mentions this yet.</p>
 					{/if}
 				</section>
+				</Fold>
 			{/if}
 		</div>
 	</div>
@@ -531,6 +558,10 @@
 		<TimelineView tl={data.timeline} editing={tools} error={(fm?.tlError as string) ?? null} />
 	{/if}
 </article>
+
+{#if canWrite && !writing}
+	<button type="button" class="phone-edit" onclick={startWriting}><Icon name="pencil" size="md" /> Edit</button>
+{/if}
 
 {#if addingReminder && data.editing}
 	<Modal open={addingReminder} title="Add a reminder about {e.ref.name}" onClose={() => (addingReminder = false)}>
@@ -1009,5 +1040,222 @@
 	.rel-more {
 		font-size: 0.8125rem;
 		color: var(--ink-3);
+	}
+	.phone-edit {
+		display: none;
+	}
+	@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
+		.crumbs {
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 0 0.5rem;
+			margin: -0.6rem 0 0.35rem;
+		}
+		/* Dashboard is a tab */
+		.crumbs > :first-child,
+		.crumbs > :first-child + span {
+			display: none;
+		}
+		.crumbs a {
+			padding: 0.65rem 0;
+		}
+		/* the text starts on the first screen: a small picture beside the name, actions in one row */
+		.head,
+		.big:not(.portrait) .head {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 0.9rem;
+			padding-bottom: 0;
+			border-bottom: 0;
+		}
+		.portrait .head,
+		.entry:not(.big) .head:has(> :global(.hero)) {
+			grid-template-columns: auto minmax(0, 1fr);
+			align-items: start;
+		}
+		.head :global(.hero-portrait),
+		.head :global(.hero-emblem) {
+			width: 4.5rem;
+			height: 4.5rem;
+			border-radius: 10px;
+		}
+		.head :global(.hero-scene) {
+			aspect-ratio: 16 / 5;
+			border-radius: 10px;
+		}
+		.head-text {
+			display: contents;
+		}
+		.head-text > .kicker {
+			display: none;
+		}
+		.head:not(:has(> :global(.hero))) h1 {
+			grid-column: 1 / -1;
+		}
+		.head-text > :global(*) {
+			grid-column: 1 / -1;
+		}
+		.head:has(> :global(.hero-portrait), > :global(.hero-emblem)) h1 {
+			grid-column: 2;
+			align-self: center;
+		}
+		h1 {
+			font-size: calc(1.75rem * var(--heading-scale, 1));
+			overflow-wrap: anywhere;
+		}
+		.summary {
+			font-family: var(--font-lore);
+			font-style: normal;
+			font-size: 1.0625rem;
+			line-height: 1.45;
+		}
+		.tools {
+			gap: 0.25rem 0.75rem;
+			margin: 0;
+		}
+		.tools :global(.manage) {
+			border-top: 0;
+		}
+		.tools :global(.manage.open) {
+			flex: 1 0 100%;
+		}
+		.edited {
+			flex-basis: 100%;
+		}
+		.tools :global(.manage .details-link) {
+			display: flex;
+			align-items: center;
+			min-height: 2.75rem;
+			font-size: 1rem;
+		}
+		.tools :global(.manage .fold-body) {
+			gap: 0;
+		}
+		.picture-tools {
+			gap: 0 1.25rem;
+		}
+		.mode {
+			display: none;
+		}
+		.publish {
+			padding: 0;
+			border: 0;
+			background: none;
+		}
+		.publish > :global(svg) {
+			display: none;
+		}
+		.head-text > .status {
+			min-height: 0;
+			margin: 0;
+		}
+		.head-text > .status:empty {
+			display: none;
+		}
+		.infobox {
+			margin-top: 1rem;
+			padding-bottom: 0;
+			border-bottom: 0;
+		}
+		.infobox-info {
+			gap: 0;
+			padding: 0;
+			background: none;
+			border: 0;
+		}
+		.infobox-info .summary {
+			margin-bottom: 0.9rem;
+		}
+		.facts {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 0;
+			max-width: none;
+			padding: 0;
+			background: none;
+			border: 0;
+		}
+		.facts div {
+			display: grid;
+			grid-template-columns: minmax(6.5rem, 30%) minmax(0, 1fr);
+			align-items: center;
+			gap: 0.75rem;
+			min-height: 2.5rem;
+		}
+		dt {
+			letter-spacing: 0;
+			text-transform: none;
+			font-size: 0.8125rem;
+			font-weight: 400;
+		}
+		.cols {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 1rem;
+			margin-top: 0;
+		}
+		.main {
+			gap: 1rem;
+		}
+		/* one unbroken list of rows under the text */
+		.main > :global(.folded-props) {
+			margin-bottom: -1rem;
+		}
+		.side {
+			gap: 0;
+			padding-bottom: 3.5rem;
+			border-bottom: 0;
+		}
+		.mini li {
+			padding-block: 0.6rem;
+		}
+		.phone-edit {
+			position: fixed;
+			right: 1rem;
+			bottom: calc(var(--bottom) + 1rem);
+			z-index: 25;
+			display: inline-flex;
+			align-items: center;
+			gap: 0.45rem;
+			min-height: 3.25rem;
+			padding: 0 1.2rem;
+			border: 0;
+			border-radius: 14px;
+			background: var(--button-bg, var(--accent-fill));
+			color: var(--on-button, var(--on-accent));
+			box-shadow: 0 0 0 3px var(--paper);
+			font: 700 1rem/1 var(--font-ui);
+			cursor: pointer;
+		}
+		/* while writing, the page is the text: its name, the editor and the bar with Save */
+		.crumbs:has(+ .is-writing),
+		.is-writing .head > :global(.hero),
+		.is-writing .head-text > :global(:not(h1)),
+		.is-writing .infobox,
+		.is-writing .wide-figure,
+		.is-writing .side,
+		.is-writing .main > :global(:not(.text-editor)) {
+			display: none;
+		}
+		.is-writing .head h1 {
+			grid-column: 1 / -1;
+			font-size: 1.25rem;
+		}
+		.text-editor :global(.md-editor) {
+			margin-inline: calc(-1 * var(--main-pad-x));
+			border-width: 1px 0;
+			border-radius: 0;
+		}
+		.text-actions .status {
+			order: -1;
+			flex: 1;
+			min-width: 0;
+		}
+		.text-actions .primary {
+			order: 1;
+		}
+		.leave {
+			position: fixed;
+			inset: auto 0.75rem calc(var(--kb) + 4.75rem + env(safe-area-inset-bottom));
+			z-index: 32;
+			border-color: var(--rule-strong);
+		}
 	}
 </style>

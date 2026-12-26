@@ -26,7 +26,6 @@
 		hasConfig = false,
 		hasCharacter = false,
 		collapsed = false,
-		inDrawer = false,
 		shortcut,
 		onSearch,
 		onToggle
@@ -46,7 +45,6 @@
 		hasConfig?: boolean;
 		hasCharacter?: boolean;
 		collapsed?: boolean;
-		inDrawer?: boolean;
 		shortcut: string;
 		onSearch: () => void;
 		onToggle?: () => void;
@@ -55,38 +53,36 @@
 	const base = $derived(`/c/${campaign.slug}`);
 	const path = $derived(page.url.pathname);
 	const current = (href: string) => (path === href ? 'page' : undefined);
-	const rail = $derived(collapsed && !inDrawer);
+	const rail = $derived(collapsed);
 </script>
 
-<div class="sidebar ledger-sidebar" class:rail class:mobile={inDrawer}>
-	{#if !inDrawer}
-		<div class="identity">
-			<Art art={campaign.cover} class="cover" />
-			<div class="identity-text">
-				<a class="campaign-name" href={base}>{campaign.name}</a>
-				<span class="updated">Updated {campaign.updatedLabel}</span>
-			</div>
-			<button
-				class="icon-btn on-cover"
-				onclick={onToggle}
-				aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
-				aria-expanded={!collapsed}
-				aria-controls="desktop-nav"
-				title={collapsed ? 'Expand navigation' : 'Collapse navigation'}
-			>
-				<Icon name="panel-left" size="nav" />
-			</button>
+<div class="sidebar ledger-sidebar" class:rail>
+	<div class="identity">
+		<Art art={campaign.cover} class="cover" />
+		<div class="identity-text">
+			<a class="campaign-name" href={base}>{campaign.name}</a>
+			<span class="updated">Updated {campaign.updatedLabel}</span>
 		</div>
-	{/if}
+		<button
+			class="icon-btn on-cover"
+			onclick={onToggle}
+			aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
+			aria-expanded={!collapsed}
+			aria-controls="desktop-nav"
+			title={collapsed ? 'Expand navigation' : 'Collapse navigation'}
+		>
+			<Icon name="panel-left" size="nav" />
+		</button>
+	</div>
 
 	<button class="search-btn" onclick={onSearch} aria-keyshortcuts="Control+K Meta+K /" title="Search ({shortcut})">
 		<Icon name="search" size="md" />
 		<span class="label">Search</span>
-		{#if !inDrawer}<kbd class="label">{shortcut}</kbd>{/if}
+		<kbd class="label">{shortcut}</kbd>
 	</button>
 
 
-	<nav id={inDrawer ? 'drawer-nav' : 'desktop-nav'} aria-label="Campaign">
+	<nav id="desktop-nav" aria-label="Campaign">
 		<ul class="nav-list">
 			<li>
 				<a class="ledger-nav-link" href={base} aria-current={current(base)} title={rail ? 'Dashboard' : undefined}>
@@ -144,8 +140,8 @@
 		</ul>
 
 		{#snippet navGroup(group: NavGroup)}
-			<div class="group" role="group" aria-labelledby="{inDrawer ? 'd' : 's'}-grp-{group.id}">
-				<p class="group-label kicker" id="{inDrawer ? 'd' : 's'}-grp-{group.id}">
+			<div class="group" role="group" aria-labelledby="s-grp-{group.id}">
+				<p class="group-label kicker" id="s-grp-{group.id}">
 					<span class="label">{group.label}</span>
 				</p>
 				<ul class="nav-list">
@@ -163,9 +159,9 @@
 		{/snippet}
 
 		{#if worldTree}
-			<div class="group" role="group" aria-labelledby="{inDrawer ? 'd' : 's'}-grp-world">
+			<div class="group" role="group" aria-labelledby="s-grp-world">
 				<div class="group-head">
-					<p class="group-label kicker" id="{inDrawer ? 'd' : 's'}-grp-world"><span class="label">World</span></p>
+					<p class="group-label kicker" id="s-grp-world"><span class="label">World</span></p>
 					{#if !rail}
 						{#if can.create}<a class="mini label" href="{base}/new" title="New entry" aria-label="New entry"><Icon name="file-plus" size="sm" /></a>{/if}
 						{#if can.directories}<a class="mini label" href="{base}/configuration/structure/directories" title="Directory Manager" aria-label="Directory Manager"><Icon name="settings" size="sm" /></a>{/if}
@@ -180,11 +176,11 @@
 						</li>
 					</ul>
 				{:else}
-					<WorldTree tree={worldTree} {base} storageKey="ledger.world.{campaign.id}" idPrefix={inDrawer ? 'd' : 's'} {can}>
+					<WorldTree tree={worldTree} {base} storageKey="ledger.world.{campaign.id}" idPrefix="s" {can}>
 						{#snippet tools()}
 							<div class="big-buttons">
-								<a class="big" href="{base}/w" aria-current={path === `${base}/w` ? 'page' : undefined} aria-label="World index" data-tip="World index"><Icon name="library" size={inDrawer ? 'md' : 'lg'} />{#if inDrawer}<span>World index</span>{/if}</a>
-								<a class="big" href="{base}/random" aria-label="Random entry" data-tip="Random entry" data-sveltekit-reload><Icon name="dices" size={inDrawer ? 'md' : 'lg'} />{#if inDrawer}<span>Random entry</span>{/if}</a>
+								<a class="big" href="{base}/w" aria-current={path === `${base}/w` ? 'page' : undefined} aria-label="World index" data-tip="World index"><Icon name="library" size="lg" /></a>
+								<a class="big" href="{base}/random" aria-label="Random entry" data-tip="Random entry" data-sveltekit-reload><Icon name="dices" size="lg" /></a>
 							</div>
 						{/snippet}
 					</WorldTree>
@@ -199,7 +195,7 @@
 
 		{#each nav.filter((g) => g.id !== 'sessions') as group (group.id)}{@render navGroup(group)}{/each}
 
-		{#if hasConfig && !inDrawer}
+		{#if hasConfig}
 			<!-- Every setting lives in the Campaign Settings workspace; this is its only sidebar entry. -->
 			<ul class="nav-list config-link">
 				<li>
@@ -210,21 +206,6 @@
 			</ul>
 		{/if}
 	</nav>
-
-	{#if inDrawer}
-		<!-- phone drawer footer: quick links and, for those who can write, a full-width Create -->
-		<div class="drawer-foot">
-			<div class="foot-icons">
-				<a class="foot-btn" href="{base}/profile/preferences" aria-label="Your preferences"><Icon name="sliders-horizontal" size="md" /><span>Preferences</span></a>
-				{#if hasConfig}
-					<a class="foot-btn" href="{base}/configuration" aria-label="Campaign Settings"><Icon name="settings" size="md" /><span>Settings</span></a>
-				{/if}
-			</div>
-			{#if can.create}
-				<a class="create" href="{base}/new"><Icon name="plus" size="md" /><span>Create</span></a>
-			{/if}
-		</div>
-	{/if}
 </div>
 
 <style>
@@ -234,23 +215,6 @@
 		gap: 0.75rem;
 		padding: 0.9rem;
 		min-height: 100%;
-	}
-	.mobile {
-		min-height: auto;
-		padding: 0.65rem;
-	}
-	.mobile .big {
-		grid-auto-flow: column;
-		justify-content: center;
-		gap: 0.35rem;
-		padding-inline: 0.25rem;
-		font-size: 0.8rem;
-		text-decoration: none;
-		text-align: center;
-	}
-	.mobile .mini {
-		width: 2.75rem;
-		height: 2.75rem;
 	}
 	.identity {
 		position: relative;
@@ -467,49 +431,6 @@
 	.big[aria-current='page'] {
 		color: var(--accent);
 		border-color: var(--accent);
-	}
-	.drawer-foot {
-		margin-top: auto;
-		display: flex;
-		flex-direction: column;
-		gap: 0.6rem;
-		padding-top: 0.75rem;
-	}
-	.foot-icons {
-		display: flex;
-		gap: 0.25rem;
-	}
-	.foot-btn {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.35rem;
-		min-height: 2.75rem;
-		padding-inline: 0.45rem;
-		border-radius: var(--radius-sm);
-		color: var(--ink-3);
-		font-size: 0.85rem;
-		text-decoration: none;
-	}
-	.foot-btn:hover {
-		background: var(--surface-2);
-		color: var(--ink);
-	}
-	.create {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: 0.4rem;
-		min-height: 2.9rem;
-		border-radius: var(--radius-sm);
-		background: var(--surface-2);
-		border: var(--border-w, 1px) solid var(--rule);
-		color: var(--ink);
-		font-weight: 700;
-		text-decoration: none;
-	}
-	.create:hover {
-		border-color: var(--accent);
-		color: var(--accent);
 	}
 	/* collapsed desktop rail */
 	.rail {

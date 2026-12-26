@@ -8,6 +8,7 @@
 	import { onMount, tick } from 'svelte';
 	import 'pdfjs-dist/web/pdf_viewer.css';
 	import Icon from '#lib/components/Icon.svelte';
+	import { phone } from '#lib/mobile/viewport';
 	import { documentOptions, loadPdfjs, readerLinkService, type Pdfjs } from '#lib/pdf/pdfjs';
 	import { MIN_SPREAD_WIDTH, PAGE_LAYOUTS, isPageLayout, nextRowStart, rowStart, type PageLayout } from '#lib/pdf/spreads';
 	import type { PDFDocumentProxy } from 'pdfjs-dist';
@@ -26,7 +27,8 @@
 		fileUrl,
 		backHref,
 		gmOnly = false,
-		startPage = null
+		startPage = null,
+		find: startFind = ''
 	}: {
 		/** the rulebook id, for remembering the last page read */
 		id: string;
@@ -36,6 +38,8 @@
 		gmOnly?: boolean;
 		/** open at this page (from ?page=) instead of where the reader left off */
 		startPage?: number | null;
+		/** search for these words once the book is open (?find=, from the phone's Search) */
+		find?: string;
 	} = $props();
 
 	let shell: HTMLDivElement;
@@ -77,6 +81,8 @@
 	let findState = $state<number | null>(null);
 
 	let fullscreen = $state(false);
+	/** phones: zoom, download and full screen in a row of their own */
+	let viewOpen = $state(false);
 
 	const PRESETS: { value: string; label: string }[] = [
 		{ value: 'auto', label: 'Automatic' },
@@ -113,7 +119,9 @@
 		}, 400);
 	}
 
-	const narrow = () => window.matchMedia('(max-width: 860px)').matches;
+	const narrow = () => phone.current;
+	/** Phones always read one column, even on their side. */
+	const spreadFitsHere = () => !narrow() && container.offsetWidth >= MIN_SPREAD_WIDTH;
 
 	onMount(() => {
 		const abort = new AbortController();
@@ -150,7 +158,7 @@
 			bus.on('pagesinit', () => {
 				const saved = remembered();
 				if (isPageLayout(saved.layout)) layout = saved.layout;
-				roomForSpread = container.offsetWidth >= MIN_SPREAD_WIDTH;
+				roomForSpread = spreadFitsHere();
 				viewer!.spreadMode = spreadMode();
 				viewer!.currentScaleValue = saved.scale && (PRESETS.some((p) => p.value === saved.scale) || Number(saved.scale) > 0) ? saved.scale : narrow() ? 'page-width' : 'auto';
 				const start = startPage ?? saved.page ?? 1;
@@ -199,6 +207,11 @@
 			viewer.setDocument(pdf);
 			links.setDocument(pdf);
 			status = 'ready';
+			if (startFind.trim()) {
+				query = startFind.trim();
+				searchOpen = true;
+				tick().then(() => find(''));
+			}
 			pdf.getOutline()
 				.then((o) => {
 					outline = (o ?? []) as unknown as OutlineNode[];
@@ -356,7 +369,7 @@
 	function refit() {
 		if (!viewer?.pagesCount || !container.offsetWidth) return;
 		const page = pageNumber;
-		roomForSpread = container.offsetWidth >= MIN_SPREAD_WIDTH;
+		roomForSpread = spreadFitsHere();
 		const changed = viewer.spreadMode !== spreadMode();
 		if (changed) applyLayout();
 		if (Number.isNaN(Number(viewer.currentScaleValue))) viewer.currentScaleValue = viewer.currentScaleValue;
@@ -479,17 +492,17 @@
 	</ul>
 {/snippet}
 
-<div class="reader" class:fullscreen class:side-open={sideOpen} bind:this={shell}>
+<div class="reader" class:fullscreen class:side-open={sideOpen} class:view-open={viewOpen} bind:this={shell}>
 	<div class="reader-bar">
 		<nav class="crumbs" aria-label="Breadcrumb">
-			<a href={backHref}>Rules</a>
+			<a href={backHref}><span class="back"><Icon name="arrow-left" size="nav" /></span>Rules</a>
 			<span aria-hidden="true">/</span>
 			<h1 {title}>{title}</h1>
 			{#if gmOnly}<span class="chip gm">GM only</span>{/if}
 		</nav>
 
 		<div class="tools" role="toolbar" aria-label="Reader tools">
-			<button class="tool" class:on={sideOpen} aria-pressed={sideOpen} onclick={toggleSide} title="Contents and pages" disabled={status !== 'ready'}>
+			<button class="tool contents" class:on={sideOpen} aria-pressed={sideOpen} onclick={toggleSide} title="Contents and pages" disabled={status !== 'ready'}>
 				<Icon name="panel-left" size="md" /><span class="tool-label">Contents</span>
 			</button>
 
@@ -540,12 +553,15 @@
 				</select>
 			</span>
 
-			<button class="tool" class:on={searchOpen} aria-pressed={searchOpen} onclick={() => (searchOpen ? closeSearch() : openSearch())} disabled={status !== 'ready'} title="Search (Ctrl F)">
+			<button class="tool search" class:on={searchOpen} aria-pressed={searchOpen} onclick={() => (searchOpen ? closeSearch() : openSearch())} disabled={status !== 'ready'} title="Search (Ctrl F)">
 				<Icon name="search" size="md" /><span class="tool-label">Search</span>
 			</button>
-			<a class="tool icon-on-phone" href={fileUrl} download="{title}.pdf" title="Download the PDF"><Icon name="download" size="md" /><span class="tool-label">Download</span></a>
-			<button class="tool icon-on-phone" onclick={toggleFullscreen} aria-pressed={fullscreen} title={fullscreen ? 'Exit full screen' : 'Full screen'}>
+			<a class="tool icon-on-phone download" href={fileUrl} download="{title}.pdf" title="Download the PDF"><Icon name="download" size="md" /><span class="tool-label">Download</span></a>
+			<button class="tool icon-on-phone expand" onclick={toggleFullscreen} aria-pressed={fullscreen} title={fullscreen ? 'Exit full screen' : 'Full screen'}>
 				<Icon name={fullscreen ? 'shrink' : 'expand'} size="md" /><span class="tool-label">{fullscreen ? 'Exit' : 'Full screen'}</span>
+			</button>
+			<button class="tool view" class:on={viewOpen} aria-expanded={viewOpen} onclick={() => (viewOpen = !viewOpen)}>
+				<Icon name="sliders-horizontal" size="md" /><span class="tool-label">View</span>
 			</button>
 		</div>
 	</div>
@@ -1034,78 +1050,198 @@
 		transition: width 0.2s;
 	}
 
-	@media (max-width: 860px) {
+	.back,
+	.tool.view {
+		display: none;
+	}
+	@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
+		/* title on top, the page, then Contents, page number and Search within
+		   reach of a thumb; zoom, download and full screen behind View */
 		.reader {
-			height: calc(100dvh - 3.6rem);
+			flex: 1;
+			min-height: 0;
+			height: auto;
+			margin: 0;
+			display: grid;
+			grid-template-columns: auto minmax(0, 1fr) auto;
+			grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+			grid-template-areas: 'title title view' 'zoom download expand' 'find find find' 'body body body' 'contents pager search';
 		}
 		.reader.fullscreen {
 			height: 100dvh;
+			padding-bottom: env(safe-area-inset-bottom);
 		}
-		.reader-bar {
-			padding: 0.45rem 0.6rem;
-			gap: 0.4rem;
+		.reader-bar,
+		.tools {
+			display: contents;
 		}
 		.crumbs {
-			flex-basis: 100%;
+			grid-area: title;
+			gap: 0.75rem;
+			padding: env(safe-area-inset-top) 0 0 0.6rem;
+			background: var(--sidebar-bg, var(--bar));
 		}
-		.tools {
-			width: 100%;
-			gap: 0.3rem;
+		.crumbs a {
+			display: inline-flex;
+			align-items: center;
+			gap: 0.35rem;
+			min-height: 3rem;
+			color: var(--accent);
+			font-size: 1rem;
+			font-weight: 600;
+			text-decoration: none;
 		}
-		.tool-label {
+		.crumbs > span[aria-hidden] {
 			display: none;
+		}
+		.back {
+			display: grid;
+		}
+		.crumbs h1 {
+			flex: 1;
+			font-size: 1.0625rem;
 		}
 		.tool {
-			min-width: 2.5rem;
-			min-height: 2.5rem;
-			padding: 0.3rem;
+			min-width: 2.75rem;
+			min-height: 3.25rem;
+			border: 0;
+			border-radius: 0;
+			background: var(--sidebar-bg, var(--bar));
+			color: var(--ink);
 		}
-		/* one row on a phone: scrolling turns pages, the page box jumps, pinch zooms */
-		.tools {
-			flex-wrap: nowrap;
+		.tool:hover:not(:disabled),
+		.tool.on {
+			background: var(--surface-2);
 		}
-		.zoom .tool,
-		.pager .tool,
-		.layout.no-room,
-		.layout label {
-			display: none;
+		.tool.view {
+			grid-area: view;
+			display: inline-flex;
+			min-height: 3rem;
+			padding-inline: 0.9rem;
 		}
-		.page-box input {
-			width: 2.9rem;
-			min-height: 2.5rem;
+		.tool.contents {
+			grid-area: contents;
+			padding-inline: 0.8rem;
 		}
-		.zoom-select {
-			min-height: 2.5rem;
-			max-width: 7rem;
+		.tool.search {
+			grid-area: search;
+			padding-inline: 0.8rem;
 		}
 		.pager {
-			margin-right: auto;
+			grid-area: pager;
+			justify-content: center;
+			gap: 0;
+			min-width: 0;
+			background: var(--sidebar-bg, var(--bar));
+		}
+		.page-box {
+			font-size: 0.9375rem;
+		}
+		.page-box input {
+			width: 3.1rem;
+			min-height: 2.5rem;
+			font-size: 1rem;
+		}
+		.layout {
+			display: none;
+		}
+		.zoom,
+		.tool.download,
+		.tool.expand {
+			display: none;
+		}
+		.view-open .zoom,
+		.view-open .tool.download,
+		.view-open .tool.expand {
+			display: inline-flex;
+		}
+		.zoom {
+			grid-area: zoom;
+			background: var(--sidebar-bg, var(--bar));
+		}
+		.zoom-select {
+			max-width: 7.5rem;
+			min-height: 2.5rem;
+		}
+		.tool.download {
+			grid-area: download;
+		}
+		.tool.expand {
+			grid-area: expand;
+			padding-inline: 0.9rem;
 		}
 		.find-opt {
 			display: none;
 		}
 		.find-bar {
-			padding: 0.4rem 0.6rem;
+			grid-area: find;
+			padding: 0.4rem 0.35rem 0.4rem 0.6rem;
 			flex-wrap: nowrap;
-			gap: 0.3rem;
+			gap: 0.1rem;
+		}
+		.find-bar .tool {
+			min-height: 2.75rem;
+			background: none;
 		}
 		.find-field {
 			flex-basis: 0;
 		}
 		.find-count {
 			min-width: 0;
+			padding: 0 0.35rem;
 			white-space: nowrap;
-			font-size: 0.8rem;
+			font-size: 0.8125rem;
+		}
+		.reader-body {
+			grid-area: body;
+			border-block: 1px solid var(--rule);
 		}
 		.side {
 			position: absolute;
-			inset: 0 auto 0 0;
+			inset: 0;
 			z-index: 5;
-			width: min(20rem, 88vw);
-			box-shadow: 10px 0 30px -12px rgb(0 0 0 / 0.45);
+			width: auto;
+			border-right: 0;
+		}
+		.side-tabs [role='tab'] {
+			min-height: 2.75rem;
+			padding-inline: 0.9rem;
+			font-size: 0.9375rem;
 		}
 		.side-close {
 			display: grid;
+			place-items: center;
+			width: 2.75rem;
+			height: 2.75rem;
+		}
+		.outline-link {
+			min-height: 2.75rem;
+			font-size: 1rem;
+		}
+		.twisty,
+		.twisty-space {
+			width: 2.5rem;
+			height: 2.75rem;
+		}
+	}
+	@media (max-width: 374px) {
+		.pager .tool {
+			display: none;
+		}
+	}
+	/* room across, not down: everything in one bar at the top */
+	@media (min-width: 641px) and (max-width: 860px), (min-width: 560px) and (max-width: 960px) and (max-height: 500px) {
+		.reader {
+			grid-template-columns: minmax(0, 1fr) auto auto auto auto;
+			grid-template-rows: auto auto auto minmax(0, 1fr);
+			grid-template-areas: 'title contents pager search view' 'zoom . . download expand' 'find find find find find' 'body body body body body';
+		}
+		.tool,
+		.crumbs a {
+			min-height: 3rem;
+		}
+		.view-open .zoom {
+			justify-self: start;
 		}
 	}
 </style>

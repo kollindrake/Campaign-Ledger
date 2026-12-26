@@ -46,4 +46,14 @@
 	h1 {
 		margin-bottom: 1rem;
 	}
+	/* the bar at the top already says New entry */
+	@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
+		.crumbs {
+			display: none;
+		}
+		h1 {
+			position: absolute;
+			clip-path: inset(50%);
+		}
+	}
 </style>

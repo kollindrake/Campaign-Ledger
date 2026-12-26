@@ -1,12 +1,15 @@
 <script lang="ts">
 	import EntryLink from '#lib/components/EntryLink.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import MobileSearch from '#lib/components/mobile/MobileSearch.svelte';
 	import { KINDS } from '#lib/nav';
 
 	let { data } = $props();
 </script>
 
 <svelte:head><title>Search · {data.campaign.name}</title></svelte:head>
+
+<MobileSearch base="/c/{data.campaign.slug}" q={data.q} hits={data.hits} rulebooks={data.rulebooks} bookmarks={data.bookmarks} />
 
 <div class="page">
 	<header class="page-head">
@@ -172,6 +175,12 @@
 		}
 		li {
 			flex-wrap: wrap;
+		}
+	}
+	/* phones have their own search (MobileSearch) */
+	@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
+		.page {
+			display: none;
 		}
 	}
 </style>
