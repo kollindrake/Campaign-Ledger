@@ -21,7 +21,7 @@
 		border: 1px dashed var(--warn);
 		background: color-mix(in srgb, var(--warn) 12%, var(--surface));
 		color: var(--ink);
-		font: 400 0.8125rem/1.45 'Atkinson Hyperlegible', system-ui, sans-serif;
+		font: 400 0.8125rem/1.45 var(--font-ui);
 	}
 	.mock strong {
 		text-transform: uppercase;

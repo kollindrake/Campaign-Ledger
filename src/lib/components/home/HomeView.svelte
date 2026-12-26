@@ -266,7 +266,7 @@
 		border: 0;
 		background: var(--accent-fill);
 		color: var(--on-accent);
-		font: 700 0.75rem/1.4 'Atkinson Hyperlegible', system-ui, sans-serif;
+		font: 700 0.75rem/1.4 var(--font-ui);
 		cursor: pointer;
 		opacity: 0;
 		transition: opacity 0.15s;

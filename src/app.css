@@ -8,6 +8,13 @@
    Every colour comes from the tokens below. Change one here and it changes
    everywhere; campaign themes override them per scope (see #lib/theme). */
 
+@import '@fontsource/share-tech/400.css';
+@import '@fontsource/roboto/300.css';
+@import '@fontsource/roboto/400.css';
+@import '@fontsource/roboto/400-italic.css';
+@import '@fontsource/roboto/500.css';
+@import '@fontsource/roboto/600.css';
+@import '@fontsource/roboto/700.css';
 @import '@fontsource/chakra-petch/600.css';
 @import '@fontsource/chakra-petch/700.css';
 @import '@fontsource/chakra-petch/500.css';
@@ -45,9 +52,9 @@
 @import '@fontsource/source-sans-3/700.css';
 
 :root {
-	--font-display: 'Chakra Petch', 'Atkinson Hyperlegible', system-ui, sans-serif;
-	--font-lore: 'Literata', 'Iowan Old Style', Georgia, serif;
-	--font-ui: 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--font-display: 'Share Tech', 'Inter', system-ui, sans-serif;
+	--font-lore: 'Roboto', system-ui, 'Segoe UI', sans-serif;
+	--font-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
 	/* surfaces: the page, panels, raised or hovered, recessed; fields sit in a recess */
 	--paper: #091106;
@@ -103,7 +110,7 @@
 	--space: 1;
 	--row-pad: 0.6rem;
 	--heading-scale: 1;
-	--heading-weight: 600;
+	--heading-weight: 400;
 	--heading-lh: 1.15;
 	--text-size: 1rem;
 	--text-weight: 400;

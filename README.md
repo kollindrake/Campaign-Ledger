@@ -146,7 +146,7 @@ My Character and Inventory, Change linked character and the GM's Foundry and pla
 - **One visibility rule**, `canView` in `src/lib/server/access.ts`: same campaign, not deleted, viewer is a member, and role is GM or visibility is `members`. The dashboard sections, search, activity, entry pages, references, backlinks, bookmarks and navigation counts all go through it. Hidden, deleted, other-campaign and non-member all return the same 404.
 - **Dashboard configuration is stored on the campaign**: section order and titles, enabled sections, enabled navigation groups, cover image, accent colour and layout. GMs edit it at `/c/:slug/settings`.
 - **Artwork is generated SVG** (`src/lib/art`): portraits, emblems and landscapes are drawn from small specs in the seed, so there are no image files or third-party assets.
-- Fonts are self-hosted through Fontsource: Fraunces (headings), Literata (lore), Atkinson Hyperlegible (interface).
+- The default fonts are self-hosted through Fontsource: Share Tech (headings), Roboto (lore), and Inter (interface).
 
 ## Checks
 
