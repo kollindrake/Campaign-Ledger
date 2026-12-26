@@ -123,10 +123,13 @@ await gm.click('.book form.edit button:has-text("Save")');
 await check('a rulebook can be renamed', async () => !!(await gm.waitForSelector('.book h3:has-text("Frontier Atlas of Ironvale")', { timeout: 5000 })));
 
 // the reader
+const sidebarLook = () => gm.locator('.desktop-nav .sidebar').evaluate((el) => [el.offsetWidth, getComputedStyle(el).backgroundColor, getComputedStyle(el).borderRadius].join());
+const sidebarBefore = await sidebarLook();
 await gm.locator('.book h3 a', { hasText: 'Ironvale: Core Rules' }).click();
 await gm.waitForSelector('.pdfViewer .page canvas', { timeout: 20000 });
 await gm.waitForFunction(() => !document.querySelector('.reader .overlay'));
 await check('the reader shows the page count', async () => /of \d+/.test(await gm.locator('.page-box .of').innerText()));
+await check('the reader’s styles leave the sidebar alone', async () => (await sidebarLook()) === sidebarBefore);
 const total = Number((await gm.locator('.page-box .of').innerText()).replace(/\D/g, ''));
 await gm.click('button[title="Contents and pages"]');
 await check('the contents list the chapters', async () => (await gm.locator('.outline-link', { hasText: 'Chapter 3: Combat' }).count()) === 1);
