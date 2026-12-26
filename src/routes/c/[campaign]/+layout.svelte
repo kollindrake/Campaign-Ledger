@@ -174,11 +174,17 @@
 		onclose={() => menuButton?.focus()}
 	>
 		<div class="drawer-inner">
-			<div class="side-scope themed" data-ledger-theme={scope}>
-				<Sidebar {...sidebarProps} inDrawer onClose={() => drawer.close()} />
+			<header class="drawer-head themed" data-ledger-theme={scope}>
+				<a class="top-name" href={base}>{data.campaign.name}</a>
+				<button class="top-btn" type="button" onclick={() => drawer.close()} aria-label="Close menu">
+					<Icon name="x" size="nav" />
+				</button>
+			</header>
+			<div class="drawer-menu side-scope themed" data-ledger-theme={scope}>
+				<Sidebar {...sidebarProps} inDrawer />
 			</div>
-			<div class="account-scope themed" data-ledger-theme={scope}>
-				<AccountBox viewer={data.viewer} staff={data.staff} mode={data.mode} {base} />
+			<div class="drawer-account account-scope themed" data-ledger-theme={scope}>
+				<AccountBox viewer={data.viewer} staff={data.staff} mode={data.mode} {base} compact />
 			</div>
 		</div>
 	</dialog>
@@ -240,9 +246,26 @@
 		color: var(--ink);
 	}
 	.drawer-inner {
-		min-height: 100%;
+		height: 100%;
+		display: grid;
+		grid-template-rows: auto minmax(0, 1fr) auto;
+	}
+	.drawer-head {
 		display: flex;
-		flex-direction: column;
+		align-items: center;
+		gap: 0.25rem;
+		padding: max(0.25rem, env(safe-area-inset-top)) 0.5rem 0.25rem;
+		background: var(--sidebar-bg, var(--surface-3));
+		border-bottom: var(--wall-w) solid var(--wall);
+	}
+	.drawer-menu {
+		min-height: 0;
+		overflow-y: auto;
+		overscroll-behavior-y: contain;
+	}
+	.drawer-account {
+		background: var(--sidebar-bg, var(--paper));
+		padding-bottom: env(safe-area-inset-bottom);
 	}
 	main {
 		--main-pad-x: clamp(1rem, 3vw, 2.5rem);
@@ -332,10 +355,12 @@
 	.drawer {
 		margin: 0;
 		padding: 0;
-		width: min(20rem, 88vw);
+		width: min(22rem, calc(100vw - 2.75rem));
 		max-width: none;
 		height: 100%;
-		max-height: none;
+		height: 100dvh;
+		max-height: 100%;
+		overflow: hidden;
 		border: 0;
 		border-right: 4px solid var(--wall);
 		background: var(--paper);
@@ -346,9 +371,13 @@
 	}
 
 	@media (max-width: 860px) {
-		.shell,
-		.shell.collapsed {
-			grid-template-columns: minmax(0, 1fr);
+		.shell {
+			display: flex;
+			flex-direction: column;
+			min-height: 100dvh;
+		}
+		.player-preview {
+			position: static;
 		}
 		.desktop-nav {
 			display: none;
@@ -359,9 +388,9 @@
 			z-index: 20;
 			display: flex;
 			align-items: center;
+			flex: none;
 			gap: 0.25rem;
-			min-height: 3.25rem;
-			padding: 0.25rem 0.4rem;
+			padding: max(0.25rem, env(safe-area-inset-top)) 0.4rem 0.25rem;
 			background: var(--sidebar-bg, var(--surface-3));
 			border-bottom: calc(var(--wall-w) * 2) solid var(--wall);
 		}
@@ -381,6 +410,7 @@
 		.top-btn {
 			display: grid;
 			place-items: center;
+			flex: 0 0 2.75rem;
 			width: 2.75rem;
 			height: 2.75rem;
 			border: 0;
@@ -394,6 +424,7 @@
 			color: var(--ink);
 		}
 		main {
+			flex: 1 0 auto;
 			--main-pad-x: 1rem;
 			--main-pad-top: 1rem;
 			padding: 1rem 1rem 3rem;

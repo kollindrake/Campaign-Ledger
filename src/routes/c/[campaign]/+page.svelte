@@ -19,7 +19,9 @@
 	const theme = getThemeContext();
 	const bannerOn = $derived(theme.banner.source !== 'none');
 	const c = $derived(data.campaign);
-	const sections = $derived(data.sections);
+	const sections = $derived(
+		data.sections.filter((s) => !(bannerOn && s.type === 'intro' && 'intro' in s && !s.intro.trim()))
+	);
 	const hasIntro = $derived(sections.some((s) => s.type === 'intro'));
 	const firstDirectory = $derived(sections.find((s) => s.type.startsWith('directory'))?.id);
 	const featureName = $derived.by(() => {
@@ -164,6 +166,11 @@
 		grid-template-columns: minmax(0, 1fr);
 		gap: calc(1.5rem * var(--space, 1));
 		max-width: var(--content-w, 92rem);
+	}
+	@media (max-width: 860px) {
+		.slot :global(.activity) {
+			align-self: stretch;
+		}
 	}
 	@media (min-width: 1100px) {
 		.dashboard {

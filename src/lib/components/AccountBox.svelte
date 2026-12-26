@@ -8,21 +8,23 @@
 		viewer,
 		staff,
 		mode,
-		base
+		base,
+		compact = false
 	}: {
 		viewer: { id: string; name: string; username: string; roleLabel: string; src: string };
 		/** may preview the campaign as a member without staff permissions */
 		staff: boolean;
 		mode: 'manage' | 'player';
 		base: string;
+		compact?: boolean;
 	} = $props();
 	const previewing = $derived(mode === 'player' && staff);
 </script>
 
-<div class="account">
-	<p class="kicker">Signed in</p>
+<div class="account" class:compact>
+	{#if !compact}<p class="kicker">Signed in</p>{/if}
 	<a class="profile" href="{base}/profile" aria-current={page.url.pathname === `${base}/profile` ? 'page' : undefined} title="Your profile">
-		<UserAvatar user={viewer} size={40} decorative />
+		<UserAvatar user={viewer} size={compact ? 32 : 40} decorative />
 		<span class="id">
 			<span class="who"><strong>{viewer.name}</strong> <span class="handle">@{viewer.username}</span></span>
 			<span class="note">{viewer.roleLabel}</span>
@@ -55,6 +57,12 @@
 		font-family: var(--font-ui);
 		font-size: 1rem;
 		line-height: 1.5;
+	}
+	.compact {
+		padding: 0.3rem 0.65rem 0.55rem;
+	}
+	.compact .row .btn {
+		min-height: 2.75rem;
 	}
 	.profile {
 		display: flex;
