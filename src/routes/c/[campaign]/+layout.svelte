@@ -10,7 +10,7 @@
 	import { Places, parentOf, tabOf, type TabId } from '#lib/mobile/places';
 	import { phone } from '#lib/mobile/viewport';
 	import { setThemeContext, type PreviewMessage } from '#lib/theme-context';
-	import type { ThemeBanner } from '#lib/types';
+	import type { ThemeBanner, ThemeSidebar } from '#lib/types';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 
@@ -20,11 +20,15 @@
 	// The published theme (or, for the editing GM, their draft) arrives as a
 	// stylesheet scoped to [data-ledger-theme="<campaign id>"]. Inside the
 	// Appearance editor's preview frames the editor posts updated CSS live.
-	let live = $state<{ css: string; banner: ThemeBanner } | null>(null);
+	let live = $state<{ css: string; banner: ThemeBanner; sidebar: ThemeSidebar } | null>(null);
 	const themeCss = $derived(live?.css ?? data.theme.css);
+	const sidebarCover = $derived(live?.sidebar ?? data.theme.sidebar);
 	setThemeContext({
 		get banner() {
 			return live?.banner ?? data.theme.banner;
+		},
+		get sidebar() {
+			return sidebarCover;
 		},
 		get preview() {
 			return data.theme.preview;
@@ -35,7 +39,7 @@
 		const onMessage = (e: MessageEvent<PreviewMessage>) => {
 			if (e.origin !== location.origin || e.source !== window.parent) return;
 			if (e.data?.type !== 'ledger-theme-preview' || typeof e.data.css !== 'string' || e.data.css.includes('<')) return;
-			live = { css: e.data.css, banner: e.data.banner };
+			live = { css: e.data.css, banner: e.data.banner, sidebar: e.data.sidebar };
 		};
 		window.addEventListener('message', onMessage);
 		window.parent.postMessage({ type: 'ledger-theme-preview-ready' }, location.origin);
@@ -155,6 +159,7 @@
 
 	const sidebarProps = $derived({
 		campaign: data.campaign,
+		cover: sidebarCover,
 		nav: data.nav,
 		bookmarks: data.bookmarks,
 		relationCount: data.relationCount,
