@@ -16,13 +16,20 @@ export const load = ({ params, locals, url }) => {
 	const campaign = servedCampaign(data, params.campaign);
 	if (!campaign || !isMember(campaign, viewer)) error(404, 'Not found');
 
+	// the top of the dashboard on phones: the last session and the newest changes
+	const today = new Date().toISOString().slice(0, 10);
+	const phone = {
+		session: lastSession(data, viewer, campaign, today),
+		recent: activity(data, viewer, campaign, 5).map((r) => ({ ref: r.ref, ago: timeAgo(r.updatedAt) }))
+	};
+
 	// World Presentation: the homepage builder's layout. The editing GM's
 	// builder previews ask for their draft with ?homepage=draft.
 	const draftPreview = may(viewer, campaign, 'manage_campaign') && url.searchParams.get('homepage') === 'draft';
 	if (campaign.layout === 'world' || draftPreview) {
 		const layout = (draftPreview && homepageDraft(campaign, viewer.id)) || publishedHomepage(campaign);
 		const character = !isStaff(data, viewer) ? summaryOf(mockCharacterFor(data, campaign, viewer)) : null;
-		return { sections: [], character, home: resolveHomepage(data, viewer, campaign, layout), homeDraft: draftPreview };
+		return { sections: [], character, home: resolveHomepage(data, viewer, campaign, layout), homeDraft: draftPreview, phone };
 	}
 
 	const sections = campaign.sections
@@ -46,14 +53,14 @@ export const load = ({ params, locals, url }) => {
 				case 'directory-sessions':
 					return { ...s, sessions: sessionRows(data, viewer, campaign) };
 				case 'last-session':
-					return { ...s, lastSession: lastSession(data, viewer, campaign, new Date().toISOString().slice(0, 10)) };
+					return { ...s, lastSession: lastSession(data, viewer, campaign, today) };
 			}
 		});
 
 	// Players see a compact summary of their own linked character (sample data for now).
 	const character = !isStaff(data, viewer) ? summaryOf(mockCharacterFor(data, campaign, viewer)) : null;
 
-	return { sections, character, home: null, homeDraft: false };
+	return { sections, character, home: null, homeDraft: false, phone };
 };
 
 function summaryOf(c: ReturnType<typeof mockCharacterFor>) {

@@ -471,7 +471,7 @@ export const THEME_SELECTORS: { selector: string; what: string }[] = [
 	{ selector: '.ledger-banner-image', what: 'The banner artwork (an <img> or the generated cover)' },
 	{ selector: '.ledger-banner-title', what: 'Campaign name on the banner' },
 	{ selector: '.ledger-banner-tagline', what: 'Tagline under the name' },
-	{ selector: '.ledger-sidebar', what: 'The navigation column (desktop) and menu drawer (mobile)' },
+	{ selector: '.ledger-sidebar', what: 'The navigation column (desktop)' },
 	{ selector: '.ledger-nav-link', what: 'Each sidebar link; [aria-current="page"] is the current one' },
 	{ selector: '.ledger-dashboard', what: 'The grid that holds the dashboard sections' },
 	{ selector: '.ledger-card', what: 'Every panel or card: sections, roster cards, character summary' },

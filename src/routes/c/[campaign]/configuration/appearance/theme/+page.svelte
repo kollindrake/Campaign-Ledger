@@ -1312,4 +1312,14 @@
 			max-height: none;
 		}
 	}
+	@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
+		.preview-head {
+			flex-wrap: wrap;
+		}
+		.preview-head label,
+		.preview-head select {
+			min-width: 0;
+			max-width: 100%;
+		}
+	}
 </style>

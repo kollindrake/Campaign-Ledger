@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Icon from '#lib/components/Icon.svelte';
 	import DirectoryTree from '#lib/components/home/DirectoryTree.svelte';
+	import Fold from '#lib/components/mobile/Fold.svelte';
 	import EntryCard from '#lib/components/home/EntryCard.svelte';
 
 	let { data } = $props();
@@ -10,7 +11,7 @@
 
 <svelte:head><title>{data.title} · {data.campaign.name}</title></svelte:head>
 
-<div class="dir-page">
+<div class="dir-page phone-rows">
 	<header>
 		<p class="kicker">{data.campaign.name}</p>
 		<h1>{data.title}</h1>
@@ -43,10 +44,12 @@
 
 	{#if data.nodes.length}
 		<DirectoryTree nodes={data.nodes} style="tiles" />
-		<section class="panel ledger-card tree-box" aria-labelledby="tree-h">
-			<h2 id="tree-h">Everything, as a tree</h2>
-			<DirectoryTree nodes={data.nodes} style="tree" showDescriptions={false} />
-		</section>
+		<Fold label="Everything, as a tree" icon="list-tree">
+			<section class="panel ledger-card tree-box" aria-labelledby="tree-h">
+				<h2 id="tree-h">Everything, as a tree</h2>
+				<DirectoryTree nodes={data.nodes} style="tree" showDescriptions={false} />
+			</section>
+		</Fold>
 	{:else if !data.unfiled.total}
 		<p class="empty">
 			{#if data.canSetUp}The World is empty. Set up its directories in <a href="/c/{data.campaign.slug}/configuration/structure/directories">Directory Manager</a>, or <a href="/c/{data.campaign.slug}/new">write the first entry</a>.{:else}Nothing has been shared yet.{/if}
@@ -104,6 +107,7 @@
 	}
 	.search input {
 		flex: 1;
+		min-width: 0;
 		border: 0;
 		background: transparent;
 		padding: 0.45rem 0;
@@ -147,6 +151,36 @@
 	.tree-box h2 {
 		font-size: calc(1.2rem * var(--heading-scale, 1));
 		margin-bottom: 0.6rem;
+	}
+	@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
+		header .kicker {
+			display: none;
+		}
+		h1 {
+			font-size: calc(1.75rem * var(--heading-scale, 1));
+		}
+		.search {
+			max-width: none;
+			padding: 0.1rem 0.1rem 0.1rem 0.8rem;
+			background: var(--field);
+			border-radius: 10px;
+		}
+		.search > :global(svg) {
+			flex: none;
+		}
+		.search .btn {
+			border-color: transparent;
+			background: none;
+			color: var(--accent);
+		}
+		.tree-box {
+			padding: 0;
+			border: 0;
+			background: none;
+		}
+		.tree-box h2 {
+			display: none;
+		}
 	}
 	@media (max-width: 520px) {
 		.cards {

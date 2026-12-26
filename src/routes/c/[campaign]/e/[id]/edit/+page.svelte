@@ -3,11 +3,17 @@
 	import { enhance } from '$app/forms';
 	import EntryForm from '#lib/components/EntryForm.svelte';
 	import EntryImageEditor from '#lib/components/figure/EntryImageEditor.svelte';
+	import Fold from '#lib/components/mobile/Fold.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { KINDS } from '#lib/nav';
+	import { onMount } from 'svelte';
 
 	let { data, form } = $props();
 	let confirming = $state(false);
+	let pictureOpen = $state(false);
+	onMount(() => {
+		if (location.hash === '#entry-image' || form) pictureOpen = true;
+	});
 </script>
 
 <svelte:head><title>Edit {data.entry.name} · {data.campaign.name}</title></svelte:head>
@@ -21,6 +27,7 @@
 
 <EntryForm values={data.values} creating={false} options={data.options} eventDates={data.eventDates} kinds={[data.entry.kind]} error={form?.error ?? null} uploadAction="?/upload" selfId={data.entry.id} canHide={data.can.hidden} />
 
+<Fold label="Picture" icon="image" bind:open={pictureOpen}>
 <EntryImageEditor
 	slug={data.campaign.slug}
 	name={data.entry.name}
@@ -31,8 +38,10 @@
 	error={(form as { imageError?: string } | null)?.imageError ?? null}
 	saved={(form as { imageSaved?: string } | null)?.imageSaved ?? null}
 />
+</Fold>
 
 {#if data.can.delete}
+<Fold label="Delete this entry" icon="trash-2">
 <section class="danger panel" aria-labelledby="del-h">
 	<h2 id="del-h">Delete this entry</h2>
 	<p>It disappears for everyone. Links to it stay in other entries and show as “Unknown”; its properties, reminders and timeline elements are kept and come back if it is restored from the {KINDS[data.entry.kind].label} list.</p>
@@ -45,6 +54,7 @@
 		<button class="btn danger" onclick={() => (confirming = true)}><Icon name="trash-2" size="md" /> Delete…</button>
 	{/if}
 </section>
+</Fold>
 {/if}
 
 <style>
@@ -74,5 +84,20 @@
 		display: flex;
 		gap: 0.5rem;
 		flex-wrap: wrap;
+	}
+	@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
+		.crumbs,
+		.danger h2 {
+			display: none;
+		}
+		h1 {
+			font-size: 1.5rem;
+		}
+		.danger {
+			margin: 0;
+			padding: 0;
+			border: 0;
+			background: none;
+		}
 	}
 </style>

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { artSvg } from '#lib/art';
+	import { artSvg, ownIds } from '#lib/art';
 	import { sizedSources } from '#lib/entry-figure';
 	import { uploadSlug } from '#lib/site-links';
 	import type { Art } from '#lib/types';
@@ -30,7 +30,8 @@
 	const sources = $derived(picture && slug !== null ? sizedSources(slug, picture, width ?? (crop === 'face' ? 64 : 400)) : null);
 	const src = $derived(sources?.src ?? '');
 	let broken = $state<string | null>(null);
-	const svg = $derived(art ? artSvg(art, label, crop) : '');
+	const uid = $props.id();
+	const svg = $derived(art ? ownIds(artSvg(art, label, crop), uid) : '');
 	const initials = $derived(
 		fallback
 			.split(/\s+/)

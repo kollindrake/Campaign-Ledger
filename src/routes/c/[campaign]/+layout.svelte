@@ -1,9 +1,14 @@
 <script lang="ts">
-	import { afterNavigate } from '$app/navigation';
+	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
 	import SearchDialog from '#lib/components/SearchDialog.svelte';
 	import Sidebar from '#lib/components/Sidebar.svelte';
-	import Icon from '#lib/components/Icon.svelte';
 	import AccountBox from '#lib/components/AccountBox.svelte';
+	import MobileHeader from '#lib/components/mobile/MobileHeader.svelte';
+	import MoreMenu from '#lib/components/mobile/MoreMenu.svelte';
+	import TabBar from '#lib/components/mobile/TabBar.svelte';
+	import { trackKeyboard } from '#lib/mobile/keyboard';
+	import { Places, parentOf, tabOf, type TabId } from '#lib/mobile/places';
+	import { phone } from '#lib/mobile/viewport';
 	import { setThemeContext, type PreviewMessage } from '#lib/theme-context';
 	import type { ThemeBanner } from '#lib/types';
 	import { page } from '$app/state';
@@ -64,8 +69,6 @@
 	// Initial value comes from the cookie so the server renders the right width.
 	const initialCollapsed = () => data.navCollapsed;
 	let collapsed = $state(initialCollapsed());
-	let drawer = $state<HTMLDialogElement>()!;
-	let menuButton = $state<HTMLButtonElement>();
 	let search = $state<SearchDialog>()!;
 	let shortcut = $state('Ctrl K');
 
@@ -73,8 +76,60 @@
 		if (/Mac|iPhone|iPad/.test(navigator.platform)) shortcut = '⌘K';
 	});
 
-	afterNavigate(() => {
-		if (drawer?.open) drawer.close();
+	// ---- the phone layout: tabs, Back and where each tab was left ----
+	let more = $state<MoreMenu>();
+	const tab = $derived(tabOf(page.url.pathname, base));
+	/** The reader and the map fill the screen and bring their own bar. */
+	const immersive = $derived(/\/(rules|maps)\/\[id\]$/.test(page.route.id ?? ''));
+	const TITLES: Record<TabId, string> = { home: '', world: 'World', rules: 'Rules', maps: 'Maps', search: 'Search', more: '' };
+	const title = $derived.by(() => {
+		const rest = page.url.pathname.slice(base.length);
+		if (/^\/new/.test(rest)) return 'New entry';
+		if (/^\/configuration/.test(rest)) return 'Campaign Settings';
+		if (/^\/profile/.test(rest)) return 'Your account';
+		if (/^\/bookmarks/.test(rest)) return 'Bookmarks';
+		if (/^\/relations/.test(rest)) return 'Relations';
+		if (/^\/character/.test(rest)) return 'My Character';
+		return TITLES[tab] || data.campaign.name;
+	});
+	const TOP = $derived([base, `${base}/w`, `${base}/rules`, `${base}/maps`, `${base}/search`]);
+	const newHref = $derived.by(() => {
+		if (!data.can.create || page.url.pathname === `${base}/new`) return null;
+		// these pages add something else, with a button of their own
+		if (/\/(rules|maps|configuration|profile)(\/|$)/.test(page.route.id ?? '')) return null;
+		const d = page.data as { category?: { id: string }; legacy?: boolean; kind?: string };
+		if (page.route.id?.endsWith('/w/[category]') && d.category && !d.legacy) return `${base}/new?directory=${d.category.id}`;
+		return `${base}/new${page.route.id?.endsWith('/k/[kind]') && d.kind ? `?kind=${d.kind}` : ''}`;
+	});
+
+	const places = new Places();
+	let remembered = $state(0);
+	let returning: TabId | null = null;
+	/** pages opened since this one was loaded: how far Back can go without leaving the app */
+	let depth = 0;
+	const placeOf = (t: TabId) => (remembered >= 0 ? (places.get(t)?.href ?? null) : null);
+	beforeNavigate((nav) => {
+		if (nav.from && !page.error) places.remember(nav.from.url, base, window.scrollY);
+	});
+	afterNavigate((nav) => {
+		more?.close();
+		if (nav.type === 'enter') depth = 0;
+		else if (nav.type === 'popstate') depth = Math.max(0, depth + (nav.delta ?? -1));
+		else depth++;
+		const place = returning && places.get(returning);
+		returning = null;
+		if (page.error) places.forget(page.url, base);
+		else if (place && place.href === page.url.pathname + page.url.search) requestAnimationFrame(() => window.scrollTo(0, place.scroll));
+		remembered++;
+	});
+	function back() {
+		// after saving, the page before is the form: go up instead
+		const saved = ['saved', 'created', 'restored'].some((k) => page.url.searchParams.has(k));
+		if (depth > 0 && !saved) history.back();
+		else goto(parentOf(page.url.pathname, base, (page.data as { trail?: { slug: string }[] }).trail));
+	}
+	$effect(() => {
+		if (phone.current) return trackKeyboard();
 	});
 
 	function toggleCollapse() {
@@ -83,7 +138,6 @@
 	}
 
 	function openSearch() {
-		if (drawer?.open) drawer.close();
 		search.open();
 	}
 
@@ -122,7 +176,7 @@
 {#if page.error}
 	{@render children()}
 {:else}
-<div class="shell layout-{data.campaign.layout}" class:collapsed class:plain={data.theme.plain}>
+<div class="shell layout-{data.campaign.layout}" class:immersive class:collapsed class:plain={data.theme.plain}>
 	<a class="skip-link" href="#main">Skip to content</a>
 
 	{#if data.signInNotice && !noticeClosed}
@@ -145,15 +199,9 @@
 	{/if}
 
 
-	<header class="topbar themed" data-ledger-theme={scope}>
-		<button bind:this={menuButton} class="top-btn" onclick={() => drawer.showModal()} aria-label="Open menu" aria-haspopup="dialog">
-			<Icon name="menu" size="nav" />
-		</button>
-		<a class="top-name" href="/c/{data.campaign.slug}">{data.campaign.name}</a>
-		<button class="top-btn" onclick={openSearch} aria-label="Search {data.campaign.name}">
-			<Icon name="search" size="nav" />
-		</button>
-	</header>
+	{#if !immersive}
+		<MobileHeader {title} home={base} {scope} onBack={TOP.includes(page.url.pathname) ? null : back} {newHref} />
+	{/if}
 
 	<aside class="desktop-nav" aria-label="Campaign sidebar">
 		<div class="side-scope themed" data-ledger-theme={scope}>
@@ -165,29 +213,6 @@
 			</div>
 		{/if}
 	</aside>
-
-	<dialog
-		bind:this={drawer}
-		class="drawer"
-		aria-label="Campaign menu"
-		onclick={(e) => e.target === drawer && drawer.close()}
-		onclose={() => menuButton?.focus()}
-	>
-		<div class="drawer-inner">
-			<header class="drawer-head themed" data-ledger-theme={scope}>
-				<a class="top-name" href={base}>{data.campaign.name}</a>
-				<button class="top-btn" type="button" onclick={() => drawer.close()} aria-label="Close menu">
-					<Icon name="x" size="nav" />
-				</button>
-			</header>
-			<div class="drawer-menu side-scope themed" data-ledger-theme={scope}>
-				<Sidebar {...sidebarProps} inDrawer />
-			</div>
-			<div class="drawer-account account-scope themed" data-ledger-theme={scope}>
-				<AccountBox viewer={data.viewer} staff={data.staff} mode={data.mode} {base} compact />
-			</div>
-		</div>
-	</dialog>
 
 	<main
 		id="main"
@@ -203,6 +228,22 @@
 		{/if}
 		<div class="page-body">{@render children()}</div>
 	</main>
+
+	<TabBar {base} current={tab} rulesTab={!!data.rulebookCount || data.can.rules} {scope} {placeOf} onReturn={(t) => (returning = t)} onMore={() => more?.open()} />
+	<MoreMenu
+		bind:this={more}
+		{base}
+		{scope}
+		nav={data.nav}
+		counts={{ bookmarks: data.bookmarks.length, relations: data.relationCount }}
+		can={data.can}
+		hasCharacter={!data.can.hidden}
+		hasConfig={data.hasConfig}
+		rulesTab={!!data.rulebookCount || data.can.rules}
+		viewer={data.viewer}
+		staff={data.staff}
+		mode={data.mode}
+	/>
 
 	<!-- Campaign theme. Placed after the content so, at equal specificity, custom
 	     CSS wins over component styles in both dev and production builds. -->
@@ -244,28 +285,6 @@
 		background-color: var(--sidebar-bg, var(--surface-3));
 		background-image: var(--crt-texture);
 		color: var(--ink);
-	}
-	.drawer-inner {
-		height: 100%;
-		display: grid;
-		grid-template-rows: auto minmax(0, 1fr) auto;
-	}
-	.drawer-head {
-		display: flex;
-		align-items: center;
-		gap: 0.25rem;
-		padding: max(0.25rem, env(safe-area-inset-top)) 0.5rem 0.25rem;
-		background: var(--sidebar-bg, var(--surface-3));
-		border-bottom: var(--wall-w) solid var(--wall);
-	}
-	.drawer-menu {
-		min-height: 0;
-		overflow-y: auto;
-		overscroll-behavior-y: contain;
-	}
-	.drawer-account {
-		background: var(--sidebar-bg, var(--paper));
-		padding-bottom: env(safe-area-inset-bottom);
 	}
 	main {
 		--main-pad-x: clamp(1rem, 3vw, 2.5rem);
@@ -349,28 +368,9 @@
 		color: #dbebd3;
 		font: 700 0.75rem/1.4 var(--font-ui);
 	}
-	.topbar {
-		display: none;
-	}
-	.drawer {
-		margin: 0;
-		padding: 0;
-		width: min(22rem, calc(100vw - 2.75rem));
-		max-width: none;
-		height: 100%;
-		height: 100dvh;
-		max-height: 100%;
-		overflow: hidden;
-		border: 0;
-		border-right: 4px solid var(--wall);
-		background: var(--paper);
-		color: var(--ink);
-	}
-	.drawer::backdrop {
-		background: rgb(17 4 2 / 0.7);
-	}
 
-	@media (max-width: 860px) {
+	/* the phone layout; its colours, type and shared pieces are in src/mobile.css */
+	@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
 		.shell {
 			display: flex;
 			flex-direction: column;
@@ -382,52 +382,40 @@
 		.desktop-nav {
 			display: none;
 		}
-		.topbar {
-			position: sticky;
-			top: 0;
-			z-index: 20;
-			display: flex;
-			align-items: center;
-			flex: none;
-			gap: 0.25rem;
-			padding: max(0.25rem, env(safe-area-inset-top)) 0.4rem 0.25rem;
-			background: var(--sidebar-bg, var(--surface-3));
-			border-bottom: calc(var(--wall-w) * 2) solid var(--wall);
-		}
-		.top-name {
-			flex: 1;
-			min-width: 0;
-			padding-left: 0.25rem;
-			font-family: var(--font-display);
-			font-weight: 600;
-			font-size: 1.05rem;
-			color: var(--ink);
-			text-decoration: none;
-			overflow: hidden;
-			text-overflow: ellipsis;
-			white-space: nowrap;
-		}
-		.top-btn {
-			display: grid;
-			place-items: center;
-			flex: 0 0 2.75rem;
-			width: 2.75rem;
-			height: 2.75rem;
-			border: 0;
-			border-radius: var(--radius-sm);
-			background: none;
-			color: var(--ink-2);
-			cursor: pointer;
-		}
-		.top-btn:hover {
-			background: var(--surface-2);
-			color: var(--ink);
-		}
 		main {
 			flex: 1 0 auto;
 			--main-pad-x: 1rem;
 			--main-pad-top: 1rem;
-			padding: 1rem 1rem 3rem;
+			padding: 1rem 1rem calc(var(--bottom) + 2rem);
+			/* a size container would hold fixed bars inside the page in older browsers */
+			container-type: normal;
+		}
+		.immersive {
+			height: 100dvh;
+			overflow: hidden;
+		}
+		.immersive main {
+			flex: 1;
+			min-height: 0;
+			padding: 0 0 var(--bottom);
+		}
+		.immersive .page-body {
+			flex: 1;
+			min-height: 0;
+			display: flex;
+			flex-direction: column;
+		}
+	}
+	@media (min-width: 641px) and (max-width: 860px), (min-width: 560px) and (max-width: 960px) and (max-height: 500px) {
+		.shell {
+			padding-left: calc(var(--rail) + env(safe-area-inset-left));
+		}
+		main {
+			padding-inline: 1.5rem max(1.5rem, env(safe-area-inset-right));
+			--main-pad-x: 1.5rem;
+		}
+		.immersive main {
+			padding-inline: 0;
 		}
 	}
 </style>

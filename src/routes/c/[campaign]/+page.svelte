@@ -13,6 +13,7 @@
 	import { onMount } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import HomeView from '#lib/components/home/HomeView.svelte';
+	import MobileHome from '#lib/components/mobile/MobileHome.svelte';
 
 	let { data } = $props();
 
@@ -80,8 +81,12 @@
 
 <svelte:head><title>{c.name} · Campaign Ledger</title></svelte:head>
 
+{#if !data.homeDraft}
+	<MobileHome base="/c/{c.slug}" canCreate={data.can.create} hasCharacter={!!data.character} bookmarks={data.bookmarks} session={data.phone.session} recent={data.phone.recent} />
+{/if}
+
 {#if data.home}
-	<HomeView home={data.home} cover={c.cover} slug={c.slug} editable={data.homeDraft} />
+	<div class="home-slot"><HomeView home={data.home} cover={c.cover} slug={c.slug} editable={data.homeDraft} /></div>
 	{#if data.character}
 		<div class="summary-slot after-home"><CharacterSummary slug={c.slug} character={data.character} /></div>
 	{/if}
@@ -110,7 +115,7 @@
 
 <div class="dashboard ledger-dashboard layout-{c.layout}">
 	{#each sections as s (s.id)}
-		<div class="slot span-{span[s.type]}">
+		<div class="slot span-{span[s.type]} type-{s.type}">
 			{#if s.type === 'intro' && 'intro' in s}
 				<IntroSection name={c.name} tagline={s.tagline} intro={s.intro} title={s.title} compact={c.layout !== 'explore'} showTitle={!bannerOn} />
 			{:else if s.type === 'feature' && 'feature' in s}
@@ -167,9 +172,24 @@
 		gap: calc(1.5rem * var(--space, 1));
 		max-width: var(--content-w, 92rem);
 	}
-	@media (max-width: 860px) {
+	@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
+		.slot {
+			/* the page is not a size container here (see the campaign layout) */
+			container-type: inline-size;
+		}
 		.slot :global(.activity) {
 			align-self: stretch;
+		}
+		/* already at the top of the page */
+		.slot.type-last-session,
+		.slot.type-activity {
+			display: none;
+		}
+		.slot :global(.panel) {
+			padding-inline: 0;
+			border-width: 1px 0 0;
+			border-radius: 0;
+			background: none;
 		}
 	}
 	@media (min-width: 1100px) {
@@ -253,5 +273,12 @@
 	.hint {
 		font-size: 0.8125rem;
 		color: var(--ink-3);
+	}
+	@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
+		/* the homepage sizes its rows by the width of its container, which on a
+		   phone is not <main>: that would trap the fixed bars inside it */
+		.home-slot {
+			container-type: inline-size;
+		}
 	}
 </style>

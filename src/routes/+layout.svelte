@@ -1,5 +1,6 @@
 <script lang="ts">
 	import '../app.css';
+	import '../mobile.css';
 	import { onMount } from 'svelte';
 	import TooltipHost from '#lib/components/TooltipHost.svelte';
 	import { page } from '$app/state';
