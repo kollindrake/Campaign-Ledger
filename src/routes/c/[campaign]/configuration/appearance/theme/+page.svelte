@@ -570,10 +570,10 @@
 					<div class="field">
 						<label for="bf">Body font</label>
 						<select id="bf" bind:value={theme.type.bodyFont}>
-							<option value={BODY_DEFAULT}>Ledger default (Literata for lore, Atkinson Hyperlegible for lists)</option>
+							<option value={BODY_DEFAULT}>Ledger default (Roboto)</option>
 							{#each data.fonts as f (f.id)}<option value={f.id}>{f.label}</option>{/each}
 						</select>
-						<p class="sample body" style="font-family:{theme.type.bodyFont === BODY_DEFAULT ? "'Literata', Georgia, serif" : fontLabel(theme.type.bodyFont)?.stack};font-size:{theme.type.bodySize}px;font-weight:{theme.type.bodyWeight};line-height:{theme.type.bodyLineHeight}">
+						<p class="sample body" style="font-family:{theme.type.bodyFont === BODY_DEFAULT ? 'var(--font-lore)' : fontLabel(theme.type.bodyFont)?.stack};font-size:{theme.type.bodySize}px;font-weight:{theme.type.bodyWeight};line-height:{theme.type.bodyLineHeight}">
 							Freight wagons cross the plain at night, when the glass is cool enough to bear the wheels.
 						</p>
 						{#if theme.type.bodyFont !== BODY_DEFAULT}<p class="hint">If it can't load, falls back to {fontLabel(theme.type.bodyFont)?.fallbackLabel}.</p>{/if}
@@ -602,7 +602,7 @@
 					<div class="field">
 						<label for="uf">Interface font (menus, lists, buttons)</label>
 						<select id="uf" bind:value={theme.type.uiFont}>
-							<option value={BODY_DEFAULT}>Same as the body choice</option>
+							<option value={BODY_DEFAULT}>Follow body setting (Inter with Ledger defaults)</option>
 							{#each data.fonts as f (f.id)}<option value={f.id}>{f.label}</option>{/each}
 						</select>
 					</div>

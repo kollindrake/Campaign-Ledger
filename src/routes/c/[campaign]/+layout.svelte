@@ -320,7 +320,7 @@
 		border-radius: 999px;
 		background: #050a03;
 		color: #dbebd3;
-		font: 700 0.75rem/1.4 'Atkinson Hyperlegible', system-ui, sans-serif;
+		font: 700 0.75rem/1.4 var(--font-ui);
 	}
 	.topbar {
 		display: none;

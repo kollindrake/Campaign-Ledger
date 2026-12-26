@@ -4,6 +4,10 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Changed: Campaign Ledger typography
+**Data version 21, no PostgreSQL schema migration.**
+- Digital Rust uses Share Tech for headings, Roboto for long-form content, and Inter for the interface. Campaigns using the former default font choices pick up the new defaults.
+
 ### Added: two-page layouts in the rulebook reader
 No data version or schema migration.
 - **Page layout** next to Zoom: Single page, Two pages, or Two pages with cover (page 1 alone). Whole page and Page width fit the spread, and the fit follows Contents, the window size and full screen.

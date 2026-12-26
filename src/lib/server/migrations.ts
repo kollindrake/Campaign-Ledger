@@ -1,5 +1,5 @@
 import { rolesUpgrade } from './auth/roles-upgrade';
-import type { Campaign, CampaignTheme, Entry, LedgerData } from '#lib/types';
+import type { Campaign, CampaignTheme, Entry, LedgerData, Theme } from '#lib/types';
 import { seedRelations } from './seed-relations';
 import { seedWorldbuilding } from './seed-worldbuilding';
 import { knowledgeUpgrade } from './knowledge';
@@ -18,7 +18,7 @@ import { builtInLook } from './former-presets';
 // (themes: campaign_themes with a jsonb column), so the steps can be replayed
 // as SQL when the store moves to Postgres.
 
-export const CURRENT_VERSION = 20;
+export const CURRENT_VERSION = 21;
 
 type Raw = Record<string, unknown> & { version: number };
 
@@ -123,7 +123,9 @@ const steps: Record<number, (d: Raw) => Raw> = {
 	// Theme presets are gone: a theme saved from one goes back to the built-in
 	// look, keeping its custom CSS, images and anything changed on top. No
 	// PostgreSQL schema change.
-	19: (d) => ({ ...d, version: 20, themes: presetsUpgrade(d.themes) })
+	19: (d) => ({ ...d, version: 20, themes: presetsUpgrade(d.themes) }),
+	// v20 -> v21: active themes still using the former default heading now follow Share Tech.
+	20: (d) => ({ ...d, version: 21, themes: defaultFontsUpgrade(d.themes) })
 };
 
 /**
@@ -158,6 +160,20 @@ export function presetsUpgrade(rows: unknown): CampaignTheme[] {
 		if (theme === r.published.theme) return { ...r, drafts };
 		return { ...r, published: { ...r.published, theme }, history: [r.published, ...(r.history ?? [])].slice(0, 10), drafts };
 	});
+}
+
+function defaultFontsUpgrade(rows: unknown): CampaignTheme[] {
+	const update = (theme: Theme): Theme => {
+		const { type } = theme;
+		if (type?.headingFont !== 'chakra-petch' || type.headingWeight !== 600 ||
+			type.bodyFont !== 'ledger' || type.uiFont !== 'ledger') return theme;
+		return { ...theme, type: { ...type, headingFont: 'share-tech', headingWeight: 400 } };
+	};
+	return ((rows as CampaignTheme[]) ?? []).map((row) => ({
+		...row,
+		published: row.published ? { ...row.published, theme: update(row.published.theme) } : row.published,
+		drafts: (row.drafts ?? []).map((draft) => ({ ...draft, theme: update(draft.theme) }))
+	}));
 }
 
 /** v16 -> v17 (also used for the demo seed): empty import history and mapping presets. */

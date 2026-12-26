@@ -50,7 +50,7 @@ describe('theme values', () => {
 			banner: { source: 'upload', image: '../../etc/passwd' }
 		});
 		expect(t.colors.background).toBeNull();
-		expect(t.type.headingFont).toBe('chakra-petch');
+		expect(t.type.headingFont).toBe('share-tech');
 		expect(t.banner.source).toBe('none');
 	});
 	it('fills a partial palette from matching defaults', () => {

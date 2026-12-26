@@ -18,6 +18,27 @@ function fromPreset(id: string, change: (t: Theme) => void = () => {}): Theme {
 	return theme;
 }
 
+describe('default font upgrade', () => {
+	it('updates active default headings and keeps custom settings and saved copies', () => {
+		const d = createSeed();
+		const theme = { ...defaultTheme(), customCss: CSS };
+		theme.type.headingFont = 'chakra-petch';
+		theme.type.headingWeight = 600;
+		const custom = { ...theme, type: { ...theme.type, uiFont: 'atkinson' } };
+		const previous = { theme, publishedAt: '', publishedBy: '' };
+		const saved = { id: 's', name: 'Old theme', theme, savedAt: '', savedBy: '' };
+		d.themes = [{
+			campaignId: d.campaigns[0].id, published: previous, history: [previous],
+			drafts: [{ userId: 'u', theme: custom, updatedAt: '' }], library: [saved]
+		}];
+		const up = migrate({ ...d, version: 20 } as never)!.data.themes[0];
+		expect(up.published!.theme).toEqual({ ...defaultTheme(), customCss: CSS });
+		expect(up.drafts[0].theme).toEqual(custom);
+		expect(up.history).toEqual([previous]);
+		expect(up.library).toEqual([saved]);
+	});
+});
+
 describe('themes saved from a preset', () => {
 	it.each(FORMER_PRESETS.map((p) => p.id))('%s goes back to the built-in look and keeps its custom CSS', (id) => {
 		expect(builtInLook(fromPreset(id))).toEqual({ ...defaultTheme(), customCss: CSS });
@@ -62,7 +83,7 @@ describe('themes saved from a preset', () => {
 		const campaignId = d.campaigns[0].id;
 		d.themes = [{ campaignId, published: { theme: fromPreset('modern'), publishedAt: '', publishedBy: '' }, history: [], drafts: [] }];
 		const up = migrate({ ...d, version: 19 } as never)!.data;
-		expect(up.version).toBe(20);
+		expect(up.version).toBe(21);
 		expect(up.themes[0].published!.theme).toEqual({ ...defaultTheme(), customCss: CSS });
 	});
 });
