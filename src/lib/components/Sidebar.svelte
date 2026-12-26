@@ -29,8 +29,7 @@
 		inDrawer = false,
 		shortcut,
 		onSearch,
-		onToggle,
-		onClose
+		onToggle
 	}: {
 		campaign: { id: string; slug: string; name: string; tagline: string; cover: SceneArt; updatedLabel: string };
 		nav: NavGroup[];
@@ -51,7 +50,6 @@
 		shortcut: string;
 		onSearch: () => void;
 		onToggle?: () => void;
-		onClose?: () => void;
 	} = $props();
 
 	const base = $derived(`/c/${campaign.slug}`);
@@ -60,16 +58,14 @@
 	const rail = $derived(collapsed && !inDrawer);
 </script>
 
-<div class="sidebar ledger-sidebar" class:rail>
-	<div class="identity">
-		<Art art={campaign.cover} class="cover" />
-		<div class="identity-text">
-			<a class="campaign-name" href={base}>{campaign.name}</a>
-			<span class="updated">Updated {campaign.updatedLabel}</span>
-		</div>
-		{#if inDrawer}
-			<button class="icon-btn on-cover" onclick={onClose} aria-label="Close menu"><Icon name="x" size="nav" /></button>
-		{:else}
+<div class="sidebar ledger-sidebar" class:rail class:mobile={inDrawer}>
+	{#if !inDrawer}
+		<div class="identity">
+			<Art art={campaign.cover} class="cover" />
+			<div class="identity-text">
+				<a class="campaign-name" href={base}>{campaign.name}</a>
+				<span class="updated">Updated {campaign.updatedLabel}</span>
+			</div>
 			<button
 				class="icon-btn on-cover"
 				onclick={onToggle}
@@ -80,13 +76,13 @@
 			>
 				<Icon name="panel-left" size="nav" />
 			</button>
-		{/if}
-	</div>
+		</div>
+	{/if}
 
 	<button class="search-btn" onclick={onSearch} aria-keyshortcuts="Control+K Meta+K /" title="Search ({shortcut})">
 		<Icon name="search" size="md" />
 		<span class="label">Search</span>
-		<kbd class="label">{shortcut}</kbd>
+		{#if !inDrawer}<kbd class="label">{shortcut}</kbd>{/if}
 	</button>
 
 
@@ -187,8 +183,8 @@
 					<WorldTree tree={worldTree} {base} storageKey="ledger.world.{campaign.id}" idPrefix={inDrawer ? 'd' : 's'} {can}>
 						{#snippet tools()}
 							<div class="big-buttons">
-								<a class="big" href="{base}/w" aria-current={path === `${base}/w` ? 'page' : undefined} aria-label="World index" data-tip="World index"><Icon name="library" size="lg" /></a>
-								<a class="big" href="{base}/random" aria-label="Random entry" data-tip="Random entry" data-sveltekit-reload><Icon name="dices" size="lg" /></a>
+								<a class="big" href="{base}/w" aria-current={path === `${base}/w` ? 'page' : undefined} aria-label="World index" data-tip="World index"><Icon name="library" size={inDrawer ? 'md' : 'lg'} />{#if inDrawer}<span>World index</span>{/if}</a>
+								<a class="big" href="{base}/random" aria-label="Random entry" data-tip="Random entry" data-sveltekit-reload><Icon name="dices" size={inDrawer ? 'md' : 'lg'} />{#if inDrawer}<span>Random entry</span>{/if}</a>
 							</div>
 						{/snippet}
 					</WorldTree>
@@ -219,9 +215,9 @@
 		<!-- phone drawer footer: quick links and, for those who can write, a full-width Create -->
 		<div class="drawer-foot">
 			<div class="foot-icons">
-				<a class="foot-btn" href="{base}/profile/preferences" aria-label="Your preferences" data-tip="Your preferences"><Icon name="sliders-horizontal" size="md" /></a>
+				<a class="foot-btn" href="{base}/profile/preferences" aria-label="Your preferences"><Icon name="sliders-horizontal" size="md" /><span>Preferences</span></a>
 				{#if hasConfig}
-					<a class="foot-btn" href="{base}/configuration" aria-label="Campaign Settings" data-tip="Campaign Settings"><Icon name="settings" size="md" /></a>
+					<a class="foot-btn" href="{base}/configuration" aria-label="Campaign Settings"><Icon name="settings" size="md" /><span>Settings</span></a>
 				{/if}
 			</div>
 			{#if can.create}
@@ -238,6 +234,23 @@
 		gap: 0.75rem;
 		padding: 0.9rem;
 		min-height: 100%;
+	}
+	.mobile {
+		min-height: auto;
+		padding: 0.65rem;
+	}
+	.mobile .big {
+		grid-auto-flow: column;
+		justify-content: center;
+		gap: 0.35rem;
+		padding-inline: 0.25rem;
+		font-size: 0.8rem;
+		text-decoration: none;
+		text-align: center;
+	}
+	.mobile .mini {
+		width: 2.75rem;
+		height: 2.75rem;
 	}
 	.identity {
 		position: relative;
@@ -467,15 +480,15 @@
 		gap: 0.25rem;
 	}
 	.foot-btn {
-		display: grid;
-		place-items: center;
-		width: 2.5rem;
-		height: 2.5rem;
-		border: 0;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		min-height: 2.75rem;
+		padding-inline: 0.45rem;
 		border-radius: var(--radius-sm);
-		background: none;
 		color: var(--ink-3);
-		cursor: pointer;
+		font-size: 0.85rem;
+		text-decoration: none;
 	}
 	.foot-btn:hover {
 		background: var(--surface-2);
