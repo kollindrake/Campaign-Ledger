@@ -59,7 +59,7 @@
 		'tone-ally': '#92d879',
 		'tone-neutral': '#a0c791',
 		'tone-rival': '#ff7f6e',
-		'font-ui': "'Atkinson Hyperlegible', system-ui, sans-serif"
+		'font-ui': "'Inter', system-ui, sans-serif"
 	});
 	function readColors() {
 		const cs = getComputedStyle(wrap);

@@ -27,6 +27,8 @@ export interface FontChoice {
 // All self-hosted through Fontsource (imported in app.css); nothing is loaded
 // from a third-party CDN. A browser downloads a face only when it is used.
 export const FONTS: FontChoice[] = [
+	{ id: 'share-tech', label: 'Share Tech', stack: "'Share Tech', 'Inter', system-ui, sans-serif", fallbackLabel: 'Inter / system sans', kind: 'display' },
+	{ id: 'roboto', label: 'Roboto', stack: "'Roboto', system-ui, 'Segoe UI', sans-serif", fallbackLabel: 'System sans', kind: 'sans' },
 	{ id: 'chakra-petch', label: 'Chakra Petch', stack: "'Chakra Petch', 'Atkinson Hyperlegible', system-ui, sans-serif", fallbackLabel: 'Atkinson Hyperlegible', kind: 'display' },
 	{ id: 'fraunces', label: 'Fraunces', stack: "'Fraunces', 'Iowan Old Style', Georgia, serif", fallbackLabel: 'Georgia', kind: 'serif' },
 	{ id: 'literata', label: 'Literata', stack: "'Literata', 'Iowan Old Style', Georgia, serif", fallbackLabel: 'Georgia', kind: 'serif' },
@@ -41,7 +43,7 @@ export const FONTS: FontChoice[] = [
 	{ id: 'system-sans', label: 'System sans (no download)', stack: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif", fallbackLabel: '—', kind: 'sans' }
 ];
 
-/** Body font "ledger" keeps the default pairing: Literata for lore, Atkinson Hyperlegible for the interface. */
+/** The Ledger font defaults use Roboto for lore and Inter for the interface. */
 export const BODY_DEFAULT = 'ledger';
 
 export function fontStack(id: string): string | null {
@@ -88,10 +90,10 @@ export function defaultTheme(): Theme {
 			favicon: null
 		},
 		type: {
-			headingFont: 'chakra-petch',
+			headingFont: 'share-tech',
 			bodyFont: BODY_DEFAULT,
 			headingScale: 1,
-			headingWeight: 600,
+			headingWeight: 400,
 			headingLineHeight: 1.15,
 			bodySize: 16,
 			bodyWeight: 400,
@@ -371,6 +373,7 @@ export function themeVars(theme: Theme): string {
 		set('--well', 'inset 2px 2px 0 var(--surface-2)');
 		// the phosphor glow belongs to the Ledger default
 		set('--glow', '0%');
+		set('--crt-texture', 'none');
 		set('--code-bg', '#1b1d22');
 		if (!dark) {
 			set('--accent-d', 'var(--accent-l)');
