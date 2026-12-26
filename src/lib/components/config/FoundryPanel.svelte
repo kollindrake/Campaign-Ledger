@@ -32,7 +32,13 @@
 	<p class="kicker">{data.campaign.name}</p>
 	{#if part === 'foundry'}
 		<h1>Foundry VTT</h1>
-		<p class="intro">Foundry is the source of truth for characters and inventory. The Ledger only reads from it and never writes back.</p>
+		<p class="intro">Foundry is the source of truth for characters and inventory in Orbit.</p>
+		<div class="actions">
+			<button class="btn primary" type="button" disabled aria-describedby="foundry-sync-help">
+				<Icon name="refresh-cw" size="md" /> Sync now
+			</button>
+		</div>
+		<p id="foundry-sync-help" class="help">Character sync will be available after the Foundry companion module is connected.</p>
 	{:else}
 		<h1>Players</h1>
 		<p class="intro">Which Foundry character belongs to which player, how fresh their sheets are, and the invitations players use to claim a character.</p>
