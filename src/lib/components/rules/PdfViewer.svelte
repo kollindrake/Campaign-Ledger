@@ -2,13 +2,14 @@
 	// The rules reader: a PDF viewer built on Mozilla PDF.js (pdfjs-dist) and
 	// its viewer layer (PDFViewer, PDFFindController, PDFLinkService), with
 	// the app's own toolbar: contents and page thumbnails, page navigation,
-	// zoom, search, download and full screen. Pages are drawn lazily as they
+	// zoom, page layout, search, download and full screen. Pages are drawn lazily as they
 	// scroll into view; the text layer makes them searchable and selectable,
 	// and links inside the PDF work. The PDF runs no scripts.
 	import { onMount, tick } from 'svelte';
 	import 'pdfjs-dist/web/pdf_viewer.css';
 	import Icon from '#lib/components/Icon.svelte';
-	import { documentOptions, loadPdfjs, type Pdfjs } from '#lib/pdf/pdfjs';
+	import { documentOptions, loadPdfjs, readerLinkService, type Pdfjs } from '#lib/pdf/pdfjs';
+	import { MIN_SPREAD_WIDTH, PAGE_LAYOUTS, isPageLayout, nextRowStart, rowStart, type PageLayout } from '#lib/pdf/spreads';
 	import type { PDFDocumentProxy } from 'pdfjs-dist';
 	import type { EventBus, PDFFindController, PDFLinkService, PDFViewer } from 'pdfjs-dist/web/pdf_viewer.mjs';
 
@@ -57,6 +58,10 @@
 	let pagesCount = $state(0);
 	let scaleValue = $state('auto');
 	let scalePercent = $state(100);
+	/** the layout the reader chose; a narrow reader shows a single column until there is room */
+	let layout = $state<PageLayout>('single');
+	let roomForSpread = $state(true);
+	const shownLayout = $derived<PageLayout>(roomForSpread ? layout : 'single');
 
 	let sideOpen = $state(false);
 	let sideTab = $state<'outline' | 'pages'>('outline');
@@ -89,7 +94,7 @@
 	const isPreset = $derived(PRESETS.some((p) => p.value === scaleValue));
 
 	const storeKey = $derived(`ledger-rules:${id}`);
-	function remembered(): { page?: number; scale?: string } {
+	function remembered(): { page?: number; scale?: string; layout?: string } {
 		try {
 			return JSON.parse(localStorage.getItem(storeKey) ?? '{}') ?? {};
 		} catch {
@@ -101,7 +106,7 @@
 		clearTimeout(saveTimer);
 		saveTimer = setTimeout(() => {
 			try {
-				localStorage.setItem(storeKey, JSON.stringify({ page: pageNumber, scale: scaleValue }));
+				localStorage.setItem(storeKey, JSON.stringify({ page: pageNumber, scale: scaleValue, layout }));
 			} catch {
 				/* private mode */
 			}
@@ -127,7 +132,7 @@
 			if (destroyed) return;
 			const { lib, viewer: V } = pdfjs;
 			bus = new V.EventBus();
-			links = new V.PDFLinkService({ eventBus: bus, externalLinkTarget: V.LinkTarget.BLANK, externalLinkRel: 'noopener noreferrer nofollow' });
+			links = readerLinkService(V, { eventBus: bus, externalLinkTarget: V.LinkTarget.BLANK, externalLinkRel: 'noopener noreferrer nofollow' }, arrivedAt);
 			finder = new V.PDFFindController({ eventBus: bus, linkService: links });
 			viewer = new V.PDFViewer({
 				container,
@@ -144,15 +149,15 @@
 
 			bus.on('pagesinit', () => {
 				const saved = remembered();
+				if (isPageLayout(saved.layout)) layout = saved.layout;
+				roomForSpread = container.offsetWidth >= MIN_SPREAD_WIDTH;
+				viewer!.spreadMode = spreadMode();
 				viewer!.currentScaleValue = saved.scale && (PRESETS.some((p) => p.value === saved.scale) || Number(saved.scale) > 0) ? saved.scale : narrow() ? 'page-width' : 'auto';
 				const start = startPage ?? saved.page ?? 1;
-				if (start > 1 && start <= viewer!.pagesCount) viewer!.currentPageNumber = start;
+				if (start > 1 && start <= viewer!.pagesCount) goTo(start);
 			});
-			bus.on('pagechanging', (e: { pageNumber: number }) => {
-				pageNumber = e.pageNumber;
-				pageInput = String(e.pageNumber);
-				remember();
-			});
+			bus.on('pagechanging', (e: { pageNumber: number }) => scrolledTo(e.pageNumber));
+			bus.on('updateviewarea', () => scrolledTo(viewer!.currentPageNumber));
 			bus.on('scalechanging', (e: { scale: number; presetValue?: string }) => {
 				scalePercent = Math.round(e.scale * 100);
 				scaleValue = e.presetValue ?? String(e.scale);
@@ -212,6 +217,11 @@
 			});
 		})();
 
+		// Contents, the search bar, the window and full screen all change the
+		// room for the pages; the size of the container covers every case.
+		const resized = new ResizeObserver(() => refit());
+		resized.observe(container);
+
 		const onFs = () => (fullscreen = document.fullscreenElement === shell);
 		document.addEventListener('fullscreenchange', onFs, { signal: abort.signal });
 		window.addEventListener('keydown', onKey, { signal: abort.signal });
@@ -231,6 +241,7 @@
 			destroyed = true;
 			clearTimeout(saveTimer);
 			abort.abort();
+			resized.disconnect();
 			touch?.destroy();
 			viewer?.cleanup?.();
 			task?.destroy();
@@ -256,18 +267,48 @@
 		} else if (e.key === 'Escape' && searchOpen) {
 			closeSearch();
 		} else if (!typing && !mod && !e.altKey && viewer) {
-			if (e.key === 'n' || e.key === 'j') viewer.nextPage();
-			else if (e.key === 'p' || e.key === 'k') viewer.previousPage();
-			else if (e.key === 'Home' && e.target === document.body) viewer.currentPageNumber = 1;
-			else if (e.key === 'End' && e.target === document.body) viewer.currentPageNumber = viewer.pagesCount;
+			if (e.key === 'n' || e.key === 'j') turn(1);
+			else if (e.key === 'p' || e.key === 'k') turn(-1);
+			else if (e.key === 'Home' && e.target === document.body) goTo(1);
+			else if (e.key === 'End' && e.target === document.body) goTo(pagesCount);
 		}
+	}
+
+	// ---------- the current page ----------
+	// In a two-page layout PDF.js calls the left page of a row the current one
+	// after every scroll, even when the reader asked for the right one. So the
+	// page asked for is kept here for as long as it is on screen.
+	function arrivedAt(n: number) {
+		if (pageNumber !== n) {
+			pageNumber = n;
+			remember();
+		}
+		pageInput = String(n);
+	}
+	/** PDF.js reports page `n` after a scroll or a change of size. */
+	function scrolledTo(n: number) {
+		if (n === pageNumber) return;
+		if (shownLayout !== 'single' && spreadFits() && (rowStart(n, shownLayout) === rowStart(pageNumber, shownLayout) || inView(pageNumber))) return;
+		arrivedAt(n);
+	}
+	/** Whether whole rows fit across the reader (nothing to pan sideways). */
+	const spreadFits = () => container.scrollWidth <= container.clientWidth;
+	function inView(n: number): boolean {
+		const box = viewer?.getPageView(n - 1)?.div?.getBoundingClientRect();
+		const view = container.getBoundingClientRect();
+		return !!box && box.top >= view.top - 1 && box.bottom <= view.bottom + 1;
 	}
 
 	function goTo(n: number) {
 		if (!viewer || !pagesCount) return;
 		const p = Math.min(pagesCount, Math.max(1, Math.round(n)));
 		viewer.currentPageNumber = p;
-		pageInput = String(p);
+		arrivedAt(p);
+	}
+	/** Next or previous: a whole row, or one page when zoomed in past the row. */
+	function turn(by: 1 | -1) {
+		if (shownLayout === 'single' || !spreadFits()) goTo(pageNumber + by);
+		else goTo(by > 0 ? nextRowStart(pageNumber, shownLayout) : rowStart(rowStart(pageNumber, shownLayout) - 1, shownLayout));
 	}
 	function commitPageInput() {
 		const n = Number(pageInput);
@@ -281,7 +322,46 @@
 		else viewer.decreaseScale({ steps: -steps });
 	}
 	function setScale(v: string) {
-		if (viewer) viewer.currentScaleValue = v;
+		if (!viewer) return;
+		const page = pageNumber;
+		viewer.currentScaleValue = v;
+		// show one whole spread, not the halves of two
+		if (v === 'page-fit' && shownLayout !== 'single') goTo(page);
+	}
+
+	// ---------- page layout ----------
+	function spreadMode(): number {
+		const { NONE, ODD, EVEN } = pdfjs!.viewer.SpreadMode;
+		return { single: NONE, spread: ODD, cover: EVEN }[shownLayout];
+	}
+	/** Puts the pages in the layout there is room for, staying on the current page. */
+	function applyLayout() {
+		if (!viewer) return;
+		const page = pageNumber;
+		viewer.spreadMode = spreadMode();
+		goTo(page);
+	}
+	function setLayout(next: PageLayout) {
+		if (!viewer || next === layout) return;
+		const page = pageNumber;
+		const opening = layout === 'single';
+		layout = next;
+		// Automatic, Whole page and Page width already fit a spread; a fixed zoom may not
+		if (opening && !Number.isNaN(Number(scaleValue))) viewer.currentScaleValue = 'page-width';
+		arrivedAt(page);
+		applyLayout();
+		remember();
+	}
+	/** After the reader changed size: pick the layout again and redo a fitted zoom. */
+	function refit() {
+		if (!viewer?.pagesCount || !container.offsetWidth) return;
+		const page = pageNumber;
+		roomForSpread = container.offsetWidth >= MIN_SPREAD_WIDTH;
+		const changed = viewer.spreadMode !== spreadMode();
+		if (changed) applyLayout();
+		if (Number.isNaN(Number(viewer.currentScaleValue))) viewer.currentScaleValue = viewer.currentScaleValue;
+		if (changed) goTo(page);
+		else if (shownLayout !== 'single' && spreadFits()) arrivedAt(page);
 	}
 
 	// ---------- search ----------
@@ -325,8 +405,6 @@
 	// ---------- sidebar ----------
 	function toggleSide() {
 		sideOpen = !sideOpen;
-		// the pages move when the sidebar opens beside them; redraw at the new width
-		tick().then(() => viewer && (viewer.currentScaleValue = viewer.currentScaleValue));
 	}
 	async function openOutline(node: OutlineNode) {
 		if (node.url) {
@@ -416,7 +494,7 @@
 			</button>
 
 			<span class="group pager">
-				<button class="tool icon" onclick={() => viewer?.previousPage()} disabled={status !== 'ready' || pageNumber <= 1} title="Previous page (P)" aria-label="Previous page">
+				<button class="tool icon" onclick={() => turn(-1)} disabled={status !== 'ready' || pageNumber <= 1} title="Previous page (P)" aria-label="Previous page">
 					<Icon name="chevron-up" size="md" />
 				</button>
 				<label class="page-box">
@@ -433,7 +511,7 @@
 					/>
 					<span class="of">of {pagesCount || '…'}</span>
 				</label>
-				<button class="tool icon" onclick={() => viewer?.nextPage()} disabled={status !== 'ready' || pageNumber >= pagesCount} title="Next page (N)" aria-label="Next page">
+				<button class="tool icon" onclick={() => turn(1)} disabled={status !== 'ready' || pageNumber >= pagesCount} title="Next page (N)" aria-label="Next page">
 					<Icon name="chevron-down" size="md" />
 				</button>
 			</span>
@@ -446,6 +524,20 @@
 					{#if !isPreset}<option value="custom" disabled>{scalePercent}%</option>{/if}
 				</select>
 				<button class="tool icon" onclick={() => zoom(1)} disabled={status !== 'ready'} title="Zoom in (Ctrl +)" aria-label="Zoom in"><Icon name="zoom-in" size="md" /></button>
+			</span>
+
+			<span class="group layout" class:no-room={!roomForSpread}>
+				<label for="reader-layout">Page layout</label>
+				<select
+					id="reader-layout"
+					class="zoom-select"
+					value={layout}
+					onchange={(e) => setLayout(e.currentTarget.value as PageLayout)}
+					disabled={status !== 'ready'}
+					data-tip={roomForSpread || layout === 'single' ? undefined : 'One page at a time until the reader is wider'}
+				>
+					{#each PAGE_LAYOUTS as l (l.value)}<option value={l.value}>{l.label}</option>{/each}
+				</select>
 			</span>
 
 			<button class="tool" class:on={searchOpen} aria-pressed={searchOpen} onclick={() => (searchOpen ? closeSearch() : openSearch())} disabled={status !== 'ready'} title="Search (Ctrl F)">
@@ -665,6 +757,12 @@
 		border: 1px solid var(--rule);
 		border-radius: var(--radius-sm);
 		width: auto;
+	}
+
+	.layout label {
+		font-size: 0.875rem;
+		color: var(--ink-3);
+		white-space: nowrap;
 	}
 
 	.find-bar {
@@ -897,6 +995,10 @@
 		box-shadow: 0 2px 10px rgb(0 0 0 / 0.25);
 		background-color: #fff;
 	}
+	/* two pages: PDF.js centers the row; keep a small gutter between the pages */
+	.pdf-container :global(.pdfViewer .spread .page) {
+		margin: 0 3px 0.75rem;
+	}
 	.pdf-container :global(.textLayer .highlight) {
 		--highlight-bg-color: rgb(255 200 0 / 0.45);
 		--highlight-selected-bg-color: rgb(255 120 0 / 0.6);
@@ -963,7 +1065,9 @@
 			flex-wrap: nowrap;
 		}
 		.zoom .tool,
-		.pager .tool {
+		.pager .tool,
+		.layout.no-room,
+		.layout label {
 			display: none;
 		}
 		.page-box input {
