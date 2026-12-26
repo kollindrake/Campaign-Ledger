@@ -371,6 +371,7 @@ export function themeVars(theme: Theme): string {
 		set('--well', 'inset 2px 2px 0 var(--surface-2)');
 		// the phosphor glow belongs to the Ledger default
 		set('--glow', '0%');
+		set('--crt-texture', 'none');
 		set('--code-bg', '#1b1d22');
 		if (!dark) {
 			set('--accent-d', 'var(--accent-l)');

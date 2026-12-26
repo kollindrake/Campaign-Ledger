@@ -11,6 +11,8 @@ Members with **Manage Campaign** open **Campaign Settings → Appearance**. Ever
 - Campaign Settings (every tab, Appearance included), the profile page and the sidebar's account box use the theme too: colours, fonts, component styles, background and custom CSS. `.ledger-settings` targets only the settings and profile area. The sign-in, setup, invitation and `/account` pages stay outside the themed scope.
 - **Plain view.** Add `?appearance=plain` to any campaign address (Appearance → Custom CSS links to it) to see that page and the pages you open from it without the published theme, so a theme that hides or breaks something can always be fixed. A banner at the top turns the theme back on.
 
+The default sidebar and shared panels carry a static green CRT scanline texture. It is painted behind text and controls. Custom surface palettes, Plain view, high-contrast modes and printing use flat surfaces.
+
 ### The default palette
 
 | Role | Colour | Token |
