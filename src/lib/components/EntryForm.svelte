@@ -2,7 +2,10 @@
 	import { enhance } from '$app/forms';
 	import { KINDS } from '#lib/nav';
 	import type { CalendarDateParts, EntryKind } from '#lib/types';
+	import { beforeNavigate } from '$app/navigation';
 	import { page } from '$app/state';
+	import Fold from './mobile/Fold.svelte';
+	import { phone } from '#lib/mobile/viewport';
 	import type { Mentionable } from './MentionInput.svelte';
 	import MarkdownEditor from './markdown/MarkdownEditor.svelte';
 	import DirectoryPicker from './DirectoryPicker.svelte';
@@ -65,6 +68,11 @@
 		canHide?: boolean;
 	} = $props();
 	let formEl = $state<HTMLFormElement>();
+	// On a phone, Back sits right above the form: don't drop a note over a stray tap.
+	let touched = false;
+	beforeNavigate((nav) => {
+		if (phone.current && touched && !pending && nav.type !== 'leave' && !confirm('Leave without saving?')) nav.cancel();
+	});
 
 	// Links in the text (and a timeline's elements, after a change of kind)
 	// pick from every entry; unless the form opened as a timeline, that list
@@ -102,6 +110,7 @@
 	action={creating ? '?/create' : '?/save'}
 	class="ledger-form entry-form"
 	bind:this={formEl}
+	oninput={() => (touched = true)}
 	use:enhance={() => {
 		pending = true;
 		return async ({ update }) => {
@@ -123,12 +132,14 @@
 		<label for="ef-name">Name</label>
 		<input id="ef-name" name="name" bind:value={entryName} required maxlength="120" autocomplete="off" />
 	</div>
+	<Fold label="Directory, summary and address" icon="folder">
 	<IdentifierField name={entryName} value={values.identifier ?? ''} {creating} {selfId} />
 	<DirectoryPicker folders={options.folders} value={values.directoryId} {creating} />
 	<div class="field">
 		<label for="ef-summary">Summary <span class="hint">one line, shown in lists and search</span></label>
 		<input id="ef-summary" name="summary" value={values.summary} maxlength="400" autocomplete="off" />
 	</div>
+	</Fold>
 
 	{#if kind === 'character'}
 		<fieldset>
@@ -327,6 +338,7 @@
 		<label for="ef-body">Text <span class="hint">Markdown: use the toolbar, or type @ to link an entry</span></label>
 		<MarkdownEditor id="ef-body" name="body" bind:value={body} {entries} slug={page.params.campaign ?? ''} {uploadAction} onsave={() => formEl?.requestSubmit()} />
 	</div>
+	<Fold label={canHide ? 'Tags and who can see it' : 'Tags'} icon="eye">
 	<div class="row">
 		<div class="field">
 			<label for="ef-tags">Tags <span class="hint">comma separated</span></label>
@@ -372,9 +384,10 @@
 			</div>
 		{/if}
 	</div>
+	</Fold>
 
 	{#if error}<p class="form-error" role="alert">{error}</p>{/if}
-	<div class="actions">
+	<div class="actions phone-savebar">
 		<button class="btn primary" disabled={pending}>{creating ? 'Create entry' : 'Save changes'}</button>
 	</div>
 </form>
@@ -388,5 +401,21 @@
 	}
 	legend .hint {
 		margin-left: 0.3rem;
+	}
+	@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
+		.entry-form {
+			gap: 1rem;
+		}
+		label[for='ef-body'] .hint {
+			display: none;
+		}
+		.actions {
+			justify-content: flex-end;
+		}
+		.entry-form :global(.md-editor) {
+			margin-inline: calc(-1 * var(--main-pad-x));
+			border-width: 1px 0;
+			border-radius: 0;
+		}
 	}
 </style>

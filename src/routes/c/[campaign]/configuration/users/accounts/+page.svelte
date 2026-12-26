@@ -737,13 +737,43 @@
 		font: inherit;
 		width: 12rem;
 	}
-	@media (max-width: 860px) {
+	@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
 		.manage {
 			grid-template-columns: 1fr;
 		}
 	}
 	/* Phones: each account becomes a card */
-	@media (max-width: 720px) {
+	@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
+		.filters {
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+			gap: 0.6rem;
+		}
+		.filters .search {
+			grid-column: 1 / -1;
+		}
+		.filters .inline {
+			display: grid;
+			gap: 0.2rem;
+		}
+		.filters select {
+			width: 100%;
+			min-width: 0;
+		}
+		table.users tr.group-row:not(.manage-row) {
+			border: 0;
+			background: none;
+			padding: 0;
+		}
+		table.users tr.group-row th {
+			display: block;
+			border: 0;
+			background: none;
+			padding: 0.5rem 0 0;
+		}
+		table.users td > :global(.chip) {
+			justify-self: start;
+		}
 		table.users,
 		table.users tbody,
 		table.users tr,

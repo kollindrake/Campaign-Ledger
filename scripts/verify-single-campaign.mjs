@@ -159,14 +159,14 @@ await ready();
 await check('the World page lists the directories', async () => (await page.locator('main').innerText()).includes('Geography'));
 await shot('4-world-page');
 
-// ---- phone drawer ----
+// ---- phone tabs ----
 await page.setViewportSize({ width: 390, height: 844 });
 await page.goto(`${BASE}${base}`);
 await ready();
-await page.click('button[aria-label="Open menu"]');
-await page.waitForSelector('dialog.drawer[open]');
-await check('the World tree is in the phone menu', async () => (await page.locator('dialog.drawer .folder').count()) > 0);
-await shot('5-phone-drawer');
+await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'World' }).click();
+await page.waitForURL(`**${base}/w`);
+await check('the World tab lists the directories', async () => (await page.locator('main').innerText()).includes('Geography'));
+await shot('5-phone-world');
 
 await check('no page errors', () => (errors.length ? (console.log(errors), false) : true));
 await browser.close();

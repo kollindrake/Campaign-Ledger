@@ -478,6 +478,9 @@
 	}
 	.scene-builder :global(.seg legend) {
 		margin-bottom: 0.25rem;
+	}
+	/* a hidden legend keeps its 1px, or it makes the page scroll sideways */
+	.scene-builder :global(.seg legend:not(.visually-hidden)) {
 		width: 100%;
 	}
 	.scene-builder :global(.seg label),

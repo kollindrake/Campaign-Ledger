@@ -11,7 +11,7 @@
 
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { artSvg } from '#lib/art';
+	import { artSvg, ownIds } from '#lib/art';
 	import { escapeXml } from '#lib/art/util';
 	import { imagePdf } from '#lib/pdf';
 	import { TONE_INFO } from '#lib/relations';
@@ -195,7 +195,7 @@
 			.join('');
 	function portrait(n: WebNode): string {
 		if (!n.image) return '';
-		return artSvg(n.image, '', 'face').replace('<svg ', `<svg x="${-R}" y="${-R}" width="${R * 2}" height="${R * 2}" preserveAspectRatio="xMidYMid slice" `);
+		return ownIds(artSvg(n.image, '', 'face'), 'web').replace('<svg ', `<svg x="${-R}" y="${-R}" width="${R * 2}" height="${R * 2}" preserveAspectRatio="xMidYMid slice" `);
 	}
 
 	// ---------- pointer: pan, drag entries, pinch ----------

@@ -251,7 +251,9 @@ await shot(phone, '06-phone-library');
 await phone.locator('.book h3 a', { hasText: 'Ironvale: Core Rules' }).click();
 await phone.waitForSelector('.pdfViewer .page canvas', { timeout: 20000 });
 await phone.waitForFunction(() => !document.querySelector('.reader .overlay'));
+await phone.click('.reader .tool.view'); // zoom is behind View there
 await phone.selectOption('#reader-zoom', 'page-width');
+await phone.click('.reader .tool.view');
 await phone.fill('.page-box input', '2');
 await phone.press('.page-box input', 'Enter');
 await phone.waitForTimeout(800);

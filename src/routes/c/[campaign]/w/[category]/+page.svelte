@@ -11,7 +11,7 @@
 
 <svelte:head><title>{data.category.name} · {data.title} · {data.campaign.name}</title></svelte:head>
 
-<div class="cat-page">
+<div class="cat-page phone-rows">
 	<aside class="nav panel ledger-card" aria-label={data.title}>
 		<p class="kicker"><a href={base}>{data.title}</a></p>
 		<DirectoryTree nodes={data.tree} style="tree" showDescriptions={false} current={data.category.id} />
@@ -175,6 +175,41 @@
 			position: static;
 			max-height: none;
 			order: 2;
+		}
+	}
+	/* phones drill in and out: the path above and the lists below do the tree's job */
+	@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
+		.nav,
+		.icon {
+			display: none;
+		}
+		.cat-page {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.main {
+			gap: 1.1rem;
+		}
+		.crumbs a {
+			padding: 0.65rem 0;
+			margin: -0.65rem 0;
+		}
+		h1 {
+			font-size: calc(1.75rem * var(--heading-scale, 1));
+		}
+		h2 {
+			margin-bottom: 0;
+			border-bottom-width: 1px;
+			border-color: var(--rule);
+		}
+		.desc {
+			font-size: 1rem;
+		}
+		.gm-tools {
+			gap: 0.25rem;
+		}
+		.gm-tools .btn {
+			padding-inline: 0.75rem;
+			font-size: 0.875rem;
 		}
 	}
 </style>

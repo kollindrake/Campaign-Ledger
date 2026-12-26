@@ -28,4 +28,12 @@ export function artSvg(art: Art, label: string, crop: 'full' | 'face' = 'full'):
 	return svg;
 }
 
+/**
+ * Give one copy of a drawing ids of its own. The same picture often appears
+ * twice on a page (the sidebar and the entry), and a gradient is looked up by
+ * the first element with its id: if that copy is hidden, as the sidebar is on
+ * a phone, the visible one loses its colours.
+ */
+export const ownIds = (svg: string, key: string): string => svg.replace(/( id="|url\(#|href="#)([^")]+)/g, `$1$2-${key}`);
+
 export { shade } from './util';

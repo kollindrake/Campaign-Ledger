@@ -6,6 +6,8 @@
 	import type * as Leaflet from 'leaflet';
 	import type { PickEntry } from '#lib/components/builder/EntrySelect.svelte';
 	import { formatCoord, formatDistance, fromLatLng, gridTile, pathPixels, toLatLng } from '#lib/map/geometry';
+	import Icon from '#lib/components/Icon.svelte';
+	import { phone } from '#lib/mobile/viewport';
 	import { iconSvg, markerIconSvg } from '#lib/map/icons';
 	import type { MapView, MarkerCategoryView, MarkerView } from '#lib/map/types';
 	import MarkerEditor, { type MarkerDraft } from './MarkerEditor.svelte';
@@ -225,6 +227,8 @@
 			lmap.on('moveend zoomend resize', updateView);
 			updateView();
 			ready = true;
+			// on a phone the map itself needs the room; one tap brings it back
+			if (phone.current) showMinimap = false;
 			if (focus) {
 				const m = markers.find((x) => x.id === focus);
 				if (m) flyTo(m);
@@ -280,6 +284,18 @@
 		}
 	}
 
+	/** On a phone the panel lies over the map: move the marker out from under it. */
+	function clearOfPanel(m: { x: number; y: number }) {
+		const over = shell?.querySelector('.map-panel')?.getBoundingClientRect();
+		const box = host?.getBoundingClientRect();
+		if (!lmap || !over || !box) return;
+		const beside = over.left > box.left + 40;
+		lmap.panInside(toLatLng(m.x, m.y, W, H), {
+			paddingTopLeft: [70, 60],
+			paddingBottomRight: beside ? [box.right - over.left + 30, 30] : [30, box.bottom - over.top + 20]
+		});
+	}
+
 	// markers: rebuilt when the list, filters, labels or edit mode change
 	$effect(() => {
 		const list = shown;
@@ -311,6 +327,7 @@
 				else {
 					selectedId = m.id;
 					panel = 'marker';
+					if (phone.current) tick().then(() => clearOfPanel(m));
 				}
 			});
 			marker.on('dragend', async () => {
@@ -441,7 +458,7 @@
 <div class="map-shell" class:fullscreen bind:this={shell} class:has-panel={panel !== null}>
 	<div class="map-bar">
 		<nav class="crumbs" aria-label="Breadcrumb">
-			<a href="{base}/maps">Maps</a>
+			<a href="{base}/maps"><span class="back"><Icon name="arrow-left" size="nav" /></span>Maps</a>
 			{#each map.folderPath as f (f.id)}<span aria-hidden="true">/</span><span class="crumb-folder">{f.name}</span>{/each}
 			<span aria-hidden="true">/</span>
 			<h1>{map.name}</h1>
@@ -525,10 +542,10 @@
 				<button onclick={() => lmap?.fitBounds([[-H, 0], [0, W]])} aria-label="Fit the whole map">{@html iconSvg('expand', 16)}</button>
 			</div>
 
-			{#if placing}<p class="hint-bar" role="status">Click the map where the new marker goes. <kbd>Esc</kbd> cancels.</p>{/if}
+			{#if placing}<p class="hint-bar" role="status">{#if phone.current}Tap the map where the new marker goes. <button class="btn small ghost" onclick={() => (placing = false)}>Cancel</button>{:else}Click the map where the new marker goes. <kbd>Esc</kbd> cancels.{/if}</p>{/if}
 			{#if measuring}
 				<div class="hint-bar measure" role="status">
-					{#if measurePts.length < 2}Click points on the map to measure.{:else}<strong>{measured}</strong>{#if !map.scale}<span class="sub">Set a scale in Map settings to measure in miles or km.</span>{/if}{/if}
+					{#if measurePts.length < 2}{phone.current ? 'Tap' : 'Click'} points on the map to measure.{:else}<strong>{measured}</strong>{#if !map.scale}<span class="sub">Set a scale in Map settings to measure in miles or km.</span>{/if}{/if}
 					{#if measurePts.length}<button class="btn small ghost" onclick={() => (measurePts = [])}>Clear</button>{/if}
 					<button class="btn small ghost" onclick={toggleMeasure}>Done</button>
 				</div>
@@ -1195,42 +1212,193 @@
 		display: none;
 	}
 
-	@media (max-width: 860px) {
+	.back {
+		display: none;
+	}
+	@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
 		.map-shell {
-			height: calc(100dvh - 3.6rem);
+			flex: 1;
+			min-height: 0;
+			height: auto;
+			margin: 0;
 		}
 		.map-shell.fullscreen {
 			height: 100dvh;
+			padding-bottom: env(safe-area-inset-bottom);
 		}
-		.tool-label {
+		/* name and search on top, the map, then the tools within reach of a thumb */
+		.map-bar {
+			display: contents;
+		}
+		.crumbs {
+			flex: none;
+			gap: 0.75rem;
+			padding: env(safe-area-inset-top) 0.75rem 0 0.6rem;
+			background: var(--sidebar-bg, var(--bar));
+		}
+		.crumbs a {
+			display: inline-flex;
+			align-items: center;
+			gap: 0.35rem;
+			min-height: 3rem;
+			color: var(--accent);
+			font-size: 1rem;
+			font-weight: 600;
+			text-decoration: none;
+		}
+		.crumbs > span[aria-hidden],
+		.crumb-folder {
 			display: none;
 		}
-		.search {
-			order: 3;
-			flex: 1 1 100%;
+		.back {
+			display: grid;
 		}
-		.map-body {
+		.crumbs h1 {
+			font-size: 1.0625rem;
+		}
+		.search {
+			flex: none;
+			padding: 0 0.6rem 0.5rem;
+			background: var(--sidebar-bg, var(--bar));
+			border-bottom: 1px solid var(--rule);
+			z-index: 900;
+		}
+		.search input {
+			padding-left: 2.4rem;
+		}
+		.search-icon {
+			left: 1.3rem;
+			top: 1.375rem;
+		}
+		.results {
+			left: 0.6rem;
+			right: 0.6rem;
+			background: var(--surface);
+		}
+		.results button {
+			min-height: 2.75rem;
+		}
+		.tools {
+			order: 3;
+			flex: none;
+			flex-wrap: nowrap;
+			justify-content: safe center;
+			gap: 0;
+			overflow-x: auto;
+			scrollbar-width: none;
+			background: var(--sidebar-bg, var(--bar));
+			border-top: 1px solid var(--rule);
+		}
+		.tool,
+		.tool.accent:not(.on) {
+			flex: 1 0 auto;
 			flex-direction: column;
+			justify-content: center;
+			gap: 0.25rem;
+			min-width: 4.1rem;
+			min-height: 3.4rem;
+			padding: 0.3rem 0.4rem;
+			border: 0;
+			border-radius: 0;
+			background: none;
+			color: var(--ink);
+			font-size: 0.6875rem;
+			font-weight: 600;
+		}
+		.tool.accent:not(.on) {
+			color: var(--accent);
+		}
+		.tool.on {
+			background: var(--accent-soft);
+			color: var(--accent);
+		}
+		.sep {
+			margin: 0;
+			flex: none;
 		}
 		.map-panel {
 			position: absolute;
-			left: 0;
-			right: 0;
-			bottom: 0;
+			inset: auto 0 0;
 			z-index: 800;
 			width: auto;
 			max-height: 58%;
 			border-left: 0;
 			border-top: 1px solid var(--rule-strong);
-			border-radius: var(--radius) var(--radius) 0 0;
-			box-shadow: 0 -10px 30px -12px rgb(0 0 0 / 0.4);
+			border-radius: 14px 14px 0 0;
+		}
+		.layer-list label,
+		.legend label {
+			min-height: 2.75rem;
+		}
+		/* touch targets: bigger buttons, and room around each pin */
+		.zoom button,
+		.mini-open {
+			width: 2.9rem;
+			height: 2.9rem;
+		}
+		:global(.ledger-pin)::before {
+			content: '';
+			position: absolute;
+			inset: -4px -8px -8px;
+		}
+		.hint-bar {
+			left: 4.4rem;
+			right: 0.75rem;
+			transform: none;
+			max-width: none;
+			border-radius: 10px;
+		}
+		/* follows a mouse; a finger leaves it stuck */
+		.coords {
+			display: none;
 		}
 		.minimap {
 			width: 7rem;
 		}
+		.mini-close {
+			width: 2rem;
+			height: 2rem;
+		}
 		.has-panel .minimap,
 		.has-panel .mini-open {
 			display: none;
+		}
+	}
+	@media (min-width: 641px) and (max-width: 860px), (min-width: 560px) and (max-width: 960px) and (max-height: 500px) {
+		.map-shell {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) minmax(12rem, 20rem);
+			grid-template-rows: auto minmax(0, 1fr) auto;
+		}
+		.search {
+			display: flex;
+			align-items: center;
+			padding: 0 0.6rem;
+		}
+		.search-icon {
+			top: 50%;
+		}
+		.crumbs {
+			border-bottom: 1px solid var(--rule);
+		}
+		.map-body,
+		.tools {
+			grid-column: 1 / -1;
+		}
+		.map-panel {
+			inset: 0 0 0 auto;
+			width: min(22rem, 50%);
+			max-height: none;
+			border-top: 0;
+			border-left: 1px solid var(--rule-strong);
+			border-radius: 0;
+		}
+	}
+	@media (min-width: 560px) and (max-width: 960px) and (max-height: 500px) {
+		.tool,
+		.tool.accent:not(.on) {
+			flex-direction: row;
+			min-height: 2.75rem;
 		}
 	}
 </style>

@@ -160,9 +160,9 @@ const gm = await session('u-ines');
 		return t.y >= b.y && t.y + t.height <= b.y + b.height + 1;
 	});
 	await phone.shot('published-mobile');
-	await phone.page.getByRole('button', { name: 'Open menu' }).click();
+	await phone.page.getByRole('button', { name: 'More' }).click();
 	await phone.page.waitForTimeout(300);
-	await phone.shot('published-mobile-drawer');
+	await phone.shot('published-mobile-more');
 	await phone.ctx.close();
 
 	const other = await session('u-ines');

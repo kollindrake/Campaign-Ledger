@@ -323,4 +323,20 @@
 			grid-column: 2 / -1;
 		}
 	}
+	@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
+		/* tick, name and arrows on one line; the heading under them */
+		.sections li {
+			grid-template-columns: auto minmax(0, 1fr) auto;
+			padding: 0.75rem 0;
+		}
+		.type {
+			grid-area: 1 / 2;
+		}
+		.moves {
+			grid-area: 1 / 3;
+		}
+		.title {
+			grid-area: 2 / 1 / auto / -1;
+		}
+	}
 </style>

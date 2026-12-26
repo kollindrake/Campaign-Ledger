@@ -160,16 +160,16 @@ async function session(viewport, name) {
 	await page.goto(BASE + '/c/long-spring');
 	await ready(page);
 	await check('no horizontal scroll at 390px', async () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
-	await check('desktop sidebar hidden, menu button shown', async () => (await page.locator('aside').isHidden()) && (await page.getByRole('button', { name: 'Open menu' }).isVisible()));
+	await check('desktop sidebar hidden, tabs shown', async () => (await page.locator('aside').isHidden()) && (await page.getByRole('button', { name: 'More' }).isVisible()));
 	// keyboard only from here
 	await page.keyboard.press('Tab'); // skip link
 	await check('first Tab reaches the skip link', async () => (await page.evaluate(() => document.activeElement?.textContent)) === 'Skip to content');
-	await page.keyboard.press('Tab');
-	await page.keyboard.press('Enter'); // open menu
-	const drawer = page.getByRole('dialog', { name: 'Campaign menu' });
+	await page.getByRole('button', { name: 'More' }).focus();
+	await page.keyboard.press('Enter');
+	const drawer = page.getByRole('dialog', { name: 'More' });
 	await drawer.waitFor();
-	await check('drawer opens with focus inside', async () => page.evaluate(() => !!document.activeElement?.closest('dialog')));
-	await shot('4-drawer');
+	await check('More opens with focus inside', async () => page.evaluate(() => !!document.activeElement?.closest('dialog')));
+	await shot('4-more');
 	// tab to the Bookmarks link
 	for (let i = 0; i < 16; i++) {
 		if ((await page.evaluate(() => document.activeElement?.textContent?.trim())).startsWith('Bookmarks')) break;
@@ -177,7 +177,7 @@ async function session(viewport, name) {
 	}
 	await page.keyboard.press('Enter');
 	await page.waitForURL('**/c/long-spring/bookmarks');
-	await check('drawer closes after navigating', async () => !(await drawer.isVisible()));
+	await check('More closes after navigating', async () => !(await drawer.isVisible()));
 	await page.goto(BASE + '/c/ninefold-tide');
 	await ready(page);
 	const pos = await page.evaluate(() => [...document.querySelectorAll('.calendars article')].map((a) => a.getBoundingClientRect().top + scrollY));

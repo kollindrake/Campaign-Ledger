@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import { afterNavigate } from '$app/navigation';
 	import Icon from '#lib/components/Icon.svelte';
+	import SettingsPicker from '#lib/components/mobile/SettingsPicker.svelte';
 
 	// The Campaign Settings workspace frame: a row of category tabs, the chosen
 	// category's own tabs under it, then the page. The rows come from the
@@ -47,6 +48,7 @@
 </script>
 
 <div class="config ledger-settings">
+	<SettingsPicker {nav} />
 	<header class="config-head">
 		<p class="config-title"><Icon name="settings" size="md" /> Campaign Settings</p>
 		<nav class="cats" aria-label="Campaign Settings" bind:this={cats}>
@@ -214,6 +216,12 @@
 		.cats,
 		.tabs {
 			scroll-behavior: auto;
+		}
+	}
+	@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
+		/* the picker does the job of all three rows */
+		.config-head {
+			display: none;
 		}
 	}
 </style>

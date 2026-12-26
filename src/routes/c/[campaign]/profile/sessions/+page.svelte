@@ -21,19 +21,19 @@
 	</div>
 	<p class="muted">A session ends after {fmtIdle(data.policy.idleHours)} without use, and {data.policy.days} day{data.policy.days === 1 ? '' : 's'} after signing in at the latest.</p>
 	<div class="table-wrap">
-		<table>
+		<table class="phone-cards">
 			<thead>
 				<tr><th scope="col">Device</th><th scope="col">IP address</th><th scope="col">Signed in</th><th scope="col">Last active</th><th scope="col">Expires</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr>
 			</thead>
 			<tbody>
 				{#each data.sessions as s (s.ref)}
 					<tr class:current={s.current}>
-						<td>{s.device}{#if s.mfa}<span class="tag" title="Signed in with two-factor">2FA</span>{/if}</td>
-						<td class="mono">{s.ip ?? 'Unknown'}</td>
-						<td><time datetime={s.createdAt} title={exactTime(s.createdAt)}>{timeAgo(s.createdAt)}</time></td>
-						<td><time datetime={s.lastSeenAt} title={exactTime(s.lastSeenAt)}>{s.current ? 'Now' : timeAgo(s.lastSeenAt)}</time></td>
-						<td><time datetime={s.idleEndsAt} title="{exactTime(s.idleEndsAt)} if not used before; {exactTime(s.expiresAt)} at the latest">{timeUntil(s.idleEndsAt)}</time></td>
-						<td>{#if s.current}<strong>This session</strong>{:else}Active{/if}</td>
+						<td data-label="Device">{s.device}{#if s.mfa}<span class="tag" title="Signed in with two-factor">2FA</span>{/if}</td>
+						<td class="mono" data-label="IP address">{s.ip ?? 'Unknown'}</td>
+						<td data-label="Signed in"><time datetime={s.createdAt} title={exactTime(s.createdAt)}>{timeAgo(s.createdAt)}</time></td>
+						<td data-label="Last active"><time datetime={s.lastSeenAt} title={exactTime(s.lastSeenAt)}>{s.current ? 'Now' : timeAgo(s.lastSeenAt)}</time></td>
+						<td data-label="Expires"><time datetime={s.idleEndsAt} title="{exactTime(s.idleEndsAt)} if not used before; {exactTime(s.expiresAt)} at the latest">{timeUntil(s.idleEndsAt)}</time></td>
+						<td data-label="Status">{#if s.current}<strong>This session</strong>{:else}Active{/if}</td>
 						<td>
 							{#if !s.current}
 								<form method="POST" action="?/revoke" use:enhance>

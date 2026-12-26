@@ -278,4 +278,69 @@
 			gap: 0.7rem;
 		}
 	}
+	@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
+		.lede {
+			display: none;
+		}
+		.shelf {
+			gap: 0;
+		}
+		.shelf h2 {
+			font: 600 0.9375rem/1.3 var(--font-ui);
+			color: var(--ink-3);
+			padding-bottom: 0.5rem;
+			border-bottom: 1px solid var(--rule);
+		}
+		/* a book is a row: cover, title, pages */
+		.grid {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 0;
+		}
+		.book {
+			display: grid;
+			grid-template-columns: 3.75rem minmax(0, 1fr);
+			column-gap: 0.9rem;
+			align-items: center;
+			padding: 0.75rem 0;
+			position: relative;
+			border: 0;
+			border-bottom: 1px solid var(--rule);
+			border-radius: 0;
+			background: none;
+			overflow: visible;
+		}
+		.cover {
+			aspect-ratio: 3 / 4;
+			padding: 0;
+			border-radius: 6px;
+		}
+		.cover img {
+			width: 100%;
+		}
+		.no-cover {
+			padding: 0;
+		}
+		.book-body {
+			padding: 0;
+		}
+		.book-body h3 {
+			font: 600 1.0625rem/1.3 var(--font-ui);
+		}
+		/* the whole row opens the book, except its buttons */
+		.book-body h3 a::after {
+			content: '';
+			position: absolute;
+			inset: 0;
+		}
+		.book-actions,
+		.edit {
+			position: relative;
+			grid-column: 1 / -1;
+		}
+		.book-actions {
+			justify-self: start;
+			margin-left: 4.15rem;
+			padding: 0.25rem 0 0;
+		}
+	}
 </style>
