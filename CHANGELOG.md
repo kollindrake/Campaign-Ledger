@@ -4,6 +4,11 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Added: sidebar cover image
+No data version or schema migration.
+- **Campaign Settings → Appearance → Branding → Sidebar cover image** sets the picture behind the campaign name in the sidebar, separately from the banner and the public site. Upload one or pick an image already in the campaign, choose the focal point, see the crop in a real-size card, and restore the default artwork. It follows Preview, Publish, Discard and Restore like the rest of the theme.
+- Without an image, or when it can't be loaded, the campaign's cover art shows as before. The card shades uploaded pictures so the name stays readable over any of them. See `docs/appearance.md`.
+
 ### Added: a layout made for phones
 No data version or schema migration.
 - **Phones have their own design**, on the same addresses and with the same permissions: tabs for Dashboard, World, Rules and Search, a More menu with the account controls, a flat dark look with larger text, and Save in a bar above the keyboard. Each tab returns to where it was left.

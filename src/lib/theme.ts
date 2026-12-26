@@ -89,6 +89,7 @@ export function defaultTheme(): Theme {
 			logo: null,
 			favicon: null
 		},
+		sidebar: { image: null, focusX: 50, focusY: 50 },
 		type: {
 			headingFont: 'share-tech',
 			bodyFont: BODY_DEFAULT,
@@ -156,6 +157,7 @@ export function normalizeTheme(input: unknown): Theme {
 	const b = t.banner ?? {};
 	const bg = t.background ?? {};
 	const bgImage = typeof bg.image === 'string' && IMAGE_NAME.test(bg.image) ? bg.image : null;
+	const sb = t.sidebar ?? {};
 	const ty = t.type ?? {};
 	const c = t.colors ?? {};
 	const s = t.shape ?? {};
@@ -182,6 +184,11 @@ export function normalizeTheme(input: unknown): Theme {
 			border: oneOf(b.border, ['none', 'line', 'double', 'frame'] as const, d.banner.border),
 			logo: typeof b.logo === 'string' && IMAGE_NAME.test(b.logo) ? b.logo : null,
 			favicon: typeof b.favicon === 'string' && FAVICON_NAME.test(b.favicon) ? b.favicon : null
+		},
+		sidebar: {
+			image: typeof sb.image === 'string' && IMAGE_NAME.test(sb.image) ? sb.image : null,
+			focusX: num(sb.focusX, 0, 100, d.sidebar.focusX, 1),
+			focusY: num(sb.focusY, 0, 100, d.sidebar.focusY, 1)
 		},
 		type: {
 			headingFont: fontOk(ty.headingFont, false, d.type.headingFont),

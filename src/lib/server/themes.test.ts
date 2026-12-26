@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { defaultTheme } from '#lib/theme';
+import { exportTheme, importTheme } from '#lib/theme-file';
 import type { LedgerData } from '#lib/types';
 import { createSeed } from './seed';
 import { encodeIco } from './images/ico';
@@ -60,6 +61,32 @@ describe('campaign themes', () => {
 		publish(GP, ines, themed());
 		restorePrevious(GP, ines);
 		expect(publishedTheme(data, GP)).toEqual(defaultTheme());
+	});
+	it('the sidebar cover is its own setting, goes through draft and publish, and drops bad values', () => {
+		const image = 'a'.repeat(32) + '.webp';
+		const t = themed();
+		t.sidebar = { image, focusX: 20, focusY: 80 };
+		saveDraft(GP, ines, t);
+		expect(draftFor(data, GP, ines.id)?.sidebar.image).toBe(image);
+		expect(publishedTheme(data, GP).sidebar.image).toBeNull();
+		publish(GP, ines, t);
+		expect(publishedTheme(data, GP).sidebar).toEqual({ image, focusX: 20, focusY: 80 });
+		expect(publishedTheme(data, GP).banner).toEqual(t.banner);
+		publish(GP, ines, { ...t, sidebar: { image: '../x.png', focusX: 900, focusY: 'x' } });
+		expect(publishedTheme(data, GP).sidebar).toEqual({ image: null, focusX: 100, focusY: 50 });
+	});
+	it('themes saved before the sidebar cover existed show the default', () => {
+		publish(GP, ines, themed());
+		delete (data.themes.find((r) => r.campaignId === GP)!.published!.theme as Partial<ReturnType<typeof defaultTheme>>).sidebar;
+		expect(publishedTheme(data, GP).sidebar).toEqual(defaultTheme().sidebar);
+	});
+	it('theme files leave the sidebar cover out, and importing keeps the current one', () => {
+		const t = themed();
+		t.sidebar = { image: 'a'.repeat(32) + '.png', focusX: 10, focusY: 20 };
+		const file = exportTheme(t, 'x');
+		expect(file).not.toContain('a'.repeat(32));
+		const back = importTheme(file, t);
+		expect('theme' in back && back.theme.sidebar).toEqual(t.sidebar);
 	});
 	it('banner uploads are checked by content, not by name', () => {
 		expect(saveBannerUpload(GP, Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'))).toEqual({ error: 'Use a PNG, JPEG, WebP or GIF image.' });

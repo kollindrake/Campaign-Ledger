@@ -10,6 +10,7 @@
 	import { onMount } from 'svelte';
 	import CssEditor from '#lib/components/CssEditor.svelte';
 	import CoverPicker from '#lib/components/config/CoverPicker.svelte';
+	import SidebarCoverEditor from '#lib/components/config/SidebarCoverEditor.svelte';
 	import { exportTheme, importTheme } from '#lib/theme-file';
 	import SiteIconDialog from '#lib/components/config/SiteIconDialog.svelte';
 	import { MAX_SOURCE_BYTES, SITE_ICON_ACCEPT, SITE_ICON_FORMATS, type IconLayout } from '#lib/site-icon';
@@ -42,14 +43,14 @@
 	const previewSrc = $derived(`/c/${slug}${previewPath}?appearance=draft`);
 
 	function send() {
-		const msg: PreviewMessage = { type: 'ledger-theme-preview', css, banner: $state.snapshot(normalizeTheme(theme).banner) };
+		const msg: PreviewMessage = { type: 'ledger-theme-preview', css, banner: $state.snapshot(normalizeTheme(theme).banner), sidebar: normalizeTheme(theme).sidebar };
 		for (const f of [desktopFrame, mobileFrame]) f?.contentWindow?.postMessage(msg, location.origin);
 	}
 	$effect(() => {
 		void css;
 		void theme.banner.source;
 		void theme.banner.image;
-		void JSON.stringify(theme.banner);
+		void JSON.stringify([theme.banner, theme.sidebar]);
 		send();
 	});
 	onMount(() => {
@@ -154,12 +155,13 @@
 		if (await act('libraryDelete', fd)) await invalidateAll();
 	}
 	function useSaved(t: Theme, name: string) {
-		const keep = { image: theme.banner.image, logo: theme.banner.logo, favicon: theme.banner.favicon, bg: theme.background.image };
+		const keep = { image: theme.banner.image, logo: theme.banner.logo, favicon: theme.banner.favicon, bg: theme.background.image, sidebar: $state.snapshot(theme.sidebar) };
 		theme = structuredClone(t);
 		if (!theme.banner.image) theme.banner.image = keep.image;
 		if (!theme.banner.logo) theme.banner.logo = keep.logo;
 		if (!theme.banner.favicon) theme.banner.favicon = keep.favicon;
 		if (!theme.background.image) theme.background.image = keep.bg;
+		if (!theme.sidebar.image) theme.sidebar = keep.sidebar;
 		status = `“${name}” loaded into the editor. Preview or publish to use it.`;
 	}
 	function download(name: string, text: string, type: string) {
@@ -394,7 +396,7 @@
 			{:else if tab === 'banner'}
 				<div class="panel-body" role="tabpanel" id="panel-banner" aria-labelledby="tab-banner">
 					<h2 class="with-icon"><Icon name="palette" size="sm" /> Branding</h2>
-					<p class="hint">The campaign banner, logo and site icon.</p>
+					<p class="hint">The campaign banner, logo, site icon and sidebar cover.</p>
 					<fieldset class="seg">
 						<legend>Campaign banner</legend>
 						<label><input type="radio" bind:group={theme.banner.source} value="none" /> None</label>
@@ -444,6 +446,14 @@
 							</p>
 						{/if}
 					</div>
+					<SidebarCoverEditor
+						bind:value={theme.sidebar}
+						name={data.campaign.name}
+						updatedLabel={data.campaign.updatedLabel}
+						art={data.campaign.cover}
+						{slug}
+						uploads={data.uploads}
+					/>
 					<CoverPicker preset={data.cover.preset} options={data.cover.options} onsaved={reloadFrames} />
 					{#if theme.banner.source !== 'none'}
 						<div class="field">

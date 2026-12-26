@@ -1,4 +1,4 @@
-import { normalizeTheme } from './theme';
+import { defaultTheme, normalizeTheme } from './theme';
 import type { Theme } from './types';
 
 // Theme files: Appearance → Saved themes → Import and export.
@@ -11,7 +11,7 @@ export function exportTheme(theme: Theme, name: string): string {
 			format: 'campaign-ledger-theme',
 			version: 1,
 			name,
-			theme: { ...t, banner: { ...t.banner, image: null, logo: null, favicon: null, source: t.banner.source === 'upload' ? 'cover' : t.banner.source }, background: { ...t.background, image: null } }
+			theme: { ...t, banner: { ...t.banner, image: null, logo: null, favicon: null, source: t.banner.source === 'upload' ? 'cover' : t.banner.source }, sidebar: defaultTheme().sidebar, background: { ...t.background, image: null } }
 		},
 		null,
 		2
@@ -32,6 +32,7 @@ export function importTheme(text: string, current: Theme): { theme: Theme; name:
 	t.banner.logo = current.banner.logo;
 	t.banner.favicon = current.banner.favicon;
 	if (t.banner.source === 'upload' && !t.banner.image) t.banner.source = 'cover';
+	t.sidebar = { ...current.sidebar };
 	t.background.image = current.background.image;
 	return { theme: normalizeTheme(t), name: typeof parsed.name === 'string' ? parsed.name.slice(0, 60) : 'Imported theme' };
 }

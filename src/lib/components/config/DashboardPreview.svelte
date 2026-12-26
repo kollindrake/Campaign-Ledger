@@ -3,7 +3,8 @@
 	import { LAYOUT_LABELS } from '#lib/nav';
 	import { diffSettings, safeAccent, type SettingsDraft } from '#lib/preview';
 	import type { NavGroupId, SceneArt } from '#lib/types';
-	import Art from '#lib/components/Art.svelte';
+	import SidebarCover from '#lib/components/SidebarCover.svelte';
+	import { getThemeContext } from '#lib/theme-context';
 
 	let {
 		campaign,
@@ -21,6 +22,7 @@
 		onReset: () => void;
 	} = $props();
 
+	const theme = getThemeContext();
 	let view = $state<'draft' | 'saved'>('draft');
 
 	const coverLabels = $derived(Object.fromEntries(covers.map((c) => [c.key, c.label])));
@@ -118,7 +120,7 @@
 			<div class="mini-sidebar">
 				<div class="mini-identity">
 					{#if activeCover}
-						<Art art={activeCover.art} class="mini-cover" />
+						<SidebarCover art={activeCover.art} cover={theme.sidebar} slug={campaign.slug} />
 					{/if}
 					<div class="mini-identity-text">
 						<span class="mini-campaign-name">{activeName}</span>
@@ -369,10 +371,6 @@
 		min-height: 4.5rem;
 		display: flex;
 		align-items: flex-end;
-	}
-	.mini-identity :global(.mini-cover) {
-		position: absolute;
-		inset: 0;
 	}
 	.mini-identity::after {
 		content: '';
