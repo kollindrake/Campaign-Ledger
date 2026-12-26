@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createSeed } from '#lib/server/seed';
 import type { EmblemArt, PortraitArt, SceneArt } from '#lib/types';
-import { artSvg } from './index';
+import { artSvg, ownIds } from './index';
 
 describe('DiceBear identicon portraits', () => {
 	const seed = createSeed(Date.parse('2026-12-01T00:00:00Z'));
@@ -51,6 +51,18 @@ describe('DiceBear identicon portraits', () => {
 		expect(svgs.size).toBe(portraits.length);
 		expect(gradIds.size).toBe(portraits.length);
 		expect(maskIds.size).toBe(portraits.length);
+	});
+
+	it('keeps every reference inside a copy that was given its own ids', () => {
+		for (const { image } of seed.entries) {
+			if (!image) continue;
+			const svg = artSvg(image, '');
+			const [a, b] = ['one', 'two'].map((key) => ownIds(svg, key));
+			const ids = (s: string) => [...s.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
+			const resolved = (s: string) => [...s.matchAll(/url\(#([^)]+)\)/g)].filter((m) => ids(s).includes(m[1])).length;
+			expect(resolved(a)).toBe(resolved(svg));
+			expect(ids(a).filter((id) => ids(b).includes(id))).toEqual([]);
+		}
 	});
 
 	it('does not apply portrait face-zoom cropping to identicons', () => {

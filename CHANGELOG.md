@@ -4,6 +4,17 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Added: a layout made for phones
+No data version or schema migration.
+- **Phones have their own design**, on the same addresses and with the same permissions: tabs for Dashboard, World, Rules and Search, a More menu with the account controls, a flat dark look with larger text, and Save in a bar above the keyboard. Each tab returns to where it was left.
+- **Dashboard** starts with the last session, bookmarks and recent changes. **Entries** show the text first and keep details, properties and relations in sections that open. **Search** shows results as you type and can look in the rulebooks.
+- **Rulebooks** read as one column with Contents, page number and search in one bar. **Maps** have labelled tools along the bottom and marker details in a panel. **Campaign Settings** pages are picked from one list, and wide tables are cards.
+- Upright tablets and phones on their side get the same layout with the tabs in a rail on the left. Wider screens keep the desktop layout, which looks as before. See `docs/mobile.md`.
+
+### Fixed: portraits without colours
+No data version or schema migration.
+- A generated picture lost its colours on phones when the hidden sidebar held the same picture.
+
 ### Changed: Campaign Ledger typography
 **Data version 21, no PostgreSQL schema migration.**
 - Digital Rust uses Share Tech for headings, Roboto for long-form content, and Inter for the interface. Campaigns using the former default font choices pick up the new defaults.

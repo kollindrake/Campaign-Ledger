@@ -30,7 +30,7 @@
 
 	{#if data.rows.length}
 		<div class="scroll">
-			<table class="runs">
+			<table class="runs phone-cards">
 				<thead>
 					<tr>
 						<th>Date</th>
@@ -50,17 +50,17 @@
 				<tbody>
 					{#each data.rows as r (r.id)}
 						<tr>
-							<td><time datetime={r.at}>{exactTime(r.at)}</time></td>
-							<td>{r.by}</td>
-							<td class="file"><a href="{base}/history/{r.id}">{r.fileName}</a></td>
-							<td>{FORMAT[r.format] ?? r.format.toUpperCase()}</td>
-							<td>{r.destination}</td>
-							<td class="num">{n(r.counts.created)}</td>
-							<td class="num">{n(r.counts.updated + r.counts.merged)}</td>
-							<td class="num">{n(r.counts.skipped + r.counts.excluded)}</td>
-							<td class="num" class:bad={r.counts.failed > 0}>{n(r.counts.failed)}</td>
-							<td><span class="status {r.status}">{STATUS[r.status] ?? r.status}</span></td>
-							<td class="num">{duration(r.durationMs)}</td>
+							<td data-label="Date"><time datetime={r.at}>{exactTime(r.at)}</time></td>
+							<td data-label="Imported by">{r.by}</td>
+							<td data-label="File" class="file"><a href="{base}/history/{r.id}">{r.fileName}</a></td>
+							<td data-label="Format">{FORMAT[r.format] ?? r.format.toUpperCase()}</td>
+							<td data-label="Destination">{r.destination}</td>
+							<td data-label="Created" class="num">{n(r.counts.created)}</td>
+							<td data-label="Updated" class="num">{n(r.counts.updated + r.counts.merged)}</td>
+							<td data-label="Skipped" class="num">{n(r.counts.skipped + r.counts.excluded)}</td>
+							<td data-label="Failed" class="num" class:bad={r.counts.failed > 0}>{n(r.counts.failed)}</td>
+							<td data-label="Status"><span class="status {r.status}">{STATUS[r.status] ?? r.status}</span></td>
+							<td data-label="Duration" class="num">{duration(r.durationMs)}</td>
 							<td class="acts">
 								<a class="btn small ghost" href="{base}/history/{r.id}" data-tip="Details and roll back" aria-label="Details for {r.fileName}"><Icon name="list" size="sm" /></a>
 								<a class="btn small ghost" href="{base}/history/{r.id}/download/errors" download data-tip="Download the error report" aria-label="Error report for {r.fileName}"><Icon name="download" size="sm" /></a>

@@ -7,7 +7,7 @@ Members with **Manage Campaign** open **Campaign Settings → Appearance**. Ever
 - Each campaign stores one **published** theme, up to 10 earlier published versions, and one private **draft** per GM (`themes` in the data file, added by the v3 → v4 migration).
 - A campaign without a stored theme uses the **Ledger default**, the Digital Rust look: recessed panels, solid borders and edges, deep olive surfaces and phosphor-green accents, like a green CRT set in dark hardware, with Share Tech headings, Roboto for long text, and Inter for interface controls. Its tokens are at the top of `src/app.css` (surfaces, `--field`, borders, `--well`, `--wall-w`, `--glow`, `--accent-fill`, `--accent-hover`, `--on-accent`, status colours) and its defaults in `src/lib/theme.ts` and `src/lib/color.ts`; change them there and every page follows. The upgrade to data version 19 moves saved themes that still had the old untouched defaults to the new ones; customized settings are kept.
 - There are no theme presets. Data version 20 returns published themes and drafts that came from one of the old presets (recognised by its page, panel and text colours) to the built-in look. It keeps their custom CSS, images, page background, content width and settings changed on top; heading, link and accent colours too dark for the built-in panels are cleared. The version that was live goes to the top of the history, so **Restore → previous published version** brings it back. Themes with your own palette and named copies under Saved themes are not changed.
-- Every standard setting becomes a CSS custom property on `[data-ledger-theme="<campaign id>"]` (see `src/lib/theme.ts`). The topbar, sidebar and main content of all three layouts (Exploration, Session, Directory) carry that attribute and read the same properties.
+- Every standard setting becomes a CSS custom property on `[data-ledger-theme="<campaign id>"]` (see `src/lib/theme.ts`). The sidebar, the phone's bars and the main content of all three layouts (Exploration, Session, Directory) carry that attribute and read the same properties.
 - Campaign Settings (every tab, Appearance included), the profile page and the sidebar's account box use the theme too: colours, fonts, component styles, background and custom CSS. `.ledger-settings` targets only the settings and profile area. The sign-in, setup, invitation and `/account` pages stay outside the themed scope.
 - **Plain view.** Add `?appearance=plain` to any campaign address (Appearance → Custom CSS links to it) to see that page and the pages you open from it without the published theme, so a theme that hides or breaks something can always be fixed. A banner at the top turns the theme back on.
 
@@ -81,7 +81,7 @@ Documented selectors:
 | `.ledger-banner` | The banner across the top of the campaign home |
 | `.ledger-banner-image` | The banner artwork |
 | `.ledger-banner-title`, `.ledger-banner-tagline` | Text on the banner |
-| `.ledger-sidebar` | Navigation column and mobile menu drawer |
+| `.ledger-sidebar` | Navigation column (desktop; phones have tabs instead) |
 | `.ledger-nav-link` | Each sidebar link (`[aria-current="page"]` for the current one) |
 | `.ledger-dashboard` | The grid holding the dashboard sections |
 | `.ledger-card` | Every panel or card |

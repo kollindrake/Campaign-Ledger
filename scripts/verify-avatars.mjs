@@ -192,9 +192,9 @@ await phone.goto(`${BASE}${base}/profile`);
 await ready(phone);
 await check('the profile page fits a phone without sideways scrolling', () => phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
 await shot(phone, '7-phone-profile');
-await phone.click('button[aria-label="Open menu"]');
-await phone.locator('.drawer .account img.user-avatar').waitFor();
-await shot(phone, '8-phone-drawer');
+await phone.getByRole('button', { name: 'More' }).click();
+await phone.locator('dialog[open] .account img.user-avatar').waitFor();
+await shot(phone, '8-phone-more');
 
 await browser.close();
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll avatar checks passed');

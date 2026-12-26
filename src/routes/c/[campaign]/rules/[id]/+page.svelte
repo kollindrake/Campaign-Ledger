@@ -7,6 +7,7 @@
 		const n = Number(page.url.searchParams.get('page'));
 		return Number.isInteger(n) && n > 0 ? n : null;
 	});
+	const find = $derived(page.url.searchParams.get('find')?.slice(0, 100) ?? '');
 </script>
 
 <svelte:head><title>{data.rulebook.title} · Rules · {data.campaign.name}</title></svelte:head>
@@ -19,5 +20,6 @@
 		backHref="/c/{data.campaign.slug}/rules"
 		gmOnly={data.rulebook.gmOnly}
 		{startPage}
+		{find}
 	/>
 {/key}

@@ -634,4 +634,62 @@
 			position: static;
 		}
 	}
+	@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
+		.md-bar {
+			position: sticky;
+			top: calc(var(--header-h) + env(safe-area-inset-top));
+			flex-wrap: nowrap;
+			padding: 0.25rem 0 0.25rem 0.5rem;
+			border-radius: 0;
+		}
+		/* the tools scroll sideways; Write and Preview stay put */
+		.md-tools {
+			flex: 1 1 0;
+			flex-wrap: nowrap;
+			overflow-x: auto;
+			scrollbar-width: none;
+			mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
+		}
+		.grp {
+			flex-wrap: nowrap;
+		}
+		.md-bar button {
+			min-width: 2.75rem;
+			min-height: 2.75rem;
+			font-size: 0.875rem;
+		}
+		.md-views {
+			flex: none;
+			margin-right: 0.5rem;
+		}
+		.split-btn {
+			display: none;
+		}
+		.menu-wrap {
+			position: static;
+		}
+		.md-panes,
+		.md-src :global(.md-ta) {
+			min-height: 50dvh;
+		}
+		/* the page scrolls, not a box inside it */
+		.md-src :global(.md-ta),
+		.md-preview {
+			max-height: none;
+			resize: none;
+		}
+		.md-src :global(.md-ta) {
+			font-family: var(--font-lore);
+			font-size: 1.0625rem;
+			padding: 0.9rem 1rem;
+		}
+		.md-src :global(.md-ta:focus) {
+			outline: 0;
+		}
+	}
+	@media (min-width: 560px) and (max-width: 960px) and (max-height: 500px) {
+		.md-bar {
+			top: 0;
+		}
+	}
 </style>
