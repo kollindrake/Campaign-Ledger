@@ -877,6 +877,14 @@ export interface ThemeBanner {
 	favicon: string | null;
 }
 
+/** The picture behind the campaign name at the top of the sidebar. */
+export interface ThemeSidebar {
+	/** uploaded image (file name); null shows the campaign's cover art */
+	image: string | null;
+	focusX: number; // 0..100 (%)
+	focusY: number; // 0..100 (%)
+}
+
 export interface ThemeBackground {
 	/** uploaded image (file name) behind the campaign pages, or null */
 	image: string | null;
@@ -936,6 +944,8 @@ export interface ThemeShape {
 
 export interface Theme {
 	banner: ThemeBanner;
+	/** added after the first themes: read stored data through normalizeTheme */
+	sidebar: ThemeSidebar;
 	type: ThemeType;
 	colors: ThemeColors;
 	shape: ThemeShape;

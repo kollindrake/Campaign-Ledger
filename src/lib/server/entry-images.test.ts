@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { canLoadUpload, imagesOf } from './entry-images';
+import { canLoadUpload, everyoneCanLoad, imagesOf } from './entry-images';
 import { createSeed } from './seed';
 import { __setData } from './store';
 import type { BlockNode, LedgerData } from '#lib/types';
@@ -62,6 +62,12 @@ describe('entry images', () => {
 		const c = camp('ninefold-tide');
 		expect(canLoadUpload(data, user('u-dana'), c, BANNER)).toBe(true);
 		expect(canLoadUpload(data, user('u-dana'), c, LOOSE)).toBe(true);
+	});
+
+	it('offers for the whole campaign only images every member can load', () => {
+		const c = camp('ninefold-tide');
+		for (const f of [BANNER, LOOSE, PICTURE, OPEN]) expect(everyoneCanLoad(data, c, f)).toBe(true);
+		for (const f of [SECRET, HIDDEN]) expect(everyoneCanLoad(data, c, f)).toBe(false);
 	});
 
 	it('refuses everything to non-members', () => {

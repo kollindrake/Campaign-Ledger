@@ -75,7 +75,7 @@ export const load = ({ params, locals, cookies, url }) => {
 		// the Rules link shows once there is a rulebook to read, and always for whoever manages them
 		rulebookCount: visibleRulebooks(viewer, campaign).length,
 		navCollapsed: cookies.get('ledger_nav') === 'collapsed',
-		theme: { css, banner: theme.banner, preview, plain },
+		theme: { css, banner: theme.banner, sidebar: theme.sidebar, preview, plain },
 		// the 404 Page Builder's design for this campaign's 404s (+error.svelte); null = the default design
 		notFound: campaign.notFound ? normalizeNotFoundAppearance(campaign.notFound.appearance) : null,
 		// shown once after signing in (failed attempts since the last sign-in)

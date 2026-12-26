@@ -85,7 +85,7 @@ const visit = async (p, url) => {
 const DETAILS = `${base}/configuration/general/campaign`;
 const THEME = `${base}/configuration/appearance/theme`;
 const accentOf = (p) => p.evaluate(() => getComputedStyle(document.querySelector('.ledger-form .btn.primary')).backgroundColor);
-const sidebarCover = (p) => p.evaluate(() => document.querySelector('.identity .cover, .identity svg')?.outerHTML.slice(0, 400) ?? null);
+const sidebarCover = (p) => p.evaluate(() => document.querySelector('.identity .sidebar-cover')?.outerHTML.slice(0, 400) ?? null);
 
 const p = await ctxFor({ ...DESKTOP, colorScheme: 'light' });
 await visit(p, DETAILS);

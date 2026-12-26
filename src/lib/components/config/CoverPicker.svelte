@@ -45,9 +45,9 @@
 	<fieldset>
 		<legend>
 			Cover image
-			<span class="tip" data-tip="Campaign artwork, saved straight away (not part of the theme draft). Used by the sidebar, the “Cover art” banner and the sign-in page banner."><Icon name="info" size="sm" label="About the cover image" /></span>
+			<span class="tip" data-tip="Campaign artwork, saved straight away (not part of the theme draft). Used by the sidebar when it has no cover image of its own, the “Cover art” banner and the sign-in page banner."><Icon name="info" size="sm" label="About the cover image" /></span>
 		</legend>
-		<p class="hint">Shown at the top of the sidebar and as the banner when Banner is set to Cover art.</p>
+		<p class="hint">Shown at the top of the sidebar (unless a sidebar cover image is set) and as the banner when Banner is set to Cover art.</p>
 		<div class="covers">
 			{#each options as c (c.key)}
 				<label class="cover">

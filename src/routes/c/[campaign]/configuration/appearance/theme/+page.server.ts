@@ -2,6 +2,8 @@ import { error, fail } from '@sveltejs/kit';
 import { coverOptions, saveCover } from '#lib/server/campaign-settings';
 import { configContext } from '#lib/server/context';
 import { deleteFromLibrary, discardDraft, editorState, libraryFor, publish, restorePrevious, saveBannerUpload, saveDraft, saveToLibrary, stylesheetFor } from '#lib/server/themes';
+import { everyoneCanLoad } from '#lib/server/entry-images';
+import { listUploads } from '#lib/server/thumbnails';
 import { normalizeTheme, FONTS, THEME_SELECTORS } from '#lib/theme';
 import { scopeCustomCss } from '#lib/theme-css';
 import { applySiteIcon, prepareSiteIcon } from '#lib/server/site-icon';
@@ -24,6 +26,8 @@ export const load = ({ params, locals }) => {
 		// the stored campaign accent: what Colours → Accent falls back to when unset
 		accent: campaign.accent,
 		cover: { preset: campaign.coverPreset, options: coverOptions() },
+		// uploaded images the sidebar cover can be picked from: only ones every member may already see
+		uploads: listUploads(campaign.id).map((u) => u.file).filter((f) => everyoneCanLoad(data, campaign, f)),
 		fonts: FONTS,
 		selectors: THEME_SELECTORS,
 		otherCampaigns: data.campaigns.filter((c) => c.id !== campaign.id && c.members.some((m) => m.userId === viewer.id)).map((c) => c.name)

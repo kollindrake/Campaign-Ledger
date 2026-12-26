@@ -74,3 +74,8 @@ export function canLoadUpload(data: LedgerData, viewer: User, campaign: Campaign
 	if (!uses) return true;
 	return canReadUse(viewer, campaign, uses) || (may(viewer, campaign, 'view_hidden') && uses.every((u) => !!u.entry.deletedAt));
 }
+
+/** Whether every member may load this image already, so showing it to the whole campaign gives nothing away. */
+export function everyoneCanLoad(data: LedgerData, campaign: Campaign, file: string): boolean {
+	return data.users.filter((u) => isMember(campaign, u)).every((u) => canLoadUpload(data, u, campaign, file));
+}

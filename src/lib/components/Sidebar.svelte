@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import type { EntryRef, SceneArt } from '#lib/types';
-	import Art from './Art.svelte';
+	import type { EntryRef, SceneArt, ThemeSidebar } from '#lib/types';
 	import EntryLink from './EntryLink.svelte';
 	import Icon from './Icon.svelte';
+	import IdentityCard from './IdentityCard.svelte';
 	import WorldTree from './WorldTree.svelte';
 	import type { SidebarEntry, SidebarFolder } from '#lib/server/directory';
 
@@ -16,6 +16,7 @@
 
 	let {
 		campaign,
+		cover,
 		nav,
 		bookmarks,
 		relationCount = 0,
@@ -31,6 +32,8 @@
 		onToggle
 	}: {
 		campaign: { id: string; slug: string; name: string; tagline: string; cover: SceneArt; updatedLabel: string };
+		/** the theme's sidebar cover image; the campaign's cover art shows without one */
+		cover: ThemeSidebar;
 		nav: NavGroup[];
 		bookmarks: EntryRef[];
 		relationCount?: number;
@@ -57,23 +60,7 @@
 </script>
 
 <div class="sidebar ledger-sidebar" class:rail>
-	<div class="identity">
-		<Art art={campaign.cover} class="cover" />
-		<div class="identity-text">
-			<a class="campaign-name" href={base}>{campaign.name}</a>
-			<span class="updated">Updated {campaign.updatedLabel}</span>
-		</div>
-		<button
-			class="icon-btn on-cover"
-			onclick={onToggle}
-			aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
-			aria-expanded={!collapsed}
-			aria-controls="desktop-nav"
-			title={collapsed ? 'Expand navigation' : 'Collapse navigation'}
-		>
-			<Icon name="panel-left" size="nav" />
-		</button>
-	</div>
+	<IdentityCard name={campaign.name} updatedLabel={campaign.updatedLabel} href={base} art={campaign.cover} {cover} slug={campaign.slug} {collapsed} {onToggle} />
 
 	<button class="search-btn" onclick={onSearch} aria-keyshortcuts="Control+K Meta+K /" title="Search ({shortcut})">
 		<Icon name="search" size="md" />
@@ -216,88 +203,6 @@
 		padding: 0.9rem;
 		min-height: 100%;
 	}
-	.identity {
-		position: relative;
-		border-radius: var(--radius);
-		overflow: hidden;
-		min-height: 7.5rem;
-		display: flex;
-		align-items: flex-end;
-		box-shadow: var(--shadow);
-	}
-	.identity :global(.cover) {
-		position: absolute;
-		inset: 0;
-	}
-	.identity::after {
-		content: '';
-		position: absolute;
-		inset: 0;
-		background: linear-gradient(to top, rgb(10 8 6 / 0.88), rgb(10 8 6 / 0.12) 72%);
-	}
-	.identity-text {
-		position: relative;
-		z-index: 1;
-		padding: 2.5rem 0.85rem 0.75rem;
-		display: flex;
-		flex-direction: column;
-		gap: 0.15rem;
-		width: 100%;
-		color: #fff;
-		min-width: 0;
-	}
-	.campaign-name {
-		font-family: var(--font-display);
-		font-size: 1.25rem;
-		font-weight: 600;
-		line-height: 1.15;
-		color: #fff;
-		text-decoration: none;
-		overflow-wrap: anywhere;
-		display: -webkit-box;
-		-webkit-line-clamp: 2;
-		line-clamp: 2;
-		-webkit-box-orient: vertical;
-		overflow: hidden;
-	}
-	.campaign-name:hover {
-		text-decoration: underline;
-	}
-	.campaign-name:focus-visible {
-		outline-color: #fff;
-	}
-	.updated {
-		font-size: 0.78rem;
-		opacity: 0.9;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-	.icon-btn {
-		display: grid;
-		place-items: center;
-		width: 2.25rem;
-		height: 2.25rem;
-		border-radius: var(--radius-sm);
-		border: 1px solid transparent;
-		background: var(--surface);
-		cursor: pointer;
-	}
-	.on-cover {
-		position: absolute;
-		z-index: 2;
-		top: 0.5rem;
-		right: 0.5rem;
-		background: rgb(15 12 8 / 0.55);
-		color: #fff;
-		border-color: rgb(255 255 255 / 0.25);
-	}
-	.on-cover:hover {
-		background: rgb(15 12 8 / 0.8);
-	}
-	.on-cover:focus-visible {
-		outline-color: #fff;
-	}
 	.search-btn {
 		display: flex;
 		align-items: center;
@@ -436,20 +341,6 @@
 	.rail {
 		padding: 0.6rem;
 		align-items: center;
-	}
-	.rail .identity {
-		width: 3rem;
-		min-height: 3rem;
-		height: 3rem;
-	}
-	.rail .identity-text {
-		display: none;
-	}
-	.rail .on-cover {
-		inset: 0;
-		width: 100%;
-		height: 100%;
-		background: rgb(15 12 8 / 0.35);
 	}
 	.rail .label,
 	.rail .group-label {

@@ -2,6 +2,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import { page } from '$app/state';
 	import { afterNavigate } from '$app/navigation';
+	import { defaultTheme } from '#lib/theme';
 	import { setThemeContext } from '#lib/theme-context';
 
 	// The public site's frame: the campaign's name, what visitors can browse,
@@ -11,6 +12,7 @@
 		get banner() {
 			return data.site.banner;
 		},
+		sidebar: defaultTheme().sidebar, // the public site has no sidebar card
 		preview: false
 	});
 
