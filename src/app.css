@@ -55,6 +55,12 @@
 	--surface-2: #1b3616;
 	--surface-3: #0d1b0a;
 	--field: var(--surface-3);
+	/* Static phosphor bands painted into panel backgrounds, behind the content. */
+	--crt-texture: repeating-linear-gradient(
+		to bottom,
+		transparent 0 2px,
+		rgb(101 190 71 / 0.065) 2px 4px
+	);
 	--ink: #dbebd3;
 	--ink-2: #bdd9b1;
 	--ink-3: #a0c791;
@@ -233,7 +239,8 @@ svg {
 /* ---------- shared building blocks ---------- */
 
 .panel {
-	background: var(--surface);
+	background-color: var(--surface);
+	background-image: var(--crt-texture);
 	border: var(--wall-w) solid var(--wall);
 	border-radius: var(--radius);
 	box-shadow: var(--shadow);
@@ -593,6 +600,11 @@ textarea {
 ::selection {
 	background: var(--accent-fill);
 	color: var(--on-accent, #fff);
+}
+@media (prefers-contrast: more), (forced-colors: active), print {
+	:root {
+		--crt-texture: none;
+	}
 }
 @media (forced-colors: active) {
 	:where(input[type='checkbox']) {

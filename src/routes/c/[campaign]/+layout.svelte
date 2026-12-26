@@ -122,7 +122,7 @@
 {#if page.error}
 	{@render children()}
 {:else}
-<div class="shell layout-{data.campaign.layout}" class:collapsed>
+<div class="shell layout-{data.campaign.layout}" class:collapsed class:plain={data.theme.plain}>
 	<a class="skip-link" href="#main">Skip to content</a>
 
 	{#if data.signInNotice && !noticeClosed}
@@ -213,6 +213,9 @@
 		grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
 		transition: grid-template-columns 0.18s ease;
 	}
+	.shell.plain {
+		--crt-texture: none;
+	}
 	.shell.collapsed {
 		grid-template-columns: var(--rail-w) minmax(0, 1fr);
 	}
@@ -232,7 +235,8 @@
 		flex: 1;
 		display: flex;
 		flex-direction: column;
-		background: var(--sidebar-bg, var(--surface-3));
+		background-color: var(--sidebar-bg, var(--surface-3));
+		background-image: var(--crt-texture);
 		color: var(--ink);
 	}
 	.drawer-inner {
