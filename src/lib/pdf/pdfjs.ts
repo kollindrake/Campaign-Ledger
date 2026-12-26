@@ -45,3 +45,29 @@ export function documentOptions(lib: typeof PdfjsLib, url: string | Uint8Array) 
 		enableXfa: false
 	};
 }
+
+/**
+ * A link service that also reports the page that search results and links
+ * inside the PDF lead to. In a two-page layout the viewer itself only keeps
+ * track of the left page of a row.
+ */
+export function readerLinkService(
+	viewer: Pdfjs['viewer'],
+	options: ConstructorParameters<typeof PdfjsViewer.PDFLinkService>[0],
+	arrivedAt: (page: number) => void
+): PdfjsViewer.PDFLinkService {
+	class ReaderLinks extends viewer.PDFLinkService {
+		override get page(): number {
+			return super.page;
+		}
+		override set page(n: number) {
+			super.page = n;
+			arrivedAt(n);
+		}
+		override async goToDestination(dest: string | unknown[]): Promise<void> {
+			await super.goToDestination(dest as string);
+			if (this.pdfDocument) arrivedAt(super.page);
+		}
+	}
+	return new ReaderLinks(options);
+}

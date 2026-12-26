@@ -132,7 +132,7 @@ A fourth dashboard layout presents the campaign as a world: a homepage built fro
 
 ### Appearance
 
-GMs theme each campaign at `/c/:slug/appearance`: nine starting presets, saved themes, import and export, banner image and logo, fonts, colours, a page background image, component styles, and scoped custom CSS with syntax highlighting, with live desktop and mobile previews, private drafts, Publish, Discard and Restore. See [docs/appearance.md](docs/appearance.md).
+GMs theme each campaign at `/c/:slug/appearance`: saved themes, import and export, banner image and logo, fonts, colours, a page background image, component styles, and scoped custom CSS with syntax highlighting, with live desktop and mobile previews, private drafts, Publish, Discard and Restore. See [docs/appearance.md](docs/appearance.md).
 
 ### Foundry screens (sample data)
 

@@ -7,8 +7,9 @@ The rules library (`/c/<campaign>/rules`, **Rules** in the sidebar) holds the PD
 Open a rulebook from the library to read it in the built-in reader, which uses [Mozilla PDF.js](https://mozilla.github.io/pdf.js/) (`pdfjs-dist`) and its viewer layer:
 
 - **Contents**: the PDF's own table of contents (bookmarks), folded by chapter, and a **Pages** tab with thumbnails. On a phone it opens over the page and closes when you pick a section.
-- **Pages**: scroll, or type a page number in the page box. `N`/`J` and `P`/`K` turn pages. A link like `/c/<campaign>/rules/<id>?page=42` opens at page 42. The reader remembers the last page and zoom per rulebook in the browser.
+- **Pages**: scroll, or type a page number in the page box. `N`/`J` and `P`/`K` turn pages. A link like `/c/<campaign>/rules/<id>?page=42` opens at page 42. The reader remembers the last page, zoom and page layout per rulebook in the browser.
 - **Zoom**: Automatic, Whole page, Page width or 50–400%, the zoom buttons, Ctrl/⌘ + and −, Ctrl/⌘ + wheel, or a two-finger pinch.
+- **Page layout**: *Single page* (one column), *Two pages* (1–2, 3–4, …) or *Two pages with cover* (page 1 alone, then 2–3, 4–5, …). All of them scroll continuously. In a two-page layout Whole page and Page width fit the spread, and next and previous turn a whole spread, or one page when you are zoomed in past it. Switching from Single page with a fixed zoom changes the zoom to Page width, so both pages show. When the reader is narrower than 720 pixels (a phone, or a small window with Contents open) it shows one column, and the chosen layout comes back when there is room.
 - **Search**: Ctrl/⌘ F, with match count, next and previous (Enter, Shift Enter), Match case and Whole words. Matches are highlighted on the page.
 - **Links** inside the PDF work: internal ones jump, web links open in a new tab.
 - **Download** and **Full screen**.
@@ -42,4 +43,4 @@ Decided on the server in `src/lib/server/rulebooks.ts`:
 
 ## Checking it
 
-`scripts/verify-rules.mjs` walks through uploading, reading, editing, deleting and the player's view on desktop and phone (see its header for how to run it).
+`scripts/verify-rules.mjs` walks through uploading, reading, editing, deleting, the page layouts and the player's view on desktop and phone (see its header for how to run it).

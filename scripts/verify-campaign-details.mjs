@@ -3,7 +3,7 @@
 // it leaves the cover and accent alone; the cover image is picked and saved in
 // Appearance → Theme → Banner; the theme's Accent colour is the campaign accent
 // everywhere (falls back to the stored campaign accent when unset). Screenshots
-// in light, dark, a custom (published preset) theme and on a phone.
+// in light, dark, a custom published theme and on a phone.
 // Usage: start the app on a NEW data file with the demo and setup switched on, e.g.
 //   LEDGER_DATA=/tmp/cd/ledger.json LEDGER_DEMO=true INITIAL_SETUP_ENABLED=true INITIAL_SETUP_TOKEN=verify-setup-code-0000 npm run dev
 // then
@@ -163,10 +163,10 @@ await visit(phone, DETAILS);
 await check('no sideways scrolling on a phone', async () => (await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)));
 await phone.screenshot({ path: `${OUT}/5-details-phone.png`, fullPage: true });
 
-// a custom theme (published preset)
+// a custom theme
 await visit(p, THEME);
-await p.click('#tab-presets');
-await p.click('.preset >> nth=1');
+await p.click('#tab-colors');
+for (const [k, v] of Object.entries({ background: '#15120f', panel: '#211c17', text: '#ece0cc', accent: '#d99a3b' })) await p.fill(`#c-${k}`, v);
 await p.click('.bar .btn.primary');
 await p.waitForSelector('.status:has-text("Published")');
 await visit(p, DETAILS);

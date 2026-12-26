@@ -8,7 +8,6 @@ import type { Entry as Entry8 } from '#lib/types';
 type Entry = Pre8<Entry8>;
 type Campaign = Pre8Campaign;
 import { newBlock } from '#lib/home/registry';
-import { applyPreset } from '#lib/theme-presets';
 import { defaultTheme } from '#lib/theme';
 
 // The fourth demo campaign shows the World presentation layout: a published
@@ -314,7 +313,7 @@ export function cinderAtlas(now: number): { campaign: Campaign; entries: Entry[]
 		homepage: { published: { layout: homepageLayout(), publishedAt: at(60 * 4), publishedBy: 'Inés Calder' }, drafts: [] },
 		directory
 	};
-	const theme = applyPreset(defaultTheme(), 'dark-fantasy');
+	const theme = defaultTheme();
 	return {
 		campaign,
 		entries,

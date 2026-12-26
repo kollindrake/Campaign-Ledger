@@ -3,7 +3,7 @@ import { doc, normalizeDoc, plainText, toShorthand } from '#lib/richtext';
 import { newBlock, normalizeSettings, safeUrl, videoEmbed, visibleFields } from '#lib/home/registry';
 import { PRESETS, cloneBlock, normalizeLayout, presetLayout, setNestedColumns, setRowColumns } from '#lib/home/layout';
 import { normalizeDirectory, starterDirectory } from '#lib/home/directory';
-import { applyPreset, exportTheme, importTheme, THEME_PRESETS } from '#lib/theme-presets';
+import { exportTheme, importTheme } from '#lib/theme-file';
 import { defaultTheme, normalizeTheme, themeStylesheet } from '#lib/theme';
 import { tokenizeCss } from '#lib/css-highlight';
 import { inScope, may } from './access';
@@ -350,19 +350,9 @@ describe('themes', () => {
 		expect(t.background.image).toBeNull();
 		expect(t.shape.cardOpacity).toBe(100);
 	});
-	it('applies every preset and keeps images and custom CSS', () => {
-		const base = defaultTheme();
-		base.banner.image = 'abcdef0123456789.webp';
-		base.banner.source = 'upload';
-		base.customCss = '.ledger-home { color: red; }';
-		for (const p of THEME_PRESETS) {
-			const t = applyPreset(base, p.id);
-			expect(t.banner.image).toBe('abcdef0123456789.webp');
-			expect(t.customCss).toBe(base.customCss);
-		}
-	});
 	it('exports without images and imports back', () => {
-		const t = applyPreset(defaultTheme(), 'gothic');
+		const t = defaultTheme();
+		t.colors.accent = '#b04a5a';
 		t.banner.image = 'abcdef0123456789.webp';
 		t.banner.source = 'upload';
 		const text = exportTheme(t, 'Mine');
@@ -373,7 +363,7 @@ describe('themes', () => {
 		expect(importTheme('not json', defaultTheme())).toHaveProperty('error');
 	});
 	it('scopes every rule to the campaign', () => {
-		const css = themeStylesheet('c-x', '#123456', applyPreset(defaultTheme(), 'sci-fi'), '', '/c/x/theme-assets');
+		const css = themeStylesheet('c-x', '#123456', { ...defaultTheme(), customCss: '.ledger-home h2, body { color: red; }' }, '', '/c/x/theme-assets');
 		for (const rule of css.split('}').map((r) => r.trim()).filter((r) => r && !r.startsWith('@'))) {
 			if (rule.includes('{')) expect(rule.split('{')[0]).toContain('[data-ledger-theme="c-x"]');
 		}

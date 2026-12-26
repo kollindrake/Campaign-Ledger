@@ -50,7 +50,7 @@ Contents:
 | Sessions | Session entries with number/date, session trail, "Left open", "Previously on" | `views.ts`, `LeftOpenLine.svelte` | **Keep** (campaign-scoped) |
 | Homepage builder | Rows, nested columns, ~40 block types, drafts per GM, publish, presets | `homepage.ts`, `home/registry.ts` | **Evolve**: moves to the World website |
 | World directory | Encyclopedia categories (nested), manual entry lists plus automatic rules by kind/tag; landing pages at `/c/:slug/w/:category` | `directory.ts` | **Evolve**: becomes website navigation over the new Directories |
-| Themes | Full theme editor, presets, library, scoped custom CSS with a sanitizer, banner uploads | `theme.ts`, `theme-css.ts`, `themes.ts` | **Keep**; owned by the World website |
+| Themes | Full theme editor, library, scoped custom CSS with a sanitizer, banner uploads | `theme.ts`, `theme-css.ts`, `themes.ts` | **Keep**; owned by the World website |
 | Access | One rule: same campaign, not deleted, member, and (GM or `visibility = members`). Player preview per campaign. Relations visible only when both ends are. | `access.ts`, `view-mode.ts` | **Evolve** into the permission engine |
 | Search | In-memory substring search over visible entries and property text | `search` in `views.ts` | **Keep**; move to SQL later |
 | Webhooks | Outbound, HMAC-signed, persisted deliveries with retry/backoff, SSRF-safe destinations | `webhooks.ts` | **Keep**; basis for integration events |

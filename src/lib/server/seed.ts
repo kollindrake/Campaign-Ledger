@@ -591,5 +591,5 @@ export function createSeed(now = Date.now()): LedgerData {
 	}, new Date(now).toISOString()), new Date(now).toISOString()) as never, new Date(now).toISOString()))), new Date(now).toISOString())))) as unknown as LedgerData;
 	const named = identifiersUpgrade(importsUpgrade(seeded as unknown as Record<string, unknown>), new Date(now).toISOString(), { redirects: false });
 	// new demo content has no history to migrate
-	return { ...(rolesUpgrade(named as never, new Date(now).toISOString()) as unknown as LedgerData), auditLog: [] };
+	return { ...(rolesUpgrade(named as never, new Date(now).toISOString()) as unknown as LedgerData), version: CURRENT_VERSION, auditLog: [] };
 }

@@ -10,7 +10,6 @@
 		setup: 'Master User account created. Sign in to continue.',
 		activated: 'Your account is ready. Sign in with your new password.',
 		reset: 'Your password was changed. Sign in with the new one.',
-		signedout: 'You are signed out.',
 		mfa: 'That sign-in took too long or had too many wrong codes. Sign in again.'
 	};
 	const notice = $derived(data.notice ? notices[data.notice] : null);

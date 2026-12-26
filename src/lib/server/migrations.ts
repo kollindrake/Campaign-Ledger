@@ -1,5 +1,5 @@
 import { rolesUpgrade } from './auth/roles-upgrade';
-import type { Campaign, Entry, LedgerData } from '#lib/types';
+import type { Campaign, CampaignTheme, Entry, LedgerData } from '#lib/types';
 import { seedRelations } from './seed-relations';
 import { seedWorldbuilding } from './seed-worldbuilding';
 import { knowledgeUpgrade } from './knowledge';
@@ -8,6 +8,7 @@ import { accountsUpgrade, gmRolesUpgrade, ownerUpgrade, securityUpgrade } from '
 import { avatarsUpgrade, avatarSeedsUpgrade } from './avatars';
 import { mapsUpgrade } from './maps/defaults';
 import { identifiersUpgrade } from './identifiers-upgrade';
+import { builtInLook } from './former-presets';
 
 // Versioned migrations for the ledger store. Each step takes the data at
 // version N and returns it at N + 1, keeping every existing campaign, entry,
@@ -17,7 +18,7 @@ import { identifiersUpgrade } from './identifiers-upgrade';
 // (themes: campaign_themes with a jsonb column), so the steps can be replayed
 // as SQL when the store moves to Postgres.
 
-export const CURRENT_VERSION = 19;
+export const CURRENT_VERSION = 20;
 
 type Raw = Record<string, unknown> & { version: number };
 
@@ -118,7 +119,11 @@ const steps: Record<number, (d: Raw) => Raw> = {
 	// roles and per-directory permissions; nothing is published to the public
 	// site. See ./auth/roles-upgrade and docs/accounts-and-roles.md. Saved
 	// themes that never touched the old default shape take the new one.
-	18: (d) => rolesUpgrade({ ...d, themes: themesUpgrade(d.themes) })
+	18: (d) => rolesUpgrade({ ...d, themes: themesUpgrade(d.themes) }),
+	// Theme presets are gone: a theme saved from one goes back to the built-in
+	// look, keeping its custom CSS, images and anything changed on top. No
+	// PostgreSQL schema change.
+	19: (d) => ({ ...d, version: 20, themes: presetsUpgrade(d.themes) })
 };
 
 /**
@@ -139,6 +144,20 @@ export function themesUpgrade(rows: unknown): unknown[] {
 		published: r.published ? { ...r.published, theme: next(r.published.theme) } : r.published,
 		drafts: (r.drafts ?? []).map((x) => ({ ...x, theme: next(x.theme) }))
 	}));
+}
+
+/**
+ * v19 -> v20. The published version a preset made goes to the top of the
+ * history, so Restore can bring it back; named copies in the library stay.
+ */
+export function presetsUpgrade(rows: unknown): CampaignTheme[] {
+	return ((rows as CampaignTheme[]) ?? []).map((r) => {
+		const drafts = (r.drafts ?? []).map((x) => ({ ...x, theme: builtInLook(x.theme) }));
+		if (!r.published) return { ...r, drafts };
+		const theme = builtInLook(r.published.theme);
+		if (theme === r.published.theme) return { ...r, drafts };
+		return { ...r, published: { ...r.published, theme }, history: [r.published, ...(r.history ?? [])].slice(0, 10), drafts };
+	});
 }
 
 /** v16 -> v17 (also used for the demo seed): empty import history and mapping presets. */
