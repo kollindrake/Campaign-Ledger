@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { defaultTheme, normalizeTheme } from '#lib/theme';
 import type { Theme } from '#lib/types';
 import { builtInLook, FORMER_PRESETS } from './former-presets';
-import { migrate, presetsUpgrade } from './migrations';
+import { CURRENT_VERSION, migrate, presetsUpgrade } from './migrations';
 import { createSeed } from './seed';
 
 // Data version 20: the theme presets are gone, and themes saved from one go
@@ -83,7 +83,7 @@ describe('themes saved from a preset', () => {
 		const campaignId = d.campaigns[0].id;
 		d.themes = [{ campaignId, published: { theme: fromPreset('modern'), publishedAt: '', publishedBy: '' }, history: [], drafts: [] }];
 		const up = migrate({ ...d, version: 19 } as never)!.data;
-		expect(up.version).toBe(21);
+		expect(up.version).toBe(CURRENT_VERSION);
 		expect(up.themes[0].published!.theme).toEqual({ ...defaultTheme(), customCss: CSS });
 	});
 });

@@ -4,6 +4,17 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Added: permissions for one member
+Data version 22, no schema migration. Nobody's access changes with the upgrade. Older versions refuse the upgraded data, so make a backup first.
+- **Accounts & Roles → Members** has a **Permissions** section for each member: Inherit, Allow or Deny for every permission across the campaign, and each directory with the exceptions set there. Every line gives the result and why, such as "Cannot view — denied by member override in Settlements".
+- Role rules apply first, then the member's campaign-wide setting, then the one on the directory. Inherit clears a setting.
+- **Directory Manager → Permissions** gives the same reasons, says which synced directories a change reaches, and links to the member's campaign-wide settings. **Roles** lists the directories each role can open.
+- A directory that isn't open to everyone is marked **Private** in the World pages instead of "GM only".
+
+### Fixed: names of directories a member can't open
+No data version or schema migration.
+- The link menu's paths, a calendar's parent, the template pages, the dashboard's calendar list and old `/worlds/…` addresses no longer give away a directory or entry the viewer can't open. Images on a directory's landing page load only for members who can open the directory.
+
 ### Added: reset the database for development
 No data version or schema migration.
 - `npm run host:reset` deletes the database and uploads and starts an empty ledger. It asks first, makes a backup, and deletes nothing unless that backup reads back. See `DEPLOYMENT.md`.

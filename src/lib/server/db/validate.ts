@@ -244,6 +244,8 @@ export function validateLedger(data: LedgerData): Issue[] {
 		if (u.status && !['pending', 'active', 'suspended', 'disabled'].includes(u.status)) add('users', u.id, `status "${u.status}" is not valid`);
 		if (u.accountType && !isAccountType(u.accountType)) add('users', u.id, `account type "${u.accountType}" is not valid`);
 		for (const r of u.roleIds ?? []) if (!roles.has(r) || r === EVERYONE_ID) add('users', u.id, `role ${r} does not exist`);
+		for (const p of [...(u.permissionOverrides?.allow ?? []), ...(u.permissionOverrides?.deny ?? [])]) if (!isPermission(p) || p === 'administrator') add('users', u.id, `permission override "${p}" is not valid`);
+		for (const p of u.permissionOverrides?.allow ?? []) if (u.permissionOverrides!.deny.includes(p)) add('users', u.id, `permission "${p}" is both allowed and denied`);
 		if (u.email) {
 			const e = u.email.toLowerCase();
 			if (emails.has(e)) add('users', u.id, `email ${e} is used by another account`);

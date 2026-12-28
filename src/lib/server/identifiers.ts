@@ -1,7 +1,7 @@
 import { duplicateIdentifierMessage, readIdentifier, suggestIdentifier, uniqueIdentifier } from '#lib/identifier';
 import type { Campaign, Entry, LedgerData, User } from '#lib/types';
 import { nameLookup, resolveTitleLinks, toNameLinks, type LinkTarget } from '#lib/wikilinks';
-import { visibleEntries } from './access';
+import { canViewDirectory, visibleEntries } from './access';
 import { directoryPath } from './directories';
 import { generation } from './store';
 
@@ -76,7 +76,7 @@ export function chooseIdentifier(data: LedgerData, worldId: string, raw: string 
 
 /** The entries a link may point at for this author, with their identifiers and directory paths. */
 export function linkTargets(data: LedgerData, viewer: User, campaign: Campaign, visible = visibleEntries(data, viewer, campaign)): LinkTarget[] {
-	const paths = folderPaths(data);
+	const paths = folderPaths(data, viewer, campaign);
 	return visible.map((e) => ({
 		id: e.id,
 		name: e.name,
@@ -85,14 +85,15 @@ export function linkTargets(data: LedgerData, viewer: User, campaign: Campaign, 
 	}));
 }
 
-/** Directory paths ("Places / Harbours") by directory id, computed once per directory. */
-export function folderPaths(data: LedgerData) {
+/** Directory paths ("Places / Harbours") by directory id, computed once per directory. A directory above that this viewer can't open is left out, so its name isn't given away. */
+export function folderPaths(data: LedgerData, viewer: User, campaign: Campaign) {
 	const memo = new Map<string, string>();
 	return (dirId: string | null | undefined): string => {
 		if (!dirId) return '';
 		let p = memo.get(dirId);
 		if (p === undefined) {
 			p = directoryPath(data, dirId)
+				.filter((d) => canViewDirectory(viewer, campaign, d.id))
 				.map((d) => d.name)
 				.join(' / ');
 			memo.set(dirId, p);

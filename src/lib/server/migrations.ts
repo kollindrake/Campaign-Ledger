@@ -18,7 +18,7 @@ import { builtInLook } from './former-presets';
 // (themes: campaign_themes with a jsonb column), so the steps can be replayed
 // as SQL when the store moves to Postgres.
 
-export const CURRENT_VERSION = 21;
+export const CURRENT_VERSION = 22;
 
 type Raw = Record<string, unknown> & { version: number };
 
@@ -125,7 +125,12 @@ const steps: Record<number, (d: Raw) => Raw> = {
 	// PostgreSQL schema change.
 	19: (d) => ({ ...d, version: 20, themes: presetsUpgrade(d.themes) }),
 	// v20 -> v21: active themes still using the former default heading now follow Share Tech.
-	20: (d) => ({ ...d, version: 21, themes: defaultFontsUpgrade(d.themes) })
+	20: (d) => ({ ...d, version: 21, themes: defaultFontsUpgrade(d.themes) }),
+	// v21 -> v22: members can have campaign-wide permission overrides
+	// (User.permissionOverrides). Nobody has any yet, so nobody's access
+	// changes. The version still moves on, because an older build would ignore
+	// a Deny and open what it closes.
+	21: (d) => ({ ...d, version: 22 })
 };
 
 /**

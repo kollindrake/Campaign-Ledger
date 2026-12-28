@@ -1,8 +1,8 @@
 import { error, fail } from '@sveltejs/kit';
 import type { RequestEvent } from '@sveltejs/kit';
-import { EVERYONE_ID } from '#lib/permissions';
+import { EVERYONE_ID, isPermission, PERMISSIONS, type Permission } from '#lib/permissions';
 import type { LedgerData, MemberRole, User } from '#lib/types';
-import { may } from '#lib/server/access';
+import { canViewDirectory, may } from '#lib/server/access';
 import { campaignContext } from '#lib/server/context';
 import { mutate } from '#lib/server/store';
 import {
@@ -24,6 +24,7 @@ import { securityPolicy } from '#lib/server/auth/policy';
 import { confirmIdentity, needsPassword } from '#lib/server/auth/signin';
 import { db } from '#lib/server/store';
 import { issueInvitation, openInvitation, revokeInvitations } from '#lib/server/auth/invitations';
+import { memberAccess, overrideCount } from '#lib/server/auth/member-access';
 import { can, STATUS_LABEL, statusOf, TYPE_LABEL } from '#lib/server/auth/permissions';
 import {
 	ACCOUNT_TYPES,
@@ -35,7 +36,9 @@ import {
 	isAdministrator,
 	isMaster,
 	roleBlocked,
+	setMemberOverrides,
 	setMemberRoles,
+	setOverride,
 	signInBlocked,
 	sortedRoles,
 	storedType,
@@ -64,7 +67,7 @@ function adminContext(slug: string, viewer: User) {
 	return { ...ctx, accounts, roles };
 }
 
-export const load = ({ params, locals }) => {
+export const load = ({ params, locals, url }) => {
 	const { data, campaign, viewer, accounts, roles } = adminContext(params.campaign, locals.viewer);
 	const now = Date.now();
 	const users = data.users.map((u) => {
@@ -96,14 +99,21 @@ export const load = ({ params, locals }) => {
 			blocked,
 			manageable: accounts && !blocked,
 			assignable: roles && (!blocked || (u.id === viewer.id && isMaster(viewer))),
+			/** what is set for this member by name, for whoever may see it */
+			overrides: roles ? overrideCount(data, viewer, campaign, u) : null,
 			/** sign-in links and two-factor resets need more than rank */
 			linkBlocked: accounts && !blocked ? signInBlocked(data, viewer, u) : null,
 			invite: inv && accounts ? { purpose: inv.purpose, expiresAt: inv.expiresAt } : null,
 			self: u.id === viewer.id
 		};
 	});
+	// ?member=: the open member, with their Permissions section
+	const wanted = url.searchParams.get('member');
+	const open = wanted ? data.users.find((u) => u.id === wanted) : undefined;
 	return {
 		users,
+		open: open?.id ?? null,
+		access: roles && open ? memberAccess(data, viewer, campaign, open) : null,
 		can: { accounts, roles, types: isAdministrator(data, viewer) },
 		types: ACCOUNT_TYPES.map((id) => ({ id, label: TYPE_LABEL[id] })),
 		roles: sortedRoles(data)
@@ -280,6 +290,44 @@ export const actions = {
 			const detail = [r.added.length ? `added ${roleNames(r.added)}` : '', r.removed.length ? `removed ${roleNames(r.removed)}` : '', before !== after ? `now ${TYPE_LABEL[after]}` : ''].filter(Boolean).join('; ');
 			audit(data, { actor: me, action: 'account.roles-changed', target: u, detail, ip });
 			return { message: `Saved ${u.name}’s roles.${before !== after ? ` They are now ${after === 'operator_user' ? 'an Operator User' : 'a Standard User'}.` : ''}` };
+		});
+		if ('error' in res) return fail(403, { error: res.error });
+		return { message: res.message };
+	},
+
+	/** What this member is allowed or denied by name across the campaign (Manage Roles). `clear` sets everything back to Inherit. */
+	permissions: async (event) => {
+		const { form, actor, ip } = await begin(event, 'roles');
+		const picked = (v: string): Permission[] => (form.get('clear') !== null ? [] : PERMISSIONS.filter((p) => form.get(`p-${p.id}`) === v).map((p) => p.id).filter(isPermission));
+		const res = mutate((data) => {
+			const u = target(data, form.get('id'));
+			const me = fresh(data, actor, 'manage_roles');
+			if (!u || !me) return { error: 'That account no longer exists.' };
+			const r = setMemberOverrides(data, me, u, picked('allow'), picked('deny'));
+			if ('error' in r) return r;
+			if (!r.changes.length) return { message: 'Nothing changed.' };
+			audit(data, { actor: me, action: 'account.permissions-changed', target: u, detail: `campaign-wide: ${r.changes.join('; ')}`, ip });
+			const left = (u.permissionOverrides?.allow.length ?? 0) + (u.permissionOverrides?.deny.length ?? 0);
+			return { message: left ? `Saved ${u.name}’s campaign-wide permissions.` : `Cleared ${u.name}’s campaign-wide permissions. Their roles decide again.` };
+		});
+		if ('error' in res) return fail(403, { error: res.error });
+		return { message: res.message };
+	},
+
+	/** Set one directory's permissions for this member back to Inherit; changing them is Directory Manager's (the same rule, setOverride). */
+	clearDirectory: async (event) => {
+		const { form, actor, ip } = await begin(event, 'roles');
+		const { campaign, viewer } = adminContext(event.params.campaign, actor);
+		const dirId = String(form.get('directory') ?? '');
+		if (!canViewDirectory(viewer, campaign, dirId)) return fail(404, { error: 'That directory no longer exists.' });
+		const res = mutate((data) => {
+			const u = target(data, form.get('id'));
+			const me = fresh(data, actor, 'manage_roles');
+			if (!u || !me) return { error: 'That account no longer exists.' };
+			const r = setOverride(data, me, dirId, { type: 'member', id: u.id }, [], []);
+			if ('error' in r) return r;
+			audit(data, { actor: me, action: 'directory.permissions-changed', target: u, detail: `${r.directory.name}: ${u.name || u.handle}: inherit everything`, ip });
+			return { message: `Cleared ${u.name}’s permissions in ${r.directory.name}.` };
 		});
 		if ('error' in res) return fail(403, { error: res.error });
 		return { message: res.message };

@@ -2,6 +2,7 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { KINDS } from '#lib/nav';
 import { toMarkdown } from '#lib/richtext';
 import { addKitsToTemplate, createTemplate, deleteTemplate, readTemplateForm, setTemplateArchived, setTemplateDirectories, templateDirectories, templateUsage, updateTemplate } from '#lib/server/templates';
+import { canViewDirectory } from '#lib/server/access';
 import { directoriesOf } from '#lib/server/directories';
 import { worldConfigContext } from '#lib/server/context';
 import type { PropertyConfig, TemplateField } from '#lib/types';
@@ -36,13 +37,13 @@ function context(params: { campaign: string; tplId: string }, viewer: App.Locals
 }
 
 export const load = ({ params, locals, url }) => {
-	const { data, t, world, campaign } = context(params, locals.viewer);
+	const { data, t, world, campaign, viewer } = context(params, locals.viewer);
 	const linked = new Set(t ? templateDirectories(data, t.id).map((d) => d.id) : []);
 	return {
 		world: { id: world.id, name: world.name },
 		visibility: t?.visibility ?? '',
 		directories: directoriesOf(data, world.id)
-			.filter((d) => !d.archivedAt)
+			.filter((d) => !d.archivedAt && canViewDirectory(viewer, campaign, d.id))
 			.map((d) => ({ id: d.id, name: d.name, checked: linked.has(d.id), other: !!d.defaultTemplateId && !linked.has(d.id) })),
 		kits: data.propertyKits
 			.filter((k) => k.campaignId === campaign.id && !k.archivedAt)
@@ -59,11 +60,13 @@ export const load = ({ params, locals, url }) => {
 
 export const actions = {
 	save: async ({ params, locals, request }) => {
-		const { data, world, viewer, t, base } = context(params, locals.viewer);
+		const { data, world, campaign, viewer, t, base } = context(params, locals.viewer);
 		const form = await request.formData();
 		const input = readTemplateForm(data, world, form, t ?? undefined);
 		if ('error' in input) return fail(400, { error: input.error });
-		const dirs = form.getAll('directoryIds').map(String);
+		// directories this viewer can't open aren't in the form: they stay as they are, whatever the request says
+		const canOpen = (id: string) => canViewDirectory(viewer, campaign, id);
+		const dirs = [...form.getAll('directoryIds').map(String).filter(canOpen), ...(t ? templateDirectories(data, t.id).map((d) => d.id).filter((id) => !canOpen(id)) : [])];
 		if (!t) {
 			const created = createTemplate(world, viewer.id, input);
 			setTemplateDirectories(created.id, dirs);

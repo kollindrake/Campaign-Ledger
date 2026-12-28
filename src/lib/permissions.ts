@@ -64,5 +64,66 @@ export const bit = (p: Permission) => BIT[p];
 export const maskOf = (list: readonly Permission[] | undefined) => (list ?? []).reduce((m, p) => m | (BIT[p] ?? 0), 0);
 export const permissionsIn = (mask: number): Permission[] => PERMISSIONS.filter((p) => mask & BIT[p.id]).map((p) => p.id);
 export const ALL_MASK = maskOf(PERMISSIONS.map((p) => p.id));
+/** What one member can be allowed or denied by name: everything but Administrator, which comes from the account type or a role. */
+export const MEMBER_MASK = ALL_MASK & ~BIT.administrator;
 export const DIRECTORY_MASK = maskOf(DIRECTORY_PERMISSIONS.map((p) => p.id));
 export const has = (mask: number, p: Permission) => (mask & BIT[p]) !== 0;
+
+// ---------- why a member can or can't ----------
+
+/** The rule that settled one permission for one member (worked out in #lib/server/auth/roles). */
+export interface Decision {
+	allowed: boolean;
+	by:
+		| 'master_user'
+		| 'operator_user'
+		/** a role with Administrator */
+		| 'administrator'
+		/** what their roles grant everywhere */
+		| 'role'
+		/** a rule for a role in a directory */
+		| 'directory-role'
+		/** the member's campaign-wide override */
+		| 'member'
+		/** the member's override in a directory */
+		| 'directory-member'
+		/** can't view the directory, so nothing else counts */
+		| 'no-view'
+		/** nothing grants it */
+		| 'none';
+	/** the roles that granted or denied it */
+	roles: string[];
+	/** the directory the rule is set on, when it is a directory's */
+	directoryId?: string;
+}
+
+const listNames = (names: string[]) => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
+
+/** "granted by General", "denied by member override in Settlements"… `place` names the directory a rule is set on. */
+export function reasonFor(d: Decision, place: (directoryId: string) => string = () => 'a directory'): string {
+	const verb = d.allowed ? 'granted' : 'denied';
+	const where = d.directoryId ? ` in ${place(d.directoryId)}` : '';
+	switch (d.by) {
+		case 'master_user':
+			return 'they are the Master User';
+		case 'operator_user':
+			return 'they are an Operator User';
+		case 'administrator':
+			return `granted by ${listNames(d.roles)} (Administrator)`;
+		case 'role':
+			return `granted by ${listNames(d.roles)}`;
+		case 'directory-role':
+			return `${verb} ${d.allowed ? 'by' : 'for'} ${listNames(d.roles)}${where}`;
+		case 'member':
+			return `${verb} by member override, campaign-wide`;
+		case 'directory-member':
+			return `${verb} by member override${where}`;
+		case 'no-view':
+			return 'they can’t view this directory';
+		case 'none':
+			return 'no role grants it';
+	}
+}
+
+/** "Can view" / "Cannot view" for View Directory, "Allowed" / "Not allowed" for the rest. */
+export const resultFor = (p: Permission, allowed: boolean) => (p === 'view_directory' ? (allowed ? 'Can view' : 'Cannot view') : allowed ? 'Allowed' : 'Not allowed');

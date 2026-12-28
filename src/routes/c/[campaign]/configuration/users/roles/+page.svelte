@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import Icon from '#lib/components/Icon.svelte';
 	import UserAvatar from '#lib/components/avatar/UserAvatar.svelte';
+	import DirectoryAccess from '#lib/components/config/DirectoryAccess.svelte';
 	import { PERMISSIONS, type Permission } from '#lib/permissions';
 	import { tick } from 'svelte';
 
@@ -186,7 +187,7 @@
 					{/if}
 
 					<div class="perm-head">
-						<h3>Permissions</h3>
+						<h3>Default visibility and actions</h3>
 						<input type="search" bind:value={filter} placeholder="Find a permission" aria-label="Find a permission" />
 					</div>
 					<!-- permissions the filter hides are still part of the role -->
@@ -226,6 +227,11 @@
 				</fieldset>
 			</form>
 
+			{#if role}
+				<h3 id="dir-h">Directories</h3>
+				<p class="hint">Where {role.everyone ? 'members without other roles' : 'members with this role'} can go. Set a directory apart to open or close it for the role; exceptions for one person are under <a href="/c/{data.campaign.slug}/configuration/users/accounts">Members</a>.</p>
+				<DirectoryAccess rows={data.directories} slug={data.campaign.slug} focus="role={role.id}" who={role.name} editable={!locked} />
+			{/if}
 			{#if role && !role.everyone}
 				<h3 id="mem-h">Members <span class="n">{role.memberCount}</span></h3>
 				{#if role.members.length}

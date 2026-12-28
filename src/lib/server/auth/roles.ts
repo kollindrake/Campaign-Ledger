@@ -1,15 +1,20 @@
-import { ALL_MASK, bit, DIRECTORY_MASK, EVERYONE_ID, maskOf, permissionLabel, permissionsIn, type Permission } from '#lib/permissions';
+import { ALL_MASK, bit, DIRECTORY_MASK, DIRECTORY_PERMISSIONS, EVERYONE_ID, MEMBER_MASK, maskOf, permissionLabel, PERMISSIONS, permissionsIn, type Decision, type Permission } from '#lib/permissions';
 import type { AccountType, Directory, DirectoryOverride, LedgerData, MemberRole, User } from '#lib/types';
 
 // Roles, rank and directory overrides (data version 19). This file is the
 // whole rule; everything else asks it.
 //
-//   server grants     @everyone ∪ every assigned role. Roles only add.
-//   directory         server grants
-//                       − @everyone denies          + @everyone allows
-//                       − all role denies combined  + all role allows combined
-//                       − member denies             + member allows
+//   role grants       @everyone ∪ every assigned role. Roles only add.
+//   server grants     role grants
+//                       − campaign-wide member denies  + campaign-wide member allows
+//   directory         role grants
+//                       − @everyone denies             + @everyone allows
+//                       − all role denies combined     + all role allows combined
+//                       − campaign-wide member denies  + campaign-wide member allows
+//                       − member denies here           + member allows here
 //                     and nothing at all without View Directory.
+//                     Role rules first, then the member's overrides, the more
+//                     specific one last.
 //   synced child      uses the override set of the nearest customized
 //                     directory above it.
 //   Administrator     every permission; directory overrides don't apply.
@@ -45,12 +50,26 @@ export function assignedRoles(data: LedgerData, user: User): MemberRole[] {
 	return ids.size ? sortedRoles(data).filter((r) => r.id !== EVERYONE_ID && ids.has(r.id)) : [];
 }
 
-/** Combined server-wide grants. */
-export function serverMask(data: LedgerData, user: User): number {
+/** What the account type and roles grant across the ledger, before the member's own overrides. */
+export function roleGrants(data: LedgerData, user: User): number {
 	if (isMaster(user) || storedType(user) === 'operator_user') return ALL_MASK;
 	let m = maskOf(everyoneRole(data)?.permissions);
 	for (const r of assignedRoles(data, user)) m |= maskOf(r.permissions);
 	return m & ADMIN ? ALL_MASK : m;
+}
+
+/** A member's campaign-wide overrides (data version 22) as masks. Never Administrator. */
+export interface OwnOverride {
+	allow: number;
+	deny: number;
+}
+export const ownOverride = (user: User): OwnOverride => ({ allow: maskOf(user.permissionOverrides?.allow) & MEMBER_MASK, deny: maskOf(user.permissionOverrides?.deny) & MEMBER_MASK });
+const withOwn = (m: number, own: OwnOverride) => (m & ~own.deny) | own.allow;
+
+/** Combined server-wide grants: roles, then the member's campaign-wide overrides. Administrators have everything. */
+export function serverMask(data: LedgerData, user: User): number {
+	const m = roleGrants(data, user);
+	return m & ADMIN ? ALL_MASK : withOwn(m, ownOverride(user));
 }
 
 export const isAdministrator = (data: LedgerData, user: User) => (serverMask(data, user) & ADMIN) !== 0;
@@ -88,9 +107,16 @@ export const directoriesById = (data: LedgerData) => new Map((data.directories ?
 /** The overrides in force for a directory (its own, or the ones it is synced with). */
 export const effectiveOverrides = (dir: Directory, byId: Map<string, Directory>): DirectoryOverride[] => overrideSource(dir, byId).permissions?.overrides ?? [];
 
-/** Steps 2 to 5: apply one override set to a member's server grants. Administrators are handled by the caller. */
-export function applyOverrides(server: number, overrides: readonly DirectoryOverride[], member: { userId: string | null; roleIds: ReadonlySet<string> }): number {
-	let m = server & DIRECTORY_MASK;
+/** Who an override set is applied to. `own`: their campaign-wide overrides, when they have any. */
+export interface OverrideMember {
+	userId: string | null;
+	roleIds: ReadonlySet<string>;
+	own?: OwnOverride;
+}
+
+/** Everything but the View Directory rule: role rules, then the campaign-wide member override, then the one set here. */
+function layered(grants: number, overrides: readonly DirectoryOverride[], member: OverrideMember): number {
+	let m = grants & DIRECTORY_MASK;
 	const everyone = overrides.find((o) => o.type === 'role' && o.id === EVERYONE_ID);
 	if (everyone) m = (m & ~maskOf(everyone.deny)) | maskOf(everyone.allow);
 	let deny = 0;
@@ -101,9 +127,15 @@ export function applyOverrides(server: number, overrides: readonly DirectoryOver
 			allow |= maskOf(o.allow);
 		}
 	m = (m & ~deny) | allow;
-	const own = member.userId ? overrides.find((o) => o.type === 'member' && o.id === member.userId) : undefined;
-	if (own) m = (m & ~maskOf(own.deny)) | maskOf(own.allow);
-	m &= DIRECTORY_MASK;
+	if (member.own) m = withOwn(m, member.own);
+	const here = member.userId ? overrides.find((o) => o.type === 'member' && o.id === member.userId) : undefined;
+	if (here) m = (m & ~maskOf(here.deny)) | maskOf(here.allow);
+	return m & DIRECTORY_MASK;
+}
+
+/** Apply one override set to a member's role grants (roleGrants, not serverMask: their own overrides come after the role rules). Administrators are handled by the caller. */
+export function applyOverrides(grants: number, overrides: readonly DirectoryOverride[], member: OverrideMember): number {
+	const m = layered(grants, overrides, member);
 	return m & VIEW ? m : 0;
 }
 
@@ -116,13 +148,62 @@ export function roleMask(data: LedgerData, role: MemberRole, overrides: readonly
 
 /** What a member may do in one directory (null: entries that are in no directory, which use the server grants). */
 export function directoryMask(data: LedgerData, user: User, directoryId: string | null, byId = directoriesById(data)): number {
-	const server = serverMask(data, user);
-	if (server & ADMIN) return DIRECTORY_MASK;
+	const grants = roleGrants(data, user);
+	if (grants & ADMIN) return DIRECTORY_MASK;
 	const dir = directoryId ? byId.get(directoryId) : undefined;
-	return applyOverrides(server, dir ? effectiveOverrides(dir, byId) : [], { userId: user.id, roleIds: assignedIds(data, user) });
+	return applyOverrides(grants, dir ? effectiveOverrides(dir, byId) : [], asMember(data, user));
 }
 
 const assignedIds = (data: LedgerData, user: User) => new Set(assignedRoles(data, user).map((r) => r.id));
+const asMember = (data: LedgerData, user: User): OverrideMember => ({ userId: user.id, roleIds: assignedIds(data, user), own: ownOverride(user) });
+
+// ---------- why ----------
+
+/**
+ * The same answer as serverMask (no directory) or directoryMask (in one),
+ * with the rule that settled it: the last one, in the order above, that says
+ * anything about the permission. For staff screens only; checks use the masks.
+ */
+export function explainAccess(data: LedgerData, user: User, directoryId: string | null, byId = directoriesById(data)): Map<Permission, Decision> {
+	const list = directoryId ? DIRECTORY_PERMISSIONS : PERMISSIONS;
+	const out = new Map<Permission, Decision>();
+	const every = everyoneRole(data);
+	const roles = assignedRoles(data, user);
+	if (roleGrants(data, user) & ADMIN) {
+		const type = storedType(user);
+		const by: Decision = type === 'standard_user' ? { allowed: true, by: 'administrator', roles: roles.filter((r) => maskOf(r.permissions) & ADMIN).map((r) => r.name) } : { allowed: true, by: type, roles: [] };
+		for (const p of list) out.set(p.id, by);
+		return out;
+	}
+	const dir = directoryId ? byId.get(directoryId) : undefined;
+	const source = dir ? overrideSource(dir, byId) : null;
+	const set = source?.permissions?.overrides ?? [];
+	const of = (type: DirectoryOverride['type'], id: string) => set.find((o) => o.type === type && o.id === id);
+	const everyHere = of('role', EVERYONE_ID);
+	const rolesHere = roles.map((r) => ({ name: r.name, o: of('role', r.id) }));
+	const own = ownOverride(user);
+	const here = of('member', user.id);
+	for (const { id } of list) {
+		const b = bit(id);
+		const granting = roles.filter((r) => maskOf(r.permissions) & b).map((r) => r.name);
+		if (!granting.length && maskOf(every?.permissions) & b) granting.push(every!.name);
+		let d: Decision = granting.length ? { allowed: true, by: 'role', roles: granting } : { allowed: false, by: 'none', roles: [] };
+		if (source) {
+			const at = { directoryId: source.id };
+			if (everyHere?.allow.includes(id) || everyHere?.deny.includes(id)) d = { allowed: everyHere.allow.includes(id), by: 'directory-role', roles: [every?.name ?? '@everyone'], ...at };
+			for (const side of ['deny', 'allow'] as const) {
+				const names = rolesHere.filter((r) => r.o?.[side].includes(id)).map((r) => r.name);
+				if (names.length) d = { allowed: side === 'allow', by: 'directory-role', roles: names, ...at };
+			}
+		}
+		if ((own.allow | own.deny) & b) d = { allowed: (own.allow & b) !== 0, by: 'member', roles: [] };
+		if (source && (here?.allow.includes(id) || here?.deny.includes(id))) d = { allowed: here.allow.includes(id), by: 'directory-member', roles: [], directoryId: source.id };
+		out.set(id, d);
+	}
+	// without View Directory, nothing else in the directory is available
+	if (directoryId && !out.get('view_directory')!.allowed) for (const [id, d] of out) if (id !== 'view_directory' && d.allowed) out.set(id, { allowed: false, by: 'no-view', roles: [] });
+	return out;
+}
 
 // ---------- who may change what ----------
 // Each check returns why not, or null. The callers run them inside the same
@@ -338,6 +419,54 @@ export function typeBlocked(data: LedgerData, actor: User, from: AccountType, to
 	if (from === 'master_user' || to === 'master_user') return 'There is one Master User, made at setup. The type can’t be given or taken away here.';
 	if (!isAdministrator(data, actor)) return 'Only the Master User and Operator Users can change an account’s type.';
 	return null;
+}
+
+// ---------- a member's campaign-wide overrides ----------
+
+/** Why `actor` may not change this member's overrides, whatever they are, or null. */
+export function memberOverridesBlocked(data: LedgerData, actor: User, target: User): string | null {
+	if (!holds(data, actor, 'manage_roles')) return 'You need Manage Roles.';
+	if (actor.id === target.id) return 'You can’t change your own permissions.';
+	if (isMaster(target)) return 'The Master User has every permission. Nothing can be denied to them.';
+	return accountBlocked(data, actor, target);
+}
+
+/**
+ * Set a member's campaign-wide Allow / Deny lists. Inherit is neither; two
+ * empty lists clear them. Only permissions the actor holds may change. A
+ * campaign-wide override comes after the role rules of every directory, so
+ * where it would change something, the actor must hold that there too:
+ * otherwise an Allow could open a directory the actor is shut out of.
+ */
+export function setMemberOverrides(data: LedgerData, actor: User, target: User, allow: Permission[], deny: Permission[]): Result<{ changes: string[] }> {
+	const blocked = memberOverridesBlocked(data, actor, target);
+	if (blocked) return { error: blocked };
+	if (allow.includes('administrator') || deny.includes('administrator')) return { error: 'Administrator can’t be set for one member here. Change their account type or roles instead.' };
+	const now = ownOverride(target);
+	const next: OwnOverride = { allow: maskOf(allow) & MEMBER_MASK, deny: maskOf(deny) & MEMBER_MASK };
+	if (next.allow & next.deny) return { error: 'A permission can be allowed or denied, not both.' };
+	const touched = (now.allow ^ next.allow) | (now.deny ^ next.deny);
+	if (!touched) return { changes: [] };
+	const bad = cantGrant(data, actor, touched);
+	if (bad) return { error: bad };
+	if (!isAdministrator(data, actor)) {
+		const byId = directoriesById(data);
+		const grants = roleGrants(data, target);
+		const member = asMember(data, target);
+		let missing = 0;
+		for (const d of data.directories ?? []) {
+			// synced directories have the same rules as the one they follow
+			if (d.parentId && d.permissions?.synced !== false) continue;
+			const set = effectiveOverrides(d, byId);
+			missing |= (layered(grants, set, { ...member, own: now }) ^ layered(grants, set, { ...member, own: next })) & ~directoryMask(data, actor, d.id, byId);
+		}
+		if (missing) return { error: `That would change ${names(missing)} in a directory where you don’t have it yourself. Set it on single directories instead.` };
+	}
+	const word = (o: OwnOverride, b: number) => (o.allow & b ? 'allow' : o.deny & b ? 'deny' : 'inherit');
+	const changes = permissionsIn(touched).map((p) => `${permissionLabel(p)}: ${word(now, bit(p))} → ${word(next, bit(p))}`);
+	if (next.allow | next.deny) target.permissionOverrides = { allow: permissionsIn(next.allow), deny: permissionsIn(next.deny) };
+	else delete target.permissionOverrides;
+	return { changes };
 }
 
 // ---------- changing directory overrides ----------

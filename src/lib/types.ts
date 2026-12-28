@@ -84,6 +84,8 @@ export interface User {
 	accountType?: AccountType;
 	/** assigned roles; @everyone is implied */
 	roleIds?: string[];
+	/** added in data version 22: what this member is allowed or denied by name across the campaign, after their roles; none = everything inherits */
+	permissionOverrides?: { allow: Permission[]; deny: Permission[] };
 	status?: AccountStatus;
 	createdAt?: string;
 	lastLoginAt?: string | null;

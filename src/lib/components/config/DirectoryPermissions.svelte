@@ -1,5 +1,5 @@
 <script lang="ts" module>
-	import type { Permission } from '#lib/permissions';
+	import { resultFor, type Permission } from '#lib/permissions';
 
 	export interface PermissionTarget {
 		type: 'role' | 'member';
@@ -15,11 +15,17 @@
 		deny: Permission[];
 		/** has its own row in this directory */
 		listed: boolean;
+		/** members: why they can or can't, for each permission */
+		reasons?: Partial<Record<Permission, string>>;
+		/** members: what is set for them across the whole campaign, as labels */
+		campaignWide?: { allow: string[]; deny: string[] };
 	}
 	export interface PermissionPanel {
 		synced: boolean;
 		parent: { id: string | null; name: string } | null;
 		source: { id: string | null; name: string } | null;
+		/** directories synced with this one, so a change here changes them too */
+		followers: { list: { id: string; name: string }[]; hidden: number };
 		private: boolean;
 		targets: PermissionTarget[];
 		permissions: { id: Permission; label: string; detail: string; held: boolean }[];
@@ -32,7 +38,9 @@
 	// a member. The server works out every result shown here
 	// (#lib/server/auth/roles) and checks every change again.
 	import { enhance } from '$app/forms';
+	import { untrack } from 'svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import PermissionChoice, { type Choice } from './PermissionChoice.svelte';
 
 	let {
 		panel,
@@ -40,6 +48,7 @@
 		name,
 		manager,
 		slug,
+		focus = null,
 		saved = null,
 		error = null
 	}: {
@@ -48,23 +57,36 @@
 		name: string;
 		manager: string;
 		slug: string;
+		/** 'member:id' or 'role:id' to show first */
+		focus?: string | null;
 		saved?: string | null;
 		error?: string | null;
 	} = $props();
 
-	type Choice = 'allow' | 'inherit' | 'deny';
 	const keyOf = (t: { type: string; id: string }) => `${t.type}:${t.id}`;
-	let selected = $state('role:everyone');
-	let extra = $state<string[]>([]);
+	const known = (key: string | null): key is string => !!key && panel.targets.some((t) => keyOf(t) === key);
+	// picked from the start, so the server draws the same target the browser does
+	const first = untrack(() => (known(focus) ? focus : null));
+	let selected = $state(first ?? 'role:everyone');
+	let extra = $state<string[]>(first ? [first] : []);
+	$effect.pre(() => {
+		if (!known(focus)) return;
+		const key = focus;
+		selected = key;
+		untrack(() => {
+			if (!extra.includes(key)) extra = [...extra, key];
+		});
+	});
 	const listed = $derived(panel.targets.filter((t) => t.listed || extra.includes(keyOf(t))));
 	const addable = $derived(panel.targets.filter((t) => !t.listed && !extra.includes(keyOf(t))));
 	const target = $derived(listed.find((t) => keyOf(t) === selected) ?? listed[0]!);
 	const editable = $derived(can.permit && !panel.synced && !target.blocked);
 
-	let choice = $state<Record<string, Choice>>({});
 	const storedChoice = (t: PermissionTarget, p: Permission): Choice => (t.allow.includes(p) ? 'allow' : t.deny.includes(p) ? 'deny' : 'inherit');
+	const storedChoices = (): Record<string, Choice> => Object.fromEntries(panel.permissions.map((p) => [p.id, storedChoice(target, p.id)]));
+	let choice = $state(untrack(storedChoices));
 	$effect.pre(() => {
-		choice = Object.fromEntries(panel.permissions.map((p) => [p.id, storedChoice(target, p.id)]));
+		choice = storedChoices();
 	});
 	const dirty = $derived(panel.permissions.some((p) => choice[p.id] !== storedChoice(target, p.id)));
 	const noView = $derived(!target.administrator && !target.result.includes('view_directory'));
@@ -77,11 +99,6 @@
 		el.value = '';
 	}
 	const keep = () => async ({ update }: { update: (o?: { reset?: boolean }) => Promise<void> }) => update({ reset: false });
-	const CHOICES: [Choice, string][] = [
-		['deny', 'Deny'],
-		['inherit', 'Inherit'],
-		['allow', 'Allow']
-	];
 </script>
 
 <section class="panel perms" aria-labelledby="perm-h">
@@ -114,6 +131,9 @@
 			{/if}
 		</div>
 	{/if}
+	{#if panel.followers.list.length || panel.followers.hidden}
+		<p class="callout follow"><Icon name="link" size="sm" /> <span>What you set here also applies in {panel.followers.list.length + panel.followers.hidden === 1 ? 'a directory' : `${panel.followers.list.length + panel.followers.hidden} directories`} synced with it: {#each panel.followers.list as d, i (d.id)}{i ? ', ' : ''}<a href="{manager}/{d.id}">{d.name}</a>{/each}{#if panel.followers.hidden}{panel.followers.list.length ? ' and ' : ''}{panel.followers.hidden} you can’t open{/if}. Customize a synced directory to set it apart.</span></p>
+	{/if}
 	{#if panel.publicEntries}
 		<p class="callout"><Icon name="globe" size="sm" /> {panel.publicEntries} {panel.publicEntries === 1 ? 'entry here is' : 'entries here are'} on the public site. Permissions are for signed-in members; take an entry off the public site from its own page.</p>
 	{/if}
@@ -145,10 +165,20 @@
 		<form method="POST" action="?/override" class="what" use:enhance={keep}>
 			<input type="hidden" name="type" value={target.type} />
 			<input type="hidden" name="id" value={target.id} />
-			<p class="t-head"><strong>{target.name}</strong> in {name}</p>
+			<p class="t-head"><strong>{target.name}</strong> in {name} <span class="chip">{panel.synced ? `Set on ${panel.source?.name ?? panel.parent?.name}` : 'This directory only'}{!panel.synced && (panel.followers.list.length || panel.followers.hidden) ? ', and those synced with it' : ''}</span></p>
 			{#if target.administrator}<p class="callout">{target.type === 'role' ? 'This role has' : `${target.name} has`} Administrator, so nothing set here holds {target.type === 'role' ? 'its members' : 'them'} back.</p>
 			{:else if target.blocked}<p class="callout"><Icon name="lock" size="sm" /> {target.blocked}</p>
 			{:else if noView}<p class="callout"><Icon name="eye-off" size="sm" /> {target.type === 'role' ? 'With only this role, members' : target.name} can’t see this directory, so nothing else below applies.</p>{/if}
+			{#if target.type === 'member' && !target.administrator && can.permit}
+				<p class="hint wide">
+					{#if target.campaignWide?.allow.length || target.campaignWide?.deny.length}
+						Campaign-wide, {target.name} is {[target.campaignWide.allow.length ? `allowed ${target.campaignWide.allow.join(', ')}` : '', target.campaignWide.deny.length ? `denied ${target.campaignWide.deny.join(', ')}` : ''].filter(Boolean).join(' and ')}. An Allow or Deny here wins over that.
+					{:else}
+						Nothing is set for {target.name} campaign-wide.
+					{/if}
+					<a href="/c/{slug}/configuration/users/accounts?member={target.id}#permissions">Campaign-wide permissions</a>
+				</p>
+			{/if}
 			<ul class="rows">
 				{#each panel.permissions as p (p.id)}
 					{@const on = target.result.includes(p.id)}
@@ -157,17 +187,9 @@
 						<div class="p-text">
 							<strong id="perm-{p.id}">{p.label}</strong>
 							<span class="hint">{p.detail}</span>
-							<span class="result" class:yes={on}><Icon name={on ? 'check' : 'x'} size="sm" /> {on ? 'Can' : 'Can’t'}{dirty ? ' before this change' : ' now'}</span>
+							<span class="result" class:yes={on}><Icon name={on ? 'check' : 'x'} size="sm" /> {resultFor(p.id, on)}{#if target.reasons?.[p.id]}{' '}<span class="why">— {target.reasons[p.id]}</span>{/if}{#if dirty}{' '}<span class="why">(before this change)</span>{/if}</span>
 						</div>
-						<div class="tri" role="radiogroup" aria-labelledby="perm-{p.id}" title={editable && !p.held ? 'You don’t have this here yourself, so you can’t change it' : undefined}>
-							{#each CHOICES as [v, label] (v)}
-								<label class={v}>
-									<input type="radio" name="p-{p.id}" value={v} bind:group={choice[p.id]} disabled={off} />
-									<Icon name={v === 'allow' ? 'check' : v === 'deny' ? 'x' : 'minus'} size="sm" /><span>{label}</span>
-								</label>
-							{/each}
-						</div>
-						{#if off && choice[p.id] !== 'inherit'}<input type="hidden" name="p-{p.id}" value={choice[p.id]} />{/if}
+						<PermissionChoice id={p.id} bind:value={choice[p.id]!} labelledby="perm-{p.id}" disabled={off} title={editable && !p.held ? 'You don’t have this here yourself, so you can’t change it' : undefined} />
 					</li>
 				{/each}
 			</ul>
@@ -187,7 +209,8 @@
 			<li>Everything a member’s roles and @everyone give them across the ledger (<a href="/c/{slug}/configuration/users/roles">Roles</a>).</li>
 			<li>What @everyone is denied here, then allowed here.</li>
 			<li>What their roles are denied here, then allowed here: one role’s Allow beats another’s Deny, whichever ranks higher.</li>
-			<li>What they are denied here by name, then allowed by name.</li>
+			<li>What they are denied or allowed by name across the campaign (<a href="/c/{slug}/configuration/users/accounts">Members</a>).</li>
+			<li>What they are denied or allowed here by name. This is the most specific setting, so it wins.</li>
 			<li>Without View Directory, nothing else here is available.</li>
 		</ol>
 		<p class="hint">Administrators and the Master User skip all of it.</p>
@@ -317,67 +340,27 @@
 		color: var(--ink-3);
 	}
 	.result {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.25rem;
+		display: block;
 		font-size: 0.8125rem;
 		font-weight: 700;
 		color: var(--ink-3);
 	}
+	.result .why {
+		margin-left: 0.25em;
+		font-weight: 400;
+	}
+	.follow {
+		margin-top: 0.6rem;
+	}
+	.wide {
+		margin: 0.2rem 0 0.6rem;
+	}
+	.result :global(svg) {
+		display: inline-block;
+		vertical-align: -0.15em;
+	}
 	.result.yes {
 		color: var(--tone-ally);
-	}
-	.tri {
-		display: inline-flex;
-		border: var(--border-w, 1px) solid var(--rule-strong);
-		border-radius: var(--radius-sm);
-		background: var(--field);
-	}
-	.tri label {
-		position: relative;
-		display: inline-flex;
-		align-items: center;
-		gap: 0.3rem;
-		min-height: 2.25rem;
-		padding: 0.2rem 0.65rem;
-		font-size: 0.8125rem;
-		font-weight: 700;
-		color: var(--ink-2);
-		cursor: pointer;
-	}
-	.tri label + label {
-		border-left: 1px solid var(--rule-strong);
-	}
-	.tri input {
-		position: absolute;
-		inset: 0;
-		margin: 0;
-		opacity: 0;
-		cursor: inherit;
-	}
-	.tri label:has(input:checked) {
-		background: var(--surface-3);
-		color: var(--ink);
-		box-shadow: inset 0 -3px 0 var(--ink-3);
-	}
-	.tri .allow:has(input:checked) {
-		color: var(--tone-ally);
-		box-shadow: inset 0 -3px 0 var(--tone-ally);
-	}
-	.tri .deny:has(input:checked) {
-		color: var(--hidden);
-		box-shadow: inset 0 -3px 0 var(--hidden);
-	}
-	.tri label:has(input:disabled) {
-		cursor: not-allowed;
-	}
-	.tri label:has(input:disabled):not(:has(input:checked)) {
-		opacity: 0.5;
-	}
-	.tri label:has(input:focus-visible) {
-		outline: 2px solid var(--focus);
-		outline-offset: 2px;
-		z-index: 1;
 	}
 	.actions {
 		display: flex;

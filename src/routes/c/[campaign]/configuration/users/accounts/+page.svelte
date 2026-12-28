@@ -2,6 +2,10 @@
 	import UserAvatar from '#lib/components/avatar/UserAvatar.svelte';
 	import { enhance } from '$app/forms';
 	import Icon from '#lib/components/Icon.svelte';
+	import MemberPermissions from '#lib/components/config/MemberPermissions.svelte';
+	import { tick } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { exactTime, timeAgo, timeUntil } from '#lib/time';
 
 	let { data, form } = $props();
@@ -70,6 +74,32 @@
 	// ---- open panels ----
 	let creating = $state(false);
 	let managing = $state<string | null>(null);
+	/** the member whose Permissions section is open; ?member= opens it, and its details load with that address */
+	let permitting = $state<string | null>(null);
+	$effect.pre(() => {
+		if (data.open) managing = data.open;
+		if (data.access) permitting = data.access.id;
+	});
+	/** a form's address becomes the page's: this keeps the open Permissions section open after a save */
+	const stay = $derived(data.access ? `&member=${encodeURIComponent(data.access.id)}` : '');
+	const address = (id: string | null) => goto(id ? `${page.url.pathname}?member=${encodeURIComponent(id)}` : page.url.pathname, { replace: true, reset: false });
+	async function toggle(id: string) {
+		confirmDelete = null;
+		managing = managing === id ? null : id;
+		if (permitting) {
+			permitting = null;
+			await address(null);
+		}
+	}
+	async function permissions(id: string) {
+		permitting = permitting === id ? null : id;
+		await address(permitting);
+		if (permitting) {
+			await tick();
+			document.getElementById('permissions')?.scrollIntoView({ block: 'start' });
+		}
+	}
+
 	let confirmDelete = $state<string | null>(null);
 	let copied = $state(false);
 	let newType = $state('standard_user');
@@ -142,6 +172,20 @@
 			<p class="hint">No roles yet. Make one under Roles.</p>
 		{/each}
 	</fieldset>
+{/snippet}
+
+{#snippet own(u: Row)}
+	{#if u.overrides}
+		<div class="own">
+			<h3>Permissions</h3>
+			<p class="hint">
+				{#if u.type !== 'standard_user'}Every permission, as {u.type === 'master_user' ? 'the Master User' : 'an Operator User'}.
+				{:else if u.overrides.campaign || u.overrides.directories}Set for {u.self ? 'you' : u.name || u.username} by name: {[u.overrides.campaign ? `${u.overrides.campaign} campaign-wide` : '', u.overrides.directories ? `in ${u.overrides.directories} ${u.overrides.directories === 1 ? 'directory' : 'directories'}` : ''].filter(Boolean).join(', ')}. Everything else follows the roles.
+				{:else}Everything follows the roles. Nothing is set for {u.self ? 'you' : u.name || u.username} by name.{/if}
+			</p>
+			<button type="button" class="btn small" aria-expanded={permitting === u.id} aria-controls="permissions" onclick={() => permissions(u.id)}><Icon name="sliders-horizontal" size="sm" /> {permitting === u.id ? 'Hide permissions' : u.assignable && !u.self ? 'View and edit permissions' : 'View permissions'}</button>
+		</div>
+	{/if}
 {/snippet}
 
 <div class="page">
@@ -263,11 +307,11 @@
 						<tr class="group-row"><th scope="rowgroup" colspan={cols}><span class="tint" style:--role={g.color}>{g.name}</span> <span class="count">{g.rows.length}</span></th></tr>
 					{/if}
 					{#each g.rows as u (u.id)}
-						{@const open = u.manageable || u.assignable || u.self}
+						{@const open = u.manageable || u.assignable || u.self || data.can.roles}
 						<tr class:open={managing === u.id} class:disabled={u.status === 'disabled' || u.status === 'suspended'}>
 							<td data-label="Member"><span class="user-cell"><UserAvatar user={u.avatar} size={30} decorative /><span class="who"><strong class="tint" style:--role={u.color}>{u.name || u.username}</strong><span class="sub-note">@{u.username}</span></span>{#if u.self}<span class="chip">You</span>{/if}</span></td>
 							<td data-label="Account Type"><span class="chip" class:accent={u.type !== 'standard_user'}>{typeLabel(u.type)}</span>{#if u.type === 'operator_user' && !u.operator}<span class="sub-note">through a role</span>{/if}</td>
-							<td data-label="Roles"><span class="role-chips">{#each u.roleIds as id (id)}{@const x = roleOf(id)}{#if x}<span class="chip role"><span class="dot" style:background={x.color ?? 'var(--ink-3)'} aria-hidden="true"></span>{x.name}</span>{/if}{:else}<span class="sub-note">None</span>{/each}</span></td>
+							<td data-label="Roles"><span class="role-chips">{#each u.roleIds as id (id)}{@const x = roleOf(id)}{#if x}<span class="chip role"><span class="dot" style:background={x.color ?? 'var(--ink-3)'} aria-hidden="true"></span>{x.name}</span>{/if}{:else}<span class="sub-note">None</span>{/each}</span>{#if u.overrides && u.overrides.campaign + u.overrides.directories}<span class="sub-note">+ own permissions</span>{/if}</td>
 							<td data-label="Status">
 								<span class="status {u.status}">{statusLabel(u.status)}</span>
 								{#if u.invite}<span class="sub-note">{u.invite.purpose === 'reset' ? 'reset link' : 'invited'}, expires {timeUntil(u.invite.expiresAt)}</span>
@@ -276,7 +320,7 @@
 							<td data-label="2FA"><span class="mfa {u.mfaStatus === 'Enabled' ? 'on' : u.mfaStatus === 'Disabled' ? 'off' : 'pending'}">{u.mfaStatus}</span>{#if u.mfaRequired}<span class="sub-note">Required: {u.mfaRequiredLabel}</span>{/if}</td>
 							{#if data.can.accounts}<td data-label="Last Login">{#if u.lastLoginAt}<time datetime={u.lastLoginAt} title={exactTime(u.lastLoginAt)}>{timeAgo(u.lastLoginAt)}</time>{:else}Never{/if}</td>{/if}
 							<td data-label="Actions">
-								<button type="button" class="btn small" disabled={!open} title={open ? undefined : (u.blocked ?? undefined)} aria-expanded={managing === u.id} aria-controls="manage-{u.id}" onclick={() => { managing = managing === u.id ? null : u.id; confirmDelete = null; }}>
+								<button type="button" class="btn small" disabled={!open} title={open ? undefined : (u.blocked ?? undefined)} aria-expanded={managing === u.id} aria-controls="manage-{u.id}" onclick={() => toggle(u.id)}>
 									<Icon name="pencil" size="sm" /> {managing === u.id ? 'Close' : u.manageable || u.assignable ? 'Manage' : 'View'}
 								</button>
 							</td>
@@ -289,21 +333,24 @@
 									{#if u.self}
 										<p class="hint">This is your own account{u.email ? ` (${u.email})` : ''}. Change your name, password and two-factor sign-in from <a href="/c/{data.campaign.slug}/profile">Your account</a>.{u.assignable ? '' : ' Nobody can change their own roles or account type.'}</p>
 									{/if}
+									{#if !u.self && u.blocked}<p class="hint">{u.blocked}</p>{/if}
+									{#if !(u.assignable || u.manageable)}{@render own(u)}{/if}
 									{#if u.assignable || u.manageable}
 									<div class="manage" class:single={!u.manageable}>
 										<div class="ops">
 											{#if u.assignable}
 												{#key u.roleIds.join()}
-													<form method="POST" action="?/roles" class="ledger-form" use:enhance={keep}>
+													<form method="POST" action="?/roles{stay}" class="ledger-form" use:enhance={keep}>
 														<input type="hidden" name="id" value={u.id} />
 														{@render rolePicks(u.roleIds, `u-${u.id}`)}
 														<div class="actions"><button class="btn small" class:primary={!u.manageable}>Save roles</button></div>
 													</form>
 												{/key}
 											{/if}
+											{@render own(u)}
 											{#if data.can.types && u.manageable}
 												{@const pick = typePick[u.id] ?? (u.operator ? 'operator_user' : 'standard_user')}
-												<form method="POST" action="?/type" class="ledger-form" use:enhance={keep}>
+												<form method="POST" action="?/type{stay}" class="ledger-form" use:enhance={keep}>
 													<input type="hidden" name="id" value={u.id} />
 													<div class="field">
 														<label for="u-{u.id}-type">Account type</label>
@@ -319,7 +366,7 @@
 										</div>
 										{#if u.manageable}
 										<div class="ops">
-										<form method="POST" action="?/update" class="ledger-form" use:enhance={keep}>
+										<form method="POST" action="?/update{stay}" class="ledger-form" use:enhance={keep}>
 											<input type="hidden" name="id" value={u.id} />
 											<h3>Account details</h3>
 											<div class="row">
@@ -345,27 +392,27 @@
 											<h3>Access</h3>
 											{#if u.linkBlocked}<p class="hint">{u.linkBlocked}</p>{/if}
 											{#if u.status === 'pending' && !u.linkBlocked}
-												<form method="POST" action="?/invite" class="op" use:enhance={keep}>
+												<form method="POST" action="?/invite{stay}" class="op" use:enhance={keep}>
 													<input type="hidden" name="id" value={u.id} />
 													{@render expirySelect(`u-${u.id}-hours`)}
 													<button class="btn small">{u.invite ? 'Regenerate invitation' : 'Generate invitation'}</button>
 												</form>
 											{/if}
 											{#if u.status === 'active' && !u.linkBlocked}
-												<form method="POST" action="?/reset" class="op" use:enhance={keep}>
+												<form method="POST" action="?/reset{stay}" class="op" use:enhance={keep}>
 													<input type="hidden" name="id" value={u.id} />
 													{@render expirySelect(`u-${u.id}-rhours`, data.expiry.resetDefault)}
 													<button class="btn small">{u.invite ? 'New password reset link' : 'Reset password'}</button>
 												</form>
 											{/if}
-											<form method="POST" action="?/requireMfa" class="op" use:enhance={keep}>
+											<form method="POST" action="?/requireMfa{stay}" class="op" use:enhance={keep}>
 												<input type="hidden" name="id" value={u.id} />
 												<label class="inline check"><input type="checkbox" name="required" checked={u.mfaSwitch} onchange={(e) => e.currentTarget.form?.requestSubmit()} /> Require two-factor authentication</label>
 												<noscript><button class="btn small">Save</button></noscript>
 												{#if u.mfaRequired === 'role' || u.mfaRequired === 'type'}<span class="hint">{u.mfaRequired === 'type' ? 'Their account type' : 'One of their roles'} requires it anyway (Security settings).</span>{/if}
 											</form>
 											{#if u.mfa && !u.linkBlocked}
-												<form method="POST" action="?/resetMfa" class="op" use:enhance={keep}>
+												<form method="POST" action="?/resetMfa{stay}" class="op" use:enhance={keep}>
 													<input type="hidden" name="id" value={u.id} />
 													{#if data.needPassword}
 														<label class="inline" for="u-{u.id}-gmpw">Your password</label>
@@ -377,28 +424,28 @@
 											{/if}
 											<div class="op-row">
 												{#if u.invite}
-													<form method="POST" action="?/revoke" use:enhance={keep}>
+													<form method="POST" action="?/revoke{stay}" use:enhance={keep}>
 														<input type="hidden" name="id" value={u.id} />
 														<button class="btn small ghost">Revoke {u.invite.purpose === 'reset' ? 'reset link' : 'invitation'}</button>
 													</form>
 												{/if}
 												{#if u.status === 'disabled' || u.status === 'suspended'}
-													<form method="POST" action="?/enable" use:enhance={keep}>
+													<form method="POST" action="?/enable{stay}" use:enhance={keep}>
 														<input type="hidden" name="id" value={u.id} />
 														<button class="btn small">Reactivate</button>
 													</form>
 												{:else}
-													<form method="POST" action="?/suspend" use:enhance={keep}>
+													<form method="POST" action="?/suspend{stay}" use:enhance={keep}>
 														<input type="hidden" name="id" value={u.id} />
 														<button class="btn small">Suspend</button>
 													</form>
-													<form method="POST" action="?/disable" use:enhance={keep}>
+													<form method="POST" action="?/disable{stay}" use:enhance={keep}>
 														<input type="hidden" name="id" value={u.id} />
 														<button class="btn small danger">Disable</button>
 													</form>
 												{/if}
 												{#if confirmDelete === u.id}
-													<form method="POST" action="?/delete" class="confirm" use:enhance={closeAfter}>
+													<form method="POST" action="?/delete{stay}" class="confirm" use:enhance={closeAfter}>
 														<input type="hidden" name="id" value={u.id} />
 														<label for="u-{u.id}-confirm">Type <strong>{u.username}</strong> to delete this account for good</label>
 														<div class="op-row">
@@ -419,6 +466,7 @@
 										{/if}
 									</div>
 									{/if}
+									{#if permitting === u.id && data.access?.id === u.id}<MemberPermissions access={data.access} slug={data.campaign.slug} />{/if}
 								</td>
 							</tr>
 						{/if}
@@ -688,6 +736,13 @@
 		flex-direction: row;
 		flex-wrap: wrap;
 		gap: 0.4rem 1.1rem;
+	}
+	.own {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.4rem;
+		margin: 0.5rem 0;
 	}
 	.manage.single {
 		grid-template-columns: minmax(0, 1fr);
