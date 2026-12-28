@@ -4,6 +4,14 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Added: reset the database for development
+No data version or schema migration.
+- `npm run host:reset` deletes the database and uploads and starts an empty ledger. It asks first, makes a backup, and deletes nothing unless that backup reads back. See `DEPLOYMENT.md`.
+
+### Fixed: setup code missing from `host:status`
+No data version or schema migration.
+- `npm run host:status` and `host:start` show the setup code again while there is no Master User, and stop showing it as soon as one exists.
+
 ### Added: sidebar cover image
 No data version or schema migration.
 - **Campaign Settings → Appearance → Branding → Sidebar cover image** sets the picture behind the campaign name in the sidebar, separately from the banner and the public site. Upload one or pick an image already in the campaign, choose the focal point, see the crop in a real-size card, and restore the default artwork. It follows Preview, Publish, Discard and Restore like the rest of the theme.

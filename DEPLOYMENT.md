@@ -86,6 +86,7 @@ The script makes its own database in `.ledger/postgres` on port **5433**, so it 
 | `npm run host:share` | Makes port 3000 public in a codespace. |
 | `npm run host:backup` | Writes a backup to `.ledger/backups/`. |
 | `bash scripts/codespace.sh restore FILE` | Replaces the campaign with a backup (asks first). |
+| `npm run host:reset` | For development: deletes the database and uploads and starts an empty ledger, after a backup (asks first). |
 | `bash scripts/codespace.sh ledger ARGS` | The operations CLI: `status`, `migrate`, `export-json FILE`, `import-json FILE`, `renumber-history`, `split-campaign ...`. |
 
 If the app stops on its own (for example the database went away), the script starts it again after 5 seconds.
@@ -135,6 +136,15 @@ bash scripts/codespace.sh restore .ledger/backups/campaign-ledger-DATE-TIME.tar.
 ```
 
 It asks first, stops the app, replaces the database, uploads and key, and starts the app again. This also moves a campaign to a new codespace or from WSL to a codespace: back up on the old one, restore on the new one.
+
+### Starting over with an empty database
+
+For development, `npm run host:reset` deletes the campaign, every account and all uploads, builds a new empty database and starts the app. It asks first; `npm run host:reset -- --yes` doesn't. At the end it shows the setup code for a new Master User.
+
+- It makes a backup first and reads it back. If that fails, nothing is deleted. The last line it prints is the command that restores that backup.
+- `.ledger/settings.env`, the encryption key, the database password and earlier backups stay. With `DEMO_MODE=true` in the settings, the new database is filled with the demonstration campaign.
+- Each reset adds a backup to `.ledger/backups/`; delete old ones yourself.
+- It refuses to run when `DATABASE_URL` or `POSTGRES_HOST` points at your own server.
 
 ### Rolling back an update
 
@@ -199,7 +209,7 @@ If the database goes away, a change waits and retries for about 30 seconds, then
 - No secrets in the repository, no default accounts or passwords. Generated secrets stay in `.ledger/` (mode 700) and are never regenerated once in use (the app refuses to start instead).
 - The Master User is created once, through the app, with a one-time setup code from the server log, and must use two-factor sign-in. Demo data only when `DEMO_MODE` is on, only into an empty database.
 - A public codespace port is reachable by anyone with the address, like any website: everything still needs a sign-in. Keep it private while you're the only one using it.
-- Start-up never drops or recreates data; migrations only add. Restores happen only through `restore`, which asks first.
+- Start-up never drops or recreates data; migrations only add. Data is replaced or deleted only through `restore` and `reset`, which ask first.
 
 ---
 
