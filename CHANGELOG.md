@@ -4,6 +4,13 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Added: infoboxes
+No data version or schema migration. An older build leaves infoboxes out of the page, and saving an entry's text there removes them.
+- **Infobox** in the text editor adds a Wikipedia-style box to any entry: a title, a picture with a caption, labelled rows, sections, links and a shaded line, filled in with a form and a live preview. It can sit right or left of the text or across it, and the box or its sections can have a hide button.
+- Entry links, GM secrets, history and the public site work inside it as in the rest of the text. See `docs/markdown.md`.
+- `<br>` starts a new line inside any table cell.
+- Fixed: a link such as `((Name|other words))` in a table that matches no entry no longer splits its cell in two.
+
 ### Added: reset the database for development
 No data version or schema migration.
 - `npm run host:reset` deletes the database and uploads and starts an empty ledger. It asks first, makes a backup, and deletes nothing unless that backup reads back. See `DEPLOYMENT.md`.

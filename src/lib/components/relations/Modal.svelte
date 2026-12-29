@@ -3,7 +3,7 @@
 	import Icon from '../Icon.svelte';
 
 	// A native modal <dialog>: focus is trapped and Escape closes it.
-	let { open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: Snippet } = $props();
+	let { open, title, onClose, wide = false, children }: { open: boolean; title: string; onClose: () => void; wide?: boolean; children: Snippet } = $props();
 	let el: HTMLDialogElement;
 	const uid = $props.id();
 
@@ -13,7 +13,7 @@
 	});
 </script>
 
-<dialog bind:this={el} class="modal panel" aria-labelledby="{uid}-t" onclose={onClose} onclick={(e) => e.target === el && el.close()}>
+<dialog bind:this={el} class="modal panel" class:wide aria-labelledby="{uid}-t" onclose={onClose} onclick={(e) => e.target === el && el.close()}>
 	{#if open}
 		<header>
 			<h2 id="{uid}-t">{title}</h2>
@@ -30,6 +30,9 @@
 		padding: 0;
 		color: var(--ink);
 		overflow: auto;
+	}
+	.modal.wide {
+		width: min(64rem, calc(100vw - 2rem));
 	}
 	.modal::backdrop {
 		background: rgb(10 8 6 / 0.45);

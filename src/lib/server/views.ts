@@ -52,7 +52,7 @@ export function segmentsOf(blocks: RichBlock[]): Segment[] {
 		for (const b of bs) {
 			if (b.t === 'p' || b.t === 'h') out.push(...b.segs);
 			else if (b.t === 'ul' || b.t === 'ol') b.items.forEach(walk);
-			else if (b.t === 'quote' || b.t === 'callout' || b.t === 'spoiler' || b.t === 'details' || b.t === 'secret') walk(b.blocks);
+			else if (b.t === 'quote' || b.t === 'callout' || b.t === 'spoiler' || b.t === 'details' || b.t === 'infobox' || b.t === 'secret') walk(b.blocks);
 			else if (b.t === 'tasks') b.items.forEach((it) => walk(it.blocks));
 			else if (b.t === 'table') b.rows.forEach((r) => r.cells.forEach((c) => out.push(...c)));
 			else if (b.t === 'cols') b.cols.forEach(walk);
