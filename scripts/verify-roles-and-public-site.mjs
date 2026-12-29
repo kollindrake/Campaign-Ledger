@@ -246,7 +246,7 @@ const png = (() => {
 	};
 })();
 const picture = async (entry, shade) => {
-	await ada.request.post(`${BASE}${entry}?/picture`, { multipart: { file: { name: 'p.png', mimeType: 'image/png', buffer: png(shade) } }, headers: { origin: BASE, 'x-sveltekit-action': 'true', accept: 'application/json' } });
+	await ada.request.post(`${BASE}${entry}/edit?/image`, { multipart: { file: { name: 'p.png', mimeType: 'image/png', buffer: png(shade) } }, headers: { origin: BASE, 'x-sveltekit-action': 'true', accept: 'application/json' } });
 	const html = await (await ada.request.get(BASE + entry)).text();
 	return html.match(/theme-assets\/([a-f0-9]{16,64}\.png)/)?.[1];
 };

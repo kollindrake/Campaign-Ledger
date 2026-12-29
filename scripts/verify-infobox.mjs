@@ -190,6 +190,32 @@ await check('another box can be added, as a list of links on the left with a hid
 });
 await gm.screenshot({ path: `${OUT}/5-both.png`, fullPage: true });
 
+await check('words stay whole in a box with a two-value row, one value uses the full width, and a long address still fits', async () => {
+	await go(gm, `/c/${C}/e/rope_market?mode=edit`);
+	await text.fill(':::infobox Caesar\n| Government Type | Totalitarian Dictatorship |\n| Governance | Power centralized in the Caesar |\n| Founders | Edward Sallow | Joshua Graham |\n:::\n\n:::infobox Address {left}\n| Site | https://example.com/a-very-long-address-that-has-no-spaces-in-it |\n| A | B | C |\n:::\n\nText.');
+	await save();
+	const r = await gm.locator('.lore.body .rt-infobox').evaluateAll((boxes) => {
+		// how many lines one word takes
+		const lines = (el, word) => {
+			const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+			while (w.nextNode() && !w.currentNode.data.includes(word));
+			const t = w.currentNode;
+			const range = document.createRange();
+			range.setStart(t, t.data.indexOf(word));
+			range.setEnd(t, t.data.indexOf(word) + word.length);
+			return range.getClientRects().length;
+		};
+		return {
+			words: ['Government', 'Totalitarian', 'Dictatorship', 'Governance', 'centralized', 'Founders', 'Edward', 'Joshua', 'Graham'].map((w) => lines(boxes[0], w)),
+			right: [...boxes[0].querySelectorAll('tr')].map((tr) => Math.round(tr.lastElementChild.getBoundingClientRect().right)),
+			fits: boxes.map((b) => b.scrollWidth <= b.clientWidth)
+		};
+	});
+	await gm.locator('.lore.body .rt-infobox').first().screenshot({ path: `${OUT}/9-columns.png` });
+	await gm.locator('.lore.body').screenshot({ path: `${OUT}/9-both.png` });
+	return r.words.every((n) => n === 1) && new Set(r.right).size === 1 && r.fits.every(Boolean);
+});
+
 // ---------- player ----------
 const player = await session('dana', desktop);
 await check('a player gets the boxes and the picture, but not the secret row', async () => {

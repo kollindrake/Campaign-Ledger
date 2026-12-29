@@ -9,7 +9,9 @@ Every entry page (characters, locations, factions, articles, sessions, events, c
 
 Players never see the switch, the editor, or the Markdown source. The save action (`?/text`) and image upload (`?/upload`) refuse anyone who isn't a GM of the campaign with a 404.
 
-**Entry pictures.** A GM can give any entry an uploaded picture: quickly with Add picture beside Read and Edit (action `?/picture`), or in the **Entry image** section of the edit page (action `?/image`, `src/lib/components/figure/EntryImageEditor.svelte`), which also picks an image already uploaded to the campaign and sets alt text, caption, artist, source link, placement (left/right infobox beside the summary, facts and pinned properties; center; full width; hidden) and display (size, shape, fit, focus, border, corners). The picture replaces the generated art in the header and in link thumbnails, cards, search and the relations web. Stored as `Entry.picture` and `Entry.figure` (only non-default settings; see `src/lib/entry-figure.ts`). Thumbnails ask for WebP copies with `?w=` (see `src/lib/server/thumbnails.ts`).
+**Pictures in the text.** The **Picture** button in the editor adds one where the cursor is; see below.
+
+**Entry pictures.** A GM can give any entry a picture of its own in the **Entry image** section of the edit page (Name, summary and settings; action `?/image`, `src/lib/components/figure/EntryImageEditor.svelte`): upload one or pick an image already uploaded to the campaign, and set alt text, caption, artist, source link, placement (left/right infobox beside the summary, facts and pinned properties; center; full width; hidden) and display (size, shape, fit, focus, border, corners). The picture replaces the generated art in the header and in link thumbnails, cards, search and the relations web. Stored as `Entry.picture` and `Entry.figure` (only non-default settings; see `src/lib/entry-figure.ts`). Thumbnails ask for WebP copies with `?w=` (see `src/lib/server/thumbnails.ts`).
 
 **Who can load an image.** Uploads are served by `/c/:slug/theme-assets/:file`. An image that only entries use (`#lib/server/entry-images`) goes to players only when they can read one of those entries and the image isn't only inside a GM secret; images of GM-only entries and secrets are a 404 for them. Images used by the campaign's settings (theme, banner, homepage, login and 404 pages) stay open to every member. End-to-end check: `scripts/verify-entry-images.mjs`.
 
@@ -40,13 +42,19 @@ Players never see the switch, the editor, or the Markdown source. The save actio
 | `text[^1]` and, anywhere, `[^1]: The note` | Footnote, numbered and listed after the text |
 | `{center} Paragraph`, `## {right} Heading` (or at the end of the line) | Alignment: left, center, right, justify |
 | `---` | Divider |
-| Image button | Uploads a picture: `![Alt](file.webp "Caption"){wide}` (`left`, `right` float beside the text). Pasting or dropping image files into the text does the same, several at a time. Also on the New entry form. |
+| Picture button | A picture in the text: `![Alt](file.webp "Caption"){right}`; see below. Pasting or dropping image files into the text uploads them too, several at a time |
 | `\` at the end of a line | Line break inside a paragraph |
 | `\*` | A literal character that would otherwise format text |
 
 Keys: Ctrl+B, Ctrl+I, Ctrl+U, Ctrl+K (link), Ctrl+Shift+X (strike), Ctrl+S (save); ⌘ on a Mac. Enter continues a list (Enter on an empty item ends it or moves it out a level); Tab and Shift+Tab nest list items. Every toolbar action is an ordinary text edit, so Ctrl+Z undoes it.
 
 The homepage builder's text blocks accept the same Markdown.
+
+## Pictures in the text
+
+The **Picture** button opens a form: choose an image, write a caption and a description for screen readers, and pick where it goes. **Right** and **Left** make a small framed picture that the text runs beside, so it is placed above the paragraph the cursor is in (under the heading, if the cursor is on one). **Centred** and **Full width** go after that paragraph. With the cursor on a picture's line, the button edits or removes that picture.
+
+Text also runs beside a picture inside a GM secret, callout, collapsible section or spoiler; in columns it doesn't. Where the text is under 34rem wide, as on phones, the picture takes the full width. The button is on every entry's editor and the New entry form. Placement is in `src/lib/text-picture.ts`; the end-to-end check is `scripts/verify-entry-images.mjs`.
 
 ## Infoboxes
 
