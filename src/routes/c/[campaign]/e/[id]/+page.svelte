@@ -405,7 +405,7 @@
 						};
 					}}
 				>
-					<MarkdownEditor id="entry-md" name="body" bind:value={draft} entries={tools?.entries ?? []} slug={data.campaign.slug} uploadAction="?/upload" label="Text of {e.ref.name}" onsave={() => save('stay')} />
+					<MarkdownEditor id="entry-md" name="body" bind:value={draft} entries={tools?.entries ?? []} slug={data.campaign.slug} uploadAction="?/upload" label="Text of {e.ref.name}" subject={e.ref.name} onsave={() => save('stay')} />
 					{#if textError}<p class="form-error" role="alert">{textError}</p>{/if}
 					{#if leaving}
 						<div class="leave panel" role="alertdialog" aria-labelledby="leave-q">

@@ -268,6 +268,10 @@ svg {
 	line-height: calc(var(--text-lh) + 0.2);
 	max-width: var(--measure);
 }
+/* room for an infobox beside a full measure of text */
+.lore:has(> .rich-text > :is(.side-left, .side-right).rt-infobox) {
+	max-width: calc(var(--measure) + 12rem);
+}
 .lore p + p {
 	margin-top: 0.9em;
 }

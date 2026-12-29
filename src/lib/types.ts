@@ -416,6 +416,13 @@ export interface ColumnNode {
 	content: BlockNode[];
 }
 export type CalloutTone = 'note' | 'lore' | 'warning' | 'danger' | 'success';
+/** Defaults (right, not foldable) are left out of stored data. */
+export interface InfoboxAttrs {
+	title: string;
+	side?: 'left' | 'full';
+	/** readers can hide and show the whole box; `closed` starts it hidden */
+	fold?: 'open' | 'closed';
+}
 export type BlockNode =
 	| ParagraphNode
 	| HeadingNode
@@ -432,6 +439,8 @@ export type BlockNode =
 	/** only the GM ever receives what is inside */
 	| { type: 'secret'; content: BlockNode[] }
 	| { type: 'details'; attrs: { summary: string; open?: boolean }; content: BlockNode[] }
+	/** a box of facts or links beside the text: headings and `details` are its sections, table rows its label/value lines */
+	| { type: 'infobox'; attrs: InfoboxAttrs; content: BlockNode[] }
 	| { type: 'horizontalRule' }
 	| { type: 'columns'; content: ColumnNode[] }
 	/** another page shown inline as a card: `![[id]]` (data version 9) */
@@ -1045,6 +1054,7 @@ export type RichBlock =
 	| { t: 'callout'; tone: CalloutTone; title?: string; blocks: RichBlock[] }
 	| { t: 'spoiler'; label: string; blocks: RichBlock[] }
 	| { t: 'details'; summary: string; open: boolean; blocks: RichBlock[] }
+	| { t: 'infobox'; title: string; side: 'left' | 'right' | 'full'; fold: 'none' | 'open' | 'closed'; blocks: RichBlock[] }
 	| { t: 'hr' }
 	| { t: 'cols'; cols: RichBlock[][] }
 	| { t: 'tasks'; items: { checked: boolean; blocks: RichBlock[] }[] }

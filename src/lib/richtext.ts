@@ -3,6 +3,7 @@ import type {
 	CalloutTone,
 	ColumnNode,
 	DocNode,
+	InfoboxAttrs,
 	InlineNode,
 	ListItemNode,
 	Mark,
@@ -33,6 +34,9 @@ import type {
 //   :::callout lore Title    … :::   (tones: note lore warning danger success; :::aside is the same)
 //   :::spoiler Label         … :::
 //   :::details Summary       … :::   (collapsible; add {open} to start it open)
+//   :::infobox Title         … :::   (a box beside the text; add {left} or {full}, and {foldable} or {folded}.
+//                            Inside: | Label | Value | rows (<br> breaks a line in any table cell), ## section,
+//                            #### shaded line, :::details for a section that folds, an image, centred paragraphs)
 //   :::secret                … :::   (GM only: players never receive it)
 //   :::columns … +++ … :::            (side-by-side columns, up to four)
 //   [^1]: Footnote text      (anywhere, on its own line)
@@ -59,6 +63,8 @@ interface Ctx {
 	depth: number;
 	notes: Map<string, string>;
 	inNote: boolean;
+	/** inside a table cell, where <br> breaks the line */
+	inCell?: boolean;
 }
 
 export function doc(src: string): DocNode {
@@ -77,7 +83,7 @@ export function doc(src: string): DocNode {
 export const fromMarkdown = doc;
 
 const FENCE = /^(\s*)(`{3,}|~{3,})\s*([\w+#.-]{0,30})\s*$/;
-const OPEN = /^\s*:::(callout|aside|spoiler|details|columns|secret)(?![\w-])\s*(.*)$/;
+const OPEN = /^\s*:::(callout|aside|spoiler|details|columns|secret|infobox)(?![\w-])\s*(.*)$/;
 const CLOSE = /^\s*:::\s*$/;
 const NOTE_DEF = /^\[\^([^\]\s]{1,40})\]:\s?(.*)$/;
 
@@ -337,9 +343,32 @@ function container(kind: string, arg: string, inner: string[], ctx: Ctx): BlockN
 	}
 	if (kind === 'spoiler') return { type: 'spoiler', attrs: { label: arg.slice(0, 200) || 'Spoiler' }, content };
 	if (kind === 'secret') return { type: 'secret', content };
+	if (kind === 'infobox') return { type: 'infobox', attrs: infoboxAttrs(arg), content };
 	const open = /\s*\{open\}$/.test(arg);
 	return { type: 'details', attrs: { summary: arg.replace(/\s*\{open\}$/, '').slice(0, 200) || 'More', open }, content };
 }
+
+const INFOBOX_FLAG = /\s*\{(left|right|full|foldable|folded)\}$/;
+
+/** `Title {left} {folded}`: the title, then any of its options. */
+export function infoboxAttrs(arg: string): InfoboxAttrs {
+	let title = arg.trim();
+	const flags = new Set<string>();
+	for (let m = INFOBOX_FLAG.exec(title); m; m = INFOBOX_FLAG.exec(title)) {
+		flags.add(m[1]);
+		title = title.slice(0, m.index);
+	}
+	const attrs: InfoboxAttrs = { title: title.trim().slice(0, 200) };
+	if (flags.has('left')) attrs.side = 'left';
+	else if (flags.has('full')) attrs.side = 'full';
+	if (flags.has('folded')) attrs.fold = 'closed';
+	else if (flags.has('foldable')) attrs.fold = 'open';
+	return attrs;
+}
+
+/** The reverse of infoboxAttrs: the infobox's first line. */
+export const infoboxHead = (a: InfoboxAttrs): string =>
+	[':::infobox', oneLine(a.title), a.side ? `{${a.side}}` : '', a.fold === 'closed' ? '{folded}' : a.fold === 'open' ? '{foldable}' : ''].filter(Boolean).join(' ');
 
 /** {center} (or left, right, justify) at the start of a paragraph or heading; also accepted at the end. */
 function alignOf(text: string): { align: TextAlign | null; text: string } {
@@ -391,7 +420,7 @@ function table(lines: string[], ctx: Ctx): BlockNode {
 			if (rows.length) rows[rows.length - 1].content.forEach((c) => (c.type = 'tableHeader'));
 			continue;
 		}
-		rows.push({ type: 'tableRow', content: cs.slice(0, 12).map((c) => ({ type: 'tableCell', content: [para(c, null, ctx)] })) });
+		rows.push({ type: 'tableRow', content: cs.slice(0, 12).map((c) => ({ type: 'tableCell', content: [para(c, null, { ...ctx, inCell: true })] })) });
 	}
 	return { type: 'table', content: rows.slice(0, 200) };
 }
@@ -531,6 +560,15 @@ class InlineParser {
 				i += 2;
 				continue;
 			}
+			if (c === '<' && this.ctx.inCell) {
+				const br = /^<br ?\/?>/i.exec(s.slice(i, to));
+				if (br) {
+					flush();
+					out.push({ type: 'hardBreak' });
+					i += br[0].length;
+					continue;
+				}
+			}
 			if (c === '\n') {
 				flush();
 				out.push({ type: 'hardBreak' });
@@ -564,7 +602,7 @@ class InlineParser {
 				const n = NOTE.exec(rest);
 				if (n && !this.ctx.inNote && this.ctx.notes.has(n[1])) {
 					flush();
-					out.push({ type: 'footnote', content: inline(this.ctx.notes.get(n[1])!, { ...this.ctx, inNote: true }) });
+					out.push({ type: 'footnote', content: inline(this.ctx.notes.get(n[1])!, { ...this.ctx, inNote: true, inCell: false }) });
 					i += n[0].length;
 					continue;
 				}
@@ -759,6 +797,8 @@ function blockToMd(b: BlockNode, ser: Ser): string {
 			return `:::secret\n${blocksToMd(b.content, ser)}\n:::`;
 		case 'details':
 			return `:::details ${oneLine(b.attrs.summary)}${b.attrs.open ? ' {open}' : ''}\n${blocksToMd(b.content, ser)}\n:::`;
+		case 'infobox':
+			return `${infoboxHead(b.attrs)}\n${blocksToMd(b.content, ser)}\n:::`;
 		case 'horizontalRule':
 			return '---';
 		case 'embed':
@@ -783,6 +823,7 @@ function escapeText(t: string, table: boolean): string {
 		else if (c === '_' && !(WORD.test(prev) && WORD.test(next))) out += '\\_';
 		else if ((c === '=' || c === '+') && (prev === c || next === c)) out += '\\' + c;
 		else if (c === '|' && table) out += '\\|';
+		else if (c === '<' && table && /^<br ?\/?>/i.test(t.slice(i, i + 6))) out += '\\<';
 		else out += c;
 	}
 	return out;
@@ -821,12 +862,12 @@ function inlineToMd(nodes: InlineNode[], ser: Ser, table: boolean): string {
 	for (const n of splitEdges(nodes)) {
 		if (n.type !== 'text') {
 			closeTo(0);
-			if (n.type === 'hardBreak') out += table ? ' ' : '\\\n';
+			if (n.type === 'hardBreak') out += table ? '<br>' : '\\\n';
 			else if (n.type === 'ref') {
 				const label = n.attrs.label?.replace(/[\]|\n]/g, ' ').trim();
 				out += n.attrs.entryId ? `[[${n.attrs.entryId}${label ? `|${label}` : ''}]]` : escapeText(n.attrs.label ?? '', table);
 			} else {
-				ser.notes.push(inlineToMd(n.content.filter((c) => c.type !== 'footnote'), ser, true).replace(/\n/g, ' '));
+				ser.notes.push(inlineToMd(n.content.flatMap((c): InlineNode[] => (c.type === 'footnote' ? [] : c.type === 'hardBreak' ? [{ type: 'text', text: ' ' }] : [c])), ser, true).replace(/\n/g, ' '));
 				out += `[^${ser.notes.length}]`;
 			}
 			continue;
@@ -1011,6 +1052,17 @@ function normBlocks(v: unknown, depth: number): BlockNode[] {
 			case 'details':
 				out.push({ type: 'details', attrs: { summary: str(n.attrs?.summary, 200) || 'More', open: n.attrs?.open === true }, content: normBlocks(n.content, depth + 1) });
 				break;
+			case 'infobox':
+				out.push({
+					type: 'infobox',
+					attrs: {
+						title: infoboxAttrs(oneLine(str(n.attrs?.title, 200))).title,
+						...(n.attrs?.side === 'left' || n.attrs?.side === 'full' ? { side: n.attrs.side } : {}),
+						...(n.attrs?.fold === 'open' || n.attrs?.fold === 'closed' ? { fold: n.attrs.fold } : {})
+					},
+					content: normBlocks(n.content, depth + 1)
+				});
+				break;
 			case 'horizontalRule':
 				out.push({ type: 'horizontalRule' });
 				break;
@@ -1050,6 +1102,7 @@ function childBlocks(b: BlockNode): BlockNode[] {
 		case 'callout':
 		case 'spoiler':
 		case 'details':
+		case 'infobox':
 		case 'secret':
 			return b.content;
 		default:
@@ -1124,6 +1177,7 @@ export function plainText(d: DocNode, resolve: (id: string) => string | null = (
 			case 'blockquote':
 			case 'callout':
 			case 'details':
+			case 'infobox':
 				return b.content.map(block).join('\n\n');
 			case 'codeBlock':
 				return b.content.map((c) => c.text).join('');
@@ -1180,6 +1234,7 @@ function childBlocksMut(b: BlockNode): BlockNode[][] {
 		case 'callout':
 		case 'spoiler':
 		case 'details':
+		case 'infobox':
 		case 'secret':
 			return [b.content];
 		default:

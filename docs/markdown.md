@@ -33,6 +33,7 @@ Players never see the switch, the editor, or the Markdown source. The save actio
 | `:::callout lore Title` … `:::` (or `:::aside`) | Callout box: note, lore, warning, danger, success |
 | `:::spoiler Label` … `:::` | Hidden until the reader clicks |
 | `:::details Summary` … `:::` | Collapsible section; `{open}` after the summary starts it open |
+| `:::infobox Title` … `:::` | Infobox: a box of facts or links beside the text; see below |
 | `:::secret` … `:::` | **GM secret.** Only GMs receive it; see below |
 | `:::columns` … `+++` … `:::` | Up to four side-by-side columns |
 | ```` ``` ```` … ```` ``` ```` | Code block |
@@ -47,13 +48,45 @@ Keys: Ctrl+B, Ctrl+I, Ctrl+U, Ctrl+K (link), Ctrl+Shift+X (strike), Ctrl+S (save
 
 The homepage builder's text blocks accept the same Markdown.
 
+## Infoboxes
+
+The **Infobox** button in the editor opens a form with a live preview: a title, rows (a label and up to three values), sections, lines or links across the box, a shaded line and pictures. **Facts** and **Links** are two ways to start; any box can mix them. The box goes above the text, which runs beside it. The same button edits it again: the box the cursor is in, or the first one. It works wherever the editor does, including directory landing pages (without the picture upload), and shows on the public site.
+
+The form writes a block that can also be typed:
+
+```
+:::infobox The Lamplit Quay {left} {foldable}
+![The quay](file.webp "The quay at dusk")
+
+| Other names | The Lanterns<br>Quay Nine |
+| Warden | ((Oriel Fenwick)) |
+
+:::details Traits {open}
+| Depth | 6–7 fathoms |
+:::
+
+## People
+((The Tidewardens))
+
+#### A shaded line
+:::
+```
+
+- After the title: `{left}` or `{full}` (right is the default), and `{foldable}` or `{folded}` for a hide button on the whole box.
+- `## Heading` starts a section, `:::details Heading {open}` one with its own hide button (leave out `{open}` to start it hidden).
+- `<br>` starts a new line in a value. It works in every table cell.
+- A `:::secret` inside an infobox stays with the GMs. The form keeps it, and anything else it has no field for, as written.
+- Where there is no room beside it (phones, narrow columns) the box takes the full width.
+
+Its headings are left out of `[TOC]`. Code: `src/lib/infobox.ts` (form ↔ text), `src/lib/components/markdown/InfoboxEditor.svelte`, `RichText.svelte`. End-to-end check: `scripts/verify-infobox.mjs`.
+
 ## GM secrets
 
 A `:::secret` block is removed on the server before a page is built for anyone who isn't a GM (`renderRich` in `src/lib/render-doc.ts`, called by `renderDoc`). Links inside a secret don't count as "Mentioned in" for players, and secrets are left out of plain-text summaries, like spoilers. Footnotes cited only inside a secret are numbered only for the GM.
 
 ## Storage
 
-Text is still stored as Tiptap-compatible JSON, not Markdown (`DocNode` in `src/lib/types.ts`), so nothing needed migrating and existing entries are unchanged. New node types: `taskList`/`taskItem`, `codeBlock`, `hardBreak`, `secret` and `footnote`; new marks: `highlight`, `superscript`, `subscript` and `link` (with a checked `href`). `normalizeDoc` validates all of them.
+Text is still stored as Tiptap-compatible JSON, not Markdown (`DocNode` in `src/lib/types.ts`), so nothing needed migrating and existing entries are unchanged. New node types: `taskList`/`taskItem`, `codeBlock`, `hardBreak`, `secret`, `footnote` and `infobox`; new marks: `highlight`, `superscript`, `subscript` and `link` (with a checked `href`). `normalizeDoc` validates all of them.
 
 `toMarkdown` (`src/lib/richtext.ts`) writes a document out for editing and `doc` parses it back. The tests in `src/lib/richtext.test.ts` check that every seeded entry, and a set of awkward inputs, come back identical after a round trip, and that text which merely looks like Markdown is escaped so it stays text.
 

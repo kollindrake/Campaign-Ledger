@@ -16,6 +16,8 @@
 		[':::callout lore Title  …  :::', 'Callout box (aside): note, lore, warning, danger, success'],
 		[':::spoiler Label  …  :::', 'Hidden until the reader clicks'],
 		[':::details Summary  …  :::', 'Collapsible section; add {open} after the summary to start it open'],
+		[':::infobox Title  …  :::', 'Box of facts or links beside the text; the Infobox button has a form for it. Add {left} or {full}, {foldable} or {folded} after the title'],
+		['| Label | Value |   ## Section   #### Shaded line   inside an infobox', 'Its rows and headings; <br> starts a new line in a value; :::details makes a section that folds'],
 		[':::secret  …  :::', 'GM secret: shown only to GMs, never sent to players'],
 		[':::columns  …  +++  …  :::', 'Side-by-side columns (up to four)'],
 		['```   …   ```', 'Code block'],

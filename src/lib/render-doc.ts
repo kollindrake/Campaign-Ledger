@@ -94,6 +94,8 @@ export function renderRich(d: DocNode, opt: RenderOptions): RichBlock[] {
 					return opt.gm ? [{ t: 'secret', blocks: blocks(b.content) }] : [];
 				case 'details':
 					return [{ t: 'details', summary: b.attrs.summary, open: !!b.attrs.open, blocks: blocks(b.content) }];
+				case 'infobox':
+					return [{ t: 'infobox', title: b.attrs.title, side: b.attrs.side ?? 'right', fold: b.attrs.fold ?? 'none', blocks: blocks(b.content) }];
 				case 'horizontalRule':
 					return [{ t: 'hr' }];
 				case 'columns':
@@ -109,7 +111,7 @@ export function renderRich(d: DocNode, opt: RenderOptions): RichBlock[] {
 			}
 		});
 	const out = blocks(d.content ?? []);
-	// a table of contents lists every heading this reader gets
+	// a table of contents lists every heading this reader gets (not an infobox's: those label its sections)
 	const heads: { level: 2 | 3 | 4; anchor: string; text: string }[] = [];
 	const tocs: { items: typeof heads }[] = [];
 	const walk = (list: RichBlock[]) => {
