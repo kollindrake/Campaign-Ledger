@@ -215,7 +215,7 @@
 					<input bind:this={fileInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onchange={pickImage} aria-label="Picture for the infobox" />
 				{/if}
 			</div>
-			<p class="hint">Type <code>((</code> or @ in a field to link an entry. Empty fields are left out.</p>
+			<p class="hint">Type <code>((</code> or @ in a field to link an entry, and press Enter to start a new line. Empty fields are left out.</p>
 		</div>
 
 		<div class="preview" role="group" aria-label="Preview">
@@ -238,7 +238,7 @@
 <style>
 	.ib {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) 20rem;
+		grid-template-columns: minmax(0, 1fr) 19rem; /* the preview is as wide as the box on the page */
 		gap: 1.25rem;
 		align-items: start;
 	}

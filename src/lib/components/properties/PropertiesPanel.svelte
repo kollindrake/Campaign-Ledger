@@ -227,6 +227,8 @@
 
 <style>
 	.props {
+		container: props / inline-size;
+		width: 100%;
 		max-width: var(--measure);
 		display: flex;
 		flex-direction: column;
@@ -389,6 +391,25 @@
 		color: var(--ink-3);
 		font-style: italic;
 		font-size: 0.875rem;
+	}
+	/* half a page wide: labels and controls go under the name and value */
+	@container props (max-width: 38rem) {
+		li {
+			grid-template-columns: auto auto minmax(0, 1fr) minmax(0, 1.2fr);
+		}
+		li:not(:has(.grip)) {
+			grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.2fr);
+		}
+		.flags {
+			grid-column: -3;
+		}
+		.tools {
+			grid-column: -2;
+			justify-self: end;
+		}
+		.flags:empty {
+			display: none;
+		}
 	}
 	@media (max-width: 700px) {
 		li,
