@@ -12,6 +12,8 @@
 	let revealed = $state<Record<string, boolean>>({});
 	type TextSeg = Extract<Segment, { t: 'text' }>;
 	const boxed = $derived(body.some((b) => b.t === 'infobox'));
+	/** A word too long for an infobox column (an address, say) may break anywhere; other words stay whole. */
+	const longWord = (cell: Segment[]) => cell.some((s) => (s.t === 'text' ? s.text : s.t === 'br' || s.t === 'fn' ? '' : (s.label ?? '')).split(/\s+/).some((w) => w.length > 16));
 	const external = (href: string) => /^(https?:|mailto:)/i.test(href);
 </script>
 
@@ -34,14 +36,17 @@
 	{#each list as b, i}
 		{@const key = `${path}.${i}`}
 		{#if b.t === 'table'}
-			<table class="rt-ib-rows">
+			{@const columns = Math.max(...b.rows.map((r) => r.cells.length))}
+			<table class="rt-ib-rows" class:wide={columns > 2}>
 				<tbody>
 					{#each b.rows as r}
 						<tr>
 							{#each r.cells as c, j}
-								{#if r.header}<th scope="col">{@render segs(c)}</th>
-								{:else if j === 0 && r.cells.length > 1}<th scope="row">{@render segs(c)}</th>
-								{:else}<td>{@render segs(c)}</td>{/if}
+								<!-- a row with fewer cells than the others uses the rest of the width -->
+								{@const span = j === r.cells.length - 1 && j < columns - 1 ? columns - j : undefined}
+								{#if r.header}<th scope="col" colspan={span} class:long={longWord(c)}>{@render segs(c)}</th>
+								{:else if j === 0 && r.cells.length > 1}<th scope="row" class:long={longWord(c)}>{@render segs(c)}</th>
+								{:else}<td colspan={span} class:long={longWord(c)}>{@render segs(c)}</td>{/if}
 							{/each}
 						</tr>
 					{/each}
@@ -357,12 +362,16 @@
 		padding: 0.25rem 0.5rem;
 		text-align: left;
 		vertical-align: top;
+		overflow-wrap: break-word;
+	}
+	.rt-ib-rows .long {
+		overflow-wrap: anywhere;
 	}
 	.rt-ib-rows th[scope='row'] {
 		width: 38%;
 		font-weight: 700;
 	}
-	.rt-ib-rows tr:has(> :nth-child(3)) th[scope='row'] {
+	.rt-ib-rows.wide th[scope='row'] {
 		width: auto;
 	}
 	.rt-ib-other {

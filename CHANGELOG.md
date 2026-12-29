@@ -4,6 +4,10 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Fixed: infobox columns
+No data version or schema migration.
+- Words in an infobox row no longer break in the middle, and a row with one value uses the full width when another row has two. The form's preview is as wide as the box on the page.
+
 ### Added: infoboxes
 No data version or schema migration. An older build leaves infoboxes out of the page, and saving an entry's text there removes them.
 - **Infobox** in the text editor adds a Wikipedia-style box to any entry: a title, a picture with a caption, labelled rows, sections, links and a shaded line, filled in with a form and a live preview. It can sit right or left of the text or across it, and the box or its sections can have a hide button.
