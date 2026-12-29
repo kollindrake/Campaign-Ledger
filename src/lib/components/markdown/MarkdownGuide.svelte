@@ -24,7 +24,7 @@
 		['Text[^1]   and anywhere:   [^1]: The note', 'Footnote, listed at the end of the text'],
 		['{center} Paragraph   ## {right} Heading', 'Alignment: {left} {center} {right} {justify}'],
 		['---', 'Divider'],
-		['Image button, or paste or drop an image', 'Upload a picture: ![Alt](file "Caption"){wide | left | right}'],
+		['Picture button, or paste or drop an image', 'A picture in the text: ![Alt](file "Caption"){right}. {right} or {left} frames it beside the text that follows; {wide} fills the width; without either it is centred. With the cursor on that line, the Picture button edits it'],
 		['End a line with \\', 'Line break without a new paragraph'],
 		['\\*', 'A literal character that would otherwise format text']
 	];

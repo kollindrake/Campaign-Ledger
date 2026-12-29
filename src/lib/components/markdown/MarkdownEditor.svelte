@@ -3,12 +3,15 @@
 	import { doc } from '#lib/richtext';
 	import { renderRich } from '#lib/render-doc';
 	import { nameLink, resolveTitleLinks, titleIndex, type Ambiguous } from '#lib/wikilinks';
-	import type { EntryRef } from '#lib/types';
+	import { imageToMarkdown } from '#lib/richtext';
+	import { findPicture, pictureSpot } from '#lib/text-picture';
+	import type { EntryRef, ImageAttrs } from '#lib/types';
 	import { uploadImage } from '../builder/upload';
 	import MentionInput, { type Mentionable } from '../MentionInput.svelte';
 	import RichText from '../RichText.svelte';
 	import MarkdownGuide from './MarkdownGuide.svelte';
 	import InfoboxEditor from './InfoboxEditor.svelte';
+	import PictureEditor from './PictureEditor.svelte';
 	import * as md from './commands';
 	import { findInfoboxes, infoboxToMarkdown, parseInfobox, type Infobox } from '#lib/infobox';
 
@@ -49,7 +52,6 @@
 	let guide = $state(false);
 	let toneMenu = $state(false);
 	let uploadStatus = $state('');
-	let fileInput = $state<HTMLInputElement>();
 
 	const VIEW_KEY = 'ledger.md-view';
 	onMount(() => {
@@ -179,6 +181,39 @@
 		});
 	}
 
+	// ----- a picture in the text: a form over one image line -----
+	let picture = $state<{ image: ImageAttrs | null; at: { from: number; to: number } | null; caret: number } | null>(null);
+	/** Open the picture the cursor is on; anywhere else, start a new one. */
+	function openPicture() {
+		if (!ta) return;
+		const caret = ta.selectionStart;
+		const on = findPicture(ta.value, caret);
+		picture = { image: on?.image ?? null, at: on && { from: on.from, to: on.to }, caret };
+	}
+	async function closePicture(edit?: (s: md.Sel) => md.Edit) {
+		picture = null;
+		await tick();
+		if (edit) run(edit);
+	}
+	function savePicture(image: ImageAttrs) {
+		if (!picture) return;
+		const { at, caret } = picture;
+		const line = imageToMarkdown(image);
+		closePicture((s) => {
+			if (at) return { ...at, insert: line, selStart: at.from + line.length, selEnd: at.from + line.length };
+			const spot = pictureSpot(s.text, caret, image.align === 'left' || image.align === 'right');
+			return md.insertBlock({ text: s.text, start: spot, end: spot }, line);
+		});
+	}
+	function removePicture() {
+		const at = picture?.at;
+		if (!at) return;
+		closePicture((s) => {
+			const to = at.to + /^\n{0,2}/.exec(s.text.slice(at.to))![0].length;
+			return { from: at.from, to, insert: '', selStart: at.from, selEnd: at.from };
+		});
+	}
+
 	const TONES = [
 		{ id: 'note', label: 'Note' },
 		{ id: 'lore', label: 'Lore' },
@@ -219,14 +254,6 @@
 			added++;
 		}
 		uploadStatus = added > 1 ? `${added} images added.` : 'Image added.';
-	}
-
-	async function pickImage(ev: Event) {
-		const input = ev.currentTarget as HTMLInputElement;
-		const files = imagesIn(input.files);
-		input.value = '';
-		if (!files.length && input.files?.length) uploadStatus = 'Use a PNG, JPEG, WebP or GIF image.';
-		await addImages(files);
 	}
 
 	// Pasting or dropping an image into the text uploads it.
@@ -341,14 +368,13 @@
 				<button type="button" title="Collapsible section" onclick={() => run((s) => md.container(s, 'details', 'More', 'Folded text'))}>Fold</button>
 				<button type="button" title="GM secret: players never receive it" onclick={() => run((s) => md.container(s, 'secret', '', 'Only you can see this'))}>Secret</button>
 				<button type="button" title="Two columns" onclick={() => run(md.columns)}>Columns</button>
+				{#if uploadAction}
+					<button type="button" title="Picture with a caption, beside the text or across it (or paste or drop one into the text)" onclick={openPicture}>Picture</button>
+				{/if}
 				<button type="button" title="Infobox: facts, a picture or links in a box beside the text" onclick={openInfobox}>Infobox</button>
 				<button type="button" title="Table" onclick={() => run((s) => md.insertBlock(s, '| Name | Notes |\n| --- | --- |\n| One | Two |', 2, 6))}>Table</button>
 				<button type="button" title="Code block" onclick={() => run((s) => md.container(s, '```', '', 'code', '```'))}>Code</button>
 				<button type="button" title="Divider" onclick={() => run((s) => md.insertBlock(s, '---', 3))}>―</button>
-				{#if uploadAction}
-					<button type="button" title="Upload an image (or paste or drop one into the text)" onclick={() => fileInput?.click()}>Image</button>
-					<input bind:this={fileInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden onchange={pickImage} />
-				{/if}
 			</div>
 			<div class="grp" role="group" aria-label="Alignment">
 				{#each ALIGN_BTNS as a (a.label)}
@@ -408,6 +434,19 @@
 	</div>
 	{#if guide}<MarkdownGuide />{/if}
 </div>
+
+{#if picture && uploadAction}
+	{#key picture}
+		<PictureEditor
+			image={picture.image}
+			{uploadAction}
+			{render}
+			onSave={savePicture}
+			onRemove={removePicture}
+			onClose={() => (picture = null)}
+		/>
+	{/key}
+{/if}
 
 {#if infobox}
 	{#key infobox}

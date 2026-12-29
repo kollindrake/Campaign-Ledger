@@ -388,11 +388,6 @@ export function saveEntryText(data: LedgerData, campaign: Campaign, viewer: User
 	return null;
 }
 
-/** Set or clear an entry's uploaded picture. Returns an error message, or null. */
-export function setEntryPicture(campaign: Campaign, viewer: User, id: string, picture: string | null): string | null {
-	return setEntryFigure(campaign, viewer, id, { picture });
-}
-
 /**
  * Change an entry's featured picture and/or how it is described and shown.
  * `picture: null` removes the picture and its description; leave a field out

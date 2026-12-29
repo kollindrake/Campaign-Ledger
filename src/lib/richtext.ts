@@ -3,6 +3,7 @@ import type {
 	CalloutTone,
 	ColumnNode,
 	DocNode,
+	ImageAttrs,
 	InfoboxAttrs,
 	InlineNode,
 	ListItemNode,
@@ -28,7 +29,8 @@ import type {
 //   > quotation              > — Attribution (last line)
 //   ```lang … ```            code block
 //   ---                      divider
-//   ![Alt text](file.png "Caption"){wide}   an image uploaded to this campaign
+//   ![Alt text](file.png "Caption"){wide}   an image uploaded to this campaign ({left} or {right}: a framed
+//                            picture beside the text that follows)
 //   | A | B |                table; a | --- | line makes the row above a header
 //   {center} paragraph       ({left} {right} {justify} too; also after ## )
 //   :::callout lore Title    … :::   (tones: note lore warning danger success; :::aside is the same)
@@ -111,6 +113,24 @@ type Kind = 'blank' | 'h' | 'hr' | 'ul' | 'ol' | 'task' | 'quote' | 'table' | 'i
 
 const LIST = /^( *)([-*]|\d{1,9}[.)])(?: +|$)(.*)$/;
 const IMG = /^\s*!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)(?:\{(center|wide|left|right)\})?\s*$/;
+
+/** Read an image line; null when it isn't one, or doesn't name a campaign upload. */
+export function imageAttrs(line: string): ImageAttrs | null {
+	const img = IMG.exec(line);
+	if (!img || !IMAGE_NAME.test(img[2])) return null;
+	const attrs: ImageAttrs = { src: img[2], alt: img[1] };
+	if (img[3]) attrs.caption = img[3];
+	if (img[4] && img[4] !== 'center') attrs.align = img[4] as ImageAttrs['align'];
+	return attrs;
+}
+
+/** The reverse of imageAttrs. */
+export function imageToMarkdown(a: ImageAttrs): string {
+	const alt = a.alt.replace(/[\]\n]/g, ' ');
+	const cap = a.caption?.replace(/["\n]/g, "'");
+	return `![${alt}](${a.src}${cap ? ` "${cap}"` : ''})${a.align && a.align !== 'center' ? `{${a.align}}` : ''}`;
+}
+
 const HR = /^\s*(?:(?:-\s*){3,}|(?:\*\s*){3,}|(?:_\s*){3,})$/;
 const EMBED = /^\s*!\[\[([a-z0-9-]{1,80})(?:\|[^\]\n]{0,200})?\]\]\s*$/;
 const TOC = /^\s*\[toc\]\s*$/i;
@@ -205,13 +225,9 @@ function parseBlocks(lines: string[], ctx: Ctx): BlockNode[] {
 			continue;
 		}
 		if (kind === 'img') {
-			const img = IMG.exec(line)!;
-			if (IMAGE_NAME.test(img[2])) {
-				const attrs: { src: string; alt: string; caption?: string; align?: 'center' | 'wide' | 'left' | 'right' } = { src: img[2], alt: img[1] };
-				if (img[3]) attrs.caption = img[3];
-				if (img[4] && img[4] !== 'center') attrs.align = img[4] as 'wide';
-				out.push({ type: 'image', attrs });
-			} else out.push(para(line.trim(), null, ctx)); // only campaign uploads are shown; keep the text so nothing is lost
+			const attrs = imageAttrs(line);
+			if (attrs) out.push({ type: 'image', attrs });
+			else out.push(para(line.trim(), null, ctx)); // only campaign uploads are shown; keep the text so nothing is lost
 			i++;
 			continue;
 		}
@@ -775,11 +791,8 @@ function blockToMd(b: BlockNode, ser: Ser): string {
 			const fence = '`'.repeat(longest + 1);
 			return `${fence}${b.attrs?.language ?? ''}\n${t}\n${fence}`;
 		}
-		case 'image': {
-			const alt = b.attrs.alt.replace(/[\]\n]/g, ' ');
-			const cap = b.attrs.caption?.replace(/["\n]/g, "'");
-			return `![${alt}](${b.attrs.src}${cap ? ` "${cap}"` : ''})${b.attrs.align && b.attrs.align !== 'center' ? `{${b.attrs.align}}` : ''}`;
-		}
+		case 'image':
+			return imageToMarkdown(b.attrs);
 		case 'table': {
 			const lines: string[] = [];
 			for (const r of b.content) {

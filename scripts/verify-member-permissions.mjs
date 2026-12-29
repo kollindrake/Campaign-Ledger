@@ -110,7 +110,7 @@ const vault = await makeEntry('Vault Nine', vaults, 'Behind the third door.');
 const abyss = await makeEntry('Lowest Stair', deep, 'Nobody comes back.');
 log([general, scribe, settlements, vaults, inns, deep, inn, harbor, vault, abyss].every(Boolean), 'roles, directories and entries are created');
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
-await ada.request.post(`${BASE}${harbor}?/picture`, { multipart: { file: { name: 'p.png', mimeType: 'image/png', buffer: png } }, headers: { origin: BASE, 'x-sveltekit-action': 'true', accept: 'application/json' } });
+await ada.request.post(`${BASE}${harbor}/edit?/image`, { multipart: { file: { name: 'p.png', mimeType: 'image/png', buffer: png } }, headers: { origin: BASE, 'x-sveltekit-action': 'true', accept: 'application/json' } });
 const picture = (await (await ada.request.get(BASE + harbor)).text()).match(/theme-assets\/([a-f0-9]{16,64}\.(?:png|webp))/)?.[1];
 log(!!picture, 'the entry in Settlements has a picture');
 

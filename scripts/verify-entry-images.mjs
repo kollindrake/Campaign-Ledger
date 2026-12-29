@@ -1,7 +1,7 @@
-// End-to-end check of images on entries: a GM uploads a picture for a
-// character and a place (shown in the page header and in link thumbnails),
-// adds images to the text with the Image button, by pasting and in a GM
-// secret, and on the New entry form; players see the images of entries they
+// End-to-end check of images on entries: a character and a place get a picture
+// (shown on the page and in link thumbnails), a GM adds pictures to the text
+// with the Picture button (framed beside the text, edited, removed), by
+// pasting and in a GM secret, and on the New entry form; players see the images of entries they
 // can read but get a 404 for images in GM secrets and GM-only entries.
 // Usage: start the app on demo data for The Ninefold Tide where Game Master
 // "ines" and player "dana" can sign in with ENTRY_PASSWORD, e.g.
@@ -70,20 +70,76 @@ const srcOf = (page, sel) => page.locator(sel).first().getAttribute('src');
 const gm = await newPage();
 await signIn(gm, 'ines');
 await open(gm, `${c}/e/nt-wren`);
-await check('a character offers “Add picture” to the GM', async () => (await gm.locator('button:has-text("Add picture")').count()) === 1);
-await gm.setInputFiles('input[aria-label="Picture for Wren Achterberg"]', img('portrait.jpg'));
-await gm.waitForSelector('text=Picture saved.');
+await check('the entry page has no picture buttons; the edit page does', async () => (await gm.locator('.tools').getByText(/picture/i).count()) === 0 && (await gm.locator('.tools a[href$="/edit"]').count()) === 1);
+// entry pictures are set on the edit page (verify-entry-figures.mjs covers its form)
+const setPicture = async (id, multipart) => {
+	const r = await gm.request.post(`${c}/e/${id}/edit?/image`, { multipart, headers: { origin: BASE, 'x-sveltekit-action': 'true', accept: 'application/json' } });
+	if (!(await r.text()).includes('"type":"success"')) throw new Error(`picture for ${id} was refused`);
+	await open(gm, `${c}/e/${id}`);
+};
+const upload = (f) => ({ file: { name: f, mimeType: f.endsWith('.png') ? 'image/png' : 'image/jpeg', buffer: fs.readFileSync(img(f)) } });
+await setPicture('nt-wren', upload('portrait.jpg'));
 await check('the picture replaces the generated portrait', async () => (await srcOf(gm, '.ef img')).includes('/theme-assets/'));
 const wrenPicture = await srcOf(gm, '.ef img');
-await check('the button now reads “Change picture”, with “Remove picture”', async () => (await gm.locator('button:has-text("Change picture")').count()) === 1 && (await gm.locator('button:has-text("Remove picture")').count()) === 1);
 
 // ---------- GM: images in the text ----------
 await gm.click('.mode button:has-text("Edit")');
 await gm.waitForSelector('#entry-md');
-await gm.locator('#entry-md').evaluate((ta) => ta.setSelectionRange(ta.value.length, ta.value.length));
-await gm.setInputFiles('.md-editor input[type=file]', img('map-sketch.png'));
-await gm.waitForSelector('.md-foot >> text=Image added.');
-await check('the Image button puts the upload in the text', async () => /!\[map sketch\]\([a-f0-9]+\.(png|webp) ""\)/.test(await gm.inputValue('#entry-md')));
+const text = gm.locator('#entry-md');
+const dialog = gm.locator('dialog[open]');
+const pictureButton = gm.locator('.md-editor').getByRole('button', { name: 'Picture', exact: true });
+const addPicture = async (page, file, { caption = '', position } = {}) => {
+	const d = page.locator('dialog[open]');
+	await page.locator('.md-editor').getByRole('button', { name: 'Picture', exact: true }).click();
+	await d.locator('input[type=file]').setInputFiles(img(file));
+	await d.locator('.preview img').waitFor();
+	if (caption) await d.getByLabel('Caption').fill(caption);
+	if (position) await d.getByLabel('Position').selectOption(position);
+	return d;
+};
+const original = await text.inputValue();
+await text.evaluate((ta) => ta.setSelectionRange(5, 5));
+await check('the Picture button opens a form with a preview, on the right by default', async () => {
+	const d = await addPicture(gm, 'map-sketch.png', { caption: 'A sketch of the harbor' });
+	await gm.waitForTimeout(200);
+	await shot(gm, '2a-desktop-picture-form');
+	return (await d.getByLabel('Position').inputValue()) === 'right' && (await d.locator('.preview .rt-img.align-right figcaption').innerText()) === 'A sketch of the harbor';
+});
+await check('adding it puts one line above the paragraph the cursor is in', async () => {
+	await dialog.getByRole('button', { name: 'Add to the text' }).click();
+	await dialog.waitFor({ state: 'detached' });
+	const v = await text.inputValue();
+	return /^!\[A sketch of the harbor\]\([a-f0-9]+\.(png|webp) "A sketch of the harbor"\)\{right\}\n\n/.test(v) && v.endsWith(original);
+});
+await check('Ctrl+Z takes it out again and Ctrl+Y brings it back', async () => {
+	const v = await text.inputValue();
+	await text.focus();
+	await gm.keyboard.press('Control+z');
+	const undone = await text.inputValue();
+	await gm.keyboard.press('Control+y');
+	return undone === original && (await text.inputValue()) === v;
+});
+await check('with the cursor on its line the button edits it', async () => {
+	await text.evaluate((ta) => ta.setSelectionRange(3, 3));
+	await pictureButton.click();
+	const was = await dialog.getByLabel('Caption').inputValue();
+	await dialog.getByLabel('Position').selectOption('left');
+	await dialog.getByRole('button', { name: 'Update the text' }).click();
+	await dialog.waitFor({ state: 'detached' });
+	const v = await text.inputValue();
+	return was === 'A sketch of the harbor' && v.split('\n')[0].endsWith('{left}') && v.endsWith(original);
+});
+await check('… and removes it', async () => {
+	await text.evaluate((ta) => ta.setSelectionRange(3, 3));
+	await pictureButton.click();
+	await dialog.getByRole('button', { name: 'Remove' }).click();
+	await dialog.waitFor({ state: 'detached' });
+	return (await text.inputValue()) === original;
+});
+await text.evaluate((ta) => ta.setSelectionRange(5, 5));
+await addPicture(gm, 'map-sketch.png', { caption: 'A sketch of the harbor' });
+await dialog.getByRole('button', { name: 'Add to the text' }).click();
+await dialog.waitFor({ state: 'detached' });
 // paste an image (as a file on the clipboard)
 const secretBytes = fs.readFileSync(img('secret.png')).toString('base64');
 await gm.locator('#entry-md').evaluate((ta) => ta.setSelectionRange(ta.value.length, ta.value.length));
@@ -108,21 +164,31 @@ await gm.waitForSelector('.lore.body .rt-img img');
 const textImages = await gm.locator('.lore.body .rt-img img').evaluateAll((els) => els.map((e) => e.getAttribute('src')));
 await check('the GM reads both images, the secret one included', async () => textImages.length === 2);
 const [openImage, secretImage] = textImages;
+await check('the text runs beside the framed picture, its caption underneath', async () => {
+	const f = await gm.locator('.lore.body .rt-img.align-right').first().boundingBox();
+	const cap = await gm.locator('.lore.body .rt-img.align-right figcaption').first().boundingBox();
+	const p = await gm.locator('.lore.body .rt-p').first().evaluate((el) => {
+		const range = document.createRange();
+		range.selectNodeContents(el);
+		const b = range.getClientRects()[0];
+		return { y: b.y + scrollY, right: b.right };
+	});
+	const top = await gm.evaluate(() => scrollY);
+	return Math.abs(p.y - (f.y + top)) < 40 && p.right <= f.x + 1 && f.width < 260 && cap.y > f.y + 40;
+});
 await gm.locator('.lore.body .rt-img').first().scrollIntoViewIfNeeded();
 await gm.evaluate(() => window.scrollTo(0, 0));
 await shot(gm, '1-desktop-character-picture', true);
 
 // a place: wide picture
 await open(gm, `${c}/e/nt-quay`);
-await gm.setInputFiles('input[aria-label="Picture for The Lamplit Quay"]', img('harbor.jpg'));
-await gm.waitForSelector('text=Picture saved.');
+await setPicture('nt-quay', upload('harbor.jpg'));
 await check('a place shows its picture as a wide banner', async () => (await gm.locator('.wide-figure.layout-full img').count()) === 1);
 await shot(gm, '3-desktop-place-picture');
 
 // a GM-only place gets a picture players must never load
 await open(gm, `${c}/e/nt-vault`);
-await gm.setInputFiles('input[aria-label="Picture for The Drowned Vault"]', img('secret.png'));
-await gm.waitForSelector('text=Picture saved.');
+await setPicture('nt-vault', upload('secret.png'));
 const vaultPicture = await srcOf(gm, '.ef img');
 
 // links to Wren show the picture as a thumbnail
@@ -132,35 +198,34 @@ await shot(gm, '4-desktop-character-list');
 
 // New entry form has the Image button too
 await open(gm, `${c}/new?kind=character`);
-await check('the New entry form offers image uploads', async () => (await gm.locator('.md-editor button:has-text("Image")').count()) === 1);
+await check('the New entry form offers image uploads', async () => (await gm.locator('.md-editor').getByRole('button', { name: 'Picture', exact: true }).count()) === 1);
 await gm.fill('#ef-name', 'Harbor pilot');
-await gm.setInputFiles('.md-editor input[type=file]', img('harbor.jpg'));
-await gm.waitForSelector('.md-foot >> text=Image added.');
+await addPicture(gm, 'harbor.jpg', { position: 'wide' });
+await dialog.getByRole('button', { name: 'Add to the text' }).click();
+await dialog.waitFor({ state: 'detached' });
 await Promise.all([gm.waitForURL('**/e/**'), gm.click('form.entry-form button.primary:has-text("Create")')]);
 await ready(gm);
 await check('… and the new entry is created with its image', async () => (await gm.locator('.lore.body .rt-img img').count()) === 1);
 
 // remove a picture
 await open(gm, `${c}/e/nt-quay`);
-await gm.click('button:has-text("Remove picture")');
-await gm.waitForSelector('text=Picture removed.');
+await setPicture('nt-quay', { clear: '1' });
 await check('removing the picture brings back the generated art', async () => (await gm.locator('.ef img').count()) === 0);
-await gm.setInputFiles('input[aria-label="Picture for The Lamplit Quay"]', img('harbor.jpg'));
-await gm.waitForSelector('text=Picture saved.');
+await setPicture('nt-quay', upload('harbor.jpg'));
 
 // ---------- Player ----------
 const player = await newPage();
 await signIn(player, 'dana');
 await open(player, `${c}/e/nt-wren`);
 await check('players see the picture', async () => (await srcOf(player, '.ef img')) === wrenPicture);
-await check('players get no picture controls', async () => (await player.locator('button:has-text("Change picture")').count()) === 0);
+await check('players get no picture controls', async () => (await player.locator('.mode, .tools a[href$="/edit"]').count()) === 0);
 await check('players see shared images in the text, not secret ones', async () => (await player.locator('.lore.body .rt-img img').count()) === 1);
 const status = async (u) => (await player.request.get(new URL(u, BASE).href)).status();
 await check('a shared image loads for players', async () => (await status(openImage)) === 200);
 await check('an image inside a GM secret is a 404 for players', async () => (await status(secretImage)) === 404);
 await check('the picture of a GM-only entry is a 404 for players', async () => (await status(vaultPicture)) === 404);
 await check('pictures can only be set by the GM', async () => {
-	const r = await player.request.post(`${c}/e/nt-wren?/picture`, { multipart: { clear: '1' }, headers: { 'x-sveltekit-action': 'true', origin: BASE } });
+	const r = await player.request.post(`${c}/e/nt-wren/edit?/image`, { multipart: { clear: '1' }, headers: { 'x-sveltekit-action': 'true', origin: BASE } });
 	const body = await r.text();
 	return !body.includes('"type":"success"');
 });
@@ -170,11 +235,17 @@ const phone = await newPage(PHONE);
 await phone.context().addCookies(await gm.context().cookies());
 await open(phone, `${c}/e/nt-wren`);
 await shot(phone, '5-phone-character-picture', true);
+await check('on a phone a framed picture takes the full width and nothing scrolls sideways', async () => {
+	const f = await phone.locator('.lore.body .rt-img.align-right').first().boundingBox();
+	return f.width > 300 && (await phone.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0;
+});
 await open(phone, `${c}/e/nt-quay`);
 await shot(phone, '6-phone-place-picture');
 await open(phone, `${c}/e/nt-wren?mode=edit`);
 await phone.waitForSelector('#entry-md');
 await shot(phone, '7-phone-editor');
+await addPicture(phone, 'harbor.jpg', { caption: 'The harbor at dusk' });
+await shot(phone, '8-phone-picture-form');
 
 await browser.close();
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');

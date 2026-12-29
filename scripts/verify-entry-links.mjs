@@ -212,7 +212,7 @@ const path = (page) => new URL(page.url()).pathname;
 
 	await check('backlinks: the grove lists the quay under “Mentioned in”', async () => {
 		await go(page, `/c/${C}/e/red_olive_grove`);
-		return (await page.locator(`a[href="/c/${C}/e/lamplit_quay"]`).count()) > 0;
+		return (await page.locator(`.below-row [aria-labelledby="back-h"] a[href="/c/${C}/e/lamplit_quay"]`).count()) > 0;
 	});
 
 	await check('changing the identifier moves the address; the old one redirects', async () => {
