@@ -52,6 +52,14 @@
 	const notice = $derived(page.url.searchParams.has('created') ? 'Entry created.' : page.url.searchParams.has('saved') ? 'Changes saved.' : page.url.searchParams.has('restored') ? 'Older version restored. The text before it is kept in History.' : '');
 	const fm = $derived((form ?? null) as Record<string, unknown> | null);
 
+	// Properties and "Mentioned in" share a row under the text. The side column
+	// is only there when it has something in it; without it the text and its
+	// infobox get the full width.
+	const hasProperties = $derived(!!(data.properties.count || data.properties.canConfigure || data.properties.groups.length));
+	const hasMentions = $derived(e.backlinks.length > 0 || !e.sessionTrail.length);
+	const remindersShown = $derived(data.reminders.length > 0 || !!(e.isGm && data.editing?.calendars.length && e.ref.kind !== 'calendar'));
+	const hasSide = $derived((data.properties.pinned.length > 0 && !beside) || remindersShown || data.onTimelines.length > 0 || data.relations.length > 0 || e.people.length > 0 || e.sessionTrail.length > 0);
+
 	// ----- Read / Edit: the text opens for reading; a GM can switch it to the Markdown editor -----
 	const canWrite = $derived(e.isGm && !!data.editing);
 	let writing = $state(false);
@@ -255,7 +263,7 @@
 		{/if}
 	{/if}
 
-	<div class="cols" class:writing>
+	<div class="cols" class:writing class:has-side={hasSide}>
 		<div class="main">
 			{#if !beside && (e.facts.length || e.eventDates.length)}
 				<Fold label="Details" count={e.facts.length + e.eventDates.length} icon="info">
@@ -388,10 +396,30 @@
 				<CalendarView cal={data.calendar} calendarId={e.ref.id} gm={e.isGm} editing={tools} form={fm} />
 			{/if}
 
-			{#if data.properties.count || data.properties.canConfigure || data.properties.groups.length}
-				<Fold label="Properties" count={data.properties.count} icon="list" class="folded-props" open={!!fm?.propError}>
-					<PropertiesPanel props={data.properties} entries={tools?.entries ?? []} kits={data.editing?.kits ?? []} formError={(fm?.propError as string) ?? null} />
-				</Fold>
+			{#if hasProperties || hasMentions}
+				<div class="below">
+					<div class="below-row" class:pair={hasProperties && hasMentions}>
+					{#if hasProperties}
+						<Fold label="Properties" count={data.properties.count} icon="list" class="folded-props" open={!!fm?.propError}>
+							<PropertiesPanel props={data.properties} entries={tools?.entries ?? []} kits={data.editing?.kits ?? []} formError={(fm?.propError as string) ?? null} />
+						</Fold>
+					{/if}
+					{#if hasMentions}
+						<Fold label="Mentioned in" count={e.backlinks.length} icon="link" class="mentions">
+						<section aria-labelledby="back-h">
+							<SectionHeading id="back-h" title="Mentioned in" count={e.backlinks.length} />
+							{#if e.backlinks.length}
+								<ul class="mini">
+									{#each e.backlinks as b (b.id)}<li><EntryLink ref={b} thumb /></li>{/each}
+								</ul>
+							{:else}
+								<p class="empty">No other entry mentions this yet.</p>
+							{/if}
+						</section>
+						</Fold>
+					{/if}
+					</div>
+				</div>
 			{/if}
 
 			{#if e.gmNote}
@@ -402,111 +430,99 @@
 			{/if}
 		</div>
 
-		<div class="side">
-			{#if data.properties.pinned.length && !beside}
-				<Fold label="At a glance" count={data.properties.pinned.length} icon="pin">
-					<PinnedProperties pinned={data.properties.pinned} editable={data.properties.canEditValues} gm={e.isGm} />
-				</Fold>
-			{/if}
-			{#if data.reminders.length || (e.isGm && data.editing?.calendars.length && e.ref.kind !== 'calendar')}
-				<Fold label="On the calendar" count={data.reminders.length} icon="calendar-days">
-				<section aria-labelledby="rem-h">
-					<SectionHeading id="rem-h" level={3} title="On the calendar" count={data.reminders.length} />
-					{#if data.reminders.length}
-						<ul class="mini rems">
-							{#each data.reminders as r (r.id)}
-								<li style:--c={r.color ?? 'var(--accent)'}>
-									<span class="rem-t"><span class="dot" aria-hidden="true"></span>{r.title}{#if r.gmOnly}<span class="chip gm">GM only</span>{/if}</span>
-									<span class="when">{r.next ? `${r.next.date} · ${r.next.relative}` : r.start}{r.recurrence !== 'none' ? ` · every ${r.recurrence.replace('ly', '').replace('dai', 'day')}` : ''}</span>
-									<span class="when"><EntryLink ref={r.calendar} /></span>
+		{#if hasSide}
+			<div class="side">
+				{#if data.properties.pinned.length && !beside}
+					<Fold label="At a glance" count={data.properties.pinned.length} icon="pin">
+						<PinnedProperties pinned={data.properties.pinned} editable={data.properties.canEditValues} gm={e.isGm} />
+					</Fold>
+				{/if}
+				{#if remindersShown}
+					<Fold label="On the calendar" count={data.reminders.length} icon="calendar-days">
+					<section aria-labelledby="rem-h">
+						<SectionHeading id="rem-h" level={3} title="On the calendar" count={data.reminders.length} />
+						{#if data.reminders.length}
+							<ul class="mini rems">
+								{#each data.reminders as r (r.id)}
+									<li style:--c={r.color ?? 'var(--accent)'}>
+										<span class="rem-t"><span class="dot" aria-hidden="true"></span>{r.title}{#if r.gmOnly}<span class="chip gm">GM only</span>{/if}</span>
+										<span class="when">{r.next ? `${r.next.date} · ${r.next.relative}` : r.start}{r.recurrence !== 'none' ? ` · every ${r.recurrence.replace('ly', '').replace('dai', 'day')}` : ''}</span>
+										<span class="when"><EntryLink ref={r.calendar} /></span>
+									</li>
+								{/each}
+							</ul>
+						{/if}
+						{#if e.isGm && data.editing?.calendars.length && e.ref.kind !== 'calendar'}
+							<button class="btn small" onclick={() => (addingReminder = true)}><Icon name="plus" size="sm" /> Add a reminder</button>
+						{/if}
+					</section>
+					</Fold>
+				{/if}
+				{#if data.onTimelines.length}
+					<Fold label="On timelines" count={data.onTimelines.length} icon="history">
+					<section aria-labelledby="tlm-h">
+						<SectionHeading id="tlm-h" level={3} title="On timelines" count={data.onTimelines.length} />
+						<ul class="mini trail">
+							{#each data.onTimelines as t (t.id)}
+								<li><span class="when">{t.year}</span><span>{t.name} · <EntryLink ref={t.timeline} /></span></li>
+							{/each}
+						</ul>
+					</section>
+					</Fold>
+				{/if}
+				{#if data.relations.length}
+					<Fold label="Relations" count={data.relations.length} icon="network">
+					<section aria-labelledby="rel-h">
+						<SectionHeading id="rel-h" level={3} title="Relations" count={data.relations.length} />
+						<ul class="mini rels">
+							{#each data.relations as r (r.id)}
+								{@const out = r.from.id === e.ref.id}
+								<li class="tone-{r.tone}">
+									{#if out || r.reverseLabel}
+										<span class="rel-text">{out ? r.label : r.reverseLabel}</span>
+										<EntryLink ref={out ? r.to : r.from} thumb />
+									{:else}
+										<EntryLink ref={r.from} thumb />
+										<span class="rel-text">{r.label} {e.ref.name}</span>
+									{/if}
+									{#if !r.playersSee}<span class="chip gm" title="Players don’t see this relation">GM only</span>{/if}
+									{#if r.details.length || r.description}
+										<span class="rel-more">{r.details.map((d) => `${d.label}: ${d.value}`).join(' · ')}{r.details.length && r.description ? ' · ' : ''}{r.description}</span>
+									{/if}
 								</li>
 							{/each}
 						</ul>
-					{/if}
-					{#if e.isGm && data.editing?.calendars.length && e.ref.kind !== 'calendar'}
-						<button class="btn small" onclick={() => (addingReminder = true)}><Icon name="plus" size="sm" /> Add a reminder</button>
-					{/if}
-				</section>
-				</Fold>
-			{/if}
-			{#if data.onTimelines.length}
-				<Fold label="On timelines" count={data.onTimelines.length} icon="history">
-				<section aria-labelledby="tlm-h">
-					<SectionHeading id="tlm-h" level={3} title="On timelines" count={data.onTimelines.length} />
-					<ul class="mini trail">
-						{#each data.onTimelines as t (t.id)}
-							<li><span class="when">{t.year}</span><span>{t.name} · <EntryLink ref={t.timeline} /></span></li>
-						{/each}
-					</ul>
-				</section>
-				</Fold>
-			{/if}
-			{#if data.relations.length}
-				<Fold label="Relations" count={data.relations.length} icon="network">
-				<section aria-labelledby="rel-h">
-					<SectionHeading id="rel-h" level={3} title="Relations" count={data.relations.length} />
-					<ul class="mini rels">
-						{#each data.relations as r (r.id)}
-							{@const out = r.from.id === e.ref.id}
-							<li class="tone-{r.tone}">
-								{#if out || r.reverseLabel}
-									<span class="rel-text">{out ? r.label : r.reverseLabel}</span>
-									<EntryLink ref={out ? r.to : r.from} thumb />
-								{:else}
-									<EntryLink ref={r.from} thumb />
-									<span class="rel-text">{r.label} {e.ref.name}</span>
-								{/if}
-								{#if !r.playersSee}<span class="chip gm" title="Players don’t see this relation">GM only</span>{/if}
-								{#if r.details.length || r.description}
-									<span class="rel-more">{r.details.map((d) => `${d.label}: ${d.value}`).join(' · ')}{r.details.length && r.description ? ' · ' : ''}{r.description}</span>
-								{/if}
-							</li>
-						{/each}
-					</ul>
-					<a class="web-link" href="/c/{data.campaign.slug}/relations/web?focus={e.ref.id}"><Icon name="network" size="sm" /> See in the relations web</a>
-				</section>
-				</Fold>
-			{/if}
-			{#if e.people.length}
-				<Fold label={e.ref.kind === 'faction' ? 'Members' : 'People here'} count={e.people.length} icon="users">
-				<section aria-labelledby="people-h">
-					<SectionHeading id="people-h" level={3} title={e.ref.kind === 'faction' ? 'Members' : 'People here'} count={e.people.length} />
-					<ul class="mini">
-						{#each e.people as p (p.id)}<li><EntryLink ref={p} thumb thumbSize="md" /></li>{/each}
-					</ul>
-				</section>
-				</Fold>
-			{/if}
-			{#if e.sessionTrail.length}
-				<Fold label="Session trail" count={e.sessionTrail.length} icon="book-open">
-				<section aria-labelledby="trail-h">
-					<SectionHeading id="trail-h" level={3} title="Session trail" count={e.sessionTrail.length} />
-					<ol class="mini trail">
-						{#each e.sessionTrail as t (t.ref.id)}
-							<li>
-								<span class="when">{t.number !== null ? `#${t.number}` : ''}{t.playedOn ? ` · ${formatDate(t.playedOn)}` : ''}</span>
-								<EntryLink ref={t.ref} />
-							</li>
-						{/each}
-					</ol>
-				</section>
-				</Fold>
-			{/if}
-			{#if e.backlinks.length || !e.sessionTrail.length}
-				<Fold label="Mentioned in" count={e.backlinks.length} icon="link">
-				<section aria-labelledby="back-h">
-					<SectionHeading id="back-h" level={3} title="Mentioned in" count={e.backlinks.length} />
-					{#if e.backlinks.length}
+						<a class="web-link" href="/c/{data.campaign.slug}/relations/web?focus={e.ref.id}"><Icon name="network" size="sm" /> See in the relations web</a>
+					</section>
+					</Fold>
+				{/if}
+				{#if e.people.length}
+					<Fold label={e.ref.kind === 'faction' ? 'Members' : 'People here'} count={e.people.length} icon="users">
+					<section aria-labelledby="people-h">
+						<SectionHeading id="people-h" level={3} title={e.ref.kind === 'faction' ? 'Members' : 'People here'} count={e.people.length} />
 						<ul class="mini">
-							{#each e.backlinks as b (b.id)}<li><EntryLink ref={b} thumb /></li>{/each}
+							{#each e.people as p (p.id)}<li><EntryLink ref={p} thumb thumbSize="md" /></li>{/each}
 						</ul>
-					{:else}
-						<p class="empty">No other entry mentions this yet.</p>
-					{/if}
-				</section>
-				</Fold>
-			{/if}
-		</div>
+					</section>
+					</Fold>
+				{/if}
+				{#if e.sessionTrail.length}
+					<Fold label="Session trail" count={e.sessionTrail.length} icon="book-open">
+					<section aria-labelledby="trail-h">
+						<SectionHeading id="trail-h" level={3} title="Session trail" count={e.sessionTrail.length} />
+						<ol class="mini trail">
+							{#each e.sessionTrail as t (t.ref.id)}
+								<li>
+									<span class="when">{t.number !== null ? `#${t.number}` : ''}{t.playedOn ? ` · ${formatDate(t.playedOn)}` : ''}</span>
+									<EntryLink ref={t.ref} />
+								</li>
+							{/each}
+						</ol>
+					</section>
+					</Fold>
+				{/if}
+			</div>
+		{/if}
 	</div>
 	{#if data.timeline}
 		<TimelineView tl={data.timeline} editing={tools} error={(fm?.tlError as string) ?? null} />
@@ -728,9 +744,6 @@
 		text-decoration: underline;
 		cursor: pointer;
 	}
-	.cols.writing {
-		grid-template-columns: minmax(0, 1fr);
-	}
 	.status {
 		font-size: 0.875rem;
 		color: var(--ink-2);
@@ -738,9 +751,41 @@
 	}
 	.cols {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) 18rem;
+		grid-template-columns: minmax(0, 1fr);
 		gap: 2.5rem;
 		margin-top: 1.5rem;
+	}
+	.cols.has-side:not(.writing) {
+		grid-template-columns: minmax(0, 1fr) 18rem;
+	}
+	/* no side column: an infobox on the right moves to the page's edge, and the text beside it keeps a readable line */
+	.cols:not(.has-side) .lore:has(> :global(.rich-text > .rt-infobox.side-right)):not(:has(> :global(.rich-text > .rt-infobox.side-left))) {
+		max-width: none;
+	}
+	.cols:not(.has-side) .lore:has(> :global(.rich-text > .rt-infobox.side-right)):not(:has(> :global(.rich-text > .rt-infobox.side-left))) > :global(.rich-text > :not(.rt-infobox)) {
+		max-width: var(--measure);
+	}
+	/* Properties and "Mentioned in", side by side where both fit */
+	.below {
+		container: entry-below / inline-size;
+	}
+	.below-row {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 1.5rem 2.5rem;
+		align-items: start;
+	}
+	@container entry-below (min-width: 40rem) {
+		.below-row {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+		.below-row:not(.pair) > :global(.folded-props > .fold-body > .props) {
+			grid-column: 1 / -1;
+		}
+		/* the two headings' rules line up, with or without a button */
+		.below-row.pair :global(.section-heading) {
+			min-height: 2.875rem;
+		}
 	}
 	.main {
 		display: flex;
@@ -867,7 +912,7 @@
 		font-weight: 700;
 	}
 	@media (max-width: 900px) {
-		.cols {
+		.cols.has-side:not(.writing) {
 			grid-template-columns: minmax(0, 1fr);
 		}
 	}
@@ -1118,22 +1163,28 @@
 			font-size: 0.8125rem;
 			font-weight: 400;
 		}
-		.cols {
+		.cols,
+		.cols.has-side:not(.writing) {
 			grid-template-columns: minmax(0, 1fr);
 			gap: 1rem;
 			margin-top: 0;
+		}
+		/* room for the Edit button under the last row */
+		.cols:not(.writing) {
+			padding-bottom: 3.5rem;
 		}
 		.main {
 			gap: 1rem;
 		}
 		/* one unbroken list of rows under the text */
-		.main > :global(.folded-props) {
+		.below {
 			margin-bottom: -1rem;
+		}
+		.below-row {
+			display: block;
 		}
 		.side {
 			gap: 0;
-			padding-bottom: 3.5rem;
-			border-bottom: 0;
 		}
 		.mini li {
 			padding-block: 0.6rem;
