@@ -11,6 +11,7 @@
 	const tag = (level: number) => `h${Math.min(6, level + headingOffset)}`;
 	let revealed = $state<Record<string, boolean>>({});
 	type TextSeg = Extract<Segment, { t: 'text' }>;
+	const boxed = $derived(body.some((b) => b.t === 'infobox'));
 	const external = (href: string) => /^(https?:|mailto:)/i.test(href);
 </script>
 
@@ -25,6 +26,46 @@
 {#snippet styled(s: TextSeg)}{#if s.href}<a class="rt-a" href={s.href} target={external(s.href) ? '_blank' : undefined} rel={external(s.href) ? 'noopener noreferrer nofollow' : undefined}>{@render t6(s)}</a>{:else}{@render t6(s)}{/if}{/snippet}
 
 {#snippet segs(list: Segment[])}{#each list as seg}{#if seg.t === 'text'}{@render styled(seg)}{:else if seg.t === 'link'}<EntryLink ref={seg.ref} label={seg.label} showGm={false} />{:else if seg.t === 'br'}<br />{:else if seg.t === 'fn'}<sup class="rt-fn"><a href="#{uid}-fn-{seg.n}" id="{uid}-fnref-{seg.n}" aria-label="Footnote {seg.n}">{seg.n}</a></sup>{:else}<span class="hidden-ref" title="This entry is hidden from you">{seg.label ?? 'Unknown'}</span>{/if}{/each}{/snippet}
+
+{#snippet toggle()}<span class="rt-ib-toggle" aria-hidden="true">[<span class="when-open">hide</span><span class="when-closed">show</span>]</span>{/snippet}
+
+<!-- Inside an infobox, rows read as label and value, and headings and folds are its sections. -->
+{#snippet boxBlocks(list: RichBlock[], path: string)}
+	{#each list as b, i}
+		{@const key = `${path}.${i}`}
+		{#if b.t === 'table'}
+			<table class="rt-ib-rows">
+				<tbody>
+					{#each b.rows as r}
+						<tr>
+							{#each r.cells as c, j}
+								{#if r.header}<th scope="col">{@render segs(c)}</th>
+								{:else if j === 0 && r.cells.length > 1}<th scope="row">{@render segs(c)}</th>
+								{:else}<td>{@render segs(c)}</td>{/if}
+							{/each}
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		{:else if b.t === 'h'}
+			<p id={b.anchor} class={b.level === 4 ? 'rt-ib-band' : 'rt-ib-section'} role={b.level === 4 ? undefined : 'heading'} aria-level={b.level === 4 ? undefined : 3} style:text-align={b.align}>{@render segs(b.segs)}</p>
+		{:else if b.t === 'details'}
+			<details class="rt-ib-fold" open={b.open}>
+				<summary class="rt-ib-section"><span class="rt-ib-name">{b.summary}</span> {@render toggle()}</summary>
+				{@render boxBlocks(b.blocks, key)}
+			</details>
+		{:else if b.t === 'secret'}
+			<div class="rt-secret rt-ib-secret" role="group" aria-label="GM secret">
+				<p class="rt-secret-title">GM secret · players never see this</p>
+				{@render boxBlocks(b.blocks, key)}
+			</div>
+		{:else if b.t === 'p'}
+			<p class="rt-ib-line" style:text-align={b.align}>{@render segs(b.segs)}</p>
+		{:else}
+			<div class="rt-ib-other">{@render blocks([b], key)}</div>
+		{/if}
+	{/each}
+{/snippet}
 
 {#snippet blocks(list: RichBlock[], path: string)}
 	{#each list as b, i}
@@ -99,6 +140,18 @@
 				<summary>{b.summary}</summary>
 				<div class="rt-details-body">{@render blocks(b.blocks, key)}</div>
 			</details>
+		{:else if b.t === 'infobox'}
+			<aside class="ledger-infobox rt-infobox side-{b.side}" aria-label={b.title || 'Infobox'}>
+				{#if b.fold === 'none'}
+					{#if b.title}<p class="rt-ib-title">{b.title}</p>{/if}
+					{@render boxBlocks(b.blocks, key)}
+				{:else}
+					<details open={b.fold === 'open'}>
+						<summary class="rt-ib-title"><span class="rt-ib-name">{b.title || 'Infobox'}</span> {@render toggle()}</summary>
+						{@render boxBlocks(b.blocks, key)}
+					</details>
+				{/if}
+			</aside>
 		{:else if b.t === 'hr'}
 			<hr class="rt-hr" />
 		{:else if b.t === 'embed'}
@@ -129,7 +182,7 @@
 	{/each}
 {/snippet}
 
-<div class="rich-text">{@render blocks(body, 'r')}</div>
+<div class="rich-text" class:boxed>{@render blocks(body, 'r')}</div>
 
 <style>
 	.rt-embed {
@@ -181,6 +234,152 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.9em;
+	}
+	/* Text with an infobox flows around it, so it is laid out as blocks, not a flex column. */
+	.rich-text.boxed {
+		display: flow-root;
+		container: rich-text / inline-size;
+	}
+	.rich-text.boxed > :global(* + *) {
+		margin-top: 0.9em;
+	}
+	.rich-text.boxed > :global(.rt-infobox + *) {
+		margin-top: 0;
+	}
+	/* boxes sit beside the infobox instead of running underneath it */
+	.rich-text.boxed > :global(:is(.rt-quote, .rt-spoiler, .rt-details, .rt-embed, .rt-toc, .rt-notes)) {
+		display: flow-root;
+	}
+	.rich-text.boxed > :global(.rt-hr) {
+		width: auto;
+		overflow: hidden;
+	}
+	.rt-infobox {
+		box-sizing: border-box;
+		width: 100%;
+		padding: 0.35rem;
+		border: var(--border-w, 1px) solid var(--rule-strong);
+		border-radius: var(--radius-sm);
+		background: var(--surface);
+		font-family: var(--font-ui);
+		font-size: 0.875rem;
+		line-height: 1.45;
+		overflow-wrap: anywhere;
+	}
+	.rich-text.boxed > .rt-infobox.side-right,
+	.rich-text.boxed > .rt-infobox.side-left {
+		width: 19rem;
+		margin: 0.2rem 0 1rem 1.5rem;
+		float: right;
+	}
+	.rich-text.boxed > .rt-infobox.side-left {
+		margin: 0.2rem 1.5rem 1rem 0;
+		float: left;
+	}
+	.rich-text.boxed > .rt-infobox.side-full {
+		clear: both;
+		margin-bottom: 1rem;
+	}
+	.rich-text.boxed > .rt-infobox:not(.side-full):not(:first-child) {
+		margin-top: 0.9rem;
+	}
+	/* too narrow for text beside it: a phone, a column, a small panel */
+	@container rich-text (max-width: 34rem) {
+		.rich-text.boxed > .rt-infobox.side-right,
+		.rich-text.boxed > .rt-infobox.side-left {
+			float: none;
+			width: 100%;
+			margin: 0.6rem 0 1rem;
+		}
+	}
+	.rt-infobox p {
+		margin: 0;
+	}
+	.rt-ib-title {
+		padding: 0.35rem 0.5rem;
+		font-family: var(--font-display);
+		font-size: 1.1rem;
+		font-weight: 700;
+		line-height: 1.25;
+		text-align: center;
+	}
+	.rt-ib-section {
+		margin-top: 0.35rem !important;
+		padding: 0.25rem 0.5rem;
+		background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+		font-weight: 700;
+		text-align: center;
+	}
+	.rt-ib-band {
+		margin-top: 0.35rem !important;
+		padding: 0.25rem 0.5rem;
+		background: var(--surface-2);
+		text-align: center;
+	}
+	.rt-infobox summary {
+		display: flex;
+		align-items: baseline;
+		gap: 0.4rem;
+		cursor: pointer;
+		list-style: none;
+	}
+	.rt-infobox summary::-webkit-details-marker {
+		display: none;
+	}
+	.rt-infobox summary:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: -2px;
+	}
+	.rt-ib-name {
+		flex: 1;
+		min-width: 0;
+	}
+	.rt-ib-toggle {
+		font-family: var(--font-ui);
+		font-size: 0.8125rem;
+		font-weight: 400;
+		color: var(--link, var(--accent));
+	}
+	details[open] > summary > .rt-ib-toggle .when-closed,
+	details:not([open]) > summary > .rt-ib-toggle .when-open {
+		display: none;
+	}
+	.rt-ib-line {
+		padding: 0.15rem 0.5rem;
+		text-align: center;
+	}
+	.rt-ib-rows {
+		width: 100%;
+		border-collapse: collapse;
+	}
+	.rt-ib-rows th,
+	.rt-ib-rows td {
+		padding: 0.25rem 0.5rem;
+		text-align: left;
+		vertical-align: top;
+	}
+	.rt-ib-rows th[scope='row'] {
+		width: 38%;
+		font-weight: 700;
+	}
+	.rt-ib-rows tr:has(> :nth-child(3)) th[scope='row'] {
+		width: auto;
+	}
+	.rt-ib-other {
+		padding: 0.3rem 0.5rem;
+	}
+	.rt-ib-other :global(.rt-img) {
+		float: none;
+		max-width: none;
+		margin: 0;
+	}
+	.rt-ib-secret {
+		gap: 0.2em;
+		margin: 0.35rem 0;
+		padding: 0.4rem 0.2rem;
+	}
+	.rt-ib-secret .rt-secret-title {
+		padding: 0 0.5rem;
 	}
 	.rich-text :global(.rt-h) {
 		margin-top: 0.4em;

@@ -21,7 +21,8 @@
     "host:status": "bash scripts/codespace.sh status",
     "host:logs": "bash scripts/codespace.sh logs",
     "host:share": "bash scripts/codespace.sh share",
-    "host:backup": "bash scripts/codespace.sh backup"
+    "host:backup": "bash scripts/codespace.sh backup",
+    "host:reset": "bash scripts/codespace.sh reset"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.1",

@@ -336,7 +336,7 @@
 
 	<div class="field">
 		<label for="ef-body">Text <span class="hint">Markdown: use the toolbar, or type @ to link an entry</span></label>
-		<MarkdownEditor id="ef-body" name="body" bind:value={body} {entries} slug={page.params.campaign ?? ''} {uploadAction} onsave={() => formEl?.requestSubmit()} />
+		<MarkdownEditor id="ef-body" name="body" bind:value={body} {entries} slug={page.params.campaign ?? ''} {uploadAction} subject={entryName} onsave={() => formEl?.requestSubmit()} />
 	</div>
 	<Fold label={canHide ? 'Tags and who can see it' : 'Tags'} icon="eye">
 	<div class="row">
