@@ -11,7 +11,7 @@
 	const tag = (level: number) => `h${Math.min(6, level + headingOffset)}`;
 	let revealed = $state<Record<string, boolean>>({});
 	type TextSeg = Extract<Segment, { t: 'text' }>;
-	const boxed = $derived(body.some((b) => b.t === 'infobox'));
+	const boxed = $derived(body.some((b) => b.t === 'infobox' || (b.t === 'img' && (b.align === 'left' || b.align === 'right'))));
 	const external = (href: string) => /^(https?:|mailto:)/i.test(href);
 </script>
 
@@ -235,7 +235,7 @@
 		flex-direction: column;
 		gap: 0.9em;
 	}
-	/* Text with an infobox flows around it, so it is laid out as blocks, not a flex column. */
+	/* Text with an infobox or a picture beside it flows around it, so it is laid out as blocks, not a flex column. */
 	.rich-text.boxed {
 		display: flow-root;
 		container: rich-text / inline-size;
@@ -271,10 +271,12 @@
 		width: 19rem;
 		margin: 0.2rem 0 1rem 1.5rem;
 		float: right;
+		clear: right;
 	}
 	.rich-text.boxed > .rt-infobox.side-left {
 		margin: 0.2rem 1.5rem 1rem 0;
 		float: left;
+		clear: left;
 	}
 	.rich-text.boxed > .rt-infobox.side-full {
 		clear: both;
@@ -368,10 +370,10 @@
 	.rt-ib-other {
 		padding: 0.3rem 0.5rem;
 	}
-	.rt-ib-other :global(.rt-img) {
-		float: none;
-		max-width: none;
-		margin: 0;
+	.rt-infobox .rt-ib-other :global(.rt-img) {
+		width: auto;
+		padding: 0;
+		border: 0;
 	}
 	.rt-ib-secret {
 		gap: 0.2em;
@@ -439,15 +441,60 @@
 	.rt-img.align-wide img {
 		width: 100%;
 	}
+	/* a picture beside the text: a small frame, its caption underneath */
+	.rt-img.align-left,
+	.rt-img.align-right {
+		box-sizing: border-box;
+		width: 15rem;
+		max-width: 100%;
+		padding: 0.3rem;
+		border: var(--border-w, 1px) solid var(--rule-strong);
+		border-radius: var(--radius-sm);
+		background: var(--surface);
+	}
 	.rt-img.align-left {
-		float: left;
-		max-width: 45%;
-		margin: 0.2em 1em 0.5em 0;
+		align-self: flex-start;
 	}
 	.rt-img.align-right {
+		align-self: flex-end;
+	}
+	.rt-img:is(.align-left, .align-right) figcaption {
+		padding: 0 0.2rem 0.1rem;
+		line-height: 1.4;
+		text-align: left;
+		color: var(--ink-2);
+	}
+	/* the text runs beside it, also inside a secret, callout, fold or spoiler */
+	:is(.rt-secret, .rt-callout, .rt-details-body, .rt-spoiler-body):has(> .rt-img:is(.align-left, .align-right)) {
+		display: flow-root;
+	}
+	:is(.rt-secret, .rt-callout, .rt-details-body, .rt-spoiler-body):has(> .rt-img:is(.align-left, .align-right)) > :global(* + *) {
+		margin-top: 0.8em;
+	}
+	:is(.rich-text.boxed, .rt-secret, .rt-callout, .rt-details-body, .rt-spoiler-body) > .rt-img.align-left {
+		float: left;
+		clear: left;
+		margin: 1.15em 1.25rem 0.75rem 0;
+	}
+	:is(.rich-text.boxed, .rt-secret, .rt-callout, .rt-details-body, .rt-spoiler-body) > .rt-img.align-right {
 		float: right;
-		max-width: 45%;
-		margin: 0.2em 0 0.5em 1em;
+		clear: right;
+		margin: 1.15em 0 0.75rem 1.25rem;
+	}
+	/* its top lines up with the text beside it, also when it comes first */
+	.rich-text.boxed > .rt-img:is(.align-left, .align-right):first-child {
+		margin-top: 0.3em;
+	}
+	.rich-text.boxed > .rt-img:is(.align-left, .align-right):first-child + :global(*) {
+		margin-top: 0;
+	}
+	/* too narrow for text beside it */
+	@container rich-text (max-width: 34rem) {
+		:is(.rich-text.boxed, .rt-secret, .rt-callout, .rt-details-body, .rt-spoiler-body) > .rt-img:is(.align-left, .align-right):is(*, :first-child) {
+			float: none;
+			width: 100%;
+			margin: 0.6rem 0 1rem;
+		}
 	}
 	.rt-img figcaption {
 		font-family: var(--font-ui);
@@ -558,12 +605,6 @@
 	@media (max-width: 700px) {
 		.rt-cols {
 			grid-template-columns: minmax(0, 1fr);
-		}
-		.rt-img.align-left,
-		.rt-img.align-right {
-			float: none;
-			max-width: 100%;
-			margin: 0;
 		}
 	}
 	.rt-tasks {

@@ -11,6 +11,11 @@ No data version or schema migration. An older build leaves infoboxes out of the 
 - `<br>` starts a new line inside any table cell.
 - Fixed: a link such as `((Name|other words))` in a table that matches no entry no longer splits its cell in two.
 
+### Changed: pictures are added in the text
+No data version or schema migration.
+- **Picture** in the text editor (before: Image) opens a form with a caption, a description, a position and a preview. Right and left make a small framed picture that the text runs beside; before, the text only did so when the entry had an infobox. With the cursor on a picture's line, the button edits or removes it.
+- The Add picture, Change picture, Picture settings and Remove picture buttons are gone from the entry page. Pictures already on entries still show and are managed under **Name, summary and settings → Entry image**.
+
 ### Added: reset the database for development
 No data version or schema migration.
 - `npm run host:reset` deletes the database and uploads and starts an empty ledger. It asks first, makes a backup, and deletes nothing unless that backup reads back. See `DEPLOYMENT.md`.

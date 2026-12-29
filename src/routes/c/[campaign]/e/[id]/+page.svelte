@@ -20,7 +20,6 @@
 	import { KINDS } from '#lib/nav';
 	import { formatDate } from '#lib/time';
 	import { beforeNavigate, invalidateAll, replaceState } from '$app/navigation';
-	import { uploadImage } from '#lib/components/builder/upload';
 	import { tick } from 'svelte';
 	import type { PickEntry } from '#lib/components/properties/types';
 
@@ -40,26 +39,6 @@
 	const heroClass = $derived(isPortrait ? 'hero-portrait' : big ? 'hero-scene' : 'hero-emblem');
 	const glance = $derived(beside && (e.facts.length > 0 || e.eventDates.length > 0 || data.properties.pinned.length > 0 || !!e.summary));
 
-	// ----- the entry's picture (GMs) -----
-	let pictureInput = $state<HTMLInputElement>();
-	let picturePending = $state(false);
-	let pictureStatus = $state('');
-	async function pickPicture(ev: Event) {
-		const input = ev.currentTarget as HTMLInputElement;
-		const file = input.files?.[0];
-		input.value = '';
-		if (!file) return;
-		picturePending = true;
-		pictureStatus = 'Uploading picture…';
-		const r = await uploadImage(file, '?/picture', 'file', { keepOriginal: true });
-		picturePending = false;
-		if ('error' in r) {
-			pictureStatus = r.error;
-			return;
-		}
-		await invalidateAll();
-		pictureStatus = 'Picture saved.';
-	}
 	let status = $state('');
 	let pending = $state(false);
 
@@ -207,30 +186,6 @@
 						<button type="button" aria-pressed={writing} onclick={startWriting}><Icon name="pencil" size="sm" /> Edit</button>
 					</div>
 					<Fold label="Manage" icon="sliders-horizontal" class="manage">
-					<span class="picture-tools">
-						<button type="button" class="details-link linkish" disabled={picturePending} onclick={() => pictureInput?.click()}>
-							<Icon name="image" size="sm" />
-							{e.ref.picture ? 'Change picture' : 'Add picture'}
-						</button>
-						<input bind:this={pictureInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onchange={pickPicture} aria-label="Picture for {e.ref.name}" />
-						{#if e.ref.picture}
-							<a class="details-link" href="/c/{data.campaign.slug}/e/{entryKey(e.ref)}/edit#entry-image">Picture settings</a>
-							<form
-								method="POST"
-								action="?/picture"
-								use:enhance={() => {
-									picturePending = true;
-									return async ({ result, update }) => {
-										await update({ reset: false });
-										picturePending = false;
-										pictureStatus = result.type === 'success' ? 'Picture removed.' : 'Could not remove the picture. Try again.';
-									};
-								}}
-							>
-								<button class="details-link linkish" name="clear" value="1" disabled={picturePending}>Remove picture</button>
-							</form>
-						{/if}
-					</span>
 					<a class="details-link" href="/c/{data.campaign.slug}/e/{entryKey(e.ref)}/edit">Name, summary and settings</a>
 					{#if data.can.history}<a class="details-link" href="/c/{data.campaign.slug}/e/{entryKey(e.ref)}/history">History</a>{/if}
 					</Fold>
@@ -256,7 +211,6 @@
 				</Fold>
 			{/if}
 			{#if notice && !status}<p class="status" role="status">{notice}</p>{/if}
-			{#if pictureStatus}<p class="status" role="status">{pictureStatus}</p>{/if}
 			<p class="status" role="status">{status || (form?.bookmarked !== undefined && !status ? (form.bookmarked ? 'Bookmarked.' : 'Bookmark removed.') : '')}</p>
 		</div>
 	</header>
@@ -738,25 +692,6 @@
 	.details-link {
 		font-size: 0.875rem;
 	}
-	.picture-tools {
-		display: inline-flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.75rem;
-	}
-	.picture-tools form {
-		display: contents;
-	}
-	.picture-tools .linkish {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.3rem;
-		font-size: 0.875rem;
-	}
-	.picture-tools .linkish:disabled {
-		opacity: 0.6;
-		cursor: progress;
-	}
 	.text-editor {
 		display: flex;
 		flex-direction: column;
@@ -1129,9 +1064,6 @@
 		}
 		.tools :global(.manage .fold-body) {
 			gap: 0;
-		}
-		.picture-tools {
-			gap: 0 1.25rem;
 		}
 		.mode {
 			display: none;

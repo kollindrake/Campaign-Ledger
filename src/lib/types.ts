@@ -360,6 +360,13 @@ export interface GmNote {
 	text: string;
 }
 
+export interface ImageAttrs {
+	src: string;
+	alt: string;
+	caption?: string;
+	align?: 'center' | 'wide' | 'left' | 'right';
+}
+
 // Rich text, a Tiptap-compatible document. A reference stores only the target id;
 // the title is resolved at read time for the viewer. Block node names follow
 // Tiptap's (heading, bulletList, orderedList, listItem, taskList, taskItem,
@@ -430,7 +437,7 @@ export type BlockNode =
 	| { type: 'blockquote'; attrs?: { cite?: string }; content: BlockNode[] }
 	| { type: 'codeBlock'; attrs?: { language?: string }; content: { type: 'text'; text: string }[] }
 	/** src is the file name of an image uploaded to this campaign (never a URL) */
-	| { type: 'image'; attrs: { src: string; alt: string; caption?: string; align?: 'center' | 'wide' | 'left' | 'right' } }
+	| { type: 'image'; attrs: ImageAttrs }
 	| { type: 'table'; content: TableRowNode[] }
 	| { type: 'callout'; attrs: { tone: CalloutTone; title?: string }; content: BlockNode[] }
 	| { type: 'spoiler'; attrs: { label: string }; content: BlockNode[] }
