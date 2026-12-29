@@ -1,3 +1,4 @@
+import { mediaKind } from './media';
 import { slugify } from './richtext';
 import type { BlockNode, DocNode, EntryRef, InlineNode, RichBlock, Segment } from './types';
 
@@ -8,7 +9,7 @@ import type { BlockNode, DocNode, EntryRef, InlineNode, RichBlock, Segment } fro
 export interface RenderOptions {
 	/** the entry a reference points at, or null when this reader can't see it */
 	resolve: (id: string) => EntryRef | null;
-	/** the URL of an image uploaded to the campaign */
+	/** the URL of an image, video or audio file uploaded to the campaign */
 	asset: (file: string) => string;
 	/** GM secrets are only included when true */
 	gm: boolean;
@@ -76,6 +77,8 @@ export function renderRich(d: DocNode, opt: RenderOptions): RichBlock[] {
 					return [{ t: 'code', text: b.content.map((c) => c.text).join(''), lang: b.attrs?.language }];
 				case 'image':
 					return [{ t: 'img', url: opt.asset(b.attrs.src), alt: b.attrs.alt, caption: b.attrs.caption, align: b.attrs.align ?? 'center' }];
+				case 'media':
+					return [{ t: 'media', kind: mediaKind(b.attrs.src) ?? 'video', url: opt.asset(b.attrs.src), title: b.attrs.alt, caption: b.attrs.caption, align: b.attrs.align ?? 'center' }];
 				case 'table':
 					return [
 						{
