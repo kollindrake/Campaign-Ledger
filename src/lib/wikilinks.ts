@@ -118,7 +118,7 @@ export function resolveTitleLinks(markdown: string, targets: LinkTarget[] | Retu
 			if (hit) ambiguous.push({ name: target.trim(), candidates: hit.ambiguous });
 			else unresolved.push(target.trim());
 			// kept as typed, escaped so it reads as text
-			return all.replace(/[[\]()]/g, (c) => '\\' + c);
+			return all.replace(/[[\]()|]/g, (c) => '\\' + c);
 		}
 		const lbl = label?.trim();
 		if (bang) return `![[${hit.target.id}]]`;

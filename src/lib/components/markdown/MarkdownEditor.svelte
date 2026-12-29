@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { doc } from '#lib/richtext';
 	import { renderRich } from '#lib/render-doc';
 	import { nameLink, resolveTitleLinks, titleIndex, type Ambiguous } from '#lib/wikilinks';
@@ -8,7 +8,9 @@
 	import MentionInput, { type Mentionable } from '../MentionInput.svelte';
 	import RichText from '../RichText.svelte';
 	import MarkdownGuide from './MarkdownGuide.svelte';
+	import InfoboxEditor from './InfoboxEditor.svelte';
 	import * as md from './commands';
+	import { findInfoboxes, infoboxToMarkdown, parseInfobox, type Infobox } from '#lib/infobox';
 
 	// The Markdown editor used for entry text: a toolbar, the source, and a live
 	// preview rendered exactly as readers will see it. Every toolbar action is a
@@ -22,6 +24,7 @@
 		uploadAction = null,
 		label = 'Text',
 		describedby,
+		subject = '',
 		onsave
 	}: {
 		id: string;
@@ -34,6 +37,8 @@
 		uploadAction?: string | null;
 		label?: string;
 		describedby?: string;
+		/** what the text is about: a new infobox's title */
+		subject?: string;
 		/** Ctrl+S */
 		onsave?: () => void;
 	} = $props();
@@ -76,8 +81,8 @@
 	});
 	const byId = $derived(new Map(entries.map((e) => [e.id, e])));
 	const linkIndex = $derived(titleIndex(entries));
-	const preview = $derived(
-		renderRich(doc(resolveTitleLinks(previewSrc, linkIndex).text), {
+	const render = (source: string) =>
+		renderRich(doc(resolveTitleLinks(source, linkIndex).text), {
 			resolve: (eid): EntryRef | null => {
 				const e = byId.get(eid);
 				return e ? { id: e.id, slug: e.slug, name: e.name, kind: e.kind, visibility: e.gmOnly ? 'gm' : 'members' } : null;
@@ -85,8 +90,8 @@
 			asset: (f) => `/c/${slug}/theme-assets/${f}`,
 			gm: true,
 			summary: (eid) => byId.get(eid)?.summary ?? ''
-		})
-	);
+		});
+	const preview = $derived(render(previewSrc));
 	// ----- links that need a choice: a name several entries share, or one that matches nothing -----
 	let checkSrc = $state('');
 	$effect(() => {
@@ -134,6 +139,44 @@
 		}
 		value = ta.value;
 		ta.setSelectionRange(e.selStart, e.selEnd);
+	}
+
+	// ----- infobox: a form over the text's :::infobox block -----
+	let infobox = $state<{ box: Infobox | null; at: { from: number; to: number } | null } | null>(null);
+	/** Open the infobox the cursor is in, or the text's first one; without any, start a new one. */
+	function openInfobox() {
+		if (!ta) return;
+		const all = findInfoboxes(ta.value);
+		const caret = ta.selectionStart;
+		const at = all.find((b) => caret >= b.from && caret <= b.to) ?? all[0] ?? null;
+		infobox = { box: at && parseInfobox(ta.value.slice(at.from, at.to)), at };
+	}
+	async function closeInfobox(edit?: (s: md.Sel) => md.Edit) {
+		infobox = null;
+		// the text can't take focus until the dialog has closed
+		await tick();
+		if (edit) run(edit);
+	}
+	function saveInfobox(box: Infobox) {
+		const at = infobox?.at;
+		const block = infoboxToMarkdown(box);
+		closeInfobox((s) => {
+			if (at) return { ...at, insert: block, selStart: at.from + block.length, selEnd: at.from + block.length };
+			// the first one goes above the text, which then runs beside it; another goes after the current paragraph
+			if (!findInfoboxes(s.text).length) return md.insertBlock({ text: s.text, start: 0, end: 0 }, block);
+			const last = findInfoboxes(s.text).find((b) => s.start >= b.from && s.start <= b.to);
+			const gap = s.text.indexOf('\n\n', last?.to ?? s.start);
+			const end = last?.to ?? (gap < 0 ? s.text.length : gap);
+			return md.insertBlock({ text: s.text, start: end, end }, block);
+		});
+	}
+	function removeInfobox() {
+		const at = infobox?.at;
+		if (!at) return;
+		closeInfobox((s) => {
+			const to = at.to + /^\n{0,2}/.exec(s.text.slice(at.to))![0].length;
+			return { from: at.from, to, insert: '', selStart: at.from, selEnd: at.from };
+		});
 	}
 
 	const TONES = [
@@ -298,6 +341,7 @@
 				<button type="button" title="Collapsible section" onclick={() => run((s) => md.container(s, 'details', 'More', 'Folded text'))}>Fold</button>
 				<button type="button" title="GM secret: players never receive it" onclick={() => run((s) => md.container(s, 'secret', '', 'Only you can see this'))}>Secret</button>
 				<button type="button" title="Two columns" onclick={() => run(md.columns)}>Columns</button>
+				<button type="button" title="Infobox: facts, a picture or links in a box beside the text" onclick={openInfobox}>Infobox</button>
 				<button type="button" title="Table" onclick={() => run((s) => md.insertBlock(s, '| Name | Notes |\n| --- | --- |\n| One | Two |', 2, 6))}>Table</button>
 				<button type="button" title="Code block" onclick={() => run((s) => md.container(s, '```', '', 'code', '```'))}>Code</button>
 				<button type="button" title="Divider" onclick={() => run((s) => md.insertBlock(s, '---', 3))}>―</button>
@@ -364,6 +408,23 @@
 	</div>
 	{#if guide}<MarkdownGuide />{/if}
 </div>
+
+{#if infobox}
+	{#key infobox}
+		<InfoboxEditor
+			box={infobox.box}
+			{subject}
+			{entries}
+			{uploadAction}
+			{render}
+			assetBase="/c/{slug}/theme-assets"
+			onSave={saveInfobox}
+			onRemove={removeInfobox}
+			onAnother={() => (infobox = { box: null, at: null })}
+			onClose={() => (infobox = null)}
+		/>
+	{/key}
+{/if}
 
 <style>
 	.md-links {
