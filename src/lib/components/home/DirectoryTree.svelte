@@ -27,7 +27,7 @@
 					<p class="tile-title">
 						<a href="{base}/{n.id}" class="stretched">{n.name}</a>
 						{#if showCounts}<span class="count" aria-label="{n.total} entries">{n.total}</span>{/if}
-						{#if n.gmOnly}<span class="chip gm gm-marker">GM only</span>{/if}
+						{#if n.gmOnly}<span class="chip gm gm-marker">Private</span>{/if}
 					</p>
 					{#if showDescriptions && n.description}<p class="desc">{n.description}</p>{/if}
 					{#if n.children.length}
@@ -52,7 +52,7 @@
 					<Icon name={n.icon} size="md" />
 					<a href="{base}/{n.id}" aria-current={current === n.id ? 'page' : undefined}>{n.name}</a>
 					{#if showCounts}<span class="count" aria-label="{n.total} entries">{n.total}</span>{/if}
-					{#if n.gmOnly}<span class="chip gm gm-marker">GM only</span>{/if}
+					{#if n.gmOnly}<span class="chip gm gm-marker">Private</span>{/if}
 				</div>
 				{#if showDescriptions && n.description && depth === 0}<p class="desc">{n.description}</p>{/if}
 				{#if n.children.length && isOpen(n)}

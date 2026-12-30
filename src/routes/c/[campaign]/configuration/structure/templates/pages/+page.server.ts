@@ -1,3 +1,4 @@
+import { canViewDirectory } from '#lib/server/access';
 import { fail, redirect } from '@sveltejs/kit';
 import { KINDS } from '#lib/nav';
 import { toMarkdown } from '#lib/richtext';
@@ -22,7 +23,7 @@ import type { EntryKind } from '#lib/types';
 // campaign kits that can be copied into a new one. Needs
 // Manage Templates (worldConfigContext).
 export const load = ({ params, locals }) => {
-	const { data, world, base } = worldConfigContext(params.campaign, locals.viewer);
+	const { data, world, campaign, viewer, base } = worldConfigContext(params.campaign, locals.viewer);
 	const campaigns = new Map(campaignsOfWorld(data, world.id).map((c) => [c.id, c.name]));
 	return {
 		world: { id: world.id, name: world.name },
@@ -38,7 +39,9 @@ export const load = ({ params, locals }) => {
 			updatedAt: t.updatedAt,
 			archived: !!t.archivedAt,
 			gmOnly: t.visibility === 'gm',
-			directories: templateDirectories(data, t.id).map((d) => d.name),
+			directories: templateDirectories(data, t.id)
+				.filter((d) => canViewDirectory(viewer, campaign, d.id))
+				.map((d) => d.name),
 			body: toMarkdown(t.body)
 		})),
 		kits: data.propertyKits

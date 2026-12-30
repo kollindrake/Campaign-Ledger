@@ -59,7 +59,7 @@ export const load = ({ params, locals, url }) => {
 			months: entry.calendar.months.map((m) => m.name),
 			synced: entry.calendar.currentDay == null,
 			autoAdvance: !!entry.calendar.autoAdvance?.enabled,
-			parent: entry.calendar.parentId ? (data.entries.find((e) => e.id === entry.calendar!.parentId)?.name ?? null) : null
+			parent: entry.calendar.parentId ? (visibleEntries(data, viewer, campaign).find((e) => e.id === entry.calendar!.parentId)?.name ?? null) : null
 		};
 	}
 

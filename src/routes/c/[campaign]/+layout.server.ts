@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { visibleRulebooks } from '#lib/server/rulebooks';
-import { isMember, isStaff, may, mayAnywhere, visibleEntries, visibleRelationCount } from '#lib/server/access';
+import { canViewDirectory, isMember, isStaff, may, mayAnywhere, visibleEntries, visibleRelationCount } from '#lib/server/access';
 import { sidebarTree } from '#lib/server/directory';
 import { readMode } from '#lib/server/view-mode';
 import { changed, db, mutate } from '#lib/server/store';
@@ -82,7 +82,7 @@ export const load = ({ params, locals, cookies, url }) => {
 		signInNotice: takeNotice(locals.sessionId),
 		foundry: { connected: hasMockWorld(campaign) },
 		// directory icons outside the bundled set: +layout.ts loads the full Lucide set before drawing them
-		extraIcons: [...new Set(data.directories.filter((d) => d.worldId === campaign.worldId && !isBundledIcon(d.icon)).map((d) => d.icon))]
+		extraIcons: [...new Set(data.directories.filter((d) => d.worldId === campaign.worldId && canViewDirectory(viewer, campaign, d.id) && !isBundledIcon(d.icon)).map((d) => d.icon))]
 	};
 };
 

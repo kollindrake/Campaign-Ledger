@@ -7,6 +7,7 @@ import { refIds, toMarkdown } from '#lib/richtext';
 import type { Campaign, Directory, LedgerData, MemberRole, User } from '#lib/types';
 import { canView, canViewDirectory, directoryIdOf, everyoneSeesDirectory, hasSecret, isPublic, may, visibleEntries } from '#lib/server/access';
 import { audit } from '#lib/server/auth/accounts';
+import { campaignWide, reasonsIn } from '#lib/server/auth/member-access';
 import { clientIp } from '#lib/server/auth/request';
 import {
 	customizeDirectory,
@@ -84,6 +85,9 @@ function permissionsOf(data: LedgerData, campaign: Campaign, viewer: User, dir: 
 		color: null,
 		administrator: isAdministrator(data, u),
 		result: permissionsIn(directoryMask(data, u, dir.id, byId)),
+		// who a member is and why they get what they get: for Manage Roles, or about yourself
+		reasons: reasonsIn(data, viewer, campaign, u, dir.id),
+		campaignWide: campaignWide(u),
 		blocked: u.id === viewer.id && !isMaster(viewer) ? 'You can’t change your own directory permissions.' : u.id !== viewer.id && !outranks(data, viewer, u) ? `${u.name || u.handle} isn’t ranked below you.` : null
 	});
 	const set = (type: 'role' | 'member', id: string) => {
@@ -97,6 +101,12 @@ function permissionsOf(data: LedgerData, campaign: Campaign, viewer: User, dir: 
 		parent: parent ? { id: canViewDirectory(viewer, campaign, parent.id) ? parent.id : null, name: visibleName(parent) } : null,
 		/** where the synced permissions are set */
 		source: source.id === dir.id ? null : { id: canViewDirectory(viewer, campaign, source.id) ? source.id : null, name: visibleName(source) },
+		/** directories that use the rules set here: a change here changes them too */
+		followers: (() => {
+			const all = data.directories.filter((d) => d.id !== dir.id && d.permissions?.synced !== false && overrideSource(d, byId).id === dir.id);
+			const seen = all.filter((d) => canViewDirectory(viewer, campaign, d.id));
+			return { list: seen.map((d) => ({ id: d.id, name: d.name })), hidden: all.length - seen.length };
+		})(),
 		private: !everyoneSeesDirectory(dir.id),
 		targets,
 		permissions: DIRECTORY_PERMISSIONS.map((p) => ({ id: p.id, label: p.label, detail: p.detail, held: (held & bit(p.id)) !== 0 })),
@@ -105,7 +115,7 @@ function permissionsOf(data: LedgerData, campaign: Campaign, viewer: User, dir: 
 	};
 }
 
-export const load = ({ params, locals }) => {
+export const load = ({ params, locals, url }) => {
 	const { data, campaign, viewer, dir, manage, permit } = context(params, locals.viewer);
 	const world = campaign.worldId;
 	const entries = sortByName(data.entries.filter((e) => e.directoryId === dir.id && canView(viewer, campaign, e)));
@@ -137,6 +147,8 @@ export const load = ({ params, locals }) => {
 			privatize: manage && may(viewer, campaign, 'view_hidden', dir.id)
 		},
 		permissions: permissionsOf(data, campaign, viewer, dir, permit),
+		/** ?member= or ?role=: whose permissions to show first (links from Accounts & Roles) */
+		focus: url.searchParams.get('member') ? `member:${url.searchParams.get('member')}` : url.searchParams.get('role') ? `role:${url.searchParams.get('role')}` : null,
 		parents: [
 			...(may(viewer, campaign, 'manage_directories') || !dir.parentId ? [{ id: '', path: 'World (top level)', full: dir.parentId !== null && !dir.archivedAt && !!levelFull(data, world, null, dir.id) }] : []),
 			...folderOptions(data, viewer, campaign)
@@ -216,9 +228,10 @@ export const actions = {
 		const id = String(form.get('id') ?? '');
 		const pick = (v: string) => (form.get('clear') !== null ? [] : DIRECTORY_PERMISSIONS.filter((p) => form.get(`p-${p.id}`) === v).map((p) => p.id));
 		return permissionChange(event, dir, viewer, (d, actor) => setOverride(d, actor, dir.id, { type, id }, pick('allow'), pick('deny')), (d) => {
-			const name = type === 'role' ? d.roles.find((r) => r.id === id)?.name : d.users.find((u) => u.id === id)?.name;
+			const user = type === 'member' ? d.users.find((u) => u.id === id) : undefined;
+			const name = user ? user.name || user.handle : d.roles.find((r) => r.id === id)?.name;
 			const says = [...pick('allow').map((p) => `allow ${permissionLabel(p)}`), ...pick('deny').map((p) => `deny ${permissionLabel(p)}`)];
-			return { message: `Saved ${name ?? 'the'} permissions here.`, detail: `${name}: ${says.join(', ') || 'inherit everything'}` };
+			return { message: `Saved ${name ? `${name}’s` : 'the'} permissions here.`, detail: `${name}: ${says.join(', ') || 'inherit everything'}`, target: user };
 		});
 	},
 	customize: async (event: RequestEvent<{ campaign: string; dirId: string }>) => {
@@ -247,13 +260,13 @@ export const actions = {
 	}
 };
 
-function permissionChange(event: RequestEvent, dir: Directory, viewer: User, change: (d: LedgerData, actor: User) => { directory: Directory } | { error: string }, done: (d: LedgerData) => { message: string; detail: string }) {
+function permissionChange(event: RequestEvent, dir: Directory, viewer: User, change: (d: LedgerData, actor: User) => { directory: Directory } | { error: string }, done: (d: LedgerData) => { message: string; detail: string; target?: User }) {
 	const r = mutate((d) => {
 		const actor = d.users.find((u) => u.id === viewer.id)!;
 		const x = change(d, actor);
 		if ('error' in x) return x;
-		const { message, detail } = done(d);
-		audit(d, { actor, action: 'directory.permissions-changed', targetName: dir.name, detail: `${dir.name}: ${detail}`, ip: clientIp(event) });
+		const { message, detail, target } = done(d);
+		audit(d, { actor, action: 'directory.permissions-changed', target, targetName: target ? target.name || target.handle : dir.name, detail: `${dir.name}: ${detail}`, ip: clientIp(event) });
 		return { message };
 	});
 	return 'error' in r ? fail(400, { permissionsError: r.error }) : { permissionsSaved: r.message };

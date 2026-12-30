@@ -28,7 +28,7 @@
 			<span class="icon" aria-hidden="true" style:color={data.category.color}><Icon name={data.category.icon} size="lg" /></span>
 			<div>
 				<h1>{data.category.name}</h1>
-				{#if data.category.gmOnly}<span class="chip gm gm-marker">GM only</span>{/if}
+				{#if data.category.gmOnly}<span class="chip gm gm-marker">Private</span>{/if}
 				{#if data.category.archived}<span class="chip gm-marker">Archived</span>{/if}
 				{#if data.category.description}<p class="desc">{data.category.description}</p>{/if}
 				{#if data.can.create || data.can.manage}

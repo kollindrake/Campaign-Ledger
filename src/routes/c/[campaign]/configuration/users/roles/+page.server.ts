@@ -5,6 +5,7 @@ import type { LedgerData, User } from '#lib/types';
 import { permissionContext } from '#lib/server/context';
 import { mutate } from '#lib/server/store';
 import { audit } from '#lib/server/auth/accounts';
+import { roleAccess } from '#lib/server/auth/member-access';
 import { can } from '#lib/server/auth/permissions';
 import { clientIp } from '#lib/server/auth/request';
 import { assignedRoles, createRole, deleteRole, isAdministrator, moveRole, NAME_MAX, rankOf, roleBlocked, sortedRoles, updateRole, type RoleInput } from '#lib/server/auth/roles';
@@ -16,7 +17,7 @@ import { avatarFor } from '#lib/server/avatars';
 // they don't have) are in #lib/server/auth/roles and run inside each write.
 
 export const load = ({ params, locals, url }) => {
-	const { data, viewer } = permissionContext(params.campaign, locals.viewer, 'manage_roles');
+	const { data, campaign, viewer } = permissionContext(params.campaign, locals.viewer, 'manage_roles');
 	const roles = sortedRoles(data).map((r) => {
 		const members = r.id === EVERYONE_ID ? data.users : data.users.filter((u) => u.roleIds?.includes(r.id));
 		return {
@@ -36,9 +37,13 @@ export const load = ({ params, locals, url }) => {
 	});
 	const wanted = url.searchParams.get('role');
 	const rank = rankOf(data, viewer);
+	const selected = roles.some((r) => r.id === wanted) ? wanted! : (roles[0]?.id ?? EVERYONE_ID);
+	const role = data.roles.find((r) => r.id === selected);
 	return {
 		roles,
-		selected: roles.some((r) => r.id === wanted) ? wanted! : (roles[0]?.id ?? EVERYONE_ID),
+		selected,
+		/** where members with this role can go, and why */
+		directories: role ? roleAccess(data, viewer, campaign, role) : [],
 		creating: url.searchParams.get('new') !== null,
 		permissions: PERMISSIONS.map((p) => ({ ...p, held: can(viewer, p.id, data) })),
 		nameMax: NAME_MAX,

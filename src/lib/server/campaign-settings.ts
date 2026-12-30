@@ -2,7 +2,7 @@ import { fail } from '@sveltejs/kit';
 import { COVER_PRESETS } from '#lib/covers';
 import { NAV_GROUPS } from '#lib/nav';
 import { configContext } from '#lib/server/context';
-import { inScope } from '#lib/server/access';
+import { canView, inScope } from '#lib/server/access';
 import { mutate } from '#lib/server/store';
 import type { LayoutId, NavGroupId } from '#lib/types';
 
@@ -33,7 +33,7 @@ function gmOnly(slug: string, viewer: App.Locals['viewer']) {
 }
 
 export const load = ({ params, locals }: { params: { campaign: string }; locals: App.Locals }) => {
-	const { campaign, data } = gmOnly(params.campaign, locals.viewer);
+	const { campaign, data, viewer } = gmOnly(params.campaign, locals.viewer);
 	return {
 		settings: {
 			name: campaign.name,
@@ -47,14 +47,14 @@ export const load = ({ params, locals }: { params: { campaign: string }; locals:
 		limits: { name: NAME_MAX, tagline: TAGLINE_MAX, intro: INTRO_MAX },
 		// for the dashboard preview beside the form (the cover itself is set in Appearance → Theme)
 		preview: { cover: campaign.cover, coverPreset: campaign.coverPreset, coverLabel: COVER_PRESETS[campaign.coverPreset]?.label ?? 'Cover' },
-		calendars: data.entries.filter((e) => inScope(e, campaign) && e.kind === 'calendar' && !e.deletedAt).map((e) => ({ id: e.id, name: e.name })),
+		calendars: data.entries.filter((e) => inScope(e, campaign) && e.kind === 'calendar' && canView(viewer, campaign, e)).map((e) => ({ id: e.id, name: e.name })),
 		groups: SIDEBAR_GROUPS.map((g) => ({ id: g.id, label: g.label }))
 	};
 };
 
 export const actions = {
 	save: async ({ params, locals, request }: { params: { campaign: string }; locals: App.Locals; request: Request }) => {
-		const { campaign } = gmOnly(params.campaign, locals.viewer);
+		const { campaign, viewer } = gmOnly(params.campaign, locals.viewer);
 		const form = await request.formData();
 		const partField = String(form.get('part') ?? '');
 		const parts = new Set<SettingsPart>(PARTS.includes(partField as SettingsPart) ? [partField as SettingsPart] : PARTS);
@@ -91,7 +91,10 @@ export const actions = {
 			}
 			if (layout) {
 				c.layout = layout;
-				const cals = form.getAll('calendar').map(String).filter((id) => d.entries.some((e) => e.id === id && inScope(e, c) && e.kind === 'calendar'));
+				// a calendar this viewer can't open isn't in the form: it stays as it was
+				const calendar = (id: string) => d.entries.find((e) => e.id === id && inScope(e, c) && e.kind === 'calendar');
+				const readable = (id: string) => canView(viewer, c, calendar(id)!);
+				const cals = [...form.getAll('calendar').map(String).filter((id) => calendar(id) && readable(id)), ...(c.calendarIds ?? []).filter((id) => calendar(id) && !readable(id))];
 				if (cals.length) c.calendarIds = cals;
 				else delete c.calendarIds;
 				for (const s of c.sections) {

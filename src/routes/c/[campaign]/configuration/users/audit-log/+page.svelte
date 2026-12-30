@@ -18,6 +18,7 @@
 		'account.type-changed': 'Account type changed',
 		'account.type-migrated': 'Account carried over to the new account types',
 		'account.roles-changed': 'Roles changed',
+		'account.permissions-changed': 'Member permissions changed',
 		'role.created': 'Role created',
 		'role.updated': 'Role edited',
 		'role.moved': 'Role moved',

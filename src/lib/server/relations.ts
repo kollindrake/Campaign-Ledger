@@ -77,7 +77,7 @@ function byName(data: LedgerData): Entry[] {
  * entries apart.
  */
 export function pickableEntries(data: LedgerData, viewer: User, campaign: Campaign, kind?: Entry['kind'], opts: { withPaths?: boolean; editable?: boolean } = {}) {
-	const paths = opts.withPaths ? folderPaths(data) : null;
+	const paths = opts.withPaths ? folderPaths(data, viewer, campaign) : null;
 	return byName(data)
 		.filter((e) => (!kind || e.kind === kind) && canView(viewer, campaign, e) && (!opts.editable || mayEdit(viewer, campaign, e)))
 		.map((e) => {

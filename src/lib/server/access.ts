@@ -1,6 +1,6 @@
 import { ALL_MASK, bit, DIRECTORY_MASK, has, maskOf, type Permission } from '#lib/permissions';
 import type { Campaign, Directory, Entry, LedgerData, Relation, User } from '#lib/types';
-import { applyOverrides, directoriesById, effectiveOverrides, everyoneRole, serverMask } from './auth/roles';
+import { applyOverrides, directoriesById, effectiveOverrides, everyoneRole, ownOverride, roleGrants, serverMask, type OverrideMember } from './auth/roles';
 import { isPreviewing } from './view-mode';
 import { db, generation } from './store';
 
@@ -110,16 +110,19 @@ function index(): Index {
 function grantsOf(viewer: User): Grants {
 	const ix = index();
 	const preview = isPreviewing();
-	// the roles are part of the key, so a viewer object that just changed is not answered from before
-	const key = preview ? '\u0000everyone' : `${viewer.id}|${viewer.accountType ?? ''}|${viewer.status ?? ''}|${(viewer.roleIds ?? []).join()}`;
+	const own = ownOverride(viewer);
+	// the roles and overrides are part of the key, so a viewer object that just changed is not answered from before
+	const key = preview ? '\u0000everyone' : `${viewer.id}|${viewer.accountType ?? ''}|${viewer.status ?? ''}|${(viewer.roleIds ?? []).join()}|${own.allow}|${own.deny}`;
 	let g = ix.grants.get(key);
 	if (g) return g;
 	const blocked = isPublicViewer(viewer) || viewer.status === 'suspended' || viewer.status === 'disabled';
 	const server = blocked ? 0 : preview ? maskOf(everyoneRole(ix.data)?.permissions) : serverMask(ix.data, viewer);
 	const dirs = new Map<string, number>();
 	const admin = has(server, 'administrator');
-	const who = preview ? { userId: null, roleIds: new Set<string>() } : { userId: viewer.id, roleIds: new Set(viewer.roleIds ?? []) };
-	for (const d of ix.directories ?? []) dirs.set(d.id, blocked ? 0 : admin ? DIRECTORY_MASK : applyOverrides(server, effectiveOverrides(d, ix.byDir), who));
+	// role rules first, then the member's own overrides: so from the role grants, not from `server`
+	const grants = blocked || preview ? server : roleGrants(ix.data, viewer);
+	const who: OverrideMember = preview ? { userId: null, roleIds: new Set<string>() } : { userId: viewer.id, roleIds: new Set(viewer.roleIds ?? []), own };
+	for (const d of ix.directories ?? []) dirs.set(d.id, blocked ? 0 : admin ? DIRECTORY_MASK : applyOverrides(grants, effectiveOverrides(d, ix.byDir), who));
 	ix.grants.set(key, (g = { server, dirs }));
 	return g;
 }

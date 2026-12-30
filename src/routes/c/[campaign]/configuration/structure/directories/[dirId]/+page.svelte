@@ -35,7 +35,7 @@
 	{#if form && 'error' in form && form.error}<p class="form-error" role="alert">{form.error}</p>{/if}
 	{#if form && 'saved' in form && form.saved}<p class="ok" role="status">{form.saved}</p>{/if}
 
-	<PermissionPanel panel={data.permissions} can={data.can} name={d.name} {manager} {slug} saved={form && 'permissionsSaved' in form ? form.permissionsSaved : null} error={form && 'permissionsError' in form ? form.permissionsError : null} />
+	<PermissionPanel panel={data.permissions} can={data.can} name={d.name} {manager} {slug} focus={data.focus} saved={form && 'permissionsSaved' in form ? form.permissionsSaved : null} error={form && 'permissionsError' in form ? form.permissionsError : null} />
 
 	<div class="cols" class:single={!data.can.manage}>
 		{#if data.can.manage}
