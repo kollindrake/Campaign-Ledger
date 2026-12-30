@@ -1,17 +1,20 @@
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import { onDestroy, onMount, tick } from 'svelte';
 	import { doc } from '#lib/richtext';
 	import { renderRich } from '#lib/render-doc';
 	import { nameLink, resolveTitleLinks, titleIndex, type Ambiguous } from '#lib/wikilinks';
 	import { imageToMarkdown } from '#lib/richtext';
 	import { findPicture, pictureSpot } from '#lib/text-picture';
-	import type { EntryRef, ImageAttrs } from '#lib/types';
+	import type { EntryRef, ImageAttrs, MediaKind } from '#lib/types';
+	import { pickedKind } from '#lib/media';
 	import { uploadImage } from '../builder/upload';
+	import { uploadMedia } from './media-upload';
 	import MentionInput, { type Mentionable } from '../MentionInput.svelte';
 	import RichText from '../RichText.svelte';
 	import MarkdownGuide from './MarkdownGuide.svelte';
 	import InfoboxEditor from './InfoboxEditor.svelte';
 	import PictureEditor from './PictureEditor.svelte';
+	import MediaEditor from './MediaEditor.svelte';
 	import * as md from './commands';
 	import { findInfoboxes, infoboxToMarkdown, parseInfobox, type Infobox } from '#lib/infobox';
 
@@ -181,14 +184,14 @@
 		});
 	}
 
-	// ----- a picture in the text: a form over one image line -----
-	let picture = $state<{ image: ImageAttrs | null; at: { from: number; to: number } | null; caret: number } | null>(null);
-	/** Open the picture the cursor is on; anywhere else, start a new one. */
-	function openPicture() {
+	// ----- a picture, video or audio in the text: a form over one line -----
+	let picture = $state<{ kind: 'image' | MediaKind; image: ImageAttrs | null; at: { from: number; to: number } | null; caret: number } | null>(null);
+	/** Open the picture (or video, or audio) the cursor is on; anywhere else, start a new one. */
+	function openPicture(kind: 'image' | MediaKind) {
 		if (!ta) return;
 		const caret = ta.selectionStart;
-		const on = findPicture(ta.value, caret);
-		picture = { image: on?.image ?? null, at: on && { from: on.from, to: on.to }, caret };
+		const on = findPicture(ta.value, caret, kind);
+		picture = { kind, image: on?.image ?? null, at: on && { from: on.from, to: on.to }, caret };
 	}
 	async function closePicture(edit?: (s: md.Sel) => md.Edit) {
 		picture = null;
@@ -235,33 +238,48 @@
 	}
 
 	const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
-	const imagesIn = (list: FileList | null | undefined) => [...(list ?? [])].filter((f) => IMAGE_TYPES.includes(f.type));
+	const isMedia = (f: File) => !IMAGE_TYPES.includes(f.type) && pickedKind(f) !== null;
+	const filesIn = (list: FileList | null | undefined) => [...(list ?? [])].filter((f) => IMAGE_TYPES.includes(f.type) || isMedia(f));
 
-	/** Upload images one by one and put each in the text as its own block, where the cursor is. */
-	async function addImages(files: File[]) {
-		if (!files.length || !uploadAction) return;
+	let adding = false;
+	let gone = false;
+	onDestroy(() => (gone = true));
+	/** Upload images, video and audio one by one and put each in the text as its own block, where the cursor is. */
+	async function addFiles(files: File[]) {
+		if (!files.length || !uploadAction || adding) return;
+		adding = true;
+		try {
+			await uploadEach(files, uploadAction);
+		} finally {
+			adding = false;
+		}
+	}
+	async function uploadEach(files: File[], action: string) {
 		let added = 0;
 		for (const [i, file] of files.entries()) {
-			uploadStatus = files.length > 1 ? `Uploading image ${i + 1} of ${files.length}…` : 'Uploading image…';
-			const r = await uploadImage(file, uploadAction);
+			const what = isMedia(file) ? pickedKind(file)! : 'image';
+			const working = files.length > 1 ? `Uploading file ${i + 1} of ${files.length}…` : `Uploading ${what}…`;
+			uploadStatus = working;
+			const r = what === 'image' ? await uploadImage(file, action) : await uploadMedia(file, slug, { onprogress: (p) => (uploadStatus = `${working} ${p}%`), cancelled: () => gone });
+			if (!r) return;
 			if ('error' in r) {
 				uploadStatus = files.length > 1 ? `${file.name}: ${r.error}` : r.error;
 				return;
 			}
 			const named = file.name.replace(/\.\w+$/, '').replace(/[-_]+/g, ' ').replace(/[\]\n"]/g, '').trim();
-			const alt = !named || /^image$/i.test(named) ? 'Image' : named;
+			const alt = !named || /^image$/i.test(named) ? what[0].toUpperCase() + what.slice(1) : named;
 			run((s) => md.insertBlock(s, `![${alt}](${r.file} "")`, 0));
 			added++;
 		}
-		uploadStatus = added > 1 ? `${added} images added.` : 'Image added.';
+		uploadStatus = added > 1 ? `${added} files added.` : `${isMedia(files[0]) ? 'Player' : 'Image'} added.`;
 	}
 
-	// Pasting or dropping an image into the text uploads it.
+	// Pasting or dropping an image, video or audio file into the text uploads it.
 	function onpaste(ev: ClipboardEvent) {
-		const files = imagesIn(ev.clipboardData?.files);
+		const files = filesIn(ev.clipboardData?.files);
 		if (!files.length || !uploadAction) return;
 		ev.preventDefault();
-		addImages(files);
+		addFiles(files);
 	}
 	let dropping = $state(false);
 	function ondragover(ev: DragEvent) {
@@ -272,15 +290,15 @@
 	}
 	function ondrop(ev: DragEvent) {
 		dropping = false;
-		const files = imagesIn(ev.dataTransfer?.files);
+		const files = filesIn(ev.dataTransfer?.files);
 		if (!uploadAction || !ev.dataTransfer?.types.includes('Files')) return;
 		ev.preventDefault();
 		if (!files.length) {
-			uploadStatus = 'Use a PNG, JPEG, WebP or GIF image.';
+			uploadStatus = 'Use a PNG, JPEG, WebP or GIF image, a video or an audio file.';
 			return;
 		}
 		ta?.focus();
-		addImages(files);
+		addFiles(files);
 	}
 
 	function onkeys(ev: KeyboardEvent) {
@@ -369,7 +387,9 @@
 				<button type="button" title="GM secret: players never receive it" onclick={() => run((s) => md.container(s, 'secret', '', 'Only you can see this'))}>Secret</button>
 				<button type="button" title="Two columns" onclick={() => run(md.columns)}>Columns</button>
 				{#if uploadAction}
-					<button type="button" title="Picture with a caption, beside the text or across it (or paste or drop one into the text)" onclick={openPicture}>Picture</button>
+					<button type="button" title="Picture with a caption, beside the text or across it (or paste or drop one into the text)" onclick={() => openPicture('image')}>Picture</button>
+					<button type="button" title="Video from your device, played in the text (or drop one into the text)" onclick={() => openPicture('video')}>Video</button>
+					<button type="button" title="Audio from your device, played in the text (or drop one into the text)" onclick={() => openPicture('audio')}>Audio</button>
 				{/if}
 				<button type="button" title="Infobox: facts, a picture or links in a box beside the text" onclick={openInfobox}>Infobox</button>
 				<button type="button" title="Table" onclick={() => run((s) => md.insertBlock(s, '| Name | Notes |\n| --- | --- |\n| One | Two |', 2, 6))}>Table</button>
@@ -428,14 +448,18 @@
 	{/if}
 
 	<div class="md-foot">
-		<span>{words} {words === 1 ? 'word' : 'words'} · Markdown{uploadAction ? ' · paste or drop images into the text' : ''}</span>
+		<span>{words} {words === 1 ? 'word' : 'words'} · Markdown{uploadAction ? ' · paste or drop images, video or audio into the text' : ''}</span>
 		{#if uploadStatus}<span role="status">{uploadStatus}</span>{/if}
 		<button type="button" class="linkish" aria-expanded={guide} onclick={() => (guide = !guide)}>{guide ? 'Hide' : 'Show'} formatting guide</button>
 	</div>
 	{#if guide}<MarkdownGuide />{/if}
 </div>
 
-{#if picture && uploadAction}
+{#if picture && picture.kind !== 'image'}
+	{#key picture}
+		<MediaEditor kind={picture.kind} media={picture.image} {slug} {render} onSave={savePicture} onRemove={removePicture} onClose={() => (picture = null)} />
+	{/key}
+{:else if picture && uploadAction}
 	{#key picture}
 		<PictureEditor
 			image={picture.image}

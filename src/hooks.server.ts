@@ -59,8 +59,8 @@ export const init: ServerInit = async () => {
 };
 
 // The public site (see #lib/server/public-site): the front page, published
-// entries by address, by kind and by search, and the images those pages show.
-const PUBLIC_SITE = [/^\/$/, /^\/e\/[^/]+\/?$/, /^\/k\/[a-z]+\/?$/, /^\/search\/?$/, /^\/media\/[a-f0-9]{16,64}\.(ico|png|jpe?g|webp|gif)$/];
+// entries by address, by kind and by search, and the images, video and audio those pages show.
+const PUBLIC_SITE = [/^\/$/, /^\/e\/[^/]+\/?$/, /^\/k\/[a-z]+\/?$/, /^\/search\/?$/, /^\/media\/[a-f0-9]{16,64}\.(ico|png|jpe?g|webp|gif|mp4|webm|mp3|m4a|weba|ogg|wav|flac)$/];
 
 // Pages anyone may open without signing in. Everything else needs a session.
 const PUBLIC = [/^\/login\/?$/, /^\/login\/mfa\/?$/, /^\/login\/art\/[a-f0-9]{16,64}\.(png|jpe?g|webp|gif)$/, /^\/logout\/?$/, /^\/setup\/?$/, /^\/invite\/[^/]+\/?$/, /^\/healthz\/?$/, /^\/api\/(health|ready)\/?$/, /^\/(favicon\.(ico|svg|png)|apple-touch-icon\.png)$/, /^\/site-icon\/[a-f0-9]{16,64}\.(ico|png|jpe?g|webp|gif)$/, /^\/robots\.txt$/, ...PUBLIC_SITE];

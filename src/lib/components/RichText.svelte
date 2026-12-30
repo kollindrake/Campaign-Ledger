@@ -11,7 +11,7 @@
 	const tag = (level: number) => `h${Math.min(6, level + headingOffset)}`;
 	let revealed = $state<Record<string, boolean>>({});
 	type TextSeg = Extract<Segment, { t: 'text' }>;
-	const boxed = $derived(body.some((b) => b.t === 'infobox' || (b.t === 'img' && (b.align === 'left' || b.align === 'right'))));
+	const boxed = $derived(body.some((b) => b.t === 'infobox' || ((b.t === 'img' || b.t === 'media') && (b.align === 'left' || b.align === 'right'))));
 	/** A word too long for an infobox column (an address, say) may break anywhere; other words stay whole. */
 	const longWord = (cell: Segment[]) => cell.some((s) => (s.t === 'text' ? s.text : s.t === 'br' || s.t === 'fn' ? '' : (s.label ?? '')).split(/\s+/).some((w) => w.length > 16));
 	const external = (href: string) => /^(https?:|mailto:)/i.test(href);
@@ -106,6 +106,18 @@
 		{:else if b.t === 'img'}
 			<figure class="rt-img align-{b.align}">
 				<img src={b.url} alt={b.alt} loading="lazy" decoding="async" />
+				{#if b.caption}<figcaption>{b.caption}</figcaption>{/if}
+			</figure>
+		{:else if b.t === 'media'}
+			<figure class="rt-img rt-media kind-{b.kind} align-{b.align}">
+				{#if b.kind === 'video'}
+					<!-- #t makes iPhones show the first frame instead of an empty box -->
+					<!-- svelte-ignore a11y_media_has_caption (uploads come without a captions file) -->
+					<video src="{b.url}#t=0.001" controls playsinline preload="metadata" aria-label={b.title}></video>
+				{:else}
+					<p class="rt-media-title">{b.title}</p>
+					<audio src={b.url} controls preload="metadata" aria-label={b.title}></audio>
+				{/if}
 				{#if b.caption}<figcaption>{b.caption}</figcaption>{/if}
 			</figure>
 		{:else if b.t === 'table'}
@@ -504,6 +516,36 @@
 			width: 100%;
 			margin: 0.6rem 0 1rem;
 		}
+	}
+	/* players: the frame is wide enough for the controls, and holds its place until the file's size is known */
+	.rt-media:is(.align-left, .align-right) {
+		width: 20rem;
+	}
+	.rt-media video,
+	.rt-media audio {
+		display: block;
+		width: 100%;
+		border-radius: var(--radius-sm);
+	}
+	.rt-media video {
+		aspect-ratio: auto 16 / 9;
+		max-height: 80vh;
+		background: #000;
+	}
+	.rt-media.align-center {
+		align-self: center;
+		width: 100%;
+		max-width: 40rem;
+	}
+	.rich-text.boxed .rt-media.align-center {
+		margin-inline: auto;
+	}
+	.rt-media-title {
+		margin: 0;
+		font-family: var(--font-ui);
+		font-size: 0.875rem;
+		font-weight: 700;
+		overflow-wrap: anywhere;
 	}
 	.rt-img figcaption {
 		font-family: var(--font-ui);

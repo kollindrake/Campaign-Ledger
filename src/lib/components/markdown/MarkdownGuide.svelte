@@ -25,6 +25,7 @@
 		['{center} Paragraph   ## {right} Heading', 'Alignment: {left} {center} {right} {justify}'],
 		['---', 'Divider'],
 		['Picture button, or paste or drop an image', 'A picture in the text: ![Alt](file "Caption"){right}. {right} or {left} frames it beside the text that follows; {wide} fills the width; without either it is centred. With the cursor on that line, the Picture button edits it'],
+		['Video or Audio button, or drop a file', 'A player in the text: ![Title](file "Caption"), with the same {wide}, {right} and {left} as pictures'],
 		['End a line with \\', 'Line break without a new paragraph'],
 		['\\*', 'A literal character that would otherwise format text']
 	];

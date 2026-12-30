@@ -43,6 +43,7 @@ Players never see the switch, the editor, or the Markdown source. The save actio
 | `{center} Paragraph`, `## {right} Heading` (or at the end of the line) | Alignment: left, center, right, justify |
 | `---` | Divider |
 | Picture button | A picture in the text: `![Alt](file.webp "Caption"){right}`; see below. Pasting or dropping image files into the text uploads them too, several at a time |
+| Video and Audio buttons | A player in the text: `![Title](file.mp4 "Caption"){wide}`; see below. Files can be dropped or pasted too |
 | `\` at the end of a line | Line break inside a paragraph |
 | `\*` | A literal character that would otherwise format text |
 
@@ -55,6 +56,17 @@ The homepage builder's text blocks accept the same Markdown.
 The **Picture** button opens a form: choose an image, write a caption and a description for screen readers, and pick where it goes. **Right** and **Left** make a small framed picture that the text runs beside, so it is placed above the paragraph the cursor is in (under the heading, if the cursor is on one). **Centred** and **Full width** go after that paragraph. With the cursor on a picture's line, the button edits or removes that picture.
 
 Text also runs beside a picture inside a GM secret, callout, collapsible section or spoiler; in columns it doesn't. Where the text is under 34rem wide, as on phones, the picture takes the full width. The button is on every entry's editor and the New entry form. Placement is in `src/lib/text-picture.ts`; the end-to-end check is `scripts/verify-entry-images.mjs`.
+
+## Video and audio
+
+The **Video** and **Audio** buttons open a form like the Picture one: choose a file, give it a title (shown above an audio player, read out for a video) and a caption, and pick where it goes. With the cursor on such a line, its button edits or removes it. The line is written like a picture's; the file's extension makes it a player.
+
+- **Formats:** MP4, WebM or MOV video; MP3, M4A, OGG, WAV or FLAC audio. The browser opens the file first and refuses one it can't play; the server goes by the file's first bytes, never its name. Files aren't converted, so an H.264 MP4 is the safest choice for video.
+- **Size:** 250 MB, or `MAX_UPLOAD_SIZE_MB` when that is lower. Files are sent in small pieces (`src/lib/chunk-upload.ts`, shared with the rules library) to `/c/:slug/media`, which needs Create Entries or Edit Entries.
+- **Storage:** `uploads/media/<campaign id>/`, included in backups. As with pictures, taking one out of the text keeps the file, so older versions in History still play.
+- **Who can load one:** the same addresses and rules as pictures (above): a file in a GM secret or GM-only entry is a 404 for players, and visitors get only those of published entries. Players ask for parts of the file, so seeking works without loading all of it.
+
+Links to video sites aren't turned into players. Code: `src/lib/media.ts`, `src/lib/server/media.ts`, `src/lib/components/markdown/MediaEditor.svelte`. End-to-end check: `scripts/verify-entry-media.mjs`.
 
 ## Infoboxes
 

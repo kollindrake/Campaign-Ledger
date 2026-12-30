@@ -1,9 +1,10 @@
 import { findInfoboxes } from './infobox';
-import { imageAttrs } from './richtext';
-import type { ImageAttrs } from './types';
+import { imageAttrs, mediaAttrs } from './richtext';
+import { mediaKind } from './media';
+import type { ImageAttrs, MediaKind } from './types';
 
 // Where a picture is, or goes, in an entry's Markdown. Behind the editor's
-// Picture button; the image line itself is read and written by #lib/richtext.
+// Picture, Video and Audio buttons; the image line itself is read and written by #lib/richtext.
 
 interface Line {
 	from: number;
@@ -21,11 +22,12 @@ function linesOf(text: string): Line[] {
 }
 const lineAt = (lines: Line[], caret: number) => Math.max(0, lines.findIndex((l) => caret <= l.to));
 
-/** The picture on the caret's line. */
-export function findPicture(text: string, caret: number): { image: ImageAttrs; from: number; to: number } | null {
+/** The picture on the caret's line, or the video or audio there when one of those is asked for. */
+export function findPicture(text: string, caret: number, kind: 'image' | MediaKind = 'image'): { image: ImageAttrs; from: number; to: number } | null {
 	const lines = linesOf(text);
 	const l = lines[lineAt(lines, caret)];
-	const image = imageAttrs(l.text);
+	const media = kind === 'image' ? null : mediaAttrs(l.text);
+	const image = kind === 'image' ? imageAttrs(l.text) : media && mediaKind(media.src) === kind ? media : null;
 	return image && { image, from: l.from + /^\s*/.exec(l.text)![0].length, to: l.to };
 }
 
