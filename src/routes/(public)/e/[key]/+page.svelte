@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Art from '#lib/components/Art.svelte';
+	import EntryBanner from '#lib/components/figure/EntryBanner.svelte';
 	import EntryFigure from '#lib/components/figure/EntryFigure.svelte';
 	import EntryLink from '#lib/components/EntryLink.svelte';
 	import PinnedProperties from '#lib/components/properties/PinnedProperties.svelte';
@@ -14,6 +15,8 @@
 	const e = $derived(data.entry);
 	const kind = $derived(KINDS[e.ref.kind]);
 	const fig = $derived(e.ref.picture && e.figure && e.figure.layout !== 'hidden' ? e.figure : null);
+	const scene = $derived(!e.ref.picture && e.ref.image?.type === 'scene' ? e.ref.image : null);
+	const headArt = $derived(e.ref.image && !e.ref.picture && !(scene && e.banner.show) ? e.ref.image : null);
 	const beside = $derived(fig?.layout === 'left' || fig?.layout === 'right');
 	const hasSide = $derived(beside || e.facts.length > 0 || e.eventDates.length > 0 || data.properties.pinned.length > 0 || e.people.length > 0 || e.related.length > 0);
 </script>
@@ -23,13 +26,15 @@
 	{#if e.summary}<meta name="description" content={e.summary} />{/if}
 </svelte:head>
 
+{#if e.banner.show}<EntryBanner banner={e.banner} name={e.ref.name} slug="" art={scene} campaignBanner={data.site.banner} cover={data.site.cover} />{/if}
+
 <nav class="crumbs" aria-label="Breadcrumb">
 	<a href="/">{data.site.name}</a> <span aria-hidden="true">/</span> <a href="/k/{e.ref.kind}">{kind.label}</a>
 </nav>
 
 <article>
 	<header>
-		{#if e.ref.image && !e.ref.picture}<Art art={e.ref.image} class="public-hero" />{/if}
+		{#if headArt}<Art art={headArt} class="public-hero" />{/if}
 		<div>
 			<p class="kicker">{kind.singular}</p>
 			<h1>{e.ref.name}</h1>

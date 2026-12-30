@@ -2,6 +2,7 @@
 	import { entryKey } from '#lib/entry-url';
 	import { enhance } from '$app/forms';
 	import EntryForm from '#lib/components/EntryForm.svelte';
+	import EntryBannerEditor from '#lib/components/figure/EntryBannerEditor.svelte';
 	import EntryImageEditor from '#lib/components/figure/EntryImageEditor.svelte';
 	import Fold from '#lib/components/mobile/Fold.svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -11,8 +12,12 @@
 	let { data, form } = $props();
 	let confirming = $state(false);
 	let pictureOpen = $state(false);
+	let bannerOpen = $state(false);
+	const answer = $derived(form as { bannerError?: string; bannerSaved?: boolean } | null);
 	onMount(() => {
-		if (location.hash === '#entry-image' || form) pictureOpen = true;
+		const banner = location.hash === '#entry-banner' || !!answer?.bannerError || !!answer?.bannerSaved;
+		if (banner) bannerOpen = true;
+		else if (location.hash === '#entry-image' || form) pictureOpen = true;
 	});
 </script>
 
@@ -26,6 +31,19 @@
 <h1>Edit {KINDS[data.entry.kind].singular.toLowerCase()}</h1>
 
 <EntryForm values={data.values} creating={false} options={data.options} eventDates={data.eventDates} kinds={[data.entry.kind]} error={form?.error ?? null} uploadAction="?/upload" selfId={data.entry.id} canHide={data.can.hidden} />
+
+<Fold label="Banner" icon="image" bind:open={bannerOpen}>
+<EntryBannerEditor
+	slug={data.campaign.slug}
+	name={data.entry.name}
+	banner={data.banner.value}
+	art={data.banner.art}
+	cover={data.campaign.cover}
+	uploads={data.image.uploads}
+	error={answer?.bannerError ?? null}
+	saved={!!answer?.bannerSaved}
+/>
+</Fold>
 
 <Fold label="Picture" icon="image" bind:open={pictureOpen}>
 <EntryImageEditor

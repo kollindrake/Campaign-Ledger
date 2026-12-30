@@ -31,11 +31,12 @@ function walk(nodes: unknown, secret: boolean, found: (src: string, secret: bool
 	}
 }
 
-/** The files an entry uses: its picture and the images, video and audio in its text (secret = only inside GM secrets). */
+/** The files an entry uses: its picture, its banner and the images, video and audio in its text (secret = only inside GM secrets). */
 export function imagesOf(e: Entry): Map<string, boolean> {
 	const out = new Map<string, boolean>();
 	const add = (src: string, secret: boolean) => out.set(src, (out.get(src) ?? true) && secret);
 	if (e.picture) add(e.picture, false);
+	if (e.banner?.image) add(e.banner.image, false);
 	walk(e.body?.content, false, add);
 	return out;
 }

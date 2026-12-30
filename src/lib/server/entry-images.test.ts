@@ -43,6 +43,16 @@ describe('entry images', () => {
 		expect(found.get(SECRET)).toBe(true);
 	});
 
+	it('keeps the banner of a GM-only entry from players', () => {
+		const c = camp('ninefold-tide');
+		const file = '1'.repeat(32) + '.jpg';
+		entry('nt-vault').banner = { image: file };
+		__setData(data);
+		expect(imagesOf(entry('nt-vault')).get(file)).toBe(false);
+		expect(canLoadUpload(data, user('u-ines'), c, file)).toBe(true);
+		expect(canLoadUpload(data, user('u-dana'), c, file)).toBe(false);
+	});
+
 	it('lets the GM load every upload', () => {
 		const c = camp('ninefold-tide');
 		for (const f of [OPEN, SECRET, HIDDEN, PICTURE, LOOSE]) expect(canLoadUpload(data, user('u-ines'), c, f)).toBe(true);

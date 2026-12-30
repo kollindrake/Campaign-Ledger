@@ -137,7 +137,9 @@
 	.inner {
 		max-width: 72rem;
 		margin: 0 auto;
-		padding: clamp(1rem, 3vw, 2rem) clamp(1rem, 4vw, 2.5rem) 4rem;
+		--main-pad-x: clamp(1rem, 4vw, 2.5rem);
+		--main-pad-top: clamp(1rem, 3vw, 2rem);
+		padding: var(--main-pad-top) var(--main-pad-x) 4rem;
 	}
 	footer {
 		display: flex;

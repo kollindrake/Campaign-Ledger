@@ -494,6 +494,7 @@ export const THEME_SELECTORS: { selector: string; what: string }[] = [
 	{ selector: '.ledger-home-block', what: 'Every homepage block; [data-block="map"] etc. names its type' },
 	{ selector: '.ledger-home-banner', what: 'The homepage hero banner (title, logo, buttons)' },
 	{ selector: '.ledger-home-header', what: 'The campaign header block' },
+	{ selector: '.ledger-entry-banner', what: 'The banner across the top of an entry; .ledger-entry-banner-name is the name on it' },
 	{ selector: '.ledger-entry-card', what: 'Entry cards; [data-variant="overlay"] etc. names the card style' },
 	{ selector: '.ledger-entry-card-title', what: 'Title inside an entry card' },
 	{ selector: '.ledger-primer', what: 'The World Primer block' },
