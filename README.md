@@ -118,7 +118,7 @@ Full details, the data model and limits are in [docs/worldbuilding.md](docs/worl
 - GMs create, edit and delete any entry ("New …" on each list, "Edit" on each entry). Deleted entries can be restored from their list.
 ### World maps
 
-**Maps** in the sidebar: upload map images of the world, regions, cities, interiors and dungeons, organise them in nested categories and place markers that link to entries. The viewer pans, zooms, measures distances, shows coordinates, a grid, a minimap, a legend and filters, all from the uploaded image with no map services. Players see only the maps, markers and linked entries shared with them. See [docs/maps.md](docs/maps.md).
+**Maps** in the sidebar: upload map images of the world, regions and cities, organise them in nested categories and place markers that link to entries. The viewer pans, zooms, measures distances, shows coordinates, a grid, a minimap, a legend and filters, all from the uploaded image with no map services. Players see only the maps, markers and linked entries shared with them. See [docs/maps.md](docs/maps.md).
 
 ### Worlds
 
