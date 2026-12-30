@@ -208,7 +208,7 @@
 					<span>
 						{#if pub.live}<strong>On the public site.</strong> Anyone can read it without signing in. <a href={pub.url}>See what they see</a>
 						{:else if pub.on}<strong>Published, but not showing.</strong> {pub.problem ?? 'The public site is switched off.'}
-						{:else}<strong>Members only.</strong> {pub.problem ?? 'Publishing shows its text, summary, pictures and shared fields to anyone, signed in or not. GM notes and secrets stay private.'}{/if}
+						{:else}<strong>Members only.</strong> {pub.problem ?? 'Publishing shows its text, summary, pictures, video, audio and shared fields to anyone, signed in or not. GM notes and secrets stay private.'}{/if}
 					</span>
 					{#if pub.can && (pub.on || !pub.problem)}
 						<input type="hidden" name="on" value={pub.on ? 'false' : 'true'} />

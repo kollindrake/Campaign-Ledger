@@ -2,7 +2,8 @@ import type { Campaign, Directory, Entry, LedgerData, User } from '#lib/types';
 import { canView, canViewDirectory, isMember, may, seesHidden } from './access';
 import { generation } from './store';
 
-// Who may load an uploaded image. Campaign uploads (banners, builder images,
+// Who may load an uploaded image, video or audio file (all called images below).
+// Campaign uploads (banners, builder images,
 // pictures and images in entry text) share one folder and are served by
 // /c/:slug/theme-assets/:file. An image that only entries use is private to
 // those entries: a member gets it only from an entry they can read, and from
@@ -10,7 +11,7 @@ import { generation } from './store';
 // page follow the directory the same way. Images the campaign's settings use (theme, banner,
 // homepage, login and 404 pages) stay open to every member, as before.
 
-const FILE = /[a-f0-9]{16,64}\.(?:ico|png|jpe?g|webp|gif)/g;
+const FILE = /[a-f0-9]{16,64}\.(?:ico|png|jpe?g|webp|gif|mp4|webm|mp3|m4a|weba|ogg|wav|flac)/g;
 
 interface Use {
 	entry: Entry;
@@ -30,12 +31,12 @@ function walk(nodes: unknown, secret: boolean, found: (src: string, secret: bool
 	if (!Array.isArray(nodes)) return;
 	for (const n of nodes as Node[]) {
 		if (!n || typeof n !== 'object') continue;
-		if (n.type === 'image' && typeof n.attrs?.src === 'string') found(n.attrs.src, secret);
+		if ((n.type === 'image' || n.type === 'media') && typeof n.attrs?.src === 'string') found(n.attrs.src, secret);
 		else walk(n.content, secret || n.type === 'secret', found);
 	}
 }
 
-/** The image files an entry uses: its picture and the images in its text (secret = only inside GM secrets). */
+/** The files an entry uses: its picture and the images, video and audio in its text (secret = only inside GM secrets). */
 export function imagesOf(e: Entry): Map<string, boolean> {
 	const out = new Map<string, boolean>();
 	const add = (src: string, secret: boolean) => out.set(src, (out.get(src) ?? true) && secret);

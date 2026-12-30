@@ -362,6 +362,9 @@ export interface GmNote {
 	text: string;
 }
 
+export type MediaKind = 'video' | 'audio';
+
+/** A picture's settings; also a video's or an audio player's, with its title as alt. */
 export interface ImageAttrs {
 	src: string;
 	alt: string;
@@ -375,7 +378,7 @@ export interface ImageAttrs {
 // blockquote, codeBlock, image, table/tableRow/tableHeader/tableCell,
 // horizontalRule, details, hardBreak) and so do the marks (bold, italic,
 // underline, strike, code, highlight, superscript, subscript, link); callout,
-// spoiler, secret, columns and footnote are Ledger extensions with the same
+// spoiler, secret, columns, media and footnote are Ledger extensions with the same
 // shape. There is no HTML node: every document is structured data, rendered by
 // Svelte templates. Authors edit it as Markdown (see #lib/richtext).
 export type MarkType = 'bold' | 'italic' | 'underline' | 'strike' | 'code' | 'highlight' | 'superscript' | 'subscript' | 'link';
@@ -440,6 +443,8 @@ export type BlockNode =
 	| { type: 'codeBlock'; attrs?: { language?: string }; content: { type: 'text'; text: string }[] }
 	/** src is the file name of an image uploaded to this campaign (never a URL) */
 	| { type: 'image'; attrs: ImageAttrs }
+	/** a video or audio player; src is the file name of an upload, whose extension says which (see #lib/media) */
+	| { type: 'media'; attrs: ImageAttrs }
 	| { type: 'table'; content: TableRowNode[] }
 	| { type: 'callout'; attrs: { tone: CalloutTone; title?: string }; content: BlockNode[] }
 	| { type: 'spoiler'; attrs: { label: string }; content: BlockNode[] }
@@ -1057,6 +1062,7 @@ export type RichBlock =
 	| { t: 'ol'; start: number; items: RichBlock[][] }
 	| { t: 'quote'; cite?: string; blocks: RichBlock[] }
 	| { t: 'img'; url: string; alt: string; caption?: string; align: 'center' | 'wide' | 'left' | 'right' }
+	| { t: 'media'; kind: MediaKind; url: string; title: string; caption?: string; align: 'center' | 'wide' | 'left' | 'right' }
 	| { t: 'table'; rows: { header: boolean; cells: Segment[][] }[] }
 	| { t: 'callout'; tone: CalloutTone; title?: string; blocks: RichBlock[] }
 	| { t: 'spoiler'; label: string; blocks: RichBlock[] }

@@ -15,6 +15,12 @@ Data version 22, no schema migration. Nobody's access changes with the upgrade. 
 No data version or schema migration.
 - The link menu's paths, a calendar's parent, the template pages, the dashboard's calendar list and old `/worlds/…` addresses no longer give away a directory or entry the viewer can't open. Images on a directory's landing page load only for members who can open the directory.
 
+### Added: video and audio in entry text
+No data version or schema migration. An older build shows a video or audio line as plain text.
+- **Video** and **Audio** in the text editor upload a file from your device and put a player in the text, with a title, a caption and a position. Files can also be dropped or pasted into the text.
+- MP4, WebM and MOV video; MP3, M4A, OGG, WAV and FLAC audio; up to 250 MB each (`MAX_UPLOAD_SIZE_MB` lowers this). The editor refuses a file the browser can't play.
+- Players and visitors can load a file only from an entry they can read, and never one inside a GM secret. See `docs/markdown.md`.
+
 ### Fixed: infobox columns
 No data version or schema migration.
 - Words in an infobox row no longer break in the middle, and a row with one value uses the full width when another row has two. The form's preview is as wide as the box on the page.

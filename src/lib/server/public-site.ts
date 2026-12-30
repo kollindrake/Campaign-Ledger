@@ -63,7 +63,7 @@ const LABELS: Record<keyof PublicSiteSettings, string> = { enabled: 'public site
 
 // ---------- images ----------
 
-const FILE = /[a-f0-9]{16,64}\.(?:ico|png|jpe?g|webp|gif)/g;
+const FILE = /[a-f0-9]{16,64}\.(?:ico|png|jpe?g|webp|gif|mp4|webm|mp3|m4a|weba|ogg|wav|flac)/g;
 let files: { gen: number; data: LedgerData; campaignId: string; names: Set<string> } | null = null;
 
 /**
