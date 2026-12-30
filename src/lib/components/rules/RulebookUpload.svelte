@@ -5,6 +5,7 @@
 	// the browser first: that checks it opens, counts its pages, suggests a
 	// title from its metadata and draws the first page for the library card.
 	import { enhance } from '$app/forms';
+	import { uploadInPieces } from '#lib/chunk-upload';
 	import Icon from '#lib/components/Icon.svelte';
 	import { documentOptions, loadPdfjs } from '#lib/pdf/pdfjs';
 	import RulebookFields from './RulebookFields.svelte';
@@ -128,45 +129,13 @@
 	}
 
 	async function upload(file: File, mine: number) {
-		const id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(36).padStart(2, '0')).join('').slice(0, 24);
-		let offset = 0;
-		while (offset < file.size || (offset === 0 && file.size === 0)) {
-			if (mine !== run) return;
-			const piece = file.slice(offset, Math.min(file.size, offset + chunkBytes));
-			let res: Response | null = null;
-			for (let attempt = 0; attempt < 4; attempt++) {
-				try {
-					res = await fetch(`/c/${slug}/rules/upload`, {
-						method: 'POST',
-						headers: {
-							'content-type': 'application/octet-stream',
-							'x-upload-id': id,
-							'x-upload-offset': String(offset),
-							'x-upload-total': String(file.size)
-						},
-						body: piece
-					});
-					if (res.status < 500) break;
-				} catch {
-					res = null;
-				}
-				await new Promise((r) => setTimeout(r, 800 * 2 ** attempt));
-			}
-			if (mine !== run) return;
-			const body = res ? await res.json().catch(() => ({})) : {};
-			if (!res || !res.ok) {
-				error = body.error ?? 'The upload stopped. Check your connection and try again.';
-				picked = null;
-				run++;
-				return;
-			}
-			offset += piece.size;
-			sent = offset;
-			if (body.status === 'done') {
-				stored = body.file;
-				return;
-			}
-		}
+		const r = await uploadInPieces(`/c/${slug}/rules/upload`, file, { chunkBytes, onprogress: (n) => (sent = n), cancelled: () => mine !== run });
+		if (!r) return;
+		if ('error' in r) {
+			error = r.error;
+			picked = null;
+			run++;
+		} else stored = r.file;
 	}
 </script>
 

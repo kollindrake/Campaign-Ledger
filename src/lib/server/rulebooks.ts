@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Campaign, Rulebook, User, Visibility } from '#lib/types';
 import { isMember, may } from './access';
+import { receiveInto, type Chunk, type ChunkResult } from './chunked-upload';
 import { maxUploadBytes } from './env';
 import { imageInfo } from './maps/assets';
 import { mutate, uploadsDir } from './store';
@@ -21,24 +22,16 @@ import { mutate, uploadsDir } from './store';
 // - A file is served only when a rulebook this viewer can see uses it, so a
 //   GM-only rulebook's PDF never reaches a player even if they learn its name.
 //
-// PDFs can be far larger than the request body limit (BODY_SIZE_LIMIT, 32 MB
-// by default), so the browser sends them in pieces of CHUNK_BYTES to
-// /c/:campaign/rules/upload, which appends them to a temporary file and, on
-// the last piece, checks the file is a PDF and moves it into place.
+// PDFs arrive in pieces at /c/:campaign/rules/upload (see ./chunked-upload).
 
 /** Largest rulebook: 250 MB, or MAX_UPLOAD_SIZE_MB when that is lower. */
 export const MAX_RULEBOOK = 250 * 1024 * 1024;
 export const maxRulebookBytes = () => Math.min(MAX_RULEBOOK, maxUploadBytes() ?? MAX_RULEBOOK);
-/** Size of one upload piece; well under the smallest body limit MAX_UPLOAD_SIZE_MB allows (1 MB + 1). */
-export const CHUNK_BYTES = 768 * 1024;
 export const MAX_COVER = 2 * 1024 * 1024;
 export const MAX_RULEBOOKS = 200;
 
 const PDF_RE = /^[a-f0-9]{32}\.pdf$/;
 const COVER_RE = /^[a-f0-9]{32}\.jpg$/;
-const UPLOAD_ID_RE = /^[a-z0-9]{16,40}$/;
-/** unfinished uploads older than this are removed */
-const STALE_MS = 24 * 60 * 60 * 1000;
 
 const nowIso = () => new Date().toISOString();
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
@@ -86,7 +79,6 @@ export function canViewRulebookFile(viewer: User, campaign: Campaign, file: stri
 // ---------- the file store ----------
 
 const campaignDir = (campaignId: string) => path.join(uploadsDir(), 'rulebooks', campaignId.replace(/[^a-z0-9_-]/gi, ''));
-const partsDir = (campaignId: string) => path.join(campaignDir(campaignId), 'incoming');
 
 export const isRulebookFileName = (v: unknown): v is string => typeof v === 'string' && PDF_RE.test(v);
 
@@ -108,93 +100,19 @@ export function looksLikePdf(head: Buffer): boolean {
 	return head.subarray(0, 1024).includes(Buffer.from('%PDF-'));
 }
 
-function removeStaleParts(campaignId: string) {
-	const dir = partsDir(campaignId);
-	let names: string[] = [];
-	try {
-		names = fs.readdirSync(dir);
-	} catch {
-		return;
-	}
-	const cutoff = Date.now() - STALE_MS;
-	for (const n of names) {
-		try {
-			const p = path.join(dir, n);
-			if (fs.statSync(p).mtimeMs < cutoff) fs.rmSync(p, { force: true });
-		} catch {
-			/* raced with another request */
-		}
-	}
-}
-
-export type ChunkResult = { status: 'partial'; received: number } | { status: 'done'; file: string; bytes: number } | { status: 'error'; code: number; error: string };
-
-/**
- * Take one piece of a PDF upload. Pieces must arrive in order: `offset` is
- * where this piece starts and must equal the bytes received so far (a retry
- * of the last piece is accepted). On the last piece the file is checked and
- * stored under its content hash.
- */
-export async function receiveChunk(campaignId: string, input: { uploadId: string; offset: number; total: number; bytes: Buffer }): Promise<ChunkResult> {
-	const { uploadId, offset, total, bytes } = input;
+/** Take one piece of a PDF upload; the first must start like a PDF (see ./chunked-upload). */
+export function receiveChunk(campaignId: string, input: Chunk): Promise<ChunkResult> {
 	const max = maxRulebookBytes();
-	if (!UPLOAD_ID_RE.test(uploadId)) return { status: 'error', code: 400, error: 'Bad upload id.' };
-	if (!Number.isSafeInteger(total) || total <= 0) return { status: 'error', code: 400, error: 'Choose a PDF file.' };
-	if (total > max)
-		return {
-			status: 'error',
-			code: 413,
-			error: `PDFs can be up to ${Math.round(max / 1024 / 1024)} MB.`
-		};
-	if (!Number.isSafeInteger(offset) || offset < 0 || bytes.length > CHUNK_BYTES || offset + bytes.length > total) return { status: 'error', code: 400, error: 'Bad upload piece.' };
-	if (offset + bytes.length < total && bytes.length === 0) return { status: 'error', code: 400, error: 'Bad upload piece.' };
-
-	const dir = partsDir(campaignId);
-	fs.mkdirSync(dir, { recursive: true });
-	const part = path.join(dir, `${uploadId}.part`);
-	if (offset === 0) {
-		removeStaleParts(campaignId);
-		if (!looksLikePdf(bytes)) return { status: 'error', code: 415, error: 'That file isn’t a PDF.' };
-		fs.writeFileSync(part, bytes);
-	} else {
-		let have: number;
-		try {
-			have = fs.statSync(part).size;
-		} catch {
-			return {
-				status: 'error',
-				code: 409,
-				error: 'The upload was interrupted. Try again.'
-			};
-		}
-		if (have === offset + bytes.length) {
-			// a retry of a piece that already arrived
-		} else if (have !== offset) {
-			return {
-				status: 'error',
-				code: 409,
-				error: 'The upload was interrupted. Try again.'
-			};
-		} else {
-			fs.appendFileSync(part, bytes);
-		}
-	}
-	const received = offset + bytes.length;
-	if (received < total) return { status: 'partial', received };
-
-	// last piece: hash the whole file and move it into place
-	const hash = crypto.createHash('sha256');
-	await new Promise<void>((resolve, reject) => {
-		fs.createReadStream(part)
-			.on('data', (c) => hash.update(c))
-			.on('end', () => resolve())
-			.on('error', reject);
-	});
-	const file = `${hash.digest('hex').slice(0, 32)}.pdf`;
-	const target = path.join(campaignDir(campaignId), file);
-	if (fs.existsSync(target)) fs.rmSync(part, { force: true });
-	else fs.renameSync(part, target);
-	return { status: 'done', file, bytes: total };
+	return receiveInto(
+		{
+			dir: campaignDir(campaignId),
+			max,
+			empty: 'Choose a PDF file.',
+			tooLarge: `PDFs can be up to ${Math.round(max / 1024 / 1024)} MB.`,
+			kind: (head) => (looksLikePdf(head) ? { ext: 'pdf' } : { error: 'That file isn’t a PDF.' })
+		},
+		input
+	);
 }
 
 /** Store the first-page picture the browser drew. Returns its file name, or null when it isn't a usable JPEG. */
@@ -221,25 +139,6 @@ function dropUnused(campaign: Campaign, files: (string | null)[]) {
 		if (!f || used.has(f) || !(PDF_RE.test(f) || COVER_RE.test(f))) continue;
 		fs.rmSync(path.join(campaignDir(campaign.id), f), { force: true });
 	}
-}
-
-/** One "bytes=a-b" range (the only kind PDF.js asks for); null = the whole file. */
-export function parseRange(h: string | null, size: number): [number, number] | null | 'invalid' {
-	if (!h) return null;
-	const m = /^bytes=(\d*)-(\d*)$/.exec(h.trim());
-	if (!m || (m[1] === '' && m[2] === '')) return null;
-	let start: number;
-	let end: number;
-	if (m[1] === '') {
-		// suffix: the last N bytes
-		start = Math.max(0, size - Number(m[2]));
-		end = size - 1;
-	} else {
-		start = Number(m[1]);
-		end = m[2] === '' ? size - 1 : Math.min(Number(m[2]), size - 1);
-	}
-	if (start > end || start >= size) return 'invalid';
-	return [start, end];
 }
 
 // ---------- changes ----------

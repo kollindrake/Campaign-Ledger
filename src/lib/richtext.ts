@@ -14,6 +14,7 @@ import type {
 	TaskItemNode,
 	TextAlign
 } from './types';
+import { mediaKind } from './media';
 
 // Rich text helpers. Documents are Tiptap-compatible JSON (see DocNode in
 // #lib/types); nothing here produces or accepts HTML.
@@ -31,6 +32,7 @@ import type {
 //   ---                      divider
 //   ![Alt text](file.png "Caption"){wide}   an image uploaded to this campaign ({left} or {right}: a framed
 //                            picture beside the text that follows)
+//   ![Title](file.mp4 "Caption"){wide}   a video or audio file uploaded to this campaign, same options
 //   | A | B |                table; a | --- | line makes the row above a header
 //   {center} paragraph       ({left} {right} {justify} too; also after ## )
 //   :::callout lore Title    … :::   (tones: note lore warning danger success; :::aside is the same)
@@ -115,16 +117,20 @@ const LIST = /^( *)([-*]|\d{1,9}[.)])(?: +|$)(.*)$/;
 const IMG = /^\s*!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)(?:\{(center|wide|left|right)\})?\s*$/;
 
 /** Read an image line; null when it isn't one, or doesn't name a campaign upload. */
-export function imageAttrs(line: string): ImageAttrs | null {
+export const imageAttrs = (line: string): ImageAttrs | null => fileLine(line, (f) => IMAGE_NAME.test(f));
+/** Read a video or audio line, written like an image line. */
+export const mediaAttrs = (line: string): ImageAttrs | null => fileLine(line, (f) => mediaKind(f) !== null);
+
+function fileLine(line: string, accepts: (file: string) => boolean): ImageAttrs | null {
 	const img = IMG.exec(line);
-	if (!img || !IMAGE_NAME.test(img[2])) return null;
+	if (!img || !accepts(img[2])) return null;
 	const attrs: ImageAttrs = { src: img[2], alt: img[1] };
 	if (img[3]) attrs.caption = img[3];
 	if (img[4] && img[4] !== 'center') attrs.align = img[4] as ImageAttrs['align'];
 	return attrs;
 }
 
-/** The reverse of imageAttrs. */
+/** The reverse of imageAttrs and mediaAttrs. */
 export function imageToMarkdown(a: ImageAttrs): string {
 	const alt = a.alt.replace(/[\]\n]/g, ' ');
 	const cap = a.caption?.replace(/["\n]/g, "'");
@@ -226,7 +232,9 @@ function parseBlocks(lines: string[], ctx: Ctx): BlockNode[] {
 		}
 		if (kind === 'img') {
 			const attrs = imageAttrs(line);
+			const media = attrs ? null : mediaAttrs(line);
 			if (attrs) out.push({ type: 'image', attrs });
+			else if (media) out.push({ type: 'media', attrs: media });
 			else out.push(para(line.trim(), null, ctx)); // only campaign uploads are shown; keep the text so nothing is lost
 			i++;
 			continue;
@@ -792,6 +800,7 @@ function blockToMd(b: BlockNode, ser: Ser): string {
 			return `${fence}${b.attrs?.language ?? ''}\n${t}\n${fence}`;
 		}
 		case 'image':
+		case 'media':
 			return imageToMarkdown(b.attrs);
 		case 'table': {
 			const lines: string[] = [];
@@ -1025,12 +1034,13 @@ function normBlocks(v: unknown, depth: number): BlockNode[] {
 				out.push({ type: 'codeBlock', ...(language ? { attrs: { language } } : {}), content: t ? [{ type: 'text', text: t }] : [] });
 				break;
 			}
-			case 'image': {
+			case 'image':
+			case 'media': {
 				const src = str(n.attrs?.src, 100);
-				if (!IMAGE_NAME.test(src)) break;
+				if (n.type === 'image' ? !IMAGE_NAME.test(src) : !mediaKind(src)) break;
 				const align = ['wide', 'left', 'right'].includes(n.attrs?.align) ? n.attrs.align : undefined;
 				const caption = str(n.attrs?.caption, 300);
-				out.push({ type: 'image', attrs: { src, alt: str(n.attrs?.alt, 300), ...(caption ? { caption } : {}), ...(align ? { align } : {}) } });
+				out.push({ type: n.type, attrs: { src, alt: str(n.attrs?.alt, 300), ...(caption ? { caption } : {}), ...(align ? { align } : {}) } });
 				break;
 			}
 			case 'table': {
@@ -1198,6 +1208,7 @@ export function plainText(d: DocNode, resolve: (id: string) => string | null = (
 			case 'secret':
 				return ''; // never leak spoilers or GM secrets into summaries or search
 			case 'image':
+			case 'media':
 				return b.attrs.caption ?? '';
 			case 'horizontalRule':
 			case 'embed':

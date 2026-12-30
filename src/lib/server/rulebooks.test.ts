@@ -12,15 +12,15 @@ import { withPlayerPreview } from './view-mode';
 import { validateLedger } from './db/validate';
 import { applyChanges, diff, loadLedger, setDataVersion } from './db/ledger';
 import { testDb } from './db/pglite.test-helper';
+import { CHUNK_BYTES } from './chunked-upload';
+import { parseRange } from './file-response';
 import {
 	canManageRulebooks,
 	canViewRulebookFile,
-	CHUNK_BYTES,
 	createRulebook,
 	deleteRulebook,
 	findRulebook,
 	looksLikePdf,
-	parseRange,
 	readPages,
 	readRulebookInput,
 	receiveChunk,

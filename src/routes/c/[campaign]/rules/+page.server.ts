@@ -1,8 +1,8 @@
+import { CHUNK_BYTES } from '#lib/server/chunked-upload';
 import { error, fail } from '@sveltejs/kit';
 import { campaignContext } from '#lib/server/context';
 import {
 	canManageRulebooks,
-	CHUNK_BYTES,
 	createRulebook,
 	deleteRulebook,
 	maxRulebookBytes,
