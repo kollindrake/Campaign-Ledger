@@ -95,6 +95,7 @@ Documented selectors:
 | `.ledger-home-row` | A homepage row (`[data-columns="2"]`, `.is-bleed`) |
 | `.ledger-home-block` | A homepage block (`[data-block="map"]` names its type) |
 | `.ledger-home-banner`, `.ledger-home-header` | The homepage banner and campaign header blocks |
+| `.ledger-entry-banner`, `.ledger-entry-banner-name` | The banner across the top of an entry and the name on it |
 | `.ledger-entry-card`, `.ledger-entry-card-title` | Entry cards (`[data-variant="overlay"]` names the style) |
 | `.ledger-primer` | The World primer block |
 | `.ledger-directory` | The world directory tree |

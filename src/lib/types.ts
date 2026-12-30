@@ -581,6 +581,8 @@ export interface Entry {
 	picture?: string | null;
 	/** how the picture is described and shown on the entry page (optional; see #lib/entry-figure) */
 	figure?: EntryFigure | null;
+	/** the banner across the top of the entry page (optional, only non-default settings; see #lib/entry-banner) */
+	banner?: Partial<EntryBanner> | null;
 	tags?: string[];
 	character?: CharacterDetail;
 	calendar?: CalendarDetail;
@@ -615,6 +617,19 @@ export interface EntryFigure {
 	sourceUrl: string;
 	showCaption: boolean;
 	showCredit: boolean;
+}
+
+/** The wide banner at the top of an entry's page. Every field is optional in stored data; normalizeBanner fills defaults. */
+export interface EntryBanner {
+	/** uploaded image (file name); null shows the entry's generated landscape or the campaign's banner artwork */
+	image: string | null;
+	show: boolean;
+	height: 'short' | 'medium' | 'tall';
+	/** the part of the image kept in view, in percent */
+	focusX: number;
+	focusY: number;
+	/** the entry's name in large letters on the banner */
+	showName: boolean;
 }
 
 // ---------- campaign & dashboard configuration ----------

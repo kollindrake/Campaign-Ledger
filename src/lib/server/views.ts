@@ -1,3 +1,4 @@
+import { normalizeBanner } from '#lib/entry-banner';
 import { normalizeFigure } from '#lib/entry-figure';
 import { avatarFor, type AvatarRef } from './avatars';
 import { bodyText } from './world-search';
@@ -319,6 +320,8 @@ export function entryDetail(data: LedgerData, viewer: User, campaign: Campaign, 
 		ref: toRef(entry),
 		/** the picture's description and display settings (null without a picture) */
 		figure: entry.picture ? normalizeFigure(entry.figure, entry.kind) : null,
+		/** the banner across the top of the page */
+		banner: normalizeBanner(entry.banner),
 		summary: entry.summary,
 		body: renderDoc(data, viewer, campaign, entry.body, seesHidden(viewer, campaign, entry)),
 		facts,
