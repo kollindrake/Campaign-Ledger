@@ -180,7 +180,7 @@ const secretFile = `${OUT}/secret-map${IMAGE.slice(IMAGE.lastIndexOf('.'))}`;
 fs.writeFileSync(secretFile, Buffer.concat([fs.readFileSync(IMAGE), Buffer.from('secret')]));
 await gm.setInputFiles('#map-image', secretFile);
 await gm.waitForSelector('.image-meta .hint:has-text("pixels")');
-await gm.locator('label.kind', { hasText: 'Interior map' }).click();
+await gm.locator('label.kind', { hasText: 'Settlement map' }).click();
 await gm.selectOption('#map-vis', 'gm');
 await Promise.all([gm.waitForURL(/created=1/), gm.click('button:has-text("Create map")')]);
 const secretUrl = gm.url().split('?')[0];

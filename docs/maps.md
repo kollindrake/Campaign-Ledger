@@ -1,6 +1,6 @@
 # World maps
 
-Maps are image-based maps of the world (a continent, a region, a city, a building, a dungeon or a hexcrawl) with markers that lead to the places, people, factions and quests in the ledger. They run entirely on the server and in the browser: [Leaflet](https://leafletjs.com) draws the map image you uploaded, with no map tiles, map services or API keys from the internet.
+Maps are image-based maps of the world (a continent, a region, a city or a hexcrawl) with markers that lead to the places, people, factions and quests in the ledger. They run entirely on the server and in the browser: [Leaflet](https://leafletjs.com) draws the map image you uploaded, with no map tiles, map services or API keys from the internet.
 
 Open **Maps** in the sidebar.
 
@@ -10,7 +10,7 @@ This page covers phases 1 and 2 of the map plan (map management, uploads and the
 
 Members with **Manage Maps** (see [Permissions](#permissions)) can:
 
-- **Create** a map: **Maps → New map**. Give it a name, choose its type (World, Regional, Settlement, Interior, Dungeon or Hex map) and upload the image (PNG, JPEG, WebP or GIF, up to 24 MB; anything larger is scaled down in the browser before it is sent, to at most 8192 pixels on its longest side). The first map becomes the **default map**.
+- **Create** a map: **Maps → New map**. Give it a name, choose its type (World, Regional, Settlement or Hex map; older Interior and Dungeon maps keep their type until you change it) and upload the image (PNG, JPEG, WebP or GIF, up to 24 MB; anything larger is scaled down in the browser before it is sent, to at most 8192 pixels on its longest side). The first map becomes the **default map**.
 - **Edit** it: **Settings** in the map's toolbar, or on its card. Rename it, change its type, category, summary and who can see it, or **replace the image**. Markers keep their places on a replacement image, because marker positions are stored as fractions of the image's width and height, not pixels.
 - **Duplicate** it with all its markers, **archive** it (hidden from players, listed under *Archived maps*; restore it from its settings) or **delete** it for good with its markers (type its name to confirm).
 - **Set the default map**: the large card at the top of the Maps page. **Make default** on any map card or in its settings.

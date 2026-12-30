@@ -12,7 +12,12 @@ export const MAP_KINDS: { id: MapKind; label: string; hint: string }[] = [
 ];
 
 export const MAP_KIND_LABEL = Object.fromEntries(MAP_KINDS.map((k) => [k.id, k.label])) as Record<MapKind, string>;
-export const isMapKind = (v: unknown): v is MapKind => MAP_KINDS.some((k) => k.id === v);
+
+/** Kinds no longer offered. Maps that already have one keep it, so their labels and data stay valid. */
+const RETIRED_MAP_KINDS: MapKind[] = ['interior', 'dungeon'];
+
+/** The kinds the map form offers: the current ones, plus the map's own if that is retired. */
+export const mapKindChoices = (current?: MapKind) => MAP_KINDS.filter((k) => k.id === current || !RETIRED_MAP_KINDS.includes(k.id));
 
 export function defaultGrid(kind: MapKind): MapGrid {
 	return { type: kind === 'hex' ? 'hex' : 'none', size: 0.04, orientation: 'flat', color: '#1d1a16', opacity: 0.35, visible: kind === 'hex' };

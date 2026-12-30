@@ -14,7 +14,7 @@ import { applyChanges, diff, loadLedger, setDataVersion } from '../db/ledger';
 import { testDb } from '../db/pglite.test-helper';
 import { canManageMaps, canViewAsset, canViewMap, canViewMarker, visibleMaps } from './access';
 import { imageInfo, readMapAsset, saveMapAsset } from './assets';
-import { DEFAULT_BOUNDS, defaultGrid, mapsUpgrade } from './defaults';
+import { DEFAULT_BOUNDS, defaultGrid, mapKindChoices, mapsUpgrade } from './defaults';
 import {
 	createFolder,
 	createMap,
@@ -291,7 +291,7 @@ describe('managing maps', () => {
 	it('reads the map form, ignoring a category from another world', () => {
 		const f = new FormData();
 		f.set('name', '  Undercity  ');
-		f.set('kind', 'dungeon');
+		f.set('kind', 'settlement');
 		f.set('folderId', 'mf-elsewhere');
 		f.set('visibility', 'gm');
 		f.set('scaleAcross', '1200');
@@ -301,9 +301,22 @@ describe('managing maps', () => {
 		f.set('gridOpacity', '40');
 		f.set('gridVisible', 'on');
 		const r = readMapForm(data, campaign, f);
-		expect(r).toMatchObject({ name: 'Undercity', kind: 'dungeon', folderId: null, visibility: 'gm', scale: { across: 1200, unit: 'feet' }, grid: { type: 'square', size: 0.05, opacity: 0.4, visible: true } });
+		expect(r).toMatchObject({ name: 'Undercity', kind: 'settlement', folderId: null, visibility: 'gm', scale: { across: 1200, unit: 'feet' }, grid: { type: 'square', size: 0.05, opacity: 0.4, visible: true } });
 		f.set('kind', 'galaxy');
 		expect(readMapForm(data, campaign, f)).toEqual({ error: 'Choose what kind of map this is.' });
+	});
+	it('no longer offers interior and dungeon maps, but maps that are one keep their type', () => {
+		expect(mapKindChoices().map((k) => k.id)).toEqual(['world', 'region', 'settlement', 'hex']);
+		expect(mapKindChoices('dungeon').map((k) => k.id)).toEqual(['world', 'region', 'settlement', 'dungeon', 'hex']);
+		const f = new FormData();
+		f.set('name', 'Undercity');
+		f.set('kind', 'dungeon');
+		expect(readMapForm(data, campaign, f)).toEqual({ error: 'Choose what kind of map this is.' });
+		const id = createMap(campaign, gm, input({ kind: 'dungeon' }), null);
+		const map = data.maps.find((m) => m.id === id)!;
+		expect(readMapForm(data, campaign, f, map)).toMatchObject({ kind: 'dungeon' });
+		f.set('kind', 'interior');
+		expect(readMapForm(data, campaign, f, map)).toEqual({ error: 'Choose what kind of map this is.' });
 	});
 });
 

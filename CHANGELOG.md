@@ -4,6 +4,10 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Removed: interior and dungeon map types
+No data version or schema migration.
+- **Interior map** and **Dungeon map** are no longer offered as a map's type. Maps that already have one of these types keep it and open as before; their settings still list it until you choose another.
+
 ### Added: banners at the top of entries
 No data version or schema migration. An older build ignores the banner settings.
 - Every entry opens with a wide banner across the top of the page with its name in large letters, for members and on the public site. A new **Banner** section under **Name, summary and settings** uploads an image or picks one already uploaded, and sets the part kept in view, the height and whether the name shows.

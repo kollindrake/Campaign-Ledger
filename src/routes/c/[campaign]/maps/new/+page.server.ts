@@ -1,7 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { mapImageFromForm } from '#lib/server/maps/assets';
 import { manageContext } from '#lib/server/maps/context';
-import { DEFAULT_BOUNDS, defaultGrid, MAP_KINDS } from '#lib/server/maps/defaults';
+import { DEFAULT_BOUNDS, defaultGrid, mapKindChoices } from '#lib/server/maps/defaults';
 import { createMap, readMapForm } from '#lib/server/maps/maps';
 import { folderViews } from '#lib/server/maps/views';
 
@@ -10,7 +10,7 @@ export const load = ({ params, locals, url }) => {
 	const folderId = url.searchParams.get('folder');
 	return {
 		folders: folderViews(data, campaign, null),
-		kinds: MAP_KINDS,
+		kinds: mapKindChoices(),
 		values: {
 			name: '',
 			summary: '',

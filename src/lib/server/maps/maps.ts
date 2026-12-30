@@ -5,7 +5,7 @@ import { canView, inScope } from '../access';
 import { mutate } from '../store';
 import { canManageMaps, mapSettings } from './access';
 import { isMapAssetName, readMapAsset } from './assets';
-import { DEFAULT_BOUNDS, defaultGrid, isMapKind } from './defaults';
+import { DEFAULT_BOUNDS, defaultGrid, mapKindChoices } from './defaults';
 
 // Creating and changing maps, map categories (folders), marker categories and
 // markers. Callers check canManageMaps first (the route helpers in
@@ -50,8 +50,8 @@ export interface MapInput {
 export function readMapForm(data: LedgerData, campaign: Campaign, form: FormData, current?: LedgerMap): MapInput | { error: string } {
 	const name = text(form.get('name'), 120);
 	if (!name) return { error: 'Give the map a name.' };
-	const kind = form.get('kind');
-	if (!isMapKind(kind)) return { error: 'Choose what kind of map this is.' };
+	const kind = mapKindChoices(current?.kind).find((k) => k.id === form.get('kind'))?.id;
+	if (!kind) return { error: 'Choose what kind of map this is.' };
 	const folderRaw = text(form.get('folderId'), 64);
 	const folderId = folderRaw && foldersOf(data, campaign).some((f) => f.id === folderRaw) ? folderRaw : null;
 	const across = num(form.get('scaleAcross'), 0);

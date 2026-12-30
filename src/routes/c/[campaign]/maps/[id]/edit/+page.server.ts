@@ -1,7 +1,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { mapImageFromForm } from '#lib/server/maps/assets';
 import { manageContext } from '#lib/server/maps/context';
-import { MAP_KINDS } from '#lib/server/maps/defaults';
+import { mapKindChoices } from '#lib/server/maps/defaults';
 import { deleteMap, duplicateMap, findMap, readMapForm, setDefaultMap, setMapArchived, updateMap } from '#lib/server/maps/maps';
 import { folderViews, mapView } from '#lib/server/maps/views';
 
@@ -19,7 +19,7 @@ export const load = ({ params, locals }) => {
 		map: view,
 		markerCount: data.mapMarkers.filter((m) => m.mapId === map.id).length,
 		folders: folderViews(data, campaign, null),
-		kinds: MAP_KINDS,
+		kinds: mapKindChoices(map.kind),
 		values: {
 			name: map.name,
 			summary: map.summary,
