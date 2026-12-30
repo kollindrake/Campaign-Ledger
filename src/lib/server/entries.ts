@@ -1,7 +1,8 @@
 import { blankTemplate, epochFor, gregorianTemplate, partsFor, toCampaignDay, validateCalendar, validateDate } from '#lib/calendar';
 import { KINDS } from '#lib/nav';
 import { docFromShorthand, refIds, toShorthand } from '#lib/richtext';
-import type { CalendarDetail, Campaign, Entry, EntryFigure, EntryKind, LedgerData, User, Visibility } from '#lib/types';
+import type { CalendarDetail, Campaign, Entry, EntryBanner, EntryFigure, EntryKind, LedgerData, User, Visibility } from '#lib/types';
+import { compactBanner } from '#lib/entry-banner';
 import { compactFigure, normalizeFigure } from '#lib/entry-figure';
 import { canView, everyoneSeesEntry, heldBack, inScope, may, placementBlocked, seesHidden, visibleEntries } from './access';
 import { canSeeFolder, folderOptions } from './directory';
@@ -411,6 +412,24 @@ export function setEntryFigure(campaign: Campaign, viewer: User, id: string, cha
 		changed('entries', e);
 		return structuredClone(e);
 	}, { tracked: 'entry picture' });
+	if (!updated) return 'This entry no longer exists.';
+	emit({ campaignId: campaign.id, event: 'entry.updated', actorId: viewer.id, subject: entryEvent(campaign, updated) });
+	return null;
+}
+
+/** Change the banner at the top of an entry's page. Returns an error message, or null. */
+export function setEntryBanner(campaign: Campaign, viewer: User, id: string, banner: EntryBanner): string | null {
+	const updated = mutate((d) => {
+		const e = d.entries.find((x) => x.id === id && inScope(x, campaign) && !x.deletedAt);
+		if (!e) return null;
+		const stored = compactBanner(banner);
+		if (stored) e.banner = stored;
+		else delete e.banner;
+		e.updatedAt = new Date().toISOString();
+		e.updatedBy = viewer.id;
+		changed('entries', e);
+		return structuredClone(e);
+	}, { tracked: 'entry banner' });
 	if (!updated) return 'This entry no longer exists.';
 	emit({ campaignId: campaign.id, event: 'entry.updated', actorId: viewer.id, subject: entryEvent(campaign, updated) });
 	return null;

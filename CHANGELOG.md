@@ -4,6 +4,12 @@ Application versions follow semantic versioning; before 1.0 a minor release may 
 
 ## Unreleased
 
+### Added: banners at the top of entries
+No data version or schema migration. An older build ignores the banner settings.
+- Every entry opens with a wide banner across the top of the page with its name in large letters, for members and on the public site. A new **Banner** section under **Name, summary and settings** uploads an image or picks one already uploaded, and sets the part kept in view, the height and whether the name shows.
+- Entries without a banner image show their generated landscape, or else the campaign's banner artwork, as a shorter strip. The banner can be turned off for an entry.
+- A banner image can be loaded only by people who can read the entry, like its picture.
+
 ### Added: video and audio in entry text
 No data version or schema migration. An older build shows a video or audio line as plain text.
 - **Video** and **Audio** in the text editor upload a file from your device and put a player in the text, with a title, a caption and a position. Files can also be dropped or pasted into the text.

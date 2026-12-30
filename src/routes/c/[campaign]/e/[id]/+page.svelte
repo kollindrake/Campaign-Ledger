@@ -2,6 +2,7 @@
 	import { entryKey } from '#lib/entry-url';
 	import { enhance } from '$app/forms';
 	import Art from '#lib/components/Art.svelte';
+	import EntryBanner from '#lib/components/figure/EntryBanner.svelte';
 	import EntryFigure from '#lib/components/figure/EntryFigure.svelte';
 	import Fold from '#lib/components/mobile/Fold.svelte';
 	import EntryLink from '#lib/components/EntryLink.svelte';
@@ -18,6 +19,7 @@
 	import TimelineView from '#lib/components/timeline/TimelineView.svelte';
 	import MarkdownEditor from '#lib/components/markdown/MarkdownEditor.svelte';
 	import { KINDS } from '#lib/nav';
+	import { getThemeContext } from '#lib/theme-context';
 	import { formatDate } from '#lib/time';
 	import { beforeNavigate, invalidateAll, replaceState } from '$app/navigation';
 	import { tick } from 'svelte';
@@ -37,6 +39,10 @@
 	const beside = $derived(showFigure && (fig?.layout === 'left' || fig?.layout === 'right'));
 	const isPortrait = $derived(!hasPicture && e.ref.image?.type === 'portrait');
 	const heroClass = $derived(isPortrait ? 'hero-portrait' : big ? 'hero-scene' : 'hero-emblem');
+	// The banner across the top; an entry's generated landscape moves up into it.
+	const theme = getThemeContext();
+	const scene = $derived(!hasPicture && e.ref.image?.type === 'scene' ? e.ref.image : null);
+	const headArt = $derived(e.ref.image && !hasPicture && !(scene && e.banner.show) ? e.ref.image : null);
 	const glance = $derived(beside && (e.facts.length > 0 || e.eventDates.length > 0 || data.properties.pinned.length > 0 || !!e.summary));
 
 	let status = $state('');
@@ -146,6 +152,10 @@
 
 <svelte:head><title>{e.ref.name} · {data.campaign.name}</title></svelte:head>
 
+{#if e.banner.show}
+	<div class="top-banner" class:is-writing={writing}><EntryBanner banner={e.banner} name={e.ref.name} slug={data.campaign.slug} art={scene} campaignBanner={theme.banner} cover={data.campaign.cover} /></div>
+{/if}
+
 <nav class="crumbs" aria-label="Breadcrumb">
 	<a href="/c/{data.campaign.slug}">Dashboard</a>
 	<span aria-hidden="true">/</span>
@@ -159,8 +169,8 @@
 
 <article class="entry" class:big={big && !hasPicture} class:portrait={isPortrait} class:is-writing={writing} onpointerdown={e.isGm ? needPicks : undefined} onfocusin={e.isGm ? needPicks : undefined}>
 	<header class="head">
-		{#if e.ref.image && !hasPicture}
-			<Art art={e.ref.image} label={isPortrait ? `Portrait of ${e.ref.name}` : ''} class="hero {heroClass}" />
+		{#if headArt}
+			<Art art={headArt} label={isPortrait ? `Portrait of ${e.ref.name}` : ''} class="hero {heroClass}" />
 		{/if}
 		<div class="head-text">
 			<p class="kicker">
@@ -1208,6 +1218,7 @@
 			cursor: pointer;
 		}
 		/* while writing, the page is the text: its name, the editor and the bar with Save */
+		.top-banner.is-writing,
 		.crumbs:has(+ .is-writing),
 		.is-writing .head > :global(.hero),
 		.is-writing .head-text > :global(:not(h1)),

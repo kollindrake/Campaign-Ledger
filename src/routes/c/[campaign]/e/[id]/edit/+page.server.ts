@@ -7,7 +7,8 @@ import { canonicalEntryUrl, entryByKey, entryHref } from '#lib/server/identifier
 import type { CalendarDateParts } from '#lib/types';
 import { canLoadUpload } from '#lib/server/entry-images';
 import { saveBannerUpload } from '#lib/server/themes';
-import { setEntryFigure } from '#lib/server/entries';
+import { setEntryBanner, setEntryFigure } from '#lib/server/entries';
+import { bannerFromForm, normalizeBanner } from '#lib/entry-banner';
 import { figureFromForm, normalizeFigure } from '#lib/entry-figure';
 import { hasUpload, listUploads, savePicture } from '#lib/server/thumbnails';
 
@@ -35,6 +36,8 @@ export const load = ({ params, locals, url }) => {
 		options,
 		can: { hidden: seesHidden(viewer, campaign, entry), delete: mayEntry(viewer, campaign, 'delete_entries', entry) },
 		eventDates,
+		// the Banner section; it picks from the same uploads as the Entry image section
+		banner: { value: normalizeBanner(entry.banner), art: !entry.picture && entry.image?.type === 'scene' ? entry.image : null },
 		// the Entry image section
 		image: {
 			picture: entry.picture ?? null,
@@ -92,6 +95,26 @@ export const actions = {
 		const err = setEntryFigure(campaign, viewer, entry.id, { picture, figure });
 		if (err) return fail(400, { imageError: err });
 		return { imageSaved: 'saved' };
+	},
+	/**
+	 * The Banner section: a new upload (`file`), a campaign image (`image`) or
+	 * neither for the shared artwork; plus how the banner is shown.
+	 */
+	banner: async ({ params, locals, request }) => {
+		const { data, campaign, viewer, entry } = editable(params.campaign, locals.viewer, params.id);
+		const form = await request.formData();
+		let image: string | null = String(form.get('image') ?? '') || null;
+		const file = form.get('file');
+		if (file instanceof File && file.size > 0) {
+			const saved = await savePicture(campaign.id, Buffer.from(await file.arrayBuffer()));
+			if ('error' in saved) return fail(400, { bannerError: saved.error });
+			image = saved.file;
+		} else if (image && image !== entry.banner?.image && (!hasUpload(campaign.id, image) || !canLoadUpload(data, viewer, campaign, image))) {
+			return fail(400, { bannerError: 'That image is no longer in the campaign’s uploads.' });
+		}
+		const err = setEntryBanner(campaign, viewer, entry.id, bannerFromForm(form, image));
+		if (err) return fail(400, { bannerError: err });
+		return { bannerSaved: true };
 	},
 	delete: async ({ params, locals }) => {
 		const { campaign, viewer, entry } = editable(params.campaign, locals.viewer, params.id);
